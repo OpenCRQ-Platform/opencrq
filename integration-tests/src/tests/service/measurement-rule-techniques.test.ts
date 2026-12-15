@@ -1,13 +1,13 @@
-import type { EventOrigin, MisconfigurationDefectKind } from '@app/module';
-import { assetEvidence, assetEvidenceSources, controlCapabilities, MeasurementRuleRefusedError } from '@app/module';
-import { eq } from 'drizzle-orm';
+import type { EventOrigin, TlsPqcCheckKind } from '@app/module';
+import { assetEvidence, controlCapabilities, findingDefinitions, MeasurementRuleRefusedError, TLS_PQC_CHECK_CODES } from '@app/module';
+import { and, eq } from 'drizzle-orm';
 import { uuidv7 } from 'uuidv7';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createTenantWithAdmin } from '../../helpers/factories';
+import { fileObservations, tlsPqcMessage } from '../../helpers/finding-messages';
 import { db } from '../../setup/db';
 import { createTestServices, truncateAllTables } from '../../setup/test-context';
 import { legacyRuleInput } from '../../helpers/mapping-rules';
-import { withDefinition } from '../../helpers/finding-definitions';
 
 const services = createTestServices(db);
 
@@ -20,8 +20,7 @@ const pairs = (techniques: ReadonlyArray<{ techniqueExternalId: string, function
 
 describe('the techniques a misconfiguration rule says its defect opens', () => {
   let origin: EventOrigin;
-  let tenantId: string;
-  let connectorId: string;
+  let connector: { origin: EventOrigin, id: string };
 
   const scoped = (as: EventOrigin = origin) => services.withOrigin(as).controlPoints;
 
@@ -67,18 +66,27 @@ describe('the techniques a misconfiguration rule says its defect opens', () => {
     return id;
   };
 
+  const openaevOf = async (as: EventOrigin, tenantId: string): Promise<{ origin: EventOrigin, id: string }> => {
+    const serviceAccountId = uuidv7();
+    await services.withOrigin(as).serviceAccounts.createServiceAccount({ id: serviceAccountId, name: 'openaev bot' });
+    await services.withOrigin(as).integrationSettings.configureIntegration('openaev', serviceAccountId);
+    const connectorOrigin: EventOrigin = { type: 'connector', serviceAccountId, tenantId };
+    return { origin: connectorOrigin, id: (await services.withOrigin(connectorOrigin).integrationSettings.getConnectorId('openaev'))! };
+  };
+
+  /** A `tls-pqc` check OpenAEV reports on a port, failed unless `passed`, declaring nothing it touches so the rules alone map it. */
   const misconfiguration = async (
     supportingAssetId: string,
-    kind: MisconfigurationDefectKind,
-    { state = 'applicable', port = 443, tenant = tenantId }: { state?: 'applicable' | 'dismissed', port?: number, tenant?: string } = {},
+    kind: TlsPqcCheckKind,
+    { passed = false, port = 443, by = connector }: { passed?: boolean, port?: number, by?: { origin: EventOrigin, id: string } } = {},
   ): Promise<string> => {
-    const id = uuidv7();
-    await db.insert(assetEvidence).values(await withDefinition({
-      id, tenantId: tenant, supportingAssetId, misconfigurationCheck: 'tls-pqc', misconfigurationKind: kind, misconfigurationPort: port, currentState: state,
-    }));
-    if (tenant === tenantId) {
-      await db.insert(assetEvidenceSources).values({ source: 'openaev', id: uuidv7(), tenantId, assetEvidenceId: id, connectorId, sourceFindingId: `finding-${id}`, evaluatedAt: new Date() });
-    }
+    await fileObservations(services.withOrigin(by.origin), by.id, [{
+      ...tlsPqcMessage({ id: `${supportingAssetId}:${kind}:${port}`, assetId: supportingAssetId, observedAt: new Date(), kind, port, failed: !passed }),
+      effects: undefined,
+    }]);
+    const [{ id }] = await db.select({ id: assetEvidence.id }).from(assetEvidence)
+      .innerJoin(findingDefinitions, eq(findingDefinitions.id, assetEvidence.definitionId))
+      .where(and(eq(assetEvidence.supportingAssetId, supportingAssetId), eq(findingDefinitions.code, TLS_PQC_CHECK_CODES[kind])));
     return id;
   };
 
@@ -86,11 +94,7 @@ describe('the techniques a misconfiguration rule says its defect opens', () => {
     await truncateAllTables(db);
     const setup = await createTenantWithAdmin(services);
     origin = setup.origin;
-    tenantId = setup.tenantId;
-    const serviceAccountId = uuidv7();
-    await services.withOrigin(origin).serviceAccounts.createServiceAccount({ id: serviceAccountId, name: 'openaev bot' });
-    await services.withOrigin(origin).integrationSettings.configureIntegration('openaev', serviceAccountId);
-    connectorId = (await services.withOrigin(origin).integrationSettings.getConnectorId('openaev'))!;
+    connector = await openaevOf(origin, setup.tenantId);
     await writeRules();
   });
 
@@ -150,7 +154,7 @@ describe('the techniques a misconfiguration rule says its defect opens', () => {
     const assetId = await createAsset();
     const legacy = await misconfiguration(assetId, 'legacy_protocol');
     const hybrid = await misconfiguration(assetId, 'no_hybrid_key_exchange');
-    await misconfiguration(assetId, 'weak_certificate', { state: 'dismissed' });
+    await misconfiguration(assetId, 'weak_certificate', { passed: true });
     await scoped().setMeasurementRuleEnabled((await ruleOf('no_tls13')).id, false);
     await misconfiguration(assetId, 'no_tls13');
 
@@ -169,9 +173,7 @@ describe('the techniques a misconfiguration rule says its defect opens', () => {
   it('reads a check found on two ports once, on the one finding holding both', async () => {
     const assetId = await createAsset();
     const legacy = await misconfiguration(assetId, 'legacy_protocol');
-    await db.insert(assetEvidenceSources).values({
-      source: 'openaev', id: uuidv7(), tenantId, assetEvidenceId: legacy, connectorId, sourceFindingId: `finding-${legacy}:8443`, locationPort: 8443, evaluatedAt: new Date(),
-    });
+    expect(await misconfiguration(assetId, 'legacy_protocol', { port: 8443 })).toBe(legacy);
 
     const rows = await scoped().getAssetMisconfigurationTechniques(assetId);
 
@@ -181,13 +183,13 @@ describe('the techniques a misconfiguration rule says its defect opens', () => {
 
   it('gives a pair two rules name once, on the asset and on the finding', async () => {
     const assetId = await createAsset();
-    await misconfiguration(assetId, 'legacy_protocol');
     await scoped().createMappingRule(legacyRuleInput({
       name: 'Ours: legacy protocol on DIT-PQC', capabilityId: await capabilityIdOf('DIT-PQC'), enabled: true, check: 'tls-pqc', kind: 'legacy_protocol',
       techniques: [{ techniqueExternalId: 'T1557', function: 'renders_unusable' }],
     }));
     const rule = await ruleOf('legacy_protocol');
     await scoped().updateMappingRule(rule.id, legacyRuleInput(ruleInput(rule, 'legacy_protocol', [{ techniqueExternalId: 'T1557', function: 'prevent' }, { techniqueExternalId: 'T1557', function: 'renders_unusable' }])));
+    await misconfiguration(assetId, 'legacy_protocol');
 
     expect(pairs(await scoped().getMisconfigurationTechniques({ check: 'tls-pqc', kind: 'legacy_protocol' }))).toEqual(['T1557 prevent', 'T1557 renders_unusable']);
     expect(pairs(await scoped().getAssetMisconfigurationTechniques(assetId))).toEqual(['T1557 prevent', 'T1557 renders_unusable']);
@@ -198,7 +200,7 @@ describe('the techniques a misconfiguration rule says its defect opens', () => {
     const other = await createTenantWithAdmin(services);
     const otherAsset = await createAsset(other.origin);
     await writeRules(other.origin);
-    await misconfiguration(otherAsset, 'legacy_protocol', { tenant: other.tenantId });
+    await misconfiguration(otherAsset, 'legacy_protocol', { by: await openaevOf(other.origin, other.tenantId) });
     const otherRule = await ruleOf('legacy_protocol', other.origin);
 
     expect(await scoped().getAssetMisconfigurationTechniques(otherAsset)).toEqual([]);

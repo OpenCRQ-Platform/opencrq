@@ -4,10 +4,12 @@ import { sql } from 'drizzle-orm';
 import type { AiTargetModality, AiTargetProvider, AssetCategory, AssetCriticality, AssetCriticalityRule, AssetIdentityProvider, AssetManualAttribute, AssetRelationKind, AssetRelationSource, AssetSourceOrigin, AssetSubcategory, CloudProvider, DismissalReasonCode, DismissalType, EndpointArch, EvidenceHistoryOrigin, EvidenceSourceOrigin, EvidenceState, ExpectationFunction, ExpectationType, FindingDefinitionKind, FindingSourcePushIdentity, MisconfigurationCheck, MisconfigurationKind, ObservationResult, ObservationSeverityLevel, ObservationSource, ObservationStatus } from './constants';
 import type { AssetOwnerSource } from './owner-resolution';
 import type { CatalogueEdgeFunction } from '../controls/capability/constants';
+import type { MappingRuleMode } from '../control-points/constants';
 import { defineSecurityPolicies, nativeMarkingPolicy, supportingAssetMarkingPolicy, tenantIsolationPolicy } from '../../security';
 import { supportingAssetTenantIsolationPolicy } from '../../security/policies/tenant-policies';
 import { mitreTechniques } from '../mitre-attack/schema';
 import { CATALOGUE_EDGE_FUNCTIONS } from '../controls/capability/constants';
+import { MAPPING_RULE_MODES } from '../control-points/constants';
 import { controlCapabilities } from '../controls/capability/schema';
 import { integrationSettings } from '../integration-settings/schema';
 import { serviceAccounts } from '../service-accounts/schema';
@@ -873,6 +875,44 @@ export const assetEvidenceSourceEffects = pgTable('asset_evidence_source_effects
 ]);
 
 defineSecurityPolicies(assetEvidenceSourceEffects, tenantIsolationPolicy);
+
+/**
+ * What the mapping rules enabled when an observation's last message entered added to it, one row per
+ * control or layer and per technique opened through one, apart from what its source declared. A row
+ * outlives its rule, whose id and name it keeps as they were.
+ */
+export const observationRuleEffects = pgTable('observation_rule_effects', {
+  id: uuid('id').primaryKey(),
+  tenantId: uuid('tenant_id').notNull().references(() => tenants.id, { onDelete: 'cascade' }),
+  assetEvidenceSourceId: uuid('asset_evidence_source_id').notNull(),
+  ruleId: uuid('rule_id').notNull(),
+  ruleName: text('rule_name').notNull(),
+  /** A `replace` rule sets aside what the observation's source declared, for as long as the row stands. */
+  ruleMode: text('rule_mode').notNull().$type<MappingRuleMode>(),
+  capabilityId: uuid('capability_id').notNull().references(() => controlCapabilities.id, { onDelete: 'cascade' }),
+  techniqueExternalId: text('technique_external_id'),
+  function: text('function').$type<CatalogueEdgeFunction>(),
+  measures: boolean('measures').notNull().default(false),
+  reach: doublePrecision('reach'),
+}, (table) => [
+  foreignKey({
+    name: 'observation_rule_effects_source_fk',
+    columns: [table.assetEvidenceSourceId, table.tenantId],
+    foreignColumns: [assetEvidenceSources.id, assetEvidenceSources.tenantId],
+  }).onDelete('cascade'),
+  unique('observation_rule_effects_value_uq')
+    .on(table.assetEvidenceSourceId, table.ruleId, table.capabilityId, table.techniqueExternalId, table.function)
+    .nullsNotDistinct(),
+  index('observation_rule_effects_capability_idx').on(table.capabilityId),
+  // What lets an update of observations skip the mapping when its tenant holds no effects at all.
+  index('observation_rule_effects_tenant_idx').on(table.tenantId),
+  check('observation_rule_effects_mode_ck', sql`${table.ruleMode} IN (${literals(MAPPING_RULE_MODES)})`),
+  check('observation_rule_effects_function_ck', sql`${table.function} IN (${literals(CATALOGUE_EDGE_FUNCTIONS)})`),
+  check('observation_rule_effects_technique_ck', sql`(${table.techniqueExternalId} IS NULL) = (${table.function} IS NULL)`),
+  check('observation_rule_effects_reach_ck', sql`CASE WHEN ${table.measures} THEN ${table.techniqueExternalId} IS NULL AND coalesce(${table.reach} BETWEEN 0 AND 1, false) ELSE ${table.reach} IS NULL END`),
+]);
+
+defineSecurityPolicies(observationRuleEffects, tenantIsolationPolicy);
 
 /**
  * Who may send observations, and whether it sends its closings itself: a connector of this

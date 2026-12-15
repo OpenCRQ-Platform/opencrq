@@ -34,7 +34,7 @@ import type { DedupeAsset } from './dedupe-plan';
 import type { ObservationAnswer, ObservationMessage, SentAsset, ValidObservationClosing, ValidObservationMessage } from './observation-message';
 import type { AssetHintMatch, NormalizedAssetHints } from './asset-hints';
 import type { FindingColumns } from './observation-finding';
-import type { ObservationEffectRow } from './observation-effects';
+import type { ObservationEffectRow, ObservationRuleEffectRow } from './observation-effects';
 import type { EventOrigin } from '../../security';
 import { isUniqueViolationOf } from '../../db/pg-errors';
 import { defineService } from '../../registry';
@@ -66,7 +66,7 @@ import { manualEntryMessages } from './manual-entry';
 import { isPlatformSeedRunning } from './seed-replay';
 import { findingColumnsOf } from './observation-finding';
 import { XTM_ONE_REGISTRATION } from './finding-source-registration';
-import { definitionTestsDiffer, findingDefinitionOfMessage } from './finding-definition';
+import { definitionTestsDiffer, findingDefinitionOfMessage, mappingSubjectOfMessage } from './finding-definition';
 import { XTM_ONE_SOURCE, xtmOneFindingId, xtmOnePushAnswers, xtmOnePushMessages, xtmOneReason, xtmOneWithdrawalAnswers, xtmOneWithdrawalMessages } from './xtm-one-adapter';
 import { resolveAssetAttributes, resolveDerivedName, resolveObservationProperties } from './attribute-resolution';
 import { computeCriticalityLifts, diffCriticalityLifts, toReprojectionBatches } from './criticality-lift';
@@ -189,10 +189,12 @@ type BulkEvidenceRow = FindingColumns & {
    */
   software?: ReadonlyArray<ReportedSoftware>,
   effects?: ReadonlyArray<ObservationEffectRow>,
+  /** Older than the message its observation holds: it dates the observation and changes nothing it carries. */
+  older?: boolean,
 };
 
 /** A re-report with the definition its batch filed it under, which with its asset names its finding. */
-type FiledEvidenceRow = BulkEvidenceRow & { definitionId: string };
+type FiledEvidenceRow = BulkEvidenceRow & { definitionId: string, ruleEffects: ReadonlyArray<ObservationRuleEffectRow> | undefined };
 
 type UpsertedEvidenceRow = {
   id: string,
@@ -415,6 +417,17 @@ const upsertEvidenceBatch = async (
     assertValidEvidenceFinding(row);
   }
   await claimFindingLocks(repo, replay);
+  const connectorSources = await repo.findConnectorSources([...new Set(evidences.flatMap((e) => (e.connectorId === null ? [] : [e.connectorId])))]);
+  const sourceOf = (e: BulkEvidenceRow): ObservationSource =>
+    e.source ?? (e.origin === 'xtm_one' ? 'xtm_one' as const : connectorSources.get(e.connectorId ?? '') ?? 'unknown');
+  // Before anything is written, so no reader sees a definition, a finding or an observation without
+  // what the rules add to it.
+  const entering = evidences.filter((e) => e.older !== true);
+  const ruleEffects = await repo.matchMappingRules(
+    eventOrigin.tenantId,
+    entering.map((e) => ({ ...mappingSubjectOfMessage(e.message), source: sourceOf(e) })),
+  );
+  const ruleEffectsOf = new Map(entering.map((e, index) => [e, ruleEffects.get(index) ?? []]));
   const filings = evidences.flatMap((e) => {
     const definition = findingDefinitionOfMessage(e.message, e);
     return definition === null ? [] : [{ findingId: e.id, definition }];
@@ -429,7 +442,7 @@ const upsertEvidenceBatch = async (
     if (definitionId === undefined) {
       throw newError('assetEvidence: a finding is filed under a definition');
     }
-    return { ...e, definitionId };
+    return { ...e, definitionId, ruleEffects: ruleEffectsOf.get(e) };
   });
   // Collapse duplicates targeting the same DB row before the upsert: Postgres rejects a
   // batch INSERT ... ON CONFLICT that targets the same row twice. Keep the most recent
@@ -474,7 +487,6 @@ const upsertEvidenceBatch = async (
   const now = replay?.at ?? new Date();
   const verdictRows = buildVerdictChanges({ evidences: filed, upsertedByKey, standings, tenantId: eventOrigin.tenantId, now });
 
-  const connectorSources = await repo.findConnectorSources([...new Set(filed.flatMap((e) => (e.connectorId === null ? [] : [e.connectorId])))]);
   // Per-source observation: one row per canonical finding for this connector's own sync,
   // carrying its own first/last seen and reported severity (CAP-4/CAP-5).
   const sourceReports = dedupeSourcesByMostRecent(filed).flatMap((e) => {
@@ -484,14 +496,14 @@ const upsertEvidenceBatch = async (
     }
     const { origin, message } = e;
     const expectation = findingIsExpectation(e);
-    return [{ software: e.software, effects: e.effects, row: {
+    return [{ software: e.software, effects: e.effects, ruleEffects: e.ruleEffects, older: e.older === true, row: {
       id: uuidv7(),
       tenantId: eventOrigin.tenantId,
       assetEvidenceId: upserted.id,
       connectorId: e.connectorId,
       sourceFindingId: e.sourceFindingId,
       origin,
-      source: e.source ?? (origin === 'xtm_one' ? 'xtm_one' as const : connectorSources.get(e.connectorId ?? '') ?? 'unknown'),
+      source: sourceOf(e),
       status: observationStatus({ expectation, origin, withdrawn: false, exposed: e.isExposed, reporting: true }),
       result: observationResult(expectation, e.isExposed),
       observedAt: e.evaluatedAt,
@@ -531,32 +543,28 @@ const upsertEvidenceBatch = async (
     } }];
   });
   const sourceRows = sourceReports.map(({ row }) => row);
+  const observationOf = (row: (typeof sourceRows)[number]) => ({ assetEvidenceId: row.assetEvidenceId, connectorId: row.connectorId, sourceFindingId: row.sourceFindingId });
+  // Each call in one go, since each statement it writes recomputes the mapping of every definition it
+  // touches. The rules' first: a `replace` rule then sets aside what the source declares before it is written.
+  const writeEffects = async (reports: typeof sourceReports) => {
+    await repo.writeObservationRuleEffects(eventOrigin.tenantId, reports.flatMap(({ row, ruleEffects: effects, older }) =>
+      (older || effects === undefined ? [] : [{ ...observationOf(row), effects }])));
+    await repo.writeEvidenceSourceEffects(eventOrigin.tenantId, reports.flatMap(({ row, effects, older }) =>
+      (older || effects === undefined ? [] : [{ ...observationOf(row), effects }])));
+  };
+  // A held observation carries what its message says before its status moves, which recomputes its
+  // mapping: a reopening would otherwise restore, then drop, what it carried when it closed. A new one
+  // has no row to carry them until it is written.
+  const isHeld = ({ row }: (typeof sourceReports)[number]) => standings.has(sourceKey(row.assetEvidenceId, row.connectorId, row.sourceFindingId));
+  await writeEffects(sourceReports.filter(isHeld));
   for (let i = 0; i < sourceRows.length; i += BATCH_CHUNK_SIZE) {
     await repo.upsertAssetEvidenceSourceBatch(sourceRows.slice(i, i + BATCH_CHUNK_SIZE));
   }
-  const softwareReports = sourceReports.flatMap(({ row, software }) => {
-    const standing = standings.get(sourceKey(row.assetEvidenceId, row.connectorId, row.sourceFindingId));
-    return software === undefined || (standing && !supersedes(row, standing)) ? [] : [{
-      assetEvidenceId: row.assetEvidenceId,
-      connectorId: row.connectorId,
-      sourceFindingId: row.sourceFindingId,
-      software,
-    }];
-  });
+  await writeEffects(sourceReports.filter((report) => !isHeld(report)));
+  const softwareReports = sourceReports.flatMap(({ row, software, older }) => (software === undefined || older ? [] : [{ ...observationOf(row), software }]));
   for (let i = 0; i < softwareReports.length; i += BATCH_CHUNK_SIZE) {
     await repo.writeEvidenceSourceSoftware(eventOrigin.tenantId, softwareReports.slice(i, i + BATCH_CHUNK_SIZE));
   }
-  const effectReports = sourceReports.flatMap(({ row, effects }) => {
-    const standing = standings.get(sourceKey(row.assetEvidenceId, row.connectorId, row.sourceFindingId));
-    return effects === undefined || (standing && !supersedes(row, standing)) ? [] : [{
-      assetEvidenceId: row.assetEvidenceId,
-      connectorId: row.connectorId,
-      sourceFindingId: row.sourceFindingId,
-      effects,
-    }];
-  });
-  // In one call: each statement it writes recomputes the mapping of every definition it touches.
-  await repo.writeEvidenceSourceEffects(eventOrigin.tenantId, effectReports);
   for (let i = 0; i < verdictRows.length; i += BATCH_CHUNK_SIZE) {
     await repo.insertEvidenceVerdictBatch(verdictRows.slice(i, i + BATCH_CHUNK_SIZE));
   }
@@ -1692,6 +1700,7 @@ const applyObservationBatch = async (
         ...rowOfMessage(sender, entry, target, options),
         software: older ? undefined : entry.message.software ?? [],
         effects: effectsById.get(entry.message.id)?.rows,
+        older,
       },
     }));
     const testsDiffer = await upsertEvidenceBatch(ctx, rows.map(({ row }) => row), options.replay);

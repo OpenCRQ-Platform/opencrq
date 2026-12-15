@@ -367,8 +367,8 @@ export const controlPointsService = defineService('controlPoints', controlPoints
   },
 
   /**
-   * A rule holding a check and kind counts that kind from the next reading on: a measured layer's
-   * verdicts from the next sync, any other control's tested efficacy from the next run of each scenario.
+   * A rule changes no mapping: it applies to each message entering after it, through
+   * `matchMappingRules`. The lock waits for the messages already applying the rules as they stood.
    */
   createMappingRule: async ({ repo: outer, atomic, eventOrigin }, rule: MappingRuleInput): Promise<{ id: string }> => {
     const tenantId = requireTenantId(eventOrigin);
@@ -381,13 +381,11 @@ export const controlPointsService = defineService('controlPoints', controlPoints
       for (const control of input.controls) {
         await checkRuleTechniques(repo, control.capabilityId, control.techniques ?? []);
       }
-      await repo.withMappingCause('rule_created', async () => {
-        for (const [index, control] of input.controls.entries()) {
-          const id = index === 0 ? ruleGroupId : uuidv7();
-          await writeRule(() => repo.insertMeasurementRule({ id, tenantId, ruleGroupId, ...ruleColumnsOf(input, control) }));
-          await repo.setRuleTechniques(tenantId, id, control.techniques ?? []);
-        }
-      });
+      for (const [index, control] of input.controls.entries()) {
+        const id = index === 0 ? ruleGroupId : uuidv7();
+        await writeRule(() => repo.insertMeasurementRule({ id, tenantId, ruleGroupId, ...ruleColumnsOf(input, control) }));
+        await repo.setRuleTechniques(tenantId, id, control.techniques ?? []);
+      }
       return { id: ruleGroupId };
     }));
   },
@@ -408,16 +406,14 @@ export const controlPointsService = defineService('controlPoints', controlPoints
       const held = new Map(rows.map((row) => [row.capabilityId, row]));
       const left = rows.filter((row) => !controls.has(row.capabilityId));
       if (left.length > 0) {
-        await repo.withMappingCause('rule_edited', () => repo.deleteMeasurementRules(left.map((row) => row.id)));
+        await repo.deleteMeasurementRules(left.map((row) => row.id));
       }
       for (const control of input.controls) {
         const row = held.get(control.capabilityId);
         if (row === undefined) {
           const id = uuidv7();
-          await repo.withMappingCause('rule_edited', async () => {
-            await writeRule(() => repo.insertMeasurementRule({ id, tenantId, ruleGroupId, ...ruleColumnsOf(input, control) }));
-            await repo.setRuleTechniques(tenantId, id, control.techniques ?? []);
-          });
+          await writeRule(() => repo.insertMeasurementRule({ id, tenantId, ruleGroupId, ...ruleColumnsOf(input, control) }));
+          await repo.setRuleTechniques(tenantId, id, control.techniques ?? []);
         } else {
           await writeRule(() => repo.updateMeasurementRule(row.id, ruleColumnsOf(input, control)));
           if (control.techniques !== undefined) {

@@ -29,6 +29,7 @@ import {
   textConditionDisplay,
 } from '../measurement-rules-utils';
 import { ruleTimeoutMessage } from '../measurement-rule-refusals';
+import { deleteRuleDescription, matchCountHint } from '../measurement-rules-vocabulary';
 import { MeasurementRuleDrawer } from './measurement-rule-drawer';
 import { modeLabel } from './measurement-rule-mode';
 import { MEASUREMENT_RULE_COLUMN_SIZES } from './measurement-rules-table-columns';
@@ -142,7 +143,7 @@ const RulesTable: FunctionComponent<RulesTableProps> = ({ rules, isLoading, stor
       header: t`Findings`,
       size: MEASUREMENT_RULE_COLUMN_SIZES.matchCount,
       cell: ({ row }): ReactElement => (
-        <TooltipHint hint={row.original.matchCount === null ? t`Counting took too long: open the rule to preview what it matches` : t`Open findings filed under a definition it maps`}>
+        <TooltipHint hint={row.original.matchCount === null ? t`Counting took too long: open the rule to preview what it matches` : matchCountHint()}>
           <span className="tabular-nums">{row.original.matchCount ?? t`Not counted`}</span>
         </TooltipHint>
       ),
@@ -356,7 +357,7 @@ export const MeasurementRulesDataTable: FunctionComponent = () => {
         }}
         onConfirm={handleDeleteConfirm}
         title={<Trans>Delete the rule “{pendingName}”</Trans>}
-        description={<Trans>The definitions it maps stop touching its control or layer, each change logged on their mapping.</Trans>}
+        description={deleteRuleDescription()}
       />
     </DetailPageLayout>
   );

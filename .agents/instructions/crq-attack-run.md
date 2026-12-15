@@ -823,8 +823,13 @@ comes back at the declared posture.
 **A finding counts against a control through the mapping of its definition.** The controls a finding
 lowers or measures are the rows of `finding_definition_mappings` its definition carries
 (`decidingMappingRow`, `control-points/check-runs.ts`), read as `apply_mapping_rules()` wrote them from
-the tenant's mapping rules, in add or replace mode, and from the effects a source's message asserts;
-a row a removal drops counts for nothing. An expectation testing a technique for a defence family is a
+the definition's open observations alone: the effects a source's message asserts
+(`asset_evidence_source_effects`) and the values the tenant's enabled mapping rules added to the
+observation when its message entered (`observation_rule_effects`, `matchMappingRules`), each with its
+rule's id and name. A rule reads the message and its sender, never another observation; an observation
+a `replace` rule entered on asserts its source's values for nothing. Creating, editing, disabling or
+deleting a rule writes no mapping: it applies to the messages entering after it, and an older message
+changes nothing. A row a removal drops counts for nothing. An expectation testing a technique for a defence family is a
 vote in tested efficacy and decides no asset alone. No tenant starts with a rule: the OpenAEV
 connector and the platform seed declare in each message's `effects` what it touches, through one
 function (`tlsPqcCheckEffects`, `defenceFamilyEffects`, `supporting-assets/openaev-effects.ts`): no
@@ -834,7 +839,8 @@ checks all decide the layer, and a technique test the controls its defence famil
 is a check of its own, one finding per asset with one observation per port, passed or failed
 (`buildTlsPqcMessages`); a failed handshake and a port not checked are no checks and leave the port's checks as they were, and a
 definition no row names moves no figure. The mapping is read at every reading
-(`findAssetFindingVerdicts`), so a rule change reaches the figures at once. For any control the
+(`findAssetFindingVerdicts`), so a rule reaches the figures with the next message its observation
+sends. For any control the
 mapping does not measure, the run counts the estate's assets of the families the control protects
 whose result for it is failed (`findMisconfiguredAssetCounts`, `withMisconfigurations`), and reads them
 as that many failed tests over all the estate's assets of those families, `misconfigured = { rate: 0,
@@ -846,8 +852,7 @@ product reads the declaration to the bit.
 
 **A measured control reads its coverage on the scenario's own assets.** A control or layer is
 measured where a row of the mapping measures it, with a reach and no technique (`findMeasuredControls`;
-`DIT-PQC` today), or an enabled rule measures it before any definition it targets was filed, then
-untested. A harvest now, decrypt later scenario counts the assets its harvest targets, those linked to
+`DIT-PQC` today), so only through an open observation. A harvest now, decrypt later scenario counts the assets its harvest targets, those linked to
 its primary assets with a role of `HARVEST_TARGET_LINK_ROLES` (third-party endpoints included), each at
 its result read from its findings (`findScenarioDataCarrierVerdicts`, `findAssetFindingVerdicts`), never
 stored: the rows the layer's Findings tab lists, the findings whose definition the mapping counts
@@ -1004,8 +1009,8 @@ and a failure on one is never hidden by a success on the other. `n` counts the d
 those tests. A test votes for the controls its definition's mapping names as voting
 (`votingDefinitionControls`, `control-points/check-runs.ts`: a row testing a defence family, measuring
 nothing, no removal dropping it), whatever the control covers and whatever source reported it: the
-default family rules give the same controls the platform family table names, and a rule the tenant
-disables, adds or points at another control moves the vote at the next count. It is filed under the
+connector declares the controls the platform family table names, and a rule the tenant adds, disables
+or points at another control moves the vote once the observation's next message entered. It is filed under the
 parent technique, the only one the engine prices. With a validation validity window
 (`measuredValidityDays`), an observation last seen before it casts no vote; without one, a scenario no
 longer run keeps its last result, with no age weight. Every other reader of these results counts the

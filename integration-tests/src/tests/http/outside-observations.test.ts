@@ -105,9 +105,9 @@ describe('Observations posted by an outside source (HTTP)', () => {
     expect(await mapping()).toEqual([]);
   });
 
-  it('maps no control for a technique test naming a family it declares nothing for, and the controls a rule of the tenant gives it', async () => {
+  it('maps no control for a technique test naming a family it declares nothing for, and the controls a rule of the tenant gives its next message', async () => {
     const { plainToken } = await register('acme');
-    const message = { ...techniqueMessage({ id: 'm-1', assetId, observedAt: new Date(), technique: TECHNIQUE, tested: 'prevent', family: 'EDR' }), effects: undefined };
+    const message = { ...techniqueMessage({ id: 'm-1', assetId, observedAt: new Date(Date.now() - 60_000), technique: TECHNIQUE, tested: 'prevent', family: 'EDR' }), effects: undefined };
     const controls = async () => (await db
       .select({ origin: findingDefinitionMappings.origin, control: controlCapabilities.externalId })
       .from(findingDefinitionMappings)
@@ -120,6 +120,8 @@ describe('Observations posted by an outside source (HTTP)', () => {
 
     const [{ id: capabilityId }] = await db.select({ id: controlCapabilities.id }).from(controlCapabilities).where(eq(controlCapabilities.externalId, 'EDR'));
     await services.withOrigin(adminOrigin).controlPoints.createMappingRule(ruleInput('EDR family', capabilityId, { kind: 'expectation', testsFamily: 'EDR' }));
+    expect(await controls()).toEqual([]);
+    await post(plainToken, { messages: [{ ...message, observedAt: new Date() }] });
     expect(await controls()).toEqual(['rule:EDR']);
   });
 

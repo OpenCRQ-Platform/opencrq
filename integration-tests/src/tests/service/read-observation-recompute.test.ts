@@ -735,7 +735,6 @@ describe('statement observation of the CRQ price recompute', () => {
       'finding_definitions',
       'loss_categories',
       'loss_drivers',
-      'measurement_rules',
       'mitre_technique_tactics',
       'mitre_techniques',
       'organization_assets',

@@ -170,6 +170,7 @@ const ASSET_CHILDREN_WITHOUT_MARKING_POLICY: Record<string, string> = {
   finding_source_asset_pairings: 'Every member read inner-joins views.supportingAssets (findOutsideSourcePairings, findOutsideSourcePairingsByAssetId); pairings are written only by an external connector, whose origin reads every asset.',
   finding_score_history: 'Figures the recompute computes; findFindingScoreHistory joins views.assetEvidence on the finding.',
   finding_scores: 'Figures the recompute computes, every member read starting from or inner-joining views.assetEvidence.',
+  observation_rule_effects: 'Read by apply_mapping_rules, which folds it into the mapping of a finding definition, and by findReplacingRules, which names the rules setting a definition\'s sources aside: knowledge about the definition, naming a rule and never an asset, an observation or a scope. writeObservationRuleEffects reads back only the rows of the observations the sending source is writing.',
   openaev_scan_measurements: 'findLastScan joins views.supportingAssets, and countScanCoverage counts every asset.',
   organization_asset_mapping_event_assets: 'Read only by findAssetMappingEventAssets, which joins views.supportingAssets.',
   organization_assets: 'estateFilter only narrows a column of a secured view, and the mapped asset counts count every asset.',

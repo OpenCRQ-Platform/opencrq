@@ -524,6 +524,13 @@
       "when": 1797308719388,
       "tag": "0074_findings_file_their_own_definition",
       "breakpoints": true
+    },
+    {
+      "idx": 75,
+      "version": "7",
+      "when": 1797323629001,
+      "tag": "0075_mapping_rules_applied_at_the_entry",
+      "breakpoints": true
     }
   ],
   "version": "7",

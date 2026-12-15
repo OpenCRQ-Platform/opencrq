@@ -219,7 +219,7 @@ const FINDING_MAPPING_SCHEMA = z.object({
     testsFamily: z.string().nullable(),
     assets: z.number().int(),
   })),
-  replacedBy: z.array(z.object({ ruleId: z.uuid(), ruleName: z.string() })),
+  replacedBy: z.array(z.object({ ruleId: z.uuid().nullable(), ruleName: z.string() })),
   controls: z.array(MAPPED_VALUE_SCHEMA.extend({
     externalId: z.string(),
     name: z.string(),

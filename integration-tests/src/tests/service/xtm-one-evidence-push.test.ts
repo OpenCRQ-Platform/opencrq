@@ -106,9 +106,9 @@ describe('XTM One evidence push', () => {
       finding('f-1', { observedAt, cwes: ['CWE-79'], installedVersion: '2.4.1', fixedVersion: '2.4.62', severity: 'High', externalReference: 'https://tenable.example/f-1' }),
       { source: 'tenable', externalId: 'f-2', asset: { sourceAssetId: 'xtm-host-1' }, weakness: 'SMB signing not required', cwes: ['CWE-287'], status: 'open', observedAt },
     ];
-    await push(pushed);
     const [{ id: ndr }] = await db.select({ id: controlCapabilities.id }).from(controlCapabilities).where(eq(controlCapabilities.externalId, 'NDR'));
     await services.withOrigin(adminOrigin).controlPoints.createMappingRule(ruleInput('SMB', ndr, { name: { match: 'regex', value: '^smb' } }));
+    await push(pushed);
     const mapped = await definitionMappingState();
     expect(mapped.rows).toHaveLength(1);
 

@@ -21,7 +21,10 @@ export interface MappingDefinition {
   assets: number,
 }
 
-/** A rule, by its id, current name and mode, or a source type, whose connections assert as one. */
+/**
+ * A rule, by its id and mode while it exists and the name it had when an observation carrying the
+ * value last entered, or a source type, whose connections assert as one.
+ */
 export interface MappingOriginRef {
   kind: MappingOrigin,
   ruleId: string | null,
@@ -49,7 +52,7 @@ interface ValueRow {
   lastAssertedAt: Date,
 }
 
-/** What an open observation asserts while a `replace` rule keeps it out of the mapping. */
+/** What an open observation asserts while the `replace` rule it entered under keeps it out of the mapping. */
 type SourceValueRow = Omit<ValueRow, 'origin' | 'ruleId' | 'ruleName' | 'ruleMode' | 'lastAssertedAt'> & { lastAssertedAt: Date | null };
 
 interface ValueRef {
@@ -80,7 +83,7 @@ interface MappedValue {
   origins: Array<MappingOriginRef>,
   lastAssertedAt: Date,
   removed: boolean,
-  /** Asserted by a source a `replace` rule targeting the definition keeps out, so it counts for nothing. */
+  /** Asserted by an observation a `replace` rule entered on, so it counts for nothing. */
   replaced: boolean,
 }
 
@@ -106,8 +109,8 @@ export interface MappedTechnique extends MappedValue {
 
 export interface FindingMapping {
   definitions: Array<MappingDefinition>,
-  /** The enabled `replace` rules targeting one of the definitions, by rule id. */
-  replacedBy: Array<{ ruleId: string, ruleName: string }>,
+  /** The `replace` rules an open observation of one of the definitions entered under. */
+  replacedBy: Array<{ ruleId: string | null, ruleName: string }>,
   controls: Array<MappedControl>,
   techniques: Array<MappedTechnique>,
   changes: Array<MappingChangeRow>,
@@ -130,12 +133,26 @@ const effectOf = (definition: MappingDefinition | undefined, measures: boolean):
   return definition?.kind === 'expectation' && definition.testsFamily !== null ? 'votes' : 'fails';
 };
 
+/**
+ * One entry per rule: a live rule by its group id, whatever control rows it entered under. A row
+ * deleted since, its rule's or one an edit dropped, is known by its name only and folds into a live
+ * rule of that name.
+ */
+const replacingRulesOf = (replacing: ReadonlyArray<{ ruleId: string | null, ruleName: string }>): Array<{ ruleId: string | null, ruleName: string }> => {
+  const live = new Map(replacing.flatMap(({ ruleId, ruleName }) => (ruleId === null ? [] : [[ruleId, { ruleId, ruleName }] as const])));
+  const liveNames = new Set([...live.values()].map((rule) => rule.ruleName));
+  const gone = new Map(replacing
+    .filter(({ ruleId, ruleName }) => ruleId === null && !liveNames.has(ruleName))
+    .map(({ ruleName }) => [ruleName, { ruleId: null, ruleName }] as const));
+  return [...live.values(), ...gone.values()].sort((a, b) => a.ruleName.localeCompare(b.ruleName));
+};
+
 export const findingMappingOf = (input: {
   definitions: ReadonlyArray<MappingDefinition>,
-  /** One row per definition and enabled `replace` rule targeting it. */
-  replacing: ReadonlyArray<{ definitionId: string, ruleId: string, ruleName: string }>,
+  /** One row per definition and `replace` rule an open observation of it entered under. */
+  replacing: ReadonlyArray<{ definitionId: string, ruleId: string | null, ruleName: string }>,
   values: ReadonlyArray<ValueRow>,
-  /** Every value the open observations assert; the ones of a definition no `replace` rule targets are already among `values`. */
+  /** What the open observations a `replace` rule entered on assert. */
   sourceValues: ReadonlyArray<SourceValueRow>,
   removals: ReadonlyArray<ValueRef>,
   changes: ReadonlyArray<MappingChangeRow>,
@@ -145,7 +162,7 @@ export const findingMappingOf = (input: {
   const removed = new Set(input.removals.map(refKey));
   const tacticsOf = Map.groupBy(input.tactics, (row) => row.techniqueExternalId);
   const replacingDefinitions = new Set(input.replacing.map((row) => row.definitionId));
-  const replacedBy = [...new Map(input.replacing.map(({ ruleId, ruleName }) => [ruleId, { ruleId, ruleName }])).values()];
+  const replacedBy = replacingRulesOf(input.replacing);
   const replacedRows = input.sourceValues
     .filter((value) => replacingDefinitions.has(value.definitionId))
     .map((value): ValueRow & { replaced: boolean } => ({

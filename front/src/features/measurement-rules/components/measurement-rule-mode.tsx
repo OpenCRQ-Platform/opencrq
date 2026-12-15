@@ -12,7 +12,7 @@ export const modeLabel = (mode: MappingRuleMode): string => (mode === 'add' ? t`
 
 export const modeDescription = (mode: MappingRuleMode): string => (mode === 'add'
   ? t`Its controls and techniques join what the sources of these findings say.`
-  : t`What the sources of these findings say no longer counts. The rules that target them decide alone.`);
+  : t`What the sources of these findings say about them from now on no longer counts. The rules that target them decide alone.`);
 
 /** What a replace rule drops, said with one example: nothing to say when no targeted unique finding carries a source's value. */
 export const replacedWarning = (replaced: NonNullable<MappingRulePreview['replaced']>): string | null => {
@@ -24,8 +24,8 @@ export const replacedWarning = (replaced: NonNullable<MappingRulePreview['replac
   const finding = replaced.example.definitionName;
   const count = replaced.definitions;
   return plural(replaced.sources.length, {
-    one: `${sources} says something about ${count} of these unique findings, such as ${control} on ${finding}. While this rule is enabled, none of it counts.`,
-    other: `${sources} say something about ${count} of these unique findings, such as ${control} on ${finding}. While this rule is enabled, none of it counts.`,
+    one: `${sources} says something about ${count} of these unique findings, such as ${control} on ${finding}. Once they send these findings again with this rule enabled, none of it counts.`,
+    other: `${sources} say something about ${count} of these unique findings, such as ${control} on ${finding}. Once they send these findings again with this rule enabled, none of it counts.`,
   });
 };
 
