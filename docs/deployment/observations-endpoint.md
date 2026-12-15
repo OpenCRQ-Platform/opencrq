@@ -41,20 +41,44 @@ any field the schema does not know, is refused.
 
 ### A message
 
-| Field | Required | Meaning |
-| --- | --- | --- |
-| `version` | yes | `"1.0"`. |
-| `id` | yes | The source's own id for this observation, stable across calls. Sending the same id again updates the observation rather than adding one. |
-| `observedAt` | no | When the source made the observation, ISO 8601 with an offset. The time of the call when absent. |
-| `status` | no | `open` (default), `fixed`, `withdrawn` or `not_reported` for a vulnerability or a misconfiguration, `open` or `retired` for an expectation. |
-| `asset` | yes | The asset the observation is on, named one of two ways: see [Naming the asset](#naming-the-asset). |
-| `kind` | yes | `vulnerability`, `misconfiguration` or `expectation`. |
-| `subject` | yes | `code` and or `name`, at least one. A vulnerability's `code` is a CVE id. A misconfiguration is filed under its `code`, else its `name`: two external connectors sending the same code make one finding with two sources. |
-| `result` | for an expectation | `pass` or `fail`; refused on any other kind. |
-| `severity` | no | `{ "level": "critical" \| "high" \| "medium" \| "low" \| "info", "reported": "...", "cvss": 0 to 10 }`. |
-| `scope` | no | The part of the asset this observation belongs to, for a source that sends closing statements. |
-| `effects` | no | The controls and techniques the finding touches: see [Effects](#effects). |
-| `location`, `software`, `versions`, `evidence`, `remediation`, `tags`, `tests`, `provenance` | no | Details shown with the observation. |
+| Field | Required | Meaning | Kept |
+| --- | --- | --- | --- |
+| `version` | yes | `"1.0"`. | Checked, kept nowhere. |
+| `id` | yes | The source's own id for this observation, stable across calls. Sending the same id again updates the observation rather than adding one. | On the observation, as its key. |
+| `observedAt` | no | When the source made the observation, ISO 8601 with an offset. The time of the call when absent. | On the observation. |
+| `status` | no | `open` (default), `fixed`, `withdrawn` or `not_reported` for a vulnerability or a misconfiguration, `open` or `retired` for an expectation. | On the observation. |
+| `asset` | yes | The asset the observation is on, named one of two ways: see [Naming the asset](#naming-the-asset). | To find the asset. A `sourceAssetId` is kept as the pairing it makes, the hints nowhere. |
+| `kind` | yes | `vulnerability`, `misconfiguration` or `expectation`. | On the definition, from the first message. |
+| `subject.code`, `subject.name` | at least one | A vulnerability's `code` is a CVE id. A misconfiguration is filed under its `code`, else its `name`: two external connectors sending the same code make one finding with two sources. | On the definition, from the first message. |
+| `subject.description` | no | What the finding is. | On the definition, from the first message. |
+| `subject.cwe` | no | The CWE ids of the weakness, up to 10. | On the observation. |
+| `result` | for an expectation | `pass` or `fail`; refused on any other kind. | On the observation. |
+| `severity.level` | no | `critical`, `high`, `medium`, `low` or `info`. | On the observation. |
+| `severity.reported` | no | The severity in the source's own words. | On the observation. |
+| `severity.cvss` | no | A CVSS score, 0 to 10. | On the observation. |
+| `scope` | no | The part of the asset this observation belongs to, for a source that sends closing statements. | On the observation. |
+| `effects` | no | The controls and techniques the finding touches: see [Effects](#effects). | On the observation, which writes them on the definition's mapping. |
+| `location` | no | `port`, `protocol`, `path` and `url` where the source made the observation. | On the observation. A message naming none leaves the one held. |
+| `software` | no | The products, as `vendor`, `name` and `version`, that carry the finding. | On the observation. A message naming none leaves the ones held. |
+| `versions` | no | `installed`, `fixed`, `fixAvailable`, and `read` when the source reads installed versions. | On the observation. |
+| `evidence` | no | Why the source reports it. | On the observation. |
+| `remediation` | no | How to fix it, in the source's words. | On the observation. |
+| `tags` | no | The source's own labels. | On the observation. |
+| `tests` | for an expectation | `techniques`, `function` and `defenceFamily`: the defence tested. | On the definition, from the first message. |
+| `provenance.product` | no | The source's product that made the observation. | On the observation. |
+| `provenance.link` | no | A link back to the observation at the source. | On the observation. |
+| `provenance.injectorContract` | no | The injector contract that ran the test. | On the observation. A message naming none leaves the one held. |
+| `provenance.scenario`, `provenance.inject`, `provenance.run` | no | The scenario, inject and run the test was played in. | On the finding and its verdict history. |
+| `subSource` | no | The tool behind the source. | On the observation. |
+
+The observation keeps what the latest message sent for it says: a later message without a field
+clears it, except `effects`, `location`, `software` and `provenance.injectorContract`, which a
+message naming none leaves as held. A message older than the one the observation holds is answered
+`ignored` and changes nothing it says: it only moves two dates, the source's last report and, when
+it is earlier, the first sighting. A definition keeps what its first message said: a later message
+naming it otherwise changes nothing on it. An empty `tags` list is kept as no tags, and read back as
+none rather than as an empty list. `severity.level`, `severity.cvss`, `remediation`, `tags` and
+`provenance.product` are kept and shown on no page yet.
 
 ### Naming the asset
 
@@ -131,7 +155,7 @@ since `asOf`, and no others. A source that sends its own closings gets it refuse
 | Outcome | Meaning |
 | --- | --- |
 | `accepted` | Applied. Carries `ignoredEffects` when `effects` named ids OpenCRQ does not know. |
-| `ignored` | Changed nothing: a message older than what the observation already holds or than another copy in the call (`older`), a closing status for an id never sent open (`never_opened`), or one the observation already holds (`already_closed`). |
+| `ignored` | Changed nothing the observation says: a message older than what the observation already holds, which still dates its last report and an earlier first sighting, or than another copy in the call (`older`), a closing status for an id never sent open (`never_opened`), or one the observation already holds (`already_closed`). |
 | `asset_unknown` | The asset named is not one this tenant holds, or the hints match no asset, several (`"detail": "several_assets_match"`) or are too weak to name one (`"detail": "hints_too_weak"`). Nothing is written. |
 | `refused` | Not applied, with a `reason`. The other items of the call are applied. |
 

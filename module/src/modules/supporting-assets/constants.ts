@@ -268,6 +268,11 @@ export const OBSERVATION_SOURCE_ASSET_ID_MAX_BYTES = 2048;
 
 export const REPORTED_CWE_IDS_MAX = 10;
 
+export const OBSERVATION_SEVERITY_LEVELS = ['critical', 'high', 'medium', 'low', 'info'] as const;
+export type ObservationSeverityLevel = (typeof OBSERVATION_SEVERITY_LEVELS)[number];
+
+export const OBSERVATION_CVSS_MAX = 10;
+
 export const FINDING_DEFINITION_DESCRIPTION_MAX_LENGTH = 4096;
 
 /** The defects a check names: the kinds a measurement rule may count against a control, and a check verdict may carry. */

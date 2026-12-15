@@ -503,6 +503,13 @@
       "when": 1797282627080,
       "tag": "0071_connectors_declare_what_their_observations_touch",
       "breakpoints": true
+    },
+    {
+      "idx": 72,
+      "version": "7",
+      "when": 1797294500461,
+      "tag": "0072_observation_keeps_every_field",
+      "breakpoints": true
     }
   ],
   "version": "7",

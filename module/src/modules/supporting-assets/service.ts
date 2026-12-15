@@ -495,6 +495,11 @@ const upsertEvidenceBatch = async (
       externalReference: message.provenance?.link ?? null,
       sourceInjectorContractId: message.provenance?.injectorContract ?? null,
       reportedSeverity: message.severity?.reported ?? null,
+      severityLevel: message.severity?.level ?? null,
+      cvssScore: message.severity?.cvss ?? null,
+      remediation: message.remediation ?? null,
+      tags: message.tags?.length ? [...message.tags] : null,
+      reportingProduct: message.provenance?.product ?? null,
       reportedCweIds: message.subject.cwe?.length ? [...message.subject.cwe] : null,
       installedVersion: message.versions?.installed ?? null,
       fixedVersion: message.versions?.fixed ?? null,
@@ -517,11 +522,9 @@ const upsertEvidenceBatch = async (
   }
   const softwareReports = sourceReports.flatMap(({ row, software }) => {
     const standing = standings.get(sourceKey(row.assetEvidenceId, row.connectorId, row.sourceFindingId));
-    // Only a connector names software; an XTM One push carries none.
-    const { connectorId } = row;
-    return software === undefined || connectorId === null || (standing && !supersedes(row, standing)) ? [] : [{
+    return software === undefined || (standing && !supersedes(row, standing)) ? [] : [{
       assetEvidenceId: row.assetEvidenceId,
-      connectorId,
+      connectorId: row.connectorId,
       sourceFindingId: row.sourceFindingId,
       software,
     }];
@@ -1583,9 +1586,9 @@ const resolveObservationEffects = async ({ repo }: ObservationWriteContext, mess
 /**
  * Applies one sender's messages and answers each. A message the schema or its rules refuse writes
  * nothing. A re-report (`open`, or `fixed` with its date) is filed through `upsertEvidenceBatch`, an
- * older one too since it still dates the source's last report; a closing moves only the observation
- * it closes. A batch holds re-reports or closings, never both: each takes its findings in one step
- * (`claimFindingLocks`). `resolve` is handed each standing message with its index in `messages`.
+ * older one too since it still dates the last report and an earlier first sighting; a closing moves
+ * only the observation it closes. A batch holds re-reports or closings, never both: each takes its
+ * findings in one step (`claimFindingLocks`). `resolve` is handed each standing message with its index in `messages`.
  */
 const applyObservationBatch = async (
   ctx: ObservationWriteContext,
@@ -1654,7 +1657,7 @@ const applyObservationBatch = async (
     }
     const older = bound !== undefined && observationEffect(entry, bound) === 'refresh';
     if (older) {
-      // A message older than the one the observation holds still dates the source's last report, never what it touches.
+      // A message older than the one the observation holds still dates the observation, never what it touches.
       effectsById.delete(message.id);
     }
     const ignoredEffects = effectsById.get(message.id)?.ignored;

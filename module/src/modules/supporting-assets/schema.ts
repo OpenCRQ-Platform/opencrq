@@ -1,7 +1,7 @@
 import type { AnyPgColumn } from 'drizzle-orm/pg-core';
 import { boolean, check, doublePrecision, foreignKey, index, integer, pgTable, primaryKey, text, timestamp, unique, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 import { sql } from 'drizzle-orm';
-import type { AiTargetModality, AiTargetProvider, AssetCategory, AssetCriticality, AssetCriticalityRule, AssetIdentityProvider, AssetManualAttribute, AssetRelationKind, AssetRelationSource, AssetSourceOrigin, AssetSubcategory, CloudProvider, DismissalReasonCode, DismissalType, EndpointArch, EvidenceHistoryOrigin, EvidenceSourceOrigin, EvidenceState, ExpectationFunction, ExpectationType, FindingDefinitionKind, FindingSourcePushIdentity, MisconfigurationCheck, MisconfigurationKind, ObservationResult, ObservationSource, ObservationStatus } from './constants';
+import type { AiTargetModality, AiTargetProvider, AssetCategory, AssetCriticality, AssetCriticalityRule, AssetIdentityProvider, AssetManualAttribute, AssetRelationKind, AssetRelationSource, AssetSourceOrigin, AssetSubcategory, CloudProvider, DismissalReasonCode, DismissalType, EndpointArch, EvidenceHistoryOrigin, EvidenceSourceOrigin, EvidenceState, ExpectationFunction, ExpectationType, FindingDefinitionKind, FindingSourcePushIdentity, MisconfigurationCheck, MisconfigurationKind, ObservationResult, ObservationSeverityLevel, ObservationSource, ObservationStatus } from './constants';
 import type { AssetOwnerSource } from './owner-resolution';
 import type { CatalogueEdgeFunction } from '../controls/capability/constants';
 import { defineSecurityPolicies, nativeMarkingPolicy, supportingAssetMarkingPolicy, tenantIsolationPolicy } from '../../security';
@@ -14,7 +14,7 @@ import { serviceAccounts } from '../service-accounts/schema';
 import { cve } from '../cve/schema';
 import { tenants } from '../tenants';
 import { users } from '../users';
-import { ASSET_CRITICALITY_RULE_VALUES, ASSET_RELATION_KIND_VALUES, ASSET_RELATION_SOURCE_VALUES, DEFAULT_EVIDENCE_STATE, EVIDENCE_SOURCE_ORIGIN_VALUES, EXPECTATION_FUNCTION_VALUES, FINDING_DEFINITION_DESCRIPTION_MAX_LENGTH, FINDING_DEFINITION_KIND_VALUES, FINDING_SOURCE_PUSH_IDENTITY_VALUES, OBSERVATION_RESULT_VALUES, OBSERVATION_SOURCE_ASSET_ID_MAX_BYTES, OBSERVATION_STATUS_VALUES, REPORTED_CWE_IDS_MAX } from './constants';
+import { ASSET_CRITICALITY_RULE_VALUES, ASSET_RELATION_KIND_VALUES, ASSET_RELATION_SOURCE_VALUES, DEFAULT_EVIDENCE_STATE, EVIDENCE_SOURCE_ORIGIN_VALUES, EXPECTATION_FUNCTION_VALUES, FINDING_DEFINITION_DESCRIPTION_MAX_LENGTH, FINDING_DEFINITION_KIND_VALUES, FINDING_SOURCE_PUSH_IDENTITY_VALUES, OBSERVATION_CVSS_MAX, OBSERVATION_RESULT_VALUES, OBSERVATION_SEVERITY_LEVELS, OBSERVATION_SOURCE_ASSET_ID_MAX_BYTES, OBSERVATION_STATUS_VALUES, REPORTED_CWE_IDS_MAX } from './constants';
 
 export {
   AI_TARGET_MODALITY_VALUES,
@@ -765,6 +765,12 @@ export const assetEvidenceSources = pgTable('asset_evidence_sources', {
   /** The OpenAEV injector contract of the inject behind a technique expectation, null when the inject names none or is gone. */
   sourceInjectorContractId: text('source_injector_contract_id'),
   reportedSeverity: text('reported_severity'),
+  severityLevel: text('severity_level').$type<ObservationSeverityLevel>(),
+  cvssScore: doublePrecision('cvss_score'),
+  remediation: text('remediation'),
+  tags: text('tags').array(),
+  /** The source's product that made the observation, never one carrying the finding (`assetEvidenceSourceSoftware`). */
+  reportingProduct: text('reporting_product'),
   /** Shown with the source, read by no computation, as are the next three. */
   reportedCweIds: text('reported_cwe_ids').array(),
   /** The version the source saw on the asset, as it wrote it: no product name comes with it to file it as software. */
@@ -794,6 +800,8 @@ export const assetEvidenceSources = pgTable('asset_evidence_sources', {
   check('asset_evidence_sources_status_ck', sql`${table.status} IN (${literals(OBSERVATION_STATUS_VALUES)})`),
   check('asset_evidence_sources_result_ck', sql`${table.result} IN (${literals(OBSERVATION_RESULT_VALUES)})`),
   check('asset_evidence_sources_reported_cwe_ids_ck', sql`cardinality(${table.reportedCweIds}) <= ${sql.raw(String(REPORTED_CWE_IDS_MAX))}`),
+  check('asset_evidence_sources_severity_level_ck', sql`${table.severityLevel} IN (${literals(OBSERVATION_SEVERITY_LEVELS)})`),
+  check('asset_evidence_sources_cvss_score_ck', sql`${table.cvssScore} BETWEEN 0 AND ${sql.raw(String(OBSERVATION_CVSS_MAX))}`),
   index('asset_evidence_sources_created_by_idx').on(table.createdBy).where(sql`${table.createdBy} IS NOT NULL`),
   // Redundant with the primary key, and what a composite foreign key naming the tenant can point at.
   unique('asset_evidence_sources_id_tenant_id_uq').on(table.id, table.tenantId),

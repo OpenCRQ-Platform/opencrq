@@ -2302,7 +2302,7 @@ export const supportingAssetsRepository = defineRepository({
   writeEvidenceSourceSoftware: async (
     { db, views },
     tenantId: string,
-    reports: ReadonlyArray<{ assetEvidenceId: string, connectorId: string, sourceFindingId: string, software: ReadonlyArray<ReportedSoftware> }>,
+    reports: ReadonlyArray<{ assetEvidenceId: string, connectorId: string | null, sourceFindingId: string, software: ReadonlyArray<ReportedSoftware> }>,
   ) => {
     if (reports.length === 0) {
       return;
@@ -2919,7 +2919,7 @@ export const supportingAssetsRepository = defineRepository({
     const location = (column: string) =>
       sql`CASE WHEN ${isNewer} AND ${namesLocation} THEN ${sql.raw(`excluded.${column}`)} ELSE ${sql.raw(`asset_evidence_sources.${column}`)} END`;
     const written = {
-      scope: sql`excluded.scope`,
+      scope: newerOr('scope'),
       isExposed: newerOr('is_exposed'),
       reason: newerOr('reason'),
       externalReference: newerOr('external_reference'),
@@ -2927,6 +2927,11 @@ export const supportingAssetsRepository = defineRepository({
       sourceInjectorContractId: sql`CASE WHEN ${isNewer} AND excluded.source_injector_contract_id IS NOT NULL
         THEN excluded.source_injector_contract_id ELSE asset_evidence_sources.source_injector_contract_id END`,
       reportedSeverity: newerOr('reported_severity'),
+      severityLevel: newerOr('severity_level'),
+      cvssScore: newerOr('cvss_score'),
+      remediation: newerOr('remediation'),
+      tags: newerOr('tags'),
+      reportingProduct: newerOr('reporting_product'),
       reportedCweIds: newerOr('reported_cwe_ids'),
       installedVersion: newerOr('installed_version'),
       fixedVersion: newerOr('fixed_version'),
@@ -2934,23 +2939,26 @@ export const supportingAssetsRepository = defineRepository({
       result: newerOr('result'),
       status: newerOr('status'),
       observedAt: sql`CASE WHEN ${reopensSilence} THEN excluded.observed_at ELSE GREATEST(asset_evidence_sources.observed_at, excluded.observed_at) END`,
-      firstSeenAt: sql`LEAST(asset_evidence_sources.first_seen_at, excluded.first_seen_at)`,
       lastSeenAt: sql`GREATEST(asset_evidence_sources.last_seen_at, excluded.last_seen_at)`,
-      // Moved by an older message too: the source just listed the observation.
-      lastReportedAt: sql`excluded.last_reported_at`,
       evaluatedAt: sql`GREATEST(asset_evidence_sources.evaluated_at, excluded.evaluated_at)`,
       withdrawnAt: newerOr('withdrawn_at'),
-      readsVersion: sql`excluded.reads_version`,
-      subSource: sql`excluded.sub_source`,
+      readsVersion: newerOr('reads_version'),
+      subSource: newerOr('sub_source'),
       locationPort: location('location_port'),
       locationProtocol: location('location_protocol'),
       locationPath: location('location_path'),
       locationUrl: location('location_url'),
     };
+    // Dates of sighting, the only columns an older message moves: senders deliver the messages of
+    // one id out of order. Neither is something the observation says, so neither moves updated_at.
+    const sighted = {
+      firstSeenAt: sql`LEAST(asset_evidence_sources.first_seen_at, excluded.first_seen_at)`,
+      lastReportedAt: sql`excluded.last_reported_at`,
+    };
     await db.insert(assetEvidenceSources).values(rows).onConflictDoUpdate({
       target: [assetEvidenceSources.assetEvidenceId, assetEvidenceSources.connectorId, assetEvidenceSources.sourceFindingId],
-      set: { ...written, updatedAt: updatedAtOnDataChange(assetEvidenceSources, written) },
-      setWhere: valuesChange(assetEvidenceSources, written),
+      set: { ...written, ...sighted, updatedAt: updatedAtOnDataChange(assetEvidenceSources, written) },
+      setWhere: valuesChange(assetEvidenceSources, { ...written, ...sighted }),
     });
   },
   /** With the asset and the finding each is bound to, which a message for its id must not move. */
