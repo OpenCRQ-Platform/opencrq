@@ -1,9 +1,7 @@
-import { Button, Icon } from '@filigran/design-system';
-import { plural } from '@lingui/core/macro';
-import { Trans } from '@lingui/react/macro';
+import { Button, Icon, Menu, MenuContent, MenuItem, MenuLabel, MenuSeparator, MenuTrigger } from '@filigran/design-system';
+import { plural, t } from '@lingui/core/macro';
 import { useQuery } from '@tanstack/react-query';
 import type { FunctionComponent } from 'react';
-import { IconActions, IconActionsItem } from '../../../components/shared/icon-actions';
 import { useTRPC } from '../../../lib';
 import { toHttpUrl } from '../../xtm-one/utils/to-http-url';
 
@@ -11,11 +9,10 @@ interface XtmOneFindingLinksProps {
   evidenceId: string,
 }
 
-const openInNewTab = (url: string) => window.open(url, '_blank', 'noopener,noreferrer');
-
 /**
- * The pivots of a finding XTM One pushed, beside its state actions: its XTM One page, and the XTM One
- * case it joined (a menu when it joined several). Nothing for a finding no XTM One source reports.
+ * The pivot of a finding XTM One pushed, beside its state actions: one "Open in XTM One" control, a link
+ * to its XTM One page, or a menu holding that page and the XTM One cases it joined. One control keeps
+ * the title line wide enough for the finding's name. Nothing for a finding no XTM One source reports.
  */
 export const XtmOneFindingLinks: FunctionComponent<XtmOneFindingLinksProps> = ({ evidenceId }) => {
   const trpc = useTRPC();
@@ -30,38 +27,38 @@ export const XtmOneFindingLinks: FunctionComponent<XtmOneFindingLinksProps> = ({
     return url ? [{ ...found, url }] : [];
   });
 
-  return (
-    <>
-      <Button
-        size="sm"
-        priority="tertiary"
-        startIcon={<Icon name="external-link" size={16} />}
-        onClick={() => openInNewTab(findingUrl)}
-      >
-        <Trans>Open in XTM One</Trans>
+  if (cases.length === 0) {
+    return (
+      <Button size="sm" priority="tertiary" asChild startIcon={<Icon name="external-link" size={16} />}>
+        <a href={findingUrl} target="_blank" rel="noopener noreferrer">{t`Open in XTM One`}</a>
       </Button>
-      {cases.length === 1 && (
+    );
+  }
+
+  return (
+    <Menu>
+      <MenuTrigger asChild>
         <Button
           size="sm"
           priority="tertiary"
-          startIcon={<Icon name="briefcase" size={16} />}
-          onClick={() => openInNewTab(cases[0].url)}
+          startIcon={<Icon name="external-link" size={16} />}
+          endIcon={<Icon name="chevron-down" size={16} aria-hidden />}
         >
-          <Trans>Open case</Trans>
+          {t`Open in XTM One`}
         </Button>
-      )}
-      {cases.length > 1 && (
-        <IconActions
-          label={<span className="text-default-secondary">{plural(cases.length, { one: '# case', other: '# cases' })}</span>}
-          icon={<Icon name="briefcase" size={16} className="text-filigran-brand-primary" />}
-        >
-          {cases.map((found) => (
-            <IconActionsItem key={found.id} onClick={() => openInNewTab(found.url)}>
-              {found.title}
-            </IconActionsItem>
-          ))}
-        </IconActions>
-      )}
-    </>
+      </MenuTrigger>
+      <MenuContent align="end">
+        <MenuItem asChild startIcon={<Icon name="bug" size={16} />}>
+          <a href={findingUrl} target="_blank" rel="noopener noreferrer">{t`Finding`}</a>
+        </MenuItem>
+        <MenuSeparator />
+        <MenuLabel>{plural(cases.length, { one: '# case', other: '# cases' })}</MenuLabel>
+        {cases.map((found) => (
+          <MenuItem key={found.id} asChild startIcon={<Icon name="briefcase" size={16} />}>
+            <a href={found.url} target="_blank" rel="noopener noreferrer">{found.title}</a>
+          </MenuItem>
+        ))}
+      </MenuContent>
+    </Menu>
   );
 };

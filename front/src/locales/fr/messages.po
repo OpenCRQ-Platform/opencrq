@@ -9846,9 +9846,6 @@ msgstr "Ouvrez <0>Paramètres > Sécurité > Utilisateurs</0> et cliquez sur <1>
 msgid "Open assets"
 msgstr "Ouvrir les actifs"
 
-msgid "Open case"
-msgstr "Ouvrir le cas"
-
 msgid "Open CTEM Command Center in XTM One"
 msgstr "Ouvrir le CTEM Command Center dans XTM One"
 
