@@ -437,7 +437,19 @@ describe('the walk of the purge', () => {
     expect((await tenant.purge({ silentSince: () => Promise.resolve(new Date(bound.getTime() + 1)) })).findings).toBe(1);
   });
 
-  it('should date a finding by the last message received, not by a date of its source ahead of the clock', async () => {
+  it('should keep a finding a connector silent for longer than the delay closes today', async () => {
+    const tenant = await newTenant();
+    await tenant.cves(['CVE-2026-92022']);
+    await tenant.silence(500);
+
+    await tenant.walk();
+
+    expect((await db.select({ status: assetEvidenceSources.status }).from(assetEvidenceSources).where(eq(assetEvidenceSources.tenantId, tenant.tenantId)))).toEqual([{ status: 'not_reported' }]);
+    expect((await tenant.purge({ silentSince: silentFor(400) })).findings).toBe(0);
+    expect(await tenant.findings()).toBe(1);
+  });
+
+  it('should ignore a date of the source ahead of the clock, and date the finding by the last message received', async () => {
     const tenant = await newTenant();
     await tenant.cves(['CVE-2026-92021']);
     await tenant.walk();
