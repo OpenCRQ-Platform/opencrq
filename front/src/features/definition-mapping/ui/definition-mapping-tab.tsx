@@ -458,12 +458,12 @@ export const DefinitionMappingTab: FunctionComponent<DefinitionMappingTabProps> 
             severity="warning"
             title={replacedNames === ''
               ? plural(replacingRules.length, {
-                one: `A rule in Replace mode targets this finding, ${replacingNames}: what its sources say about it no longer counts.`,
-                other: `Rules in Replace mode target this finding, ${replacingNames}: what its sources say about it no longer counts.`,
+                one: `A rule in Replace mode, ${replacingNames}, applied to what the sources sent about this finding: what they say no longer counts.`,
+                other: `Rules in Replace mode, ${replacingNames}, applied to what the sources sent about this finding: what they say no longer counts.`,
               })
               : plural(replacingRules.length, {
-                one: `A rule in Replace mode targets this finding, ${replacingNames}: what ${replacedNames} says about it no longer counts.`,
-                other: `Rules in Replace mode target this finding, ${replacingNames}: what ${replacedNames} says about it no longer counts.`,
+                one: `A rule in Replace mode, ${replacingNames}, applied to what ${replacedNames} sent about this finding: what it says no longer counts.`,
+                other: `Rules in Replace mode, ${replacingNames}, applied to what ${replacedNames} sent about this finding: what it says no longer counts.`,
               })}
           />
         )}
@@ -472,7 +472,7 @@ export const DefinitionMappingTab: FunctionComponent<DefinitionMappingTabProps> 
           ? (
             <ListEmptyCard
               title={<Trans>Not mapped</Trans>}
-              body={t`No rule and no source says what this finding touches: it lowers no control and opens no technique.`}
+              body={t`Nothing maps this finding for now: it lowers no control and opens no technique. A rule applies to what its sources send after it.`}
               actions={canEdit && firstDefinition !== undefined
                 ? (
                   <Button

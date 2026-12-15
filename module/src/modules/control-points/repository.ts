@@ -1,7 +1,7 @@
 import { alias } from 'drizzle-orm/pg-core';
 import { and, asc, count, countDistinct, desc, eq, exists, inArray, isNotNull, isNull, max, min, or, sql } from 'drizzle-orm';
 import type { SQL, SQLWrapper } from 'drizzle-orm';
-import type { MappingChangeCause, MappingRuleMode, MappingRuleTextMatch, MeasurementRuleTechnique, MeasurementRuleType } from './constants';
+import type { MappingRuleMode, MappingRuleTextMatch, MeasurementRuleTechnique, MeasurementRuleType } from './constants';
 import type { ExpectationFunction, FindingDefinitionKind, MisconfigurationCheck, MisconfigurationDefectKind, MisconfigurationKind, ObservationSource } from '../supporting-assets/constants';
 import type { MappingRuleCondition } from './mapping-rules';
 import type { CatalogueEdgeFunction } from '../controls/capability/constants';
@@ -12,12 +12,9 @@ import { defineRepository } from '../../registry';
 import { controlCapabilities } from '../controls/capability/schema';
 import { findingPort } from '../supporting-assets/finding-port';
 import { decidingMappingRow, findingsOpeningTechniques, misconfigurationDefinitionId } from './check-runs';
-import { MAPPING_RULE_REPLACED_SOURCE_LIMIT, MAPPING_RULE_SOURCE_OPTION_LIMIT } from './constants';
-import { withMappingCause } from './mapping-cause';
+import { MAPPING_RULE_REPLACED_SOURCE_LIMIT, MAPPING_RULE_SOURCE_OPTION_LIMIT, MAPPING_RULES_LOCK_CLASS } from './constants';
 import { findingDefinitionMappingChanges, findingDefinitionMappingRemovals, measurementRules, measurementRuleTechniques } from './schema';
 
-/** Namespaces the advisory lock serializing a tenant's rule writes with the writes of its mapping. */
-const MAPPING_RULES_LOCK_CLASS = 1568;
 /** While a rule write waits for the lock, every later sync of the tenant waits behind it. */
 const MAPPING_RULE_LOCK_TIMEOUT = '5s';
 const MAPPING_RULE_WRITE_TIMEOUT = '30s';
@@ -159,11 +156,10 @@ export const controlPointsRepository = defineRepository({
   },
 
   /**
-   * Taken first in every transaction writing rules: `apply_mapping_rules` takes the same lock shared
-   * before locking any mapping row, so a rule write and a sync on the tenant run one after the other.
-   * Fails with `lock_timeout` rather than wait on a sync, and a pattern matched on every definition
-   * cannot hold the lock past the statement timeout. A timeout applies from the statement after the
-   * one setting it.
+   * Taken first in every transaction writing rules: a message applying the rules takes the same lock
+   * shared before reading them, so it reads them as they stand before or after the write, never in
+   * between. Fails with `lock_timeout` rather than wait on a sync. A timeout applies from the
+   * statement after the one setting it.
    */
   lockTenantMappingRules: async ({ rawDb }, tenantId: string): Promise<void> => {
     // eslint-disable-next-line no-restricted-syntax -- settings of the caller's own transaction, no table data
@@ -217,10 +213,6 @@ export const controlPointsRepository = defineRepository({
     ? []
     : db.select({ id: views.measurementRules.id }).from(views.measurementRules)
       .where(inUuids(views.measurementRules.ruleGroupId, ruleGroupIds))),
-
-  withMappingCause: async ({ rawDb }, cause: MappingChangeCause, write: () => Promise<void>): Promise<void> =>
-    // eslint-disable-next-line no-restricted-syntax -- a setting of the caller's own transaction, no table data
-    withMappingCause(rawDb(), cause, write),
 
   /** Per rule row, the applicable findings filed under a definition its condition targets, enabled or not. */
   countRuleMatches: async ({ db, views }): Promise<Array<{ ruleId: string, findings: number }>> => {
@@ -364,32 +356,30 @@ export const controlPointsRepository = defineRepository({
     return { reported, registered: registered.map((row) => row.source) };
   },
 
-  /** The enabled `replace` rules whose condition targets one of the definitions, once per rule and definition. */
-  findReplacingRules: async ({ db, views }, definitionIds: ReadonlyArray<string>): Promise<Array<{ definitionId: string, ruleId: string, ruleName: string }>> => {
+  /**
+   * The `replace` rules an open observation of one of the definitions entered under, once per rule
+   * and definition: the rule's id while it exists, and the name it had then.
+   */
+  findReplacingRules: async ({ db, views }, definitionIds: ReadonlyArray<string>): Promise<Array<{ definitionId: string, ruleId: string | null, ruleName: string }>> => {
     if (definitionIds.length === 0) {
       return [];
     }
-    const rules = views.measurementRules;
-    const definitions = views.findingDefinitions;
-    const evidence = views.assetEvidence;
+    const ruleEffects = views.observationRuleEffects;
     const sources = views.assetEvidenceSources;
-    const observed = db.select({ id: evidence.id, definitionId: evidence.definitionId }).from(evidence).as('observed_evidence');
-    const observedBy = exists(db.select({ one: sql`1` }).from(sources).innerJoin(observed, eq(observed.id, sources.assetEvidenceId)).where(and(
-      eq(observed.definitionId, definitions.id),
-      sql`(${rules.source} IS NULL OR ${sources.source} = ${rules.source})`,
-      sql`(${rules.subSource} IS NULL OR ${sources.subSource} = ${rules.subSource})`,
-    )));
+    const evidence = views.assetEvidence;
     return db
-      .selectDistinct({ definitionId: definitions.id, ruleId: rules.ruleGroupId, ruleName: rules.name })
-      .from(rules)
-      .innerJoin(definitions, and(eq(definitions.tenantId, rules.tenantId), definitionMatches(definitions, ruleOperands(rules), observedBy)))
-      .where(and(inArray(definitions.id, [...definitionIds]), eq(rules.enabled, true), eq(rules.mode, 'replace')))
-      .orderBy(asc(rules.name), asc(rules.ruleGroupId), asc(definitions.id));
+      .selectDistinct({ definitionId: evidence.definitionId, ruleId: views.measurementRules.id, ruleName: ruleEffects.ruleName })
+      .from(ruleEffects)
+      .innerJoin(sources, eq(sources.id, ruleEffects.assetEvidenceSourceId))
+      .innerJoin(evidence, eq(evidence.id, sources.assetEvidenceId))
+      .leftJoin(views.measurementRules, eq(views.measurementRules.id, ruleEffects.ruleId))
+      .where(and(inArray(evidence.definitionId, [...definitionIds]), eq(sources.status, 'open'), eq(ruleEffects.ruleMode, 'replace')))
+      .orderBy(asc(ruleEffects.ruleName), asc(views.measurementRules.id), asc(evidence.definitionId));
   },
 
   /**
-   * What the open observations of the definitions say they touch, once per source and value: the
-   * values a `replace` rule targeting the definition keeps out of its mapping.
+   * What the open observations a `replace` rule entered on say they touch, once per definition,
+   * source and value: the values the rule keeps out of the mapping.
    */
   findSourceEffectValues: async ({ db, views }, definitionIds: ReadonlyArray<string>) => {
     if (definitionIds.length === 0) {
@@ -421,7 +411,14 @@ export const controlPointsRepository = defineRepository({
       .innerJoin(capability, eq(capability.id, effects.capabilityId))
       .leftJoin(parent, eq(parent.id, capability.parentId))
       .leftJoin(views.mitreTechniques, eq(views.mitreTechniques.externalId, effects.techniqueExternalId))
-      .where(and(inArray(evidence.definitionId, [...definitionIds]), eq(sources.status, 'open')))
+      .where(and(
+        inArray(evidence.definitionId, [...definitionIds]),
+        eq(sources.status, 'open'),
+        exists(db.select({ one: sql`1` }).from(views.observationRuleEffects).where(and(
+          eq(views.observationRuleEffects.assetEvidenceSourceId, sources.id),
+          eq(views.observationRuleEffects.ruleMode, 'replace'),
+        ))),
+      ))
       .groupBy(evidence.definitionId, effects.capabilityId, capability.externalId, capability.name, capability.position, parent.externalId,
         effects.techniqueExternalId, views.mitreTechniques.name, effects.function, sources.source)
       .orderBy(asc(capability.position), asc(capability.externalId), asc(effects.techniqueExternalId), asc(sources.source));
@@ -491,8 +488,8 @@ export const controlPointsRepository = defineRepository({
         measures: mappings.measures,
         reach: mappings.reach,
         origin: mappings.origin,
-        ruleId: mappings.ruleId,
-        ruleName: views.measurementRules.name,
+        ruleId: views.measurementRules.id,
+        ruleName: mappings.ruleName,
         ruleMode: views.measurementRules.mode,
         source: mappings.source,
         lastAssertedAt: mappings.lastAssertedAt,
@@ -503,7 +500,7 @@ export const controlPointsRepository = defineRepository({
       .leftJoin(views.mitreTechniques, eq(views.mitreTechniques.externalId, mappings.techniqueExternalId))
       .leftJoin(views.measurementRules, eq(views.measurementRules.id, mappings.ruleId))
       .where(inArray(mappings.definitionId, [...definitionIds]))
-      .orderBy(asc(capability.position), asc(capability.externalId), asc(mappings.techniqueExternalId), asc(mappings.origin), asc(views.measurementRules.name), asc(mappings.source));
+      .orderBy(asc(capability.position), asc(capability.externalId), asc(mappings.techniqueExternalId), asc(mappings.origin), asc(mappings.ruleName), asc(mappings.source));
   },
 
   findMappingRemovals: async ({ db, views }, definitionIds: ReadonlyArray<string>): Promise<Array<MappingValueRef>> => (definitionIds.length === 0
@@ -532,7 +529,7 @@ export const controlPointsRepository = defineRepository({
         techniqueExternalId: changes.techniqueExternalId,
         cause: changes.cause,
         origin: changes.origin,
-        ruleId: changes.ruleId,
+        ruleId: views.measurementRules.id,
         ruleName: changes.ruleName,
         source: changes.source,
         userName: sql<string | null>`coalesce(${views.users.name}, ${views.users.email})`,
@@ -540,6 +537,7 @@ export const controlPointsRepository = defineRepository({
       .from(changes)
       .innerJoin(views.controlCapabilities, eq(views.controlCapabilities.id, changes.capabilityId))
       .leftJoin(views.users, eq(views.users.id, changes.userId))
+      .leftJoin(views.measurementRules, eq(views.measurementRules.id, changes.ruleId))
       .where(inArray(changes.definitionId, [...definitionIds]))
       .orderBy(desc(changes.createdAt), desc(changes.id))
       .limit(limit);
@@ -699,8 +697,8 @@ export const controlPointsRepository = defineRepository({
         capabilityId: mappings.capabilityId,
         measures: sql<boolean>`(${mappings.measures} and ${mappings.reach} is not null and ${mappings.techniqueExternalId} is null)`,
         kind: mappings.origin,
-        ruleId: mappings.ruleId,
-        ruleName: views.measurementRules.name,
+        ruleId: views.measurementRules.id,
+        ruleName: mappings.ruleName,
         ruleMode: views.measurementRules.mode,
         source: mappings.source,
       })
@@ -708,7 +706,7 @@ export const controlPointsRepository = defineRepository({
       .innerJoin(views.findingDefinitions, eq(views.findingDefinitions.id, mappings.definitionId))
       .leftJoin(views.measurementRules, eq(views.measurementRules.id, mappings.ruleId))
       .where(and(eq(mappings.definitionId, misconfigurationDefinitionId(views, ref)), decidingMappingRow(views)))
-      .orderBy(asc(mappings.origin), asc(views.measurementRules.name), asc(mappings.source));
+      .orderBy(asc(mappings.origin), asc(mappings.ruleName), asc(mappings.source));
   },
 
   /** Each definition the mapping decides one of `capabilityIds` by, with the capability. */

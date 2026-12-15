@@ -8,9 +8,9 @@ import type { DependencyCandidateRelation } from '../asset-dependencies/constant
 import type { AffectedAssetsFlaw, AffectedAssetSortKey, AssetCategory, AssetManualAttribute, AssetRelationKind, AssetSourceOrigin, EvidenceActivityScope, FindingDefinitionKind, FindingSourcePushIdentity, ObservationSource, ObservationStatus } from './constants';
 import type { ApplicableSpan } from './evidence-activity';
 import type { ReportedSoftware } from './types';
-import type { ObservationEffectRow } from './observation-effects';
+import type { ObservationEffectRow, ObservationRuleEffectRow } from './observation-effects';
 import type { OwnerCandidate } from './owner-resolution';
-import type { DefinitionTests, FiledDefinition } from './finding-definition';
+import type { DefinitionTests, FiledDefinition, MappingSubject } from './finding-definition';
 import type { AssetSortKey, SupportingAssetExposure } from './schema';
 import type { RepositoryContext } from '../../registry';
 import type { DrizzleDB } from '../../db';
@@ -20,6 +20,7 @@ import { inUuids } from '../../db/uuid-array';
 import { foldedLike, orderByFolded } from '../../db/fold-text';
 import { updatedAtOnDataChange, valuesChange } from '../../db/write-guards';
 import { isIntegrationSource } from '../integration-settings/schema';
+import { MAPPING_RULES_LOCK_CLASS } from '../control-points/constants';
 import { openaevTenantOfAsset } from '../openaev-connector/openaev-tenant-of-asset';
 import { defineRepository } from '../../registry';
 import { estateFilter, estateOfMappedScope } from '../organizations/estate-filter';
@@ -44,6 +45,7 @@ import {
   findingDefinitions,
   findingSourceAssetPairings,
   findingSourceRegistrations,
+  observationRuleEffects,
   supportingAssetAiTargetProperties,
   supportingAssetCriticalityLifts,
   supportingAssetIdentityProperties,
@@ -2416,6 +2418,159 @@ export const supportingAssetsRepository = defineRepository({
     }
     for (let i = 0; i < missing.length; i += EFFECT_INSERT_CHUNK) {
       await db.insert(assetEvidenceSourceEffects).values(missing.slice(i, i + EFFECT_INSERT_CHUNK).map((row) => ({ ...row, id: uuidv7() })));
+    }
+  },
+  /**
+   * What the tenant's enabled mapping rules add to each message, by its index in `subjects`: a rule's
+   * condition is read on the message and its sender's source alone, never on what is on file. The
+   * shared lock, held to the end of the transaction, lets no rule write land between this read and the
+   * mapping the message's writes recompute.
+   */
+  matchMappingRules: async (
+    { db, views, rawDb },
+    tenantId: string,
+    subjects: ReadonlyArray<MappingSubject & { source: ObservationSource }>,
+  ): Promise<Map<number, Array<ObservationRuleEffectRow>>> => {
+    const matched = new Map<number, Array<ObservationRuleEffectRow>>();
+    if (subjects.length === 0) {
+      return matched;
+    }
+    // eslint-disable-next-line no-restricted-syntax -- an advisory lock of the caller's own transaction, no table data
+    await rawDb().execute(sql`select pg_advisory_xact_lock_shared(${MAPPING_RULES_LOCK_CLASS}, hashtext(${tenantId}))`);
+    const rules = views.measurementRules;
+    const [anyEnabled] = await db.select({ id: rules.id }).from(rules).where(eq(rules.enabled, true)).limit(1);
+    if (anyEnabled === undefined) {
+      return matched;
+    }
+    const subject = sql`unnest(
+      ${sql.param(subjects.map((_, index) => index))}::int[],
+      ${sql.param(subjects.map((s) => s.kind))}::text[],
+      ${sql.param(subjects.map((s) => s.identifier))}::text[],
+      ${sql.param(subjects.map((s) => s.name))}::text[],
+      ${sql.param(subjects.map((s) => s.testsFamily))}::text[],
+      ${sql.param(subjects.map((s) => s.testsFunction))}::text[],
+      ${sql.param(subjects.map((s) => s.subSource))}::text[],
+      ${sql.param(subjects.map((s) => s.source))}::text[]
+    ) as rule_subject(subject_index, subject_kind, subject_identifier, subject_name, subject_tests_family, subject_tests_function, subject_sub_source, subject_source)`;
+    const rows = await db
+      .select({
+        index: sql<number>`subject_index`,
+        ruleId: rules.id,
+        ruleName: rules.name,
+        ruleMode: rules.mode,
+        capabilityId: rules.capabilityId,
+        measures: rules.measures,
+        reach: rules.reach,
+      })
+      .from(rules)
+      .innerJoin(subject, sql`${rules.enabled}
+        AND (${rules.definitionKind} IS NULL OR ${rules.definitionKind} = subject_kind)
+        AND public.mapping_rule_text_matches(subject_identifier, ${rules.codeMatch}, ${rules.codeValue})
+        AND public.mapping_rule_text_matches(subject_name, ${rules.nameMatch}, ${rules.nameValue})
+        AND (${rules.testsFamily} IS NULL OR ${rules.testsFamily} = subject_tests_family)
+        AND (${rules.testsFunction} IS NULL OR ${rules.testsFunction} = subject_tests_function)
+        AND (${rules.source} IS NULL OR ${rules.source} = subject_source)
+        AND (${rules.subSource} IS NULL OR ${rules.subSource} = subject_sub_source)`);
+    if (rows.length === 0) {
+      return matched;
+    }
+    const techniques = Map.groupBy(
+      await db
+        .select({
+          ruleId: views.measurementRuleTechniques.ruleId,
+          techniqueExternalId: views.measurementRuleTechniques.techniqueExternalId,
+          function: views.measurementRuleTechniques.function,
+        })
+        .from(views.measurementRuleTechniques)
+        .where(inUuids(views.measurementRuleTechniques.ruleId, [...new Set(rows.map((row) => row.ruleId))])),
+      (row) => row.ruleId,
+    );
+    for (const { index, ruleId, ruleName, ruleMode, capabilityId, measures, reach } of rows) {
+      const rule = { ruleId, ruleName, ruleMode, capabilityId };
+      const effects = matched.get(index) ?? [];
+      effects.push(
+        { ...rule, techniqueExternalId: null, function: null, measures, reach: measures ? reach : null },
+        ...(techniques.get(ruleId) ?? []).map((technique) => ({
+          ...rule, techniqueExternalId: technique.techniqueExternalId, function: technique.function, measures: false, reach: null,
+        })),
+      );
+      matched.set(index, effects);
+    }
+    return matched;
+  },
+  /**
+   * Replaces what the rules added to each observation when its last message entered, as a diff: a
+   * value it keeps is not rewritten, and one whose rule changed its name, mode or reach is updated in
+   * place. A tenant holding none, sent none, pays one probe.
+   */
+  writeObservationRuleEffects: async (
+    { db, views },
+    tenantId: string,
+    reports: ReadonlyArray<{ assetEvidenceId: string, connectorId: string | null, sourceFindingId: string, effects: ReadonlyArray<ObservationRuleEffectRow> }>,
+  ) => {
+    if (reports.length === 0) {
+      return;
+    }
+    const effects = views.observationRuleEffects;
+    if (reports.every((report) => report.effects.length === 0)) {
+      const [anyHeld] = await db.select({ id: effects.id }).from(effects).where(eq(effects.tenantId, tenantId)).limit(1);
+      if (anyHeld === undefined) {
+        return;
+      }
+    }
+    const sources = await db
+      .select({
+        id: views.assetEvidenceSources.id,
+        assetEvidenceId: views.assetEvidenceSources.assetEvidenceId,
+        connectorId: views.assetEvidenceSources.connectorId,
+        sourceFindingId: views.assetEvidenceSources.sourceFindingId,
+      })
+      .from(views.assetEvidenceSources)
+      .where(inUuids(views.assetEvidenceSources.assetEvidenceId, [...new Set(reports.map((report) => report.assetEvidenceId))]));
+    const sourceKey = (row: { assetEvidenceId: string, connectorId: string | null, sourceFindingId: string | null }) =>
+      JSON.stringify([row.assetEvidenceId, row.connectorId, row.sourceFindingId]);
+    const sourceIdByKey = new Map(sources.map((source) => [sourceKey(source), source.id]));
+    const wanted = reports.flatMap((report) => {
+      const assetEvidenceSourceId = sourceIdByKey.get(sourceKey(report));
+      return assetEvidenceSourceId === undefined ? [] : report.effects.map((effect) => ({ tenantId, assetEvidenceSourceId, ...effect }));
+    });
+    const held = await db
+      .select({
+        id: effects.id,
+        assetEvidenceSourceId: effects.assetEvidenceSourceId,
+        ruleId: effects.ruleId,
+        ruleName: effects.ruleName,
+        ruleMode: effects.ruleMode,
+        capabilityId: effects.capabilityId,
+        techniqueExternalId: effects.techniqueExternalId,
+        function: effects.function,
+        measures: effects.measures,
+        reach: effects.reach,
+      })
+      .from(effects)
+      .where(inUuids(effects.assetEvidenceSourceId, [...new Set(reports.flatMap((report) => sourceIdByKey.get(sourceKey(report)) ?? []))]));
+    const valueKey = (row: { assetEvidenceSourceId: string, ruleId: string, capabilityId: string, techniqueExternalId: string | null, function: string | null }) =>
+      JSON.stringify([row.assetEvidenceSourceId, row.ruleId, row.capabilityId, row.techniqueExternalId, row.function]);
+    const { stale, missing } = diffRows(held, wanted, valueKey, valueKey);
+    const wantedByKey = new Map(wanted.map((row) => [valueKey(row), row]));
+    const moved = held.flatMap((row) => {
+      const target = wantedByKey.get(valueKey(row));
+      return target !== undefined && (target.ruleName !== row.ruleName || target.ruleMode !== row.ruleMode || target.measures !== row.measures || target.reach !== row.reach)
+        ? [{ id: row.id, ruleName: target.ruleName, ruleMode: target.ruleMode, measures: target.measures, reach: target.reach }]
+        : [];
+    });
+    if (stale.length > 0) {
+      await db.delete(observationRuleEffects).where(inUuids(observationRuleEffects.id, stale.map((row) => row.id)));
+    }
+    for (const group of Map.groupBy(moved, (row) => JSON.stringify([row.ruleName, row.ruleMode, row.measures, row.reach])).values()) {
+      const [first] = group;
+      if (first !== undefined) {
+        await db.update(observationRuleEffects).set({ ruleName: first.ruleName, ruleMode: first.ruleMode, measures: first.measures, reach: first.reach })
+          .where(inUuids(observationRuleEffects.id, group.map((row) => row.id)));
+      }
+    }
+    for (let i = 0; i < missing.length; i += EFFECT_INSERT_CHUNK) {
+      await db.insert(observationRuleEffects).values(missing.slice(i, i + EFFECT_INSERT_CHUNK).map((row) => ({ ...row, id: uuidv7() })));
     }
   },
   /** The catalogue's controls and layers by their external id, as a message names them. */

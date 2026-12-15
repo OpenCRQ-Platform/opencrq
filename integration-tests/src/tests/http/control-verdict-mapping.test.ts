@@ -184,31 +184,30 @@ describe('A control\'s verdict on an asset, read from the mapping and the observ
     expect(await failingCounts()).toEqual([]);
   });
 
-  it('should move the control a replace rule names in place of the source\'s, and bring the source\'s back when the rule is disabled', async () => {
+  it('should move the control a replace rule names in place of the source\'s from the next message, and bring the source\'s back with the message after its disabling', async () => {
     const assetId = await asset();
-    await openaev([{ ...weaknessMessage({ id: 'smb', assetId, observedAt: daysAgo(1), name: 'SMB signing not required' }), effects: { controls: [{ id: 'OSH' }] } }]);
+    const smb = (days: number) => openaev([{ ...weaknessMessage({ id: 'smb', assetId, observedAt: daysAgo(days), name: 'SMB signing not required' }), effects: { controls: [{ id: 'OSH' }] } }]);
+    await smb(3);
     expect(await failingCounts()).toEqual(['OSH:1']);
 
     const { id } = await admin().controlPoints.createMappingRule(ruleInput(
       'SMB is a network matter', await capabilityIdOf('NDR'), { source: 'openaev', name: { match: 'exact', value: 'SMB signing not required' } }, { mode: 'replace' },
     ));
+    expect(await failingCounts()).toEqual(['OSH:1']);
+    await smb(2);
     expect(await failingCounts()).toEqual(['NDR:1']);
     expect(await verdictOf(assetId, 'OSH')).toEqual([]);
     expect([await protectedBy(assetId, 'NDR'), await protectedBy(assetId, 'OSH')]).toEqual(['failed', 'untested']);
 
     await admin().controlPoints.setMeasurementRuleEnabled(id, false);
+    expect(await failingCounts()).toEqual(['NDR:1']);
+    await smb(1);
     expect(await failingCounts()).toEqual(['OSH:1']);
     expect(await verdictOf(assetId, 'NDR')).toEqual([]);
   });
 
   it('should count a rule on a source, a sub-source, a code or a name as it counts one on what an expectation tests', async () => {
     const [named, coded, nuclei, checked] = [await asset(), await asset(), await asset(), await asset()];
-    await openaev([
-      weaknessMessage({ id: 'listing', assetId: named, observedAt: daysAgo(1), name: 'Directory listing' }),
-      { ...weaknessMessage({ id: 'rdp', assetId: coded, observedAt: daysAgo(1), name: 'RDP' }), subject: { code: 'RDP-OPEN', name: 'RDP' } },
-      { ...weaknessMessage({ id: 'redirect', assetId: nuclei, observedAt: daysAgo(1), name: 'Open redirect' }), subSource: 'nuclei' },
-      tlsPqcMessage({ id: 'hybrid', assetId: checked, observedAt: daysAgo(1), kind: 'no_hybrid_key_exchange', port: 443, failed: true }),
-    ]);
     const rule = async (name: string, externalId: string, parts: Parameters<typeof ruleInput>[2]) =>
       admin().controlPoints.createMappingRule(ruleInput(name, await capabilityIdOf(externalId), parts));
 
@@ -217,6 +216,12 @@ describe('A control\'s verdict on an asset, read from the mapping and the observ
     await rule('By sub-source', 'PATCH', { subSource: 'nuclei' });
     await rule('By source', 'SEG', { source: 'openaev', kind: 'misconfiguration' });
     await rule('By what it tests', 'EDR', { kind: 'expectation', code: { match: 'exact', value: TLS_PQC_CHECK_CODES.no_hybrid_key_exchange } });
+    await openaev([
+      weaknessMessage({ id: 'listing', assetId: named, observedAt: daysAgo(1), name: 'Directory listing' }),
+      { ...weaknessMessage({ id: 'rdp', assetId: coded, observedAt: daysAgo(1), name: 'RDP' }), subject: { code: 'RDP-OPEN', name: 'RDP' } },
+      { ...weaknessMessage({ id: 'redirect', assetId: nuclei, observedAt: daysAgo(1), name: 'Open redirect' }), subSource: 'nuclei' },
+      tlsPqcMessage({ id: 'hybrid', assetId: checked, observedAt: daysAgo(1), kind: 'no_hybrid_key_exchange', port: 443, failed: true }),
+    ]);
 
     expect(await failingCounts()).toEqual(['DIT-PQC:1', 'EDR:1', 'NDR:1', 'OSH:1', 'PATCH:1', 'SEG:3']);
     expect(await verdictOf(named, 'OSH')).toEqual([{ verdict: 'failed', expired: false, kind: 'openaev_weakness', port: null }]);
@@ -241,10 +246,8 @@ describe('A control\'s verdict on an asset, read from the mapping and the observ
 
   it('should list what a misconfiguration counts against from its definition\'s mapping, a replace rule taking the source\'s place', async () => {
     const assetId = await asset();
-    await openaev([
-      { ...weaknessMessage({ id: 'smb', assetId, observedAt: daysAgo(1), name: 'SMB signing not required' }), effects: { controls: [{ id: 'OSH' }] } },
-      tlsPqcMessage({ id: 'hybrid', assetId, observedAt: daysAgo(1), kind: 'no_hybrid_key_exchange', port: 443, failed: true }),
-    ]);
+    const smbMessage = (days: number) => ({ ...weaknessMessage({ id: 'smb', assetId, observedAt: daysAgo(days), name: 'SMB signing not required' }), effects: { controls: [{ id: 'OSH' as const }] } });
+    await openaev([smbMessage(3), tlsPqcMessage({ id: 'hybrid', assetId, observedAt: daysAgo(1), kind: 'no_hybrid_key_exchange', port: 443, failed: true })]);
     const targetsOf = async (check: 'openaev-weakness' | 'tls-pqc', kind: 'openaev_weakness' | 'no_hybrid_key_exchange', detail: string | null) =>
       (await admin().controlPoints.getMisconfigurationTargets({ check, kind, detail }))
         .map((target) => ({ control: target.capability.externalId, measured: target.measured, origins: target.origins.map((origin) => origin.ruleName ?? origin.source) }));
@@ -257,9 +260,11 @@ describe('A control\'s verdict on an asset, read from the mapping and the observ
     const { id } = await admin().controlPoints.createMappingRule(ruleInput(
       'SMB is a network matter', await capabilityIdOf('NDR'), { source: 'openaev', name: { match: 'exact', value: 'SMB signing not required' } }, { mode: 'replace' },
     ));
+    await openaev([smbMessage(2)]);
     expect(await smb()).toEqual([{ control: 'NDR', measured: false, origins: ['SMB is a network matter'] }]);
 
     await admin().controlPoints.setMeasurementRuleEnabled(id, false);
+    await openaev([smbMessage(1)]);
     expect(await smb()).toEqual([{ control: 'OSH', measured: false, origins: ['openaev'] }]);
   });
 

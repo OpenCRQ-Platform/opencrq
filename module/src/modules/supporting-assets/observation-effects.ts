@@ -1,4 +1,5 @@
 import type { CatalogueEdgeFunction } from '../controls/capability/constants';
+import type { MappingRuleMode } from '../control-points/constants';
 import type { IgnoredEffects, ValidObservationMessage } from './observation-message';
 
 /** One row of `asset_evidence_source_effects`: a control or layer, or one technique opened through it. */
@@ -8,6 +9,13 @@ export interface ObservationEffectRow {
   function: CatalogueEdgeFunction | null,
   measures: boolean,
   reach: number | null,
+}
+
+/** What one enabled mapping rule adds to a message, under the rule's id, name and mode as they stand. */
+export interface ObservationRuleEffectRow extends ObservationEffectRow {
+  ruleId: string,
+  ruleName: string,
+  ruleMode: MappingRuleMode,
 }
 
 export interface EffectsCatalogue {

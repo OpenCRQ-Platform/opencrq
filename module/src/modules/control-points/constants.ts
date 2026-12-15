@@ -22,6 +22,12 @@ export const MAPPING_RULE_SOURCE_MAX_LENGTH = 200;
  * `add` asserts its values beside the ones the definitions' sources assert; `replace` also silences
  * every value a source asserts on the definitions it targets, for as long as it does.
  */
+/**
+ * Namespaces the advisory lock a tenant's rule writes take exclusive, and every message applying its
+ * rules, with `apply_mapping_rules`, takes shared.
+ */
+export const MAPPING_RULES_LOCK_CLASS = 1568;
+
 export const MAPPING_RULE_MODES = ['add', 'replace'] as const;
 export type MappingRuleMode = (typeof MAPPING_RULE_MODES)[number];
 
@@ -56,6 +62,8 @@ export const MAPPING_CHANGE_CAUSE_VALUES = [
   'source_closed',
   'source_changed',
   'rule_replaces_sources',
+  'rule_applied',
+  'rule_no_longer_applies',
 ] as const;
 export type MappingChangeCause = (typeof MAPPING_CHANGE_CAUSE_VALUES)[number];
 

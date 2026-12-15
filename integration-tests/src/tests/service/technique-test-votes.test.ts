@@ -55,11 +55,11 @@ describe('the votes a technique test casts on tested efficacy', () => {
   /** OpenAEV's result of a scenario's prevention test of T1059 on a host, EDR unless told, and the finding it filed. */
   const tested = async (
     assetId: string,
-    { scenario = 'scenario-a', family = 'EDR', passed = false, observedAt = daysAgo(1), of = tenant }:
-      { scenario?: string, family?: string, passed?: boolean, observedAt?: Date, of?: Tenant } = {},
+    { messageId = uuidv7(), scenario = 'scenario-a', family = 'EDR', passed = false, observedAt = daysAgo(1), of = tenant }:
+      { messageId?: string, scenario?: string, family?: string, passed?: boolean, observedAt?: Date, of?: Tenant } = {},
   ): Promise<string> => {
     await fileObservations(services.withOrigin(of.connectorOrigin), of.connectorId, [
-      techniqueMessage({ id: uuidv7(), assetId, observedAt, technique: 'T1059', tested: 'prevent', family, scenario, passed }),
+      techniqueMessage({ id: messageId, assetId, observedAt, technique: 'T1059', tested: 'prevent', family, scenario, passed }),
     ]);
     const [{ id }] = await db.select({ id: assetEvidence.id }).from(assetEvidence)
       .innerJoin(assetEvidenceSources, eq(assetEvidenceSources.assetEvidenceId, assetEvidence.id))
@@ -192,12 +192,12 @@ describe('the votes a technique test casts on tested efficacy', () => {
   });
 
   it('should book the vote a mapping row casts for a control that does not cover the technique', async () => {
-    await tested(await host());
     const covering = db.selectDistinct({ id: controlCapabilityEdges.capabilityId }).from(controlCapabilityEdges)
       .where(eq(controlCapabilityEdges.mitreTechniqueId, T1059));
     const [elsewhere] = await db.select({ id: controlCapabilities.id, externalId: controlCapabilities.externalId }).from(controlCapabilities)
       .where(notInArray(controlCapabilities.id, covering)).limit(1);
     await services.withOrigin(tenant.origin).controlPoints.createMappingRule(ruleInput('EDR tests vote elsewhere', elsewhere.id, { kind: 'expectation', testsFamily: 'EDR' }));
+    await tested(await host());
 
     expect(await votes()).toEqual({
       EDR: { tests: 1, heldTests: 0, hostsTested: 1 },
@@ -226,15 +226,21 @@ describe('the votes a technique test casts on tested efficacy', () => {
     expect((await votes()).EDR).toEqual({ tests: 1, heldTests: 1, hostsTested: 1 });
   });
 
-  it('should move the vote with the mapping, whichever control a rule names', async () => {
-    await tested(await host());
+  it('should move the vote with the mapping, whichever control a rule names on the test\'s next result', async () => {
+    const assetId = await host();
+    const retest = (days: number) => tested(assetId, { messageId: 'edr-test', observedAt: daysAgo(days) });
+    await retest(3);
     const rules = services.withOrigin(tenant.origin).controlPoints;
     expect(Object.keys(await votes()).sort()).toEqual(['EDR', 'OSH']);
 
     const { id: siemRule } = await rules.createMappingRule(ruleInput('EDR tests vote for SIEM', await capabilityIdOf('SIEM'), { kind: 'expectation', testsFamily: 'EDR' }, { mode: 'replace' }));
+    expect(Object.keys(await votes()).sort()).toEqual(['EDR', 'OSH']);
+    await retest(2);
     expect(Object.keys(await votes())).toEqual(['SIEM']);
 
     await rules.setMeasurementRuleEnabled(siemRule, false);
+    expect(Object.keys(await votes())).toEqual(['SIEM']);
+    await retest(1);
     expect(Object.keys(await votes()).sort()).toEqual(['EDR', 'OSH']);
 
     await removeFamilyControls();

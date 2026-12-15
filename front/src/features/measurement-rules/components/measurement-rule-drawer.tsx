@@ -41,8 +41,8 @@ const RuleForm: FunctionComponent<{ rule: MeasurementRule | null, prefill?: Meas
   const preview = useMappingRulePreview({ condition: previewedCondition, mode, limit, enabled: refusal === null });
 
   const meta = rule === null
-    ? { successMessage: msg`Rule created. It applies now and at every sync.` }
-    : { successMessage: msg`Rule saved. It applies now and at every sync.` };
+    ? { successMessage: msg`Rule created. It applies to what the sources send from now on.` }
+    : { successMessage: msg`Rule saved. It applies to what the sources send from now on.` };
   const { toast } = useToast();
   const onError = (error: { message: string, data?: { reason?: string | null } | null }) =>
     toast({ title: t`Error`, description: ruleTimeoutMessage(error.data?.reason) ?? error.message, variant: 'destructive' });

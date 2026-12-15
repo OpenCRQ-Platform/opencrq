@@ -33,6 +33,38 @@ export interface FiledDefinition {
 
 export type DefinitionTests = Pick<FiledDefinition, 'testsTechniques' | 'testsFunction' | 'testsFamily'>;
 
+const messageCode = (message: ValidObservationMessage): string | null => {
+  const rawCode = message.subject.code?.replace(ASCII_EDGE_SPACES, '') || null;
+  return message.kind === 'vulnerability' ? rawCode?.toUpperCase() ?? null : rawCode;
+};
+
+/**
+ * What a mapping rule's condition reads on a message, as the definition this message alone would
+ * file: the definition already on file may hold another name, sent first.
+ */
+export const mappingSubjectOfMessage = (message: ValidObservationMessage): MappingSubject => {
+  const code = messageCode(message);
+  const identifier = findingDefinitionIdentifier(code, message.subject.name);
+  const tests = message.kind === 'expectation' ? message.tests : undefined;
+  return {
+    kind: message.kind,
+    identifier,
+    name: message.subject.name?.trim() || code || identifier,
+    testsFamily: tests?.defenceFamily ?? null,
+    testsFunction: tests?.function ?? null,
+    subSource: message.subSource ?? null,
+  };
+};
+
+export interface MappingSubject {
+  kind: FindingDefinitionKind,
+  identifier: string | null,
+  name: string | null,
+  testsFamily: string | null,
+  testsFunction: ExpectationFunction | null,
+  subSource: string | null,
+}
+
 /**
  * The definition a message files its finding under: its kind and its code, or its folded name, whatever
  * the source. A vulnerability's definition takes the id of its CVE row, any other the finding's own.
@@ -41,8 +73,7 @@ export const findingDefinitionOfMessage = (
   message: ValidObservationMessage,
   finding: { id: string, cveId: string | null },
 ): FiledDefinition | null => {
-  const rawCode = message.subject.code?.replace(ASCII_EDGE_SPACES, '') || null;
-  const code = message.kind === 'vulnerability' ? rawCode?.toUpperCase() ?? null : rawCode;
+  const code = messageCode(message);
   const identifier = findingDefinitionIdentifier(code, message.subject.name);
   const id = message.kind === 'vulnerability' ? finding.cveId : finding.id;
   if (identifier === null || id === null) {

@@ -42,7 +42,7 @@ export const mappingChangeLabel = (change: MappingChange): string => {
 
 export const mappingCauseLabel = (cause: MappingChangeCause): string => {
   switch (cause) {
-    case 'carried_over': return t`Carried over from the former rules`;
+    case 'carried_over': return t`Written at the upgrade`;
     case 'definition_filed': return t`First finding filed`;
     case 'rule_created': return t`Rule created`;
     case 'rule_edited': return t`Rule edited`;
@@ -55,6 +55,8 @@ export const mappingCauseLabel = (cause: MappingChangeCause): string => {
     case 'source_closed': return t`Source observation closed`;
     case 'source_changed': return t`No longer sent by the source`;
     case 'rule_replaces_sources': return t`A rule replaces the sources`;
+    case 'rule_applied': return t`Applied by a rule`;
+    case 'rule_no_longer_applies': return t`A rule no longer applies`;
     default: return cause satisfies never;
   }
 };

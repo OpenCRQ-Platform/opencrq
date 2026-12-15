@@ -356,7 +356,7 @@ export const MeasurementRulesDataTable: FunctionComponent = () => {
         }}
         onConfirm={handleDeleteConfirm}
         title={<Trans>Delete the rule “{pendingName}”</Trans>}
-        description={<Trans>The definitions it maps stop touching its control or layer, each change logged on their mapping.</Trans>}
+        description={<Trans>What it already mapped stays until the sources send those findings again.</Trans>}
       />
     </DetailPageLayout>
   );

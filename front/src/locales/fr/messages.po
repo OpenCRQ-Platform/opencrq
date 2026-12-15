@@ -244,12 +244,12 @@ msgid "{0, plural, one {# unowned} other {# unowned}}"
 msgstr "{0, plural, one {# sans propriétaire} other {# sans propriétaire}}"
 
 #. placeholder {0}: replacingRules.length
-msgid "{0, plural, one {A rule in Replace mode targets this finding, {replacingNames}: what {replacedNames} says about it no longer counts.} other {Rules in Replace mode target this finding, {replacingNames}: what {replacedNames} says about it no longer counts.}}"
-msgstr "{0, plural, one {Une règle en mode Remplacer cible ce finding, {replacingNames} : ce qu'en dit {replacedNames} ne compte plus.} other {Des règles en mode Remplacer ciblent ce finding, {replacingNames} : ce qu'en dit {replacedNames} ne compte plus.}}"
+msgid "{0, plural, one {A rule in Replace mode, {replacingNames}, applied to what {replacedNames} sent about this finding: what it says no longer counts.} other {Rules in Replace mode, {replacingNames}, applied to what {replacedNames} sent about this finding: what it says no longer counts.}}"
+msgstr "{0, plural, one {Une règle en mode Remplacer, {replacingNames}, s'est appliquée à ce que {replacedNames} a envoyé sur ce finding : ce qu'il en dit ne compte plus.} other {Des règles en mode Remplacer, {replacingNames}, se sont appliquées à ce que {replacedNames} a envoyé sur ce finding : ce qu'il en dit ne compte plus.}}"
 
 #. placeholder {0}: replacingRules.length
-msgid "{0, plural, one {A rule in Replace mode targets this finding, {replacingNames}: what its sources say about it no longer counts.} other {Rules in Replace mode target this finding, {replacingNames}: what its sources say about it no longer counts.}}"
-msgstr "{0, plural, one {Une règle en mode Remplacer cible ce finding, {replacingNames} : ce qu'en disent ses sources ne compte plus.} other {Des règles en mode Remplacer ciblent ce finding, {replacingNames} : ce qu'en disent ses sources ne compte plus.}}"
+msgid "{0, plural, one {A rule in Replace mode, {replacingNames}, applied to what the sources sent about this finding: what they say no longer counts.} other {Rules in Replace mode, {replacingNames}, applied to what the sources sent about this finding: what they say no longer counts.}}"
+msgstr "{0, plural, one {Une règle en mode Remplacer, {replacingNames}, s'est appliquée à ce que les sources ont envoyé sur ce finding : ce qu'elles en disent ne compte plus.} other {Des règles en mode Remplacer, {replacingNames}, se sont appliquées à ce que les sources ont envoyé sur ce finding : ce qu'elles en disent ne compte plus.}}"
 
 #. placeholder {0}: fixedCount(lever, 0)
 msgid "{0, plural, one {Ask {thirdPartyName} to fix its failing endpoint} other {Ask {thirdPartyName} to fix its failing endpoints (#)}}"
@@ -2250,6 +2250,9 @@ msgstr "Une règle lie à un actif primaire les actifs supports qui remplissent 
 msgid "A rule needs at least one condition"
 msgstr "Une règle a besoin d'au moins une condition"
 
+msgid "A rule no longer applies"
+msgstr "Une règle ne s'applique plus"
+
 msgid "A rule replaces the sources"
 msgstr "Une règle remplace les sources"
 
@@ -3193,6 +3196,9 @@ msgstr "Applications"
 msgid "Applied"
 msgstr "Appliquée"
 
+msgid "Applied by a rule"
+msgstr "Appliquée par une règle"
+
 msgid "Applied to each scenario of the scope on its own, never to their sum. A scenario can set its own threshold from its loss exceedance curve."
 msgstr "Appliquée à chaque scénario du périmètre pris isolément, jamais à leur somme. Un scénario peut fixer son propre seuil depuis sa courbe de dépassement des pertes."
 
@@ -4074,9 +4080,6 @@ msgstr "portées par la catégorie, sans finding ni test ici"
 
 msgid "Carried over from the control the catalogue split into layers."
 msgstr "Reprise du contrôle que le catalogue a scindé en couches."
-
-msgid "Carried over from the former rules"
-msgstr "Reprise des anciennes règles"
 
 msgid "Carried over when the catalogue moved this layer under another control."
 msgstr "Reprise quand le catalogue a rattaché cette couche à un autre contrôle."
@@ -9826,9 +9829,6 @@ msgstr "Aucun rôle trouvé"
 msgid "No roles found"
 msgstr "Aucun rôle trouvé"
 
-msgid "No rule and no source says what this finding touches: it lowers no control and opens no technique."
-msgstr "Aucune règle ni aucune source ne dit ce que touche ce finding : il n'abaisse aucun contrôle et n'ouvre aucune technique."
-
 msgid "No rule matches these filters."
 msgstr "Aucune règle ne correspond à ces filtres."
 
@@ -10416,6 +10416,9 @@ msgstr "Rien n'y est mesuré tant qu'aucun actif du parc n'y est rattaché."
 
 msgid "Nothing is running."
 msgstr "Rien n'est en cours."
+
+msgid "Nothing maps this finding for now: it lowers no control and opens no technique. A rule applies to what its sources send after it."
+msgstr "Rien n'associe ce finding pour l'instant : il n'abaisse aucun contrôle et n'ouvre aucune technique. Une règle s'applique à ce que ses sources envoient après elle."
 
 msgid "Nothing matches this search"
 msgstr "Aucun résultat pour cette recherche"
@@ -12715,8 +12718,8 @@ msgstr "Règle"
 msgid "Rule created"
 msgstr "Règle créée"
 
-msgid "Rule created. It applies now and at every sync."
-msgstr "Règle créée. Elle s'applique maintenant et à chaque synchronisation."
+msgid "Rule created. It applies to what the sources send from now on."
+msgstr "Règle créée. Elle s'applique à ce que les sources envoient désormais."
 
 msgid "Rule created. Its links are written in the background."
 msgstr "Règle créée. Ses liens sont écrits en arrière-plan."
@@ -12739,8 +12742,8 @@ msgstr "Règle modifiée"
 msgid "Rule enabled"
 msgstr "Règle activée"
 
-msgid "Rule saved. It applies now and at every sync."
-msgstr "Règle enregistrée. Elle s'applique maintenant et à chaque synchronisation."
+msgid "Rule saved. It applies to what the sources send from now on."
+msgstr "Règle enregistrée. Elle s'applique à ce que les sources envoient désormais."
 
 msgid "Rule saved. Its links are rewritten in the background."
 msgstr "Règle enregistrée. Ses liens sont réécrits en arrière-plan."
@@ -14881,9 +14884,6 @@ msgstr "Le défaut est revu : le finding reste applicable."
 msgid "The defect is seen: the finding becomes applicable."
 msgstr "Le défaut est vu : le finding devient applicable."
 
-msgid "The definitions it maps stop touching its control or layer, each change logged on their mapping."
-msgstr "Les définitions qu'elle associe cessent de toucher son contrôle ou sa couche, chaque modification étant journalisée sur leur association."
-
 msgid "The dependencies of this asset could not be loaded."
 msgstr "Les dépendances de cet actif n'ont pas pu être chargées."
 
@@ -16977,6 +16977,9 @@ msgstr "Quel est le niveau de maturité ?"
 msgid "What is this risk scope?"
 msgstr "Quel est ce périmètre ?"
 
+msgid "What it already mapped stays until the sources send those findings again."
+msgstr "Ce qu'elle a déjà associé reste jusqu'à ce que les sources renvoient ces findings."
+
 msgid "what it costs once it lands"
 msgstr "ce que ça coûte une fois abouti"
 
@@ -17389,6 +17392,9 @@ msgstr "Ne vaut rien ici parce que ce contrôle ne protège aucune famille d'act
 
 msgid "Would your organization pay a ransom?"
 msgstr "Votre organisation paierait-elle une rançon ?"
+
+msgid "Written at the upgrade"
+msgstr "Écrit lors de la mise à jour"
 
 msgid "x86_64"
 msgstr "x86_64"

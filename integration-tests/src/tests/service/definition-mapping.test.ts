@@ -24,7 +24,7 @@ import { createTenantWithAdmin } from '../../helpers/factories';
 import { fileObservations, techniqueMessage, tlsPqcMessage, weaknessMessage } from '../../helpers/finding-messages';
 import { db } from '../../setup/db';
 import { createTestServices, truncateAllTables } from '../../setup/test-context';
-import { condition, ruleInput } from '../../helpers/mapping-rules';
+import { condition, definitionMappingState, ruleInput } from '../../helpers/mapping-rules';
 
 const services = createTestServices(db);
 
@@ -117,6 +117,7 @@ describe('Definition mapping', () => {
 
   it('should map what a technique test votes on by the controls OpenAEV declares for its family, a rule adding its own', async () => {
     const assetId = await asset();
+    await scoped().createMappingRule(ruleInput('Detecting EDR', await capabilityIdOf('SIEM'), { kind: 'expectation', testsFamily: 'XDR', testsFunction: 'detect' }));
     await fileObservations(services.withOrigin(connectorOrigin), connectorId, [
       techniqueTested(assetId, 'prevent', 'EDR'), techniqueTested(assetId, 'detect', 'XDR'), techniqueTested(assetId, 'detect', 'SOAR'),
     ]);
@@ -124,12 +125,7 @@ describe('Definition mapping', () => {
     const xdrDetect = await familyDefinition('detect', 'XDR');
     const soar = await familyDefinition('detect', 'SOAR');
 
-    expect(await controlsOf(edrPrevent)).toEqual(['EDR', 'OSH']);
-    expect(await controlsOf(xdrDetect)).toEqual(['EDR', 'NDR', 'SEG']);
     expect(await controlsOf(soar)).toEqual([]);
-
-    await scoped().createMappingRule(ruleInput('Detecting EDR', await capabilityIdOf('SIEM'), { kind: 'expectation', testsFamily: 'XDR', testsFunction: 'detect' }));
-
     expect(await controlsOf(xdrDetect)).toEqual(['EDR', 'NDR', 'SEG', 'SIEM']);
     expect(await controlsOf(edrPrevent)).toEqual(['EDR', 'OSH']);
     const mapping = await scoped().getFindingMapping({ type: 'technique', externalId: 'T1003', expectationType: 'detection' });
@@ -139,28 +135,46 @@ describe('Definition mapping', () => {
     expect(xdrControls.filter((control) => control.externalId !== 'SIEM').every((control) => control.origins.every((origin) => origin.source === 'openaev'))).toBe(true);
   });
 
-  it('should follow a rule through its creation, edit, disabling, enabling and deletion, logging each value it moves', async () => {
+  it('should leave the mapping as it stands through a rule\'s creation, edit, disabling, enabling and deletion, the next message of the observation applying it', async () => {
     const assetId = await asset();
-    await syncMisconfiguration(assetId, 'xtm-one-weakness', 'xtm_one_weakness', 'SMB signing not required');
+    const push = () => services.withOrigin(adminOrigin).supportingAssets.upsertPushedEvidence([
+      { source: 'scanner', externalId: 'push-1', asset: { supportingAssetId: assetId }, weakness: 'SMB signing not required', status: 'open', observedAt: new Date() },
+    ]);
+    await push();
     const definitionId = await definitionOf('smb signing not required');
     const capabilityId = await capabilityIdOf('OSH');
     const input = ruleInput('SMB', capabilityId, { kind: 'misconfiguration', code: { match: 'regex', value: '^SMB ' } });
+    const standing = async () => ({ mapping: await definitionMappingState(), findings: await db.select().from(assetEvidence).where(eq(assetEvidence.tenantId, tenantId)) });
+    const unchangedBy = async (change: () => Promise<unknown>) => {
+      const before = await standing();
+      await change();
+      expect(await standing()).toEqual(before);
+    };
 
-    const { id } = await scoped().createMappingRule(input);
+    const { id } = await scoped().createMappingRule({ ...input, enabled: false });
+    await unchangedBy(() => scoped().setMeasurementRuleEnabled(id, true));
+    expect(await controlsOf(definitionId)).toEqual([]);
+    await push();
     expect(await controlsOf(definitionId)).toEqual(['OSH']);
     const [rule] = await db.select({ type: measurementRules.type, check: measurementRules.misconfigurationCheck }).from(measurementRules).where(eq(measurementRules.id, id));
     expect(rule).toEqual({ type: 'mapping', check: null });
 
-    await scoped().updateMappingRule(id, { ...input, condition: condition({ kind: 'misconfiguration', code: { match: 'regex', value: '^rdp.' } }) });
+    await unchangedBy(() => scoped().updateMappingRule(id, { ...input, condition: condition({ kind: 'misconfiguration', code: { match: 'regex', value: '^rdp.' } }) }));
+    await push();
     expect(await controlsOf(definitionId)).toEqual([]);
-    await scoped().updateMappingRule(id, input);
-    await scoped().setMeasurementRuleEnabled(id, false);
+    await unchangedBy(() => scoped().updateMappingRule(id, input));
+    await push();
+    expect(await controlsOf(definitionId)).toEqual(['OSH']);
+    await unchangedBy(() => scoped().setMeasurementRuleEnabled(id, false));
+    await push();
+    expect(await controlsOf(definitionId)).toEqual([]);
     await scoped().setMeasurementRuleEnabled(id, true);
-    await scoped().deleteMeasurementRules([id]);
+    await push();
+    await unchangedBy(() => scoped().deleteMeasurementRules([id]));
+    expect(await controlsOf(definitionId)).toEqual(['OSH']);
 
-    expect(await controlsOf(definitionId)).toEqual([]);
     expect((await changesOf(definitionId)).map(({ change, cause }) => `${change}:${cause}`)).toEqual([
-      'added:rule_created', 'fell:rule_edited', 'added:rule_edited', 'fell:rule_disabled', 'added:rule_enabled', 'fell:rule_deleted',
+      'added:rule_applied', 'fell:rule_no_longer_applies', 'added:rule_applied', 'fell:rule_no_longer_applies', 'added:rule_applied',
     ]);
     expect(await db.select().from(measurementRules).where(eq(measurementRules.id, id))).toEqual([]);
   });
@@ -173,12 +187,12 @@ describe('Definition mapping', () => {
     const address = { type: 'misconfiguration' as const, check: 'tls-pqc' as const, kind: 'no_hybrid_key_exchange' as const, detail: null };
 
     await scoped().removeMappingValue({ definitionId, capabilityId: layerId, techniqueExternalId: null });
-    await syncMisconfiguration(assetId, 'tls-pqc', 'no_hybrid_key_exchange');
     await scoped().createMappingRule({
       name: 'Hybrid key exchange', enabled: true, mode: 'add',
       condition: condition({ kind: 'expectation', code: { match: 'exact', value: 'hybrid_key_exchange' } }),
       controls: [{ capabilityId: layerId, measures: false, reach: null, techniques: [{ techniqueExternalId: 'T1040', function: 'renders_unusable' }] }],
     });
+    await syncMisconfiguration(assetId, 'tls-pqc', 'no_hybrid_key_exchange');
 
     const removed = await scoped().getFindingMapping(address);
     expect(removed.controls.map((control) => control.removed)).toEqual([true]);
@@ -196,12 +210,6 @@ describe('Definition mapping', () => {
 
   it('should map every definition to what the rules by check and kind, the connector\'s families and its checks give, a weakness rule taking every source', async () => {
     const assetId = await asset();
-    await fileObservations(services.withOrigin(connectorOrigin), connectorId, [
-      ...[...TLS_PQC_CHECK_KINDS, 'unrecognised_line' as const].map((kind) => misconfigurationMessage(assetId, 'tls-pqc', kind)),
-      misconfigurationMessage(assetId, 'openaev-weakness', 'openaev_weakness', 'Directory listing'),
-      ...(['EDR', 'XDR', 'NDR', 'SOAR'] as const).flatMap((platform) => [techniqueTested(assetId, 'prevent', platform), techniqueTested(assetId, 'detect', platform)]),
-    ]);
-    await syncMisconfiguration(assetId, 'xtm-one-weakness', 'xtm_one_weakness', 'SMB signing not required');
     const ndr = await capabilityIdOf('NDR');
     const pairs = [
       ...MISCONFIGURATION_DEFECT_KIND_VALUES.filter((kind) => kind !== 'openaev_weakness' && kind !== 'xtm_one_weakness' && kind !== 'outside_weakness').map((kind) => ({ check: 'tls-pqc' as const, kind })),
@@ -217,6 +225,12 @@ describe('Definition mapping', () => {
       };
     }));
     await db.insert(measurementRuleTechniques).values(legacy.map(({ id }) => ({ tenantId, ruleId: id, techniqueExternalId: 'T1040', function: 'detect' as const })));
+    await fileObservations(services.withOrigin(connectorOrigin), connectorId, [
+      ...[...TLS_PQC_CHECK_KINDS, 'unrecognised_line' as const].map((kind) => misconfigurationMessage(assetId, 'tls-pqc', kind)),
+      misconfigurationMessage(assetId, 'openaev-weakness', 'openaev_weakness', 'Directory listing'),
+      ...(['EDR', 'XDR', 'NDR', 'SOAR'] as const).flatMap((platform) => [techniqueTested(assetId, 'prevent', platform), techniqueTested(assetId, 'detect', platform)]),
+    ]);
+    await syncMisconfiguration(assetId, 'xtm-one-weakness', 'xtm_one_weakness', 'SMB signing not required');
 
     const rules = await db.select({ id: measurementRules.id, capabilityId: measurementRules.capabilityId, check: measurementRules.misconfigurationCheck, kind: measurementRules.misconfigurationKind })
       .from(measurementRules).where(and(eq(measurementRules.tenantId, tenantId), eq(measurementRules.type, 'misconfiguration'), eq(measurementRules.enabled, true)));
@@ -371,8 +385,8 @@ describe('Definition mapping', () => {
 
     it('should show a rule\'s reach over a source\'s on the control both measure', async () => {
       const assetId = await asset();
-      await syncMisconfiguration(assetId, 'tls-pqc', 'no_tls13');
       await scoped().createMappingRule(ruleInput('Half the layer', await capabilityIdOf('DIT-PQC'), { kind: 'expectation', code: { match: 'exact', value: 'tls13_supported' } }, { measures: 0.5 }));
+      await syncMisconfiguration(assetId, 'tls-pqc', 'no_tls13');
 
       const [control] = (await scoped().getFindingMapping({ type: 'misconfiguration', check: 'tls-pqc', kind: 'no_tls13', detail: null })).controls;
 
@@ -382,11 +396,14 @@ describe('Definition mapping', () => {
 
     it('should let a rule in replace mode replace what the connector declares for a check, which the mapping shows replaced', async () => {
       const assetId = await asset();
-      await syncMisconfiguration(assetId, 'tls-pqc', 'weak_certificate');
+      const certificate = (minutes: number) => apply([tlsPqcMessage({ id: 'obs-cert', assetId, observedAt: at(minutes), kind: 'weak_certificate', port: 443, failed: true })]);
+      await certificate(1);
       const address = { type: 'misconfiguration' as const, check: 'tls-pqc' as const, kind: 'weak_certificate' as const, detail: null };
       expect((await scoped().getFindingMapping(address)).controls.map((control) => control.externalId).sort()).toEqual(['DIT', 'DIT-PQC']);
 
       await scoped().createMappingRule(ruleInput('Certificates', await capabilityIdOf('PKI'), { kind: 'expectation', code: { match: 'exact', value: 'certificate_not_weak' } }, { mode: 'replace' }));
+      expect((await scoped().getFindingMapping(address)).controls.map((control) => control.externalId).sort()).toEqual(['DIT', 'DIT-PQC']);
+      await certificate(2);
 
       const mapping = await scoped().getFindingMapping(address);
       expect(mapping.controls.map((control) => [control.externalId, control.origins.map((origin) => origin.kind), control.replaced])).toEqual([

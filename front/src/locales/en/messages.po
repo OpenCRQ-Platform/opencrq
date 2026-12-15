@@ -244,12 +244,12 @@ msgid "{0, plural, one {# unowned} other {# unowned}}"
 msgstr "{0, plural, one {# unowned} other {# unowned}}"
 
 #. placeholder {0}: replacingRules.length
-msgid "{0, plural, one {A rule in Replace mode targets this finding, {replacingNames}: what {replacedNames} says about it no longer counts.} other {Rules in Replace mode target this finding, {replacingNames}: what {replacedNames} says about it no longer counts.}}"
-msgstr "{0, plural, one {A rule in Replace mode targets this finding, {replacingNames}: what {replacedNames} says about it no longer counts.} other {Rules in Replace mode target this finding, {replacingNames}: what {replacedNames} says about it no longer counts.}}"
+msgid "{0, plural, one {A rule in Replace mode, {replacingNames}, applied to what {replacedNames} sent about this finding: what it says no longer counts.} other {Rules in Replace mode, {replacingNames}, applied to what {replacedNames} sent about this finding: what it says no longer counts.}}"
+msgstr "{0, plural, one {A rule in Replace mode, {replacingNames}, applied to what {replacedNames} sent about this finding: what it says no longer counts.} other {Rules in Replace mode, {replacingNames}, applied to what {replacedNames} sent about this finding: what it says no longer counts.}}"
 
 #. placeholder {0}: replacingRules.length
-msgid "{0, plural, one {A rule in Replace mode targets this finding, {replacingNames}: what its sources say about it no longer counts.} other {Rules in Replace mode target this finding, {replacingNames}: what its sources say about it no longer counts.}}"
-msgstr "{0, plural, one {A rule in Replace mode targets this finding, {replacingNames}: what its sources say about it no longer counts.} other {Rules in Replace mode target this finding, {replacingNames}: what its sources say about it no longer counts.}}"
+msgid "{0, plural, one {A rule in Replace mode, {replacingNames}, applied to what the sources sent about this finding: what they say no longer counts.} other {Rules in Replace mode, {replacingNames}, applied to what the sources sent about this finding: what they say no longer counts.}}"
+msgstr "{0, plural, one {A rule in Replace mode, {replacingNames}, applied to what the sources sent about this finding: what they say no longer counts.} other {Rules in Replace mode, {replacingNames}, applied to what the sources sent about this finding: what they say no longer counts.}}"
 
 #. placeholder {0}: fixedCount(lever, 0)
 msgid "{0, plural, one {Ask {thirdPartyName} to fix its failing endpoint} other {Ask {thirdPartyName} to fix its failing endpoints (#)}}"
@@ -2250,6 +2250,9 @@ msgstr "A rule links the supporting assets that match its conditions to a primar
 msgid "A rule needs at least one condition"
 msgstr "A rule needs at least one condition"
 
+msgid "A rule no longer applies"
+msgstr "A rule no longer applies"
+
 msgid "A rule replaces the sources"
 msgstr "A rule replaces the sources"
 
@@ -3193,6 +3196,9 @@ msgstr "Applications"
 msgid "Applied"
 msgstr "Applied"
 
+msgid "Applied by a rule"
+msgstr "Applied by a rule"
+
 msgid "Applied to each scenario of the scope on its own, never to their sum. A scenario can set its own threshold from its loss exceedance curve."
 msgstr "Applied to each scenario of the scope on its own, never to their sum. A scenario can set its own threshold from its loss exceedance curve."
 
@@ -4074,9 +4080,6 @@ msgstr "carried by the category, no finding and no test here"
 
 msgid "Carried over from the control the catalogue split into layers."
 msgstr "Carried over from the control the catalogue split into layers."
-
-msgid "Carried over from the former rules"
-msgstr "Carried over from the former rules"
 
 msgid "Carried over when the catalogue moved this layer under another control."
 msgstr "Carried over when the catalogue moved this layer under another control."
@@ -9826,9 +9829,6 @@ msgstr "No role found"
 msgid "No roles found"
 msgstr "No roles found"
 
-msgid "No rule and no source says what this finding touches: it lowers no control and opens no technique."
-msgstr "No rule and no source says what this finding touches: it lowers no control and opens no technique."
-
 msgid "No rule matches these filters."
 msgstr "No rule matches these filters."
 
@@ -10416,6 +10416,9 @@ msgstr "Nothing is measured over it until an asset of the estate is mapped to it
 
 msgid "Nothing is running."
 msgstr "Nothing is running."
+
+msgid "Nothing maps this finding for now: it lowers no control and opens no technique. A rule applies to what its sources send after it."
+msgstr "Nothing maps this finding for now: it lowers no control and opens no technique. A rule applies to what its sources send after it."
 
 msgid "Nothing matches this search"
 msgstr "Nothing matches this search"
@@ -12715,8 +12718,8 @@ msgstr "Rule"
 msgid "Rule created"
 msgstr "Rule created"
 
-msgid "Rule created. It applies now and at every sync."
-msgstr "Rule created. It applies now and at every sync."
+msgid "Rule created. It applies to what the sources send from now on."
+msgstr "Rule created. It applies to what the sources send from now on."
 
 msgid "Rule created. Its links are written in the background."
 msgstr "Rule created. Its links are written in the background."
@@ -12739,8 +12742,8 @@ msgstr "Rule edited"
 msgid "Rule enabled"
 msgstr "Rule enabled"
 
-msgid "Rule saved. It applies now and at every sync."
-msgstr "Rule saved. It applies now and at every sync."
+msgid "Rule saved. It applies to what the sources send from now on."
+msgstr "Rule saved. It applies to what the sources send from now on."
 
 msgid "Rule saved. Its links are rewritten in the background."
 msgstr "Rule saved. Its links are rewritten in the background."
@@ -14881,9 +14884,6 @@ msgstr "The defect is seen again: the finding stays applicable."
 msgid "The defect is seen: the finding becomes applicable."
 msgstr "The defect is seen: the finding becomes applicable."
 
-msgid "The definitions it maps stop touching its control or layer, each change logged on their mapping."
-msgstr "The definitions it maps stop touching its control or layer, each change logged on their mapping."
-
 msgid "The dependencies of this asset could not be loaded."
 msgstr "The dependencies of this asset could not be loaded."
 
@@ -16977,6 +16977,9 @@ msgstr "What is the maturity level?"
 msgid "What is this risk scope?"
 msgstr "What is this risk scope?"
 
+msgid "What it already mapped stays until the sources send those findings again."
+msgstr "What it already mapped stays until the sources send those findings again."
+
 msgid "what it costs once it lands"
 msgstr "what it costs once it lands"
 
@@ -17389,6 +17392,9 @@ msgstr "Worth nothing here because this control protects no asset family the sce
 
 msgid "Would your organization pay a ransom?"
 msgstr "Would your organization pay a ransom?"
+
+msgid "Written at the upgrade"
+msgstr "Written at the upgrade"
 
 msgid "x86_64"
 msgstr "x86_64"
