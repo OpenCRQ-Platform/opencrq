@@ -3057,9 +3057,6 @@ msgstr "Annualized loss expectancy (ALE)"
 msgid "Annualized Loss Expectancy (ALE)"
 msgstr "Annualized Loss Expectancy (ALE)"
 
-msgid "Another finding of this asset holds this CVE. Reload the page and try again."
-msgstr "Another finding of this asset holds this CVE. Reload the page and try again."
-
 msgid "Another primary asset of this risk scope already uses this reference."
 msgstr "Another primary asset of this risk scope already uses this reference."
 
@@ -6151,8 +6148,8 @@ msgstr "Entity detail"
 msgid "Entity type"
 msgstr "Entity type"
 
-msgid "Entry by hand withdrawn successfully."
-msgstr "Entry by hand withdrawn successfully."
+msgid "Entry marked as no longer present."
+msgstr "Entry marked as no longer present."
 
 msgid "Entry path"
 msgstr "Entry path"
@@ -9654,6 +9651,9 @@ msgstr "No location targeted."
 
 msgid "No logs available"
 msgstr "No logs available"
+
+msgid "No longer present"
+msgstr "No longer present"
 
 msgid "No longer reported by any connector."
 msgstr "No longer reported by any connector."
@@ -15632,6 +15632,9 @@ msgstr "this asset"
 msgid "This asset has been deleted or is no longer accessible."
 msgstr "This asset has been deleted or is no longer accessible."
 
+msgid "This asset holds this CVE under a marking you are not cleared for."
+msgstr "This asset holds this CVE under a marking you are not cleared for."
+
 msgid "This asset is linked to {primaryAssetName} with no role, so no harvest scenario can tell whether it carries the data. Say how it does."
 msgstr "This asset is linked to {primaryAssetName} with no role, so no harvest scenario can tell whether it carries the data. Say how it does."
 
@@ -17312,12 +17315,6 @@ msgstr "With no published vector the factor is the exposure weight alone. And th
 
 msgid "With the detection accumulator off"
 msgstr "With the detection accumulator off"
-
-msgid "Withdraw entry"
-msgstr "Withdraw entry"
-
-msgid "Withdraw entry by hand"
-msgstr "Withdraw entry by hand"
 
 msgctxt "observation status"
 msgid "Withdrawn"

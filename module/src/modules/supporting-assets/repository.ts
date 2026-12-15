@@ -485,14 +485,14 @@ const foldCollidingObservations = async (raw: Executor, groups: SQL): Promise<Fo
  * Merges each finding of `mergedIds` into the finding at the same position of `survivorIds`, one of
  * its tenant and its definition: its observations, runs, history, markings and every record naming it
  * move to the survivor, and it is deleted. A survivor whose findings stood in different states or
- * decisions is handed back to its sources, which then give its state as `deriveFindingState` does.
+ * decisions, or on an entry by hand, is handed back, then given its state as `deriveFindingRow` does.
  *
  * With `definitionId`, a definition of their tenant, a finding merges into an older one of its asset
  * whatever their definitions, and the one survivor of each asset is filed under `definitionId`.
  * The call is refused when a finding left out of the merge already holds that definition there.
  *
- * The upgrade to one finding per asset and definition runs these statements in its own SQL: a change
- * here is a change there, and the merge tests run both.
+ * The upgrade to one finding per asset and definition ran these statements in its own SQL, before an
+ * entry by hand held a finding: the merge tests run both, and only this one reads entries.
  */
 export const mergeFindings = async (
   raw: Executor,
@@ -552,19 +552,32 @@ export const mergeFindings = async (
     for update
   `);
 
+  // A finding standing on an entry by hand, as `isEntryRow` reads one, is handed back too: the merge
+  // may leave its line where it is no longer its finding's first.
   const handedBack = await idsOf(raw, sql`
     select g.survivor_id as id
     from ${groups}
     join asset_evidence f on f.id = g.finding_id
     left join lateral (
-      select h.dismissal_type, h.dismissal_reason_code
+      select h.id, h.state, h.origin, h.dismissal_type, h.dismissal_reason_code
       from asset_evidence_history h
       where h.tenant_id = f.tenant_id and h.asset_evidence_id = f.id
       order by h.state_changed_at desc, h.id desc
       limit 1
     ) l on true
+    left join lateral (
+      select h.id
+      from asset_evidence_history h
+      where h.tenant_id = f.tenant_id and h.asset_evidence_id = f.id
+      order by h.state_changed_at, h.id
+      limit 1
+    ) first_row on true
     group by g.survivor_id
     having count(distinct (f.current_state, f.current_state_origin, l.dismissal_type, l.dismissal_reason_code)) > 1
+      or bool_or(l.origin = 'entered' or (
+        l.origin = 'user' and l.state = 'applicable' and l.id = first_row.id
+        and exists (select 1 from asset_evidence_sources m where m.tenant_id = f.tenant_id and m.asset_evidence_id = f.id and m.origin = 'manual')
+      ))
   `);
 
   // Each finding's history marked with its first observation, which its reappearances are counted on.
@@ -690,7 +703,28 @@ export const mergeFindings = async (
       from asset_evidence e
       where e.id = any(${handed})
     `);
-    // `deriveFindingState` over every observation but a person's, after the handover above.
+    const openEntry = sql`exists (
+      select 1 from asset_evidence_sources m
+      where m.tenant_id = e.tenant_id and m.asset_evidence_id = e.id and m.origin = 'manual' and m.status = 'open'
+    )`;
+    // `deriveFindingRow` after the handover above: an open entry by hand holds the finding, its sources
+    // give its state otherwise, and a finding nothing observes is no longer reported.
+    await raw.execute(sql`
+      insert into asset_evidence_history (id, tenant_id, asset_evidence_id, state_changed_at, observed_at, state, reason, changed_by_user_id, origin)
+      select gen_random_uuid(), e.tenant_id, e.id, now() + interval '1 microsecond', now() + interval '1 microsecond', 'applicable', null, m.created_by, 'entered'
+      from asset_evidence e
+      join asset_evidence_sources m on m.tenant_id = e.tenant_id and m.asset_evidence_id = e.id and m.origin = 'manual' and m.status = 'open'
+      where e.id = any(${handed})
+    `);
+    await raw.execute(sql`
+      insert into asset_evidence_history (id, tenant_id, asset_evidence_id, state_changed_at, observed_at, state, reason, origin)
+      select gen_random_uuid(), e.tenant_id, e.id, now() + interval '1 microsecond', now() + interval '1 microsecond', 'dismissed', null, 'no_longer_reported'
+      from asset_evidence e
+      where e.id = any(${handed}) and not ${openEntry} and not exists (
+        select 1 from asset_evidence_sources src
+        where src.tenant_id = e.tenant_id and src.asset_evidence_id = e.id and src.origin <> 'manual'
+      )
+    `);
     await raw.execute(sql`
       insert into asset_evidence_history (id, tenant_id, asset_evidence_id, state_changed_at, observed_at, state, reason, origin)
       select gen_random_uuid(), e.tenant_id, e.id, now() + interval '1 microsecond', d.observed_at, d.state, d.reason, d.origin
@@ -721,7 +755,7 @@ export const mergeFindings = async (
           having count(*) > 0
         ) o
       ) d
-      where e.id = any(${handed})
+      where e.id = any(${handed}) and not ${openEntry}
     `);
   }
   return foldCount;
@@ -3349,13 +3383,9 @@ export const supportingAssetsRepository = defineRepository({
       .where(inArray(views.assetEvidenceHistory.assetEvidenceId, evidenceIds))
       .orderBy(views.assetEvidenceHistory.assetEvidenceId, desc(views.assetEvidenceHistory.stateChangedAt), desc(views.assetEvidenceHistory.id));
   },
-  /**
-   * The observations entered by hand on a finding, latest first, with what a message on one names. A
-   * finding holds one, or two after a merge of two findings a person each entered.
-   */
-  findHandObservations: ({ db, views }, evidenceId: string) =>
-    // bounded-by: one finding's observations entered by hand, one per finding but for a merge of two
-    db
+  /** The observation entered by hand on a finding, if it holds one, with what a message on it names. */
+  findHandObservation: async ({ db, views }, evidenceId: string) => {
+    const [row] = await db
       .select({
         sourceFindingId: views.assetEvidenceSources.sourceFindingId,
         status: views.assetEvidenceSources.status,
@@ -3367,7 +3397,9 @@ export const supportingAssetsRepository = defineRepository({
       .innerJoin(views.assetEvidence, eq(views.assetEvidence.id, views.assetEvidenceSources.assetEvidenceId))
       .leftJoin(views.cve, eq(views.cve.id, views.assetEvidence.cveId))
       .where(and(eq(views.assetEvidenceSources.assetEvidenceId, evidenceId), eq(views.assetEvidenceSources.origin, 'manual')))
-      .orderBy(desc(views.assetEvidenceSources.observedAt), desc(views.assetEvidenceSources.id)),
+      .limit(1);
+    return row ?? null;
+  },
   /** The first history row of each of these findings, in the order `findLatestStatesByEvidenceIds` reads the last. */
   findFirstHistoryRows: ({ db, views }, evidenceIds: Array<string>) => {
     if (evidenceIds.length === 0) {

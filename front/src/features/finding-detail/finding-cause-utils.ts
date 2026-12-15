@@ -36,18 +36,24 @@ export const causeFacts = (origin: EvidenceHistoryOrigin): CauseFacts => {
   }
 };
 
-/**
- * The cause of a history row, read with its place in the history: a finding entered by hand before
- * `entered` existed holds a `user` row as its first, which only an entry writes.
- */
-export const historyRowCause = (origin: EvidenceHistoryOrigin, isFirstRow: boolean): EvidenceHistoryOrigin =>
-  origin === 'user' && isFirstRow ? 'entered' : origin;
+/** A history row as the server marks it: `isEntry` is its reading of an entry by hand, an old one stored as a `user` row included. */
+export interface MarkedHistoryRow {
+  origin: EvidenceHistoryOrigin,
+  isEntry: boolean,
+}
+
+/** The cause of a history row, an entry by hand stored before `entered` existed read as one. */
+export const historyRowCause = (row: MarkedHistoryRow): EvidenceHistoryOrigin => (row.isEntry ? 'entered' : row.origin);
 
 /** Whether the latest row of a history, chronological as stored, is a person's decision. */
-export const latestIsDecision = (history: ReadonlyArray<{ origin: EvidenceHistoryOrigin }>): boolean => {
+export const latestIsDecision = (history: ReadonlyArray<MarkedHistoryRow>): boolean => {
   const latest = history.at(-1);
-  return latest !== undefined && causeFacts(historyRowCause(latest.origin, history.length === 1)).decision;
+  return latest !== undefined && causeFacts(historyRowCause(latest)).decision;
 };
+
+/** Whether a row of a chronological history follows an earlier entry by hand. */
+export const enteredBefore = (history: ReadonlyArray<MarkedHistoryRow>, index: number): boolean =>
+  history.slice(0, Math.max(index, 0)).some((row) => row.isEntry);
 
 /**
  * Why a dismissed finding is dismissed: no connector reports it any more, its last test was

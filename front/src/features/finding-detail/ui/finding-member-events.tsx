@@ -58,7 +58,7 @@ export const FindingMemberEvents = <Event extends FindingMemberEvent>({
       id: 'event',
       cell: ({ row }) => {
         const { entry, previous } = historyEntriesOf(row.original);
-        const { title, testedAt } = describeHistoryRow(entry, previous, { kind, connectorName });
+        const { title, testedAt } = describeHistoryRow(entry, previous, { kind, connectorName, enteredBefore: row.original.enteredBefore });
         return (
           <div className="flex items-center gap-4">
             <HistoryEntryIcon state={entry.state} isFirst={previous === null} />

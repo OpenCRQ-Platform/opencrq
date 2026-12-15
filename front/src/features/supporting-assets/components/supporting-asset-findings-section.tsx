@@ -21,7 +21,7 @@ import { ApplicableFindingsLifelineCard } from './applicable-findings-lifeline-c
 import { AttachCveDrawer } from './attach-cve-drawer';
 import { EvidenceStateDialog } from './evidence-state-dialog';
 import { FindingsActivityChart } from './findings-activity-chart';
-import { WithdrawEntryDialog } from './withdraw-entry-dialog';
+import { NoLongerPresentDialog } from './no-longer-present-dialog';
 
 const TABLE_ID = 'supportingAsset.findingsTable';
 const PAGE_LIMIT = 50;
@@ -61,7 +61,7 @@ export const SupportingAssetFindingsSection: FunctionComponent<SupportingAssetFi
   const closeEntryConfirmation = useConfirmationDialog();
 
   const closeEvidenceEntry = useMutation(trpc.supportingAssets.closeEvidenceEntry.mutationOptions({
-    meta: { successMessage: msg`Entry by hand withdrawn successfully.` },
+    meta: { successMessage: msg`Entry marked as no longer present.` },
   }));
 
   const { pageSize } = usePersistedPageSize(TABLE_ID, PAGE_LIMIT);
@@ -122,7 +122,7 @@ export const SupportingAssetFindingsSection: FunctionComponent<SupportingAssetFi
                     closeEntryConfirmation.requestConfirmation(row.original.id);
                   }}
                 >
-                  {t`Withdraw entry by hand`}
+                  {t`No longer present`}
                 </IconActionsItem>
               )}
             </IconActions>
@@ -231,7 +231,7 @@ export const SupportingAssetFindingsSection: FunctionComponent<SupportingAssetFi
         />
       )}
 
-      <WithdrawEntryDialog
+      <NoLongerPresentDialog
         open={closeEntryConfirmation.isOpen}
         onCancel={closeEntryConfirmation.cancel}
         onConfirm={() => {

@@ -10,6 +10,7 @@ import { SectionCard } from '../../../components/shared';
 import { DisplayDrawer } from '../../../components/shared/display-drawer';
 import { formatDateTime } from '../../../utils';
 import { applicableStateLabel, dismissedStateLabel } from '../dismissal-vocabulary';
+import { enteredBefore } from '../finding-cause-utils';
 
 interface FindingStateHistoryProps {
   /** Chronological, as stored. */
@@ -26,7 +27,7 @@ export const FindingStateHistory: FunctionComponent<FindingStateHistoryProps> = 
     : describeHistoryRow(
       selectedEntry,
       history[history.findIndex((h) => h.id === selectedEntry.id) - 1] ?? null,
-      { kind, connectorName },
+      { kind, connectorName, enteredBefore: enteredBefore(history, history.findIndex((h) => h.id === selectedEntry.id)) },
     );
 
   return (
@@ -37,7 +38,7 @@ export const FindingStateHistory: FunctionComponent<FindingStateHistoryProps> = 
         ) : (
           <ul className="divide-y">
             {history.map((entry, index) => {
-              const { title, testedAt } = describeHistoryRow(entry, history[index - 1] ?? null, { kind, connectorName });
+              const { title, testedAt } = describeHistoryRow(entry, history[index - 1] ?? null, { kind, connectorName, enteredBefore: enteredBefore(history, index) });
               return (
                 <li
                   key={entry.id}

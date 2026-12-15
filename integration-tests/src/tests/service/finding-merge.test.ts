@@ -77,6 +77,7 @@ describe.each([
 
   let tenantId: string;
   let origin: EventOrigin;
+  let userId: string;
   let assetId: string;
 
   const asset = async (assetOrigin: EventOrigin = origin) => {
@@ -134,7 +135,7 @@ describe.each([
   const history = (
     findingId: string,
     state: 'applicable' | 'dismissed',
-    origin_: 'exposed' | 'not_exposed' | 'user',
+    origin_: 'exposed' | 'not_exposed' | 'no_longer_reported' | 'user',
     stateChangedAt: Date,
     dismissal: { dismissalType?: 'false_positive' | 'risk_accepted', dismissalReasonCode?: 'detection_error' } = {},
   ) => db.insert(assetEvidenceHistory).values({
@@ -168,6 +169,7 @@ describe.each([
     const setup = await createTenantWithAdmin(services);
     tenantId = setup.tenantId;
     origin = setup.origin;
+    userId = setup.userId;
     assetId = await asset();
   });
 
@@ -356,8 +358,48 @@ describe.each([
     });
 
     const [finding] = await findingsOn();
-    expect([finding.currentState, finding.currentStateOrigin]).toEqual(['applicable', 'reset']);
-    expect((await historyOf(finding.id)).map(({ origin: rowOrigin, state }) => `${rowOrigin}:${state}`)).toEqual(['user:dismissed', 'reset:applicable']);
+    // The upgrade ran before an open entry by hand held a finding; a merge now writes the entry's line after the handover.
+    const entered = merge === upgrade ? [] : ['entered:applicable'];
+    expect([finding.currentState, finding.currentStateOrigin]).toEqual(['applicable', merge === upgrade ? 'reset' : 'entered']);
+    expect((await historyOf(finding.id)).map(({ origin: rowOrigin, state }) => `${rowOrigin}:${state}`)).toEqual(['user:dismissed', 'reset:applicable', ...entered]);
+  });
+
+  const handObservation = (findingId: string, status: 'open' | 'withdrawn', observedAt: Date) => db.insert(assetEvidenceSources).values({
+    id: uuidv7(), tenantId, assetEvidenceId: findingId, origin: 'manual', source: 'manual', sourceFindingId: `manual-${findingId}`, status, observedAt, createdBy: userId,
+  });
+
+  it.skipIf(merge === upgrade)('holds a finding applicable after the merge while a person still says it is there, though the finding it absorbed was fixed', async () => {
+    let survivor = '';
+    await upgradeFrom(async () => {
+      survivor = await checkFinding(443, at(1));
+      const fixed = await checkFinding(8443, at(2));
+      await handObservation(survivor, 'open', at(3));
+      await db.insert(assetEvidenceHistory).values({ id: uuidv7(), tenantId, assetEvidenceId: survivor, state: 'applicable', origin: 'entered', stateChangedAt: at(3), observedAt: at(3), changedByUserId: userId });
+      await observation(fixed, 8443, at(4), { status: 'fixed', exposed: false });
+      await history(fixed, 'applicable', 'exposed', at(2));
+      await history(fixed, 'dismissed', 'not_exposed', at(4));
+    });
+
+    const [finding] = await findingsOn();
+    expect([finding.id, finding.currentState, finding.currentStateOrigin]).toEqual([survivor, 'applicable', 'entered']);
+    expect((await historyOf(survivor)).slice(-2).map(({ origin: rowOrigin, state }) => `${rowOrigin}:${state}`)).toEqual(['reset:dismissed', 'entered:applicable']);
+  });
+
+  it.skipIf(merge === upgrade)('retires a finding nothing observes once handed back, its entry by hand closed', async () => {
+    let survivor = '';
+    await upgradeFrom(async () => {
+      survivor = await checkFinding(443, at(1));
+      const decided = await checkFinding(8443, at(2));
+      await handObservation(survivor, 'withdrawn', at(4));
+      await history(survivor, 'applicable', 'exposed', at(2));
+      await history(survivor, 'dismissed', 'no_longer_reported', at(4));
+      await handObservation(decided, 'withdrawn', at(3));
+      await history(decided, 'dismissed', 'user', at(3), { dismissalType: 'risk_accepted' });
+    });
+
+    const [finding] = await findingsOn();
+    expect([finding.id, finding.currentState, finding.currentStateOrigin]).toEqual([survivor, 'dismissed', 'no_longer_reported']);
+    expect((await historyOf(survivor)).slice(-2).map(({ origin: rowOrigin, state }) => `${rowOrigin}:${state}`)).toEqual(['reset:applicable', 'no_longer_reported:dismissed']);
   });
 
   it('counts a reappearance on the finding it happened to, never on another merged finding exposed in between', async () => {

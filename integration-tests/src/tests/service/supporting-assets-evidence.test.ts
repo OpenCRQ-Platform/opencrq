@@ -1,4 +1,5 @@
 import type { EventOrigin, EvidenceActivityScope } from '@app/module';
+import type { HeldTx } from '../../helpers/held-transaction';
 import { assetEvidence, assetEvidenceHistory, assetEvidenceSources, assetEvidenceVerdicts, createProtectedDB, createSecuredSchema, cve, EVIDENCE_ACTIVITY_DAYS, EvidenceAlreadyExistsError, findingScores, integrationSettings, manualEntryMessages, mergeFindings, NoOpenHandEntryError, schema, supportingAssetTags, tags, tagSources, TECHNIQUE_T1003 } from '@app/module';
 import { asc, desc, eq, sql } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/node-postgres';
@@ -170,6 +171,8 @@ describe('Supporting Assets Service', () => {
     it('should make a finding its source reports fixed applicable once a person says it is there', async () => {
       const connectorId = await openaevConnector(adminOrigin);
       await insertCve(adminTenantId, 'CVE-2023-5556');
+      // A source opens what it reports: it says fixed of an observation it reported open before.
+      await fileObservations(services.withOrigin(adminOrigin), connectorId, [cveMessage({ id: 'vuln-1', assetId, observedAt: new Date(Date.now() - 60_000), cve: 'CVE-2023-5556' })]);
       await fileObservations(services.withOrigin(adminOrigin), connectorId, [cveMessage({ id: 'vuln-1', assetId, observedAt: new Date(), cve: 'CVE-2023-5556', fixed: true })]);
       const [fixed] = await findingsOf(adminOrigin, assetId);
       expect(fixed.currentState).toBe('dismissed');
@@ -203,27 +206,74 @@ describe('Supporting Assets Service', () => {
       expect((await observationsOf(finding.evidenceId)).map(({ origin, status }) => `${origin}/${status}`)).toEqual(['connector/open', 'manual/open']);
     });
 
-    it('should refuse a hand entry when the same finding is filed while it runs, and keep nothing of the entry', async () => {
-      const cveUuid = await insertCve(adminTenantId, 'CVE-2023-6666');
-      const syncedId = uuidv7();
-      const syncing = holdWriteOpen(async (tx) => tx.insert(assetEvidence).values(await withDefinition({
-        id: syncedId, tenantId: adminTenantId, supportingAssetId: assetId, cveId: cveUuid,
-      }, tx)));
-      await syncing.locked;
+    describe('two writes racing', () => {
+      /** Holds `write` open, starts `entering` once it has its locks, and commits it once `entering` waits on it. */
+      const race = async (write: (tx: HeldTx) => Promise<unknown>, entering: () => Promise<void>) => {
+        const held = holdWriteOpen(write);
+        await held.locked;
+        const second = entering();
+        const blocked = await waitUntilBlockedByAnotherBackend();
+        held.commit();
+        await held.done;
+        await second;
+        return blocked;
+      };
+      const entryOf = async (evidenceId: string) => (await observationsOf(evidenceId)).filter(({ origin }) => origin === 'manual');
 
-      const entering = services.withOrigin(adminOrigin).supportingAssets.createEvidence({
-        id: uuidv7(), supportingAssetId: assetId, cve: { rowId: cveUuid }, userId: adminUserId,
+      it('should file a hand entry on the finding a source files while it runs', async () => {
+        const cveUuid = await insertCve(adminTenantId, 'CVE-2023-6666');
+        const syncedId = uuidv7();
+
+        const blocked = await race(
+          async (tx) => tx.insert(assetEvidence).values(await withDefinition({ id: syncedId, tenantId: adminTenantId, supportingAssetId: assetId, cveId: cveUuid }, tx)),
+          () => services.withOrigin(adminOrigin).supportingAssets.createEvidence({ id: uuidv7(), supportingAssetId: assetId, cve: { rowId: cveUuid }, userId: adminUserId }),
+        );
+
+        expect(blocked).toBe(true);
+        expect((await db.select({ id: assetEvidence.id }).from(assetEvidence)).map(({ id }) => id)).toEqual([syncedId]);
+        expect(await entryOf(syncedId)).toEqual([expect.objectContaining({ status: 'open', createdBy: adminUserId })]);
       });
-      // Blocked on the definition the held write files, so the entry got past the check made before its message is sent.
-      const blocked = await waitUntilBlockedByAnotherBackend();
-      syncing.commit();
-      await syncing.done;
 
-      expect(blocked).toBe(true);
-      await expect(entering).rejects.toBeInstanceOf(EvidenceAlreadyExistsError);
-      expect(await db.select({ id: assetEvidence.id, userId: assetEvidence.userId }).from(assetEvidence)).toEqual([{ id: syncedId, userId: null }]);
-      expect(await db.select().from(assetEvidenceSources)).toEqual([]);
-      expect(await db.select().from(assetEvidenceHistory).where(eq(assetEvidenceHistory.origin, 'entered'))).toEqual([]);
+      it('should accept the second of two first entries of one finding, filed on the first one\'s observation under its author', async () => {
+        const cveUuid = await insertCve(adminTenantId, 'CVE-2023-6667');
+        const second = await createTenantUser(services, db, adminOrigin);
+        const firstId = uuidv7();
+
+        const blocked = await race(
+          (tx) => createTestServices(tx).withOrigin(adminOrigin).supportingAssets.createEvidence({ id: firstId, supportingAssetId: assetId, cve: { rowId: cveUuid }, userId: adminUserId }),
+          () => services.withOrigin(second.origin).supportingAssets.createEvidence({ id: uuidv7(), supportingAssetId: assetId, cve: { rowId: cveUuid }, userId: second.userId }),
+        );
+
+        expect(blocked).toBe(true);
+        expect((await db.select({ id: assetEvidence.id }).from(assetEvidence)).map(({ id }) => id)).toEqual([firstId]);
+        expect(await entryOf(firstId)).toEqual([expect.objectContaining({ status: 'open', createdBy: second.userId })]);
+      });
+
+      it('should accept the second of two people entering at once a finding a source reports, filed on one observation under its author', async () => {
+        const connectorId = await openaevConnector(adminOrigin);
+        await insertCve(adminTenantId, 'CVE-2023-6668');
+        await fileObservations(services.withOrigin(adminOrigin), connectorId, [cveMessage({ id: 'vuln-1', assetId, observedAt: new Date(), cve: 'CVE-2023-6668' })]);
+        const [reported] = await findingsOf(adminOrigin, assetId);
+        const second = await createTenantUser(services, db, adminOrigin);
+
+        const blocked = await race(
+          (tx) => createTestServices(tx).withOrigin(adminOrigin).supportingAssets.createEvidence({ id: uuidv7(), supportingAssetId: assetId, cve: { publishedId: 'CVE-2023-6668' }, userId: adminUserId }),
+          () => services.withOrigin(second.origin).supportingAssets.createEvidence({ id: uuidv7(), supportingAssetId: assetId, cve: { publishedId: 'CVE-2023-6668' }, userId: second.userId }),
+        );
+
+        expect(blocked).toBe(true);
+        expect(await entryOf(reported.evidenceId)).toEqual([expect.objectContaining({ status: 'open', createdBy: second.userId })]);
+      });
+
+      it('should refuse a second observation entered by hand on a finding, whatever writes it', async () => {
+        const cveUuid = await insertCve(adminTenantId, 'CVE-2023-6669');
+        const evidenceId = uuidv7();
+        await services.withOrigin(adminOrigin).supportingAssets.createEvidence({ id: evidenceId, supportingAssetId: assetId, cve: { rowId: cveUuid }, userId: adminUserId });
+
+        await expect(db.insert(assetEvidenceSources).values({
+          id: uuidv7(), tenantId: adminTenantId, assetEvidenceId: evidenceId, origin: 'manual', source: 'manual', sourceFindingId: 'another-entry', observedAt: new Date(),
+        })).rejects.toMatchObject({ cause: { code: '23505', constraint: 'asset_evidence_sources_manual_uq' } });
+      });
     });
 
     it('should refuse a hand entry when the asset holds the same finding under a marking the person is not cleared for, and write nothing', async () => {
@@ -393,9 +443,10 @@ describe('Supporting Assets Service', () => {
 
       it('should leave a source\'s observation untouched and the finding in the state its source gives', async () => {
         const connectorId = await openaevConnector(adminOrigin);
+        await fileObservations(services.withOrigin(adminOrigin), connectorId, [cveMessage({ id: 'vuln-1', assetId, observedAt: new Date(Date.now() - 60_000), cve: 'CVE-2023-7777' })]);
         await fileObservations(services.withOrigin(adminOrigin), connectorId, [cveMessage({ id: 'vuln-1', assetId, observedAt: new Date(), cve: 'CVE-2023-7777', fixed: true })]);
         expect((await findingsOf(adminOrigin, assetId))[0].currentState).toBe('applicable');
-        const [, source] = await observationsOf(evidenceId).then((rows) => rows.toReversed());
+        const source = (await observationsOf(evidenceId)).find(({ origin }) => origin === 'connector');
 
         await services.withOrigin(adminOrigin).supportingAssets.closeEvidenceEntry({ evidenceId, userId: adminUserId });
 
@@ -429,6 +480,17 @@ describe('Supporting Assets Service', () => {
         const reported = (await findingsOf(adminOrigin, assetId)).find((finding) => finding.evidenceId !== evidenceId)!;
         const before = await findingRows();
         await expect(services.withOrigin(adminOrigin).supportingAssets.closeEvidenceEntry({ evidenceId: reported.evidenceId, userId: adminUserId }))
+          .rejects.toBeInstanceOf(NoOpenHandEntryError);
+        expect(await findingRows()).toEqual(before);
+      });
+
+      it('should refuse to close it for a person whose marking clearance hides the finding, and write nothing', async () => {
+        const member = await createTenantUser(services, db, adminOrigin);
+        const redMarking = (await services.withOrigin(adminOrigin).markingDefinitions.listMarkingDefinitions()).find((row) => row.definition === 'TLP:RED')!.stixId;
+        await db.update(assetEvidence).set({ markingRefs: [redMarking] }).where(eq(assetEvidence.id, evidenceId));
+        const before = await findingRows();
+
+        await expect(services.withOrigin(member.origin).supportingAssets.closeEvidenceEntry({ evidenceId, userId: member.userId }))
           .rejects.toBeInstanceOf(NoOpenHandEntryError);
         expect(await findingRows()).toEqual(before);
       });
@@ -499,7 +561,7 @@ describe('Supporting Assets Service', () => {
         expect(await stateOf(evidenceId)).toMatchObject({ currentState: 'dismissed', listState: 'set_aside' });
       });
 
-      it('reads, on a finding that absorbed an older one in a merge, as a decision the merge handed back, and closes changing nothing', async () => {
+      it('is handed back by a merge that moves an older finding\'s lines before it, which writes the entry anew and leaves the old line read as a decision', async () => {
         const otherAssetId = uuidv7();
         await services.withOrigin(adminOrigin).supportingAssets.createSupportingAsset({
           id: otherAssetId, name: 'Absorbed asset', description: null, ownerId: null, exposure: 'internal', categoryId: 'host',
@@ -511,14 +573,27 @@ describe('Supporting Assets Service', () => {
 
         await db.transaction(async (tx) => mergeFindings(tx, [absorbed.id], [evidenceId]));
 
-        const merged = ['applicable/exposed', 'applicable/user', 'applicable/reset', 'applicable/exposed'];
+        const merged = ['applicable/exposed', 'applicable/user', 'applicable/reset', 'applicable/entered'];
         expect((await historyRowsOf(evidenceId)).map(({ state, origin }) => `${state}/${origin}`)).toEqual(merged);
+        const detail = await services.withOrigin(adminOrigin).supportingAssets.getEvidenceDetail(evidenceId);
+        expect(detail!.history.map(({ isEntry }) => isEntry)).toEqual([false, false, false, true]);
         expect(await stateOf(evidenceId)).toMatchObject({ currentState: 'applicable', hasOpenHandEntry: true });
 
         await close(evidenceId);
 
-        expect((await historyRowsOf(evidenceId)).map(({ state, origin }) => `${state}/${origin}`)).toEqual(merged);
+        expect((await historyRowsOf(evidenceId)).map(({ state, origin }) => `${state}/${origin}`)).toEqual([...merged, 'applicable/exposed']);
         expect(await stateOf(evidenceId)).toMatchObject({ currentState: 'applicable', listState: 'applicable', hasOpenHandEntry: false });
+      });
+
+      it('reads a first row a person stored as set aside as their decision, which closing the entry leaves standing', async () => {
+        const evidenceId = await enterTheOldWay(assetId, 'CVE-2023-4444');
+        await db.update(assetEvidenceHistory).set({ state: 'dismissed', dismissalType: 'risk_accepted', dismissalReasonCode: 'wont_fix' }).where(eq(assetEvidenceHistory.assetEvidenceId, evidenceId));
+        await db.update(assetEvidence).set({ currentState: 'dismissed' }).where(eq(assetEvidence.id, evidenceId));
+
+        await close(evidenceId);
+
+        expect((await historyRowsOf(evidenceId)).map(({ state, origin }) => `${state}/${origin}`)).toEqual(['dismissed/user']);
+        expect(await stateOf(evidenceId)).toMatchObject({ currentState: 'dismissed', listState: 'set_aside' });
       });
     });
 

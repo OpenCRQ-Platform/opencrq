@@ -3057,9 +3057,6 @@ msgstr "Perte annuelle attendue (ALE)"
 msgid "Annualized Loss Expectancy (ALE)"
 msgstr "Perte annuelle attendue (ALE)"
 
-msgid "Another finding of this asset holds this CVE. Reload the page and try again."
-msgstr "Un autre finding de cet actif porte cette CVE. Rechargez la page et réessayez."
-
 msgid "Another primary asset of this risk scope already uses this reference."
 msgstr "Un autre actif primaire de ce périmètre utilise déjà cette référence."
 
@@ -6151,8 +6148,8 @@ msgstr "Détail de l'entité"
 msgid "Entity type"
 msgstr "Type d'entité"
 
-msgid "Entry by hand withdrawn successfully."
-msgstr "Saisie manuelle retirée avec succès."
+msgid "Entry marked as no longer present."
+msgstr "Saisie marquée comme n'étant plus présente."
 
 msgid "Entry path"
 msgstr "Chemin d'entrée"
@@ -9654,6 +9651,9 @@ msgstr "Aucune localisation ciblée."
 
 msgid "No logs available"
 msgstr "Aucun journal disponible"
+
+msgid "No longer present"
+msgstr "Plus présent"
 
 msgid "No longer reported by any connector."
 msgstr "N'est plus signalé par aucun connecteur."
@@ -15632,6 +15632,9 @@ msgstr "cet actif"
 msgid "This asset has been deleted or is no longer accessible."
 msgstr "Cet actif a été supprimé ou n'est plus accessible."
 
+msgid "This asset holds this CVE under a marking you are not cleared for."
+msgstr "Cet actif porte cette CVE sous un marquage auquel vous n'avez pas accès."
+
 msgid "This asset is linked to {primaryAssetName} with no role, so no harvest scenario can tell whether it carries the data. Say how it does."
 msgstr "Cet actif est lié à {primaryAssetName} sans rôle : aucun scénario de collecte ne peut savoir s'il porte les données. Indiquez comment il les porte."
 
@@ -17312,12 +17315,6 @@ msgstr "Sans vecteur publié, le facteur vaut le poids d'exposition seul. Et ce 
 
 msgid "With the detection accumulator off"
 msgstr "Avec l'accumulateur de détection désactivé"
-
-msgid "Withdraw entry"
-msgstr "Retirer la saisie"
-
-msgid "Withdraw entry by hand"
-msgstr "Retirer la saisie manuelle"
 
 msgctxt "observation status"
 msgid "Withdrawn"

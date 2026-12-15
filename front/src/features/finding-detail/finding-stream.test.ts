@@ -70,6 +70,7 @@ describe('getFindingStream', () => {
         changedByUserId: 'user-1',
         changedByUserName: 'Marie François',
         origin: 'user',
+        isEntry: false,
       },
     ], [
       {
@@ -99,6 +100,7 @@ describe('getFindingStream', () => {
         changedByUserId: null,
         changedByUserName: null,
         origin: 'exposed',
+        isEntry: false,
       },
     ], [
       {
@@ -124,6 +126,7 @@ describe('getFindingStream', () => {
         changedByUserId: null,
         changedByUserName: null,
         origin: 'exposed',
+        isEntry: false,
       },
     ], [], 'Automatic control');
 
@@ -133,8 +136,8 @@ describe('getFindingStream', () => {
 
   it('words a retirement as no longer reported, never as set aside, without repeating the sync\'s own reason', () => {
     const stream = getFindingStream([
-      { id: 'hist-1', stateChangedAt: '2026-05-01T00:00:00Z', state: 'applicable', reason: null, changedByUserId: null, changedByUserName: null, origin: 'exposed' },
-      { id: 'hist-2', stateChangedAt: '2026-06-01T00:00:00Z', state: 'dismissed', reason: 'No longer reported by Microsoft Defender', changedByUserId: null, changedByUserName: null, origin: 'no_longer_reported' },
+      { id: 'hist-1', stateChangedAt: '2026-05-01T00:00:00Z', state: 'applicable', reason: null, changedByUserId: null, changedByUserName: null, origin: 'exposed', isEntry: false },
+      { id: 'hist-2', stateChangedAt: '2026-06-01T00:00:00Z', state: 'dismissed', reason: 'No longer reported by Microsoft Defender', changedByUserId: null, changedByUserName: null, origin: 'no_longer_reported', isEntry: false },
     ], [], 'Microsoft Defender');
 
     expect(stream[1].text).toBe('No longer reported by any connector.');
@@ -143,8 +146,8 @@ describe('getFindingStream', () => {
 
   it('dates a late result by when it was learned and carries the day its test ran', () => {
     const stream = getFindingStream([
-      { id: 'hist-1', stateChangedAt: '2026-05-01T00:00:00Z', state: 'applicable', reason: null, changedByUserId: null, changedByUserName: null, origin: 'exposed' },
-      { id: 'hist-2', stateChangedAt: '2026-06-03T00:00:00Z', observedAt: '2026-06-01T00:00:00Z', state: 'dismissed', reason: 'Prevented', changedByUserId: null, changedByUserName: null, origin: 'not_exposed' },
+      { id: 'hist-1', stateChangedAt: '2026-05-01T00:00:00Z', state: 'applicable', reason: null, changedByUserId: null, changedByUserName: null, origin: 'exposed', isEntry: false },
+      { id: 'hist-2', stateChangedAt: '2026-06-03T00:00:00Z', observedAt: '2026-06-01T00:00:00Z', state: 'dismissed', reason: 'Prevented', changedByUserId: null, changedByUserName: null, origin: 'not_exposed', isEntry: false },
     ], [], 'OpenAEV');
 
     expect(stream[1].at).toBe('2026-06-03T00:00:00Z');

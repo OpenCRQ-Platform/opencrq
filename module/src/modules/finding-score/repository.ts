@@ -29,6 +29,7 @@ import { findingAsset } from '../supporting-assets/finding-asset';
 import { reportedObservation } from '../supporting-assets/reported-observation';
 import { findingKindOfColumns } from '../supporting-assets/finding-kind';
 import { findingListState, latestEvidenceState, latestVerdictsOf, storedFindingVerdict } from '../supporting-assets/latest-evidence-state';
+import { isEntryRow } from '../supporting-assets/finding-state';
 import { viewsByTestRun } from '../supporting-assets/test-runs';
 import { findingPort } from '../supporting-assets/finding-port';
 import { SEVERITY_BAND_MINIMUMS } from './bands';
@@ -1003,11 +1004,23 @@ const memberEventsPage = async (
     .where(inUuids(history.assetEvidenceId, evidenceIds))
     .orderBy(asc(history.stateChangedAt), asc(history.id));
   const changesByEvidence = Map.groupBy(changes, (change) => change.evidenceId);
+  const enteredByHand = new Set(evidenceIds.length === 0 ? [] : (await db
+    .select({ evidenceId: views.assetEvidenceSources.assetEvidenceId })
+    .from(views.assetEvidenceSources)
+    .where(and(inUuids(views.assetEvidenceSources.assetEvidenceId, evidenceIds), eq(views.assetEvidenceSources.origin, 'manual'))))
+    .map((held) => held.evidenceId));
   return {
     rows: rows.map((row) => {
-      const ofFinding = changesByEvidence.get(row.evidenceId) ?? [];
-      const previous = ofFinding[ofFinding.findIndex((change) => change.id === row.id) - 1] ?? null;
-      return { ...row, previous: previous === null ? null : { state: previous.state, origin: previous.origin, stateChangedAt: previous.stateChangedAt } };
+      const ofFinding = (changesByEvidence.get(row.evidenceId) ?? [])
+        .map((change, index) => ({ ...change, isEntry: isEntryRow(change, index === 0, enteredByHand.has(row.evidenceId)) }));
+      const index = ofFinding.findIndex((change) => change.id === row.id);
+      const previous = ofFinding[index - 1] ?? null;
+      return {
+        ...row,
+        isEntry: ofFinding[index]?.isEntry ?? false,
+        enteredBefore: ofFinding.slice(0, Math.max(index, 0)).some((change) => change.isEntry),
+        previous: previous === null ? null : { state: previous.state, origin: previous.origin, stateChangedAt: previous.stateChangedAt },
+      };
     }),
     total: total?.value ?? 0,
   };

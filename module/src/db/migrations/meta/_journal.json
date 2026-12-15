@@ -545,6 +545,13 @@
       "when": 1797336597550,
       "tag": "0077_person_entries_index",
       "breakpoints": true
+    },
+    {
+      "idx": 78,
+      "version": "7",
+      "when": 1797341920346,
+      "tag": "0078_one_entry_per_finding",
+      "breakpoints": true
     }
   ],
   "version": "7",

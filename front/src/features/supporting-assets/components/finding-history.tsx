@@ -22,6 +22,8 @@ export interface FindingHistoryEntry {
   changedByUserName: string | null,
   /** Why the finding is in that state, which a null author cannot tell: a sync's and a resync's rows share one. */
   origin: EvidenceHistoryOrigin,
+  /** Whether the server reads the row as an entry by hand. */
+  isEntry: boolean,
 }
 
 export interface HistoryRowDescription {
@@ -77,12 +79,12 @@ const syncTitle = (entry: FindingHistoryEntry, facts: CauseFacts, previousEntry:
  * because that pair is the whole of what distinguishes an accepted risk from a false positive. A
  * sync's dismissal is no one's decision and never reads as set aside.
  */
-const historyTitle = (entry: FindingHistoryEntry, facts: CauseFacts, previousEntry: FindingHistoryEntry | null, kind: FlawKind): string => {
+const historyTitle = (entry: FindingHistoryEntry, facts: CauseFacts, previousEntry: FindingHistoryEntry | null, kind: FlawKind, enteredBefore: boolean): string => {
   if (facts.bySync) {
     return syncTitle(entry, facts, previousEntry, kind);
   }
   if (facts.entry) {
-    return previousEntry === null ? t`Finding entered by hand.` : t`Finding entered by hand again.`;
+    return enteredBefore ? t`Finding entered by hand again.` : t`Finding entered by hand.`;
   }
   if (entry.state === 'dismissed' && entry.dismissalType != null) {
     const type = dismissalTypeLabel(entry.dismissalType);
@@ -132,16 +134,19 @@ const historyTestedAt = (entry: FindingHistoryEntry, facts: CauseFacts): Date | 
   return new Date(entry.observedAt);
 };
 
-/** Everything a history surface shows of one row, read off its cause in one place. */
+/**
+ * Everything a history surface shows of one row, read off its cause in one place. `enteredBefore` says
+ * an earlier row of the same finding is an entry by hand.
+ */
 export const describeHistoryRow = (
   entry: FindingHistoryEntry,
   previousEntry: FindingHistoryEntry | null,
-  { kind, connectorName }: { kind: FlawKind, connectorName: string },
+  { kind, connectorName, enteredBefore }: { kind: FlawKind, connectorName: string, enteredBefore: boolean },
 ): HistoryRowDescription => {
-  const facts = causeFacts(historyRowCause(entry.origin, previousEntry === null));
+  const facts = causeFacts(historyRowCause(entry));
   return {
     facts,
-    title: historyTitle(entry, facts, previousEntry, kind),
+    title: historyTitle(entry, facts, previousEntry, kind, enteredBefore),
     actor: historyActor(entry, facts, connectorName),
     testedAt: historyTestedAt(entry, facts),
   };

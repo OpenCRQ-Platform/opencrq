@@ -580,6 +580,8 @@ const UniqueFindingMemberEventSchema = z.object({
   changedByUserId: z.uuid().nullable(),
   changedByUserName: z.string().nullable(),
   origin: z.enum(EVIDENCE_HISTORY_ORIGINS),
+  isEntry: z.boolean(),
+  enteredBefore: z.boolean(),
   previous: z.object({
     state: z.enum(EVIDENCE_STATE_VALUES),
     origin: z.enum(EVIDENCE_HISTORY_ORIGINS),

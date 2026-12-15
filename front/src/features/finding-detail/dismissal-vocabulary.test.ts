@@ -7,9 +7,12 @@ import { stateDurationLabel } from '../finding-score/ui/red-duration';
 import { applicableStateLabel, dismissedStateFilterLabel, dismissedStateLabel, findingListStateFilterLabel, findingListStateLabel } from './dismissal-vocabulary';
 import { misconfigurationFlawKind } from './misconfiguration-vocabulary';
 
-const getHistoryTitle = (entry: FindingHistoryEntry, previousEntry: FindingHistoryEntry | null, kind: FlawKind) =>
-  describeHistoryRow(entry, previousEntry, { kind, connectorName: 'OpenAEV' }).title;
-const getHistoryTestedAt = (entry: FindingHistoryEntry) => describeHistoryRow(entry, null, { kind: 'technique', connectorName: 'OpenAEV' }).testedAt;
+type UnmarkedEntry = Omit<FindingHistoryEntry, 'isEntry'> & { isEntry?: boolean };
+
+const marked = (entry: UnmarkedEntry): FindingHistoryEntry => ({ ...entry, isEntry: entry.isEntry ?? false });
+const getHistoryTitle = (entry: UnmarkedEntry, previousEntry: UnmarkedEntry | null, kind: FlawKind) =>
+  describeHistoryRow(marked(entry), previousEntry === null ? null : marked(previousEntry), { kind, connectorName: 'OpenAEV', enteredBefore: false }).title;
+const getHistoryTestedAt = (entry: UnmarkedEntry) => describeHistoryRow(marked(entry), null, { kind: 'technique', connectorName: 'OpenAEV', enteredBefore: false }).testedAt;
 
 beforeAll(() => {
   i18n.load('en', {});
@@ -115,7 +118,8 @@ describe('describeHistoryRow: title', () => {
   });
 
   it('words a person\'s first row as the entry it was stored for, and the later ones as their decisions', () => {
-    expect(getHistoryTitle({ ...row, state: 'applicable', origin: 'user' }, null, 'cve')).toBe('Finding entered by hand.');
+    expect(getHistoryTitle({ ...row, state: 'applicable', origin: 'user', isEntry: true }, null, 'cve')).toBe('Finding entered by hand.');
+    expect(getHistoryTitle({ ...row, state: 'applicable', origin: 'user' }, null, 'cve')).toBe('State changed to applicable by user.');
     expect(getHistoryTitle({ ...row, state: 'applicable', origin: 'user' }, { ...exposed, state: 'dismissed', origin: 'not_exposed' }, 'cve')).toBe('State changed to applicable by user.');
     expect(getHistoryTitle({ ...row, state: 'dismissed', origin: 'user', dismissalType: 'risk_accepted', dismissalReasonCode: 'wont_fix' }, exposed, 'cve')).toBe('Set aside as Risk accepted: Won\'t fix.');
   });

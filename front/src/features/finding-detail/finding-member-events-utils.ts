@@ -16,6 +16,10 @@ export interface FindingMemberEvent {
   changedByUserId: string | null,
   changedByUserName: string | null,
   origin: EvidenceHistoryOrigin,
+  /** Whether the server reads the change as an entry by hand. */
+  isEntry: boolean,
+  /** Whether an earlier change of the same finding is an entry by hand. */
+  enteredBefore: boolean,
   previous: { state: EvidenceState, origin: EvidenceHistoryOrigin, stateChangedAt: Date | string } | null,
 }
 
@@ -32,6 +36,7 @@ export const historyEntriesOf = (event: FindingMemberEvent): { entry: FindingHis
     changedByUserId: event.changedByUserId,
     changedByUserName: event.changedByUserName,
     origin: event.origin,
+    isEntry: event.isEntry,
   },
   previous: event.previous === null
     ? null
@@ -43,5 +48,6 @@ export const historyEntriesOf = (event: FindingMemberEvent): { entry: FindingHis
       changedByUserId: null,
       changedByUserName: null,
       origin: event.previous.origin,
+      isEntry: false,
     },
 });

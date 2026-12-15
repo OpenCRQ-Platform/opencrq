@@ -6,7 +6,7 @@ import { useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import { ConfirmDialog } from '../../../components/shared';
 import { EvidenceStateDialog } from '../../supporting-assets/components/evidence-state-dialog';
-import { WithdrawEntryDialog } from '../../supporting-assets/components/withdraw-entry-dialog';
+import { NoLongerPresentDialog } from '../../supporting-assets/components/no-longer-present-dialog';
 import { useConfirmationDialog } from '../../../hooks/utils/use-confirmation-dialog';
 import { useTRPC } from '../../../lib';
 
@@ -39,7 +39,7 @@ export const FindingStateActions: FunctionComponent<FindingStateActionsProps> = 
   }));
 
   const closeEvidenceEntry = useMutation(trpc.supportingAssets.closeEvidenceEntry.mutationOptions({
-    meta: { successMessage: msg`Entry by hand withdrawn successfully.` },
+    meta: { successMessage: msg`Entry marked as no longer present.` },
   }));
 
   const toggleTarget = currentState === 'applicable' ? 'dismissed' : 'applicable';
@@ -71,7 +71,7 @@ export const FindingStateActions: FunctionComponent<FindingStateActionsProps> = 
           startIcon={<Icon name="circle-check" size={16} />}
           onClick={() => closeEntryConfirmation.requestConfirmation(evidenceId)}
         >
-          <Trans>Withdraw entry by hand</Trans>
+          <Trans>No longer present</Trans>
         </Button>
       )}
 
@@ -98,7 +98,7 @@ export const FindingStateActions: FunctionComponent<FindingStateActionsProps> = 
         submitButtonText={<Trans>Resync</Trans>}
       />
 
-      <WithdrawEntryDialog
+      <NoLongerPresentDialog
         open={closeEntryConfirmation.isOpen}
         onCancel={closeEntryConfirmation.cancel}
         onConfirm={() => {
