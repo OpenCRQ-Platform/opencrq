@@ -68,7 +68,7 @@ any field the schema does not know, is refused.
 | `provenance.product` | no | The source's product that made the observation. | On the observation. |
 | `provenance.link` | no | A link back to the observation at the source. | On the observation. |
 | `provenance.injectorContract` | no | The injector contract that ran the test. | On the observation. A message naming none leaves the one held. |
-| `provenance.scenario`, `provenance.inject`, `provenance.run` | no | The scenario, inject and run the test was played in. | On the finding and its verdict history. |
+| `provenance.scenario`, `provenance.inject`, `provenance.run` | no | The scenario, inject and run the test was played in. | On the observation, the finding and its verdict history. |
 | `subSource` | no | The tool behind the source. | On the observation. |
 
 The observation keeps what the latest message sent for it says: a later message without a field
