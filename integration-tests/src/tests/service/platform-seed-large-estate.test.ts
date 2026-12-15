@@ -271,6 +271,20 @@ describe('Platform Seed - large estate profile', () => {
     expect(nameless.some((asset) => /^10\./.test(asset.derivedName ?? ''))).toBe(true);
   });
 
+  it('should turn back on every trigger it muted, and leave every other trigger on', async () => {
+    const muted = ['supporting_assets', 'supporting_asset_sources', 'supporting_asset_machine_properties', 'asset_evidence', 'asset_evidence_sources',
+      'asset_evidence_history', 'asset_evidence_verdicts', 'support_to_support_links', 'support_to_primary_links', 'organization_assets'];
+    const { rows: notify } = await db.execute<{ table: string, enabled: string }>(sql`
+      select c.relname as table, t.tgenabled as enabled
+      from pg_trigger t join pg_class c on c.oid = t.tgrelid
+      where t.tgname = c.relname || '_notify_data_changed' and c.relname in ${muted}`);
+    expect(notify.map((row) => row.table).toSorted()).toEqual(muted.toSorted());
+    expect(notify.every((row) => row.enabled === 'O')).toBe(true);
+
+    const { rows: off } = await db.execute<{ name: string }>(sql`select tgname as name from pg_trigger where not tgisinternal and tgenabled <> 'O'`);
+    expect(off).toEqual([]);
+  });
+
   it('should leave the ordinary seed alone', async () => {
     const [acme] = await db.select().from(organizations).where(eq(organizations.name, 'Acme Bank'));
     expect(acme.estateMode).toBe('open');
