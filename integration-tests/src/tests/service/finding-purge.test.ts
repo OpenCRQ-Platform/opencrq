@@ -12,6 +12,7 @@ import {
   findingDefinitions,
   findingScoreHistory,
   findingScores,
+  MAPPING_RULES_LOCK_CLASS,
   mitreTechniques,
   observationRuleEffects,
   supportingAssets,
@@ -504,13 +505,13 @@ describe('the walk of the purge', () => {
       .where(and(eq(assetEvidenceSources.tenantId, tenant.tenantId), eq(assetEvidenceSources.sourceFindingId, 'app-01:CVE-2026-92043')));
     const other = await pool.connect();
     try {
-      await other.query('select pg_advisory_lock_shared(1568, hashtext($1))', [tenant.tenantId]);
+      await other.query('select pg_advisory_lock_shared($1, hashtext($2))', [MAPPING_RULES_LOCK_CLASS, tenant.tenantId]);
       expect(await tenant.purge({ silentSince: silentFor(400) })).toMatchObject({ findings: 2, definitions: 0, findingPagesHeld: 0, definitionsHeld: true });
-      await other.query('select pg_advisory_unlock_shared(1568, hashtext($1))', [tenant.tenantId]);
+      await other.query('select pg_advisory_unlock_shared($1, hashtext($2))', [MAPPING_RULES_LOCK_CLASS, tenant.tenantId]);
 
-      await other.query('select pg_advisory_lock(1568, hashtext($1))', [tenant.tenantId]);
+      await other.query('select pg_advisory_lock($1, hashtext($2))', [MAPPING_RULES_LOCK_CLASS, tenant.tenantId]);
       expect(await tenant.purge({ silentSince: silentFor(200) })).toMatchObject({ findings: 0, definitions: 0, findingPagesHeld: 1, definitionsHeld: true });
-      await other.query('select pg_advisory_unlock(1568, hashtext($1))', [tenant.tenantId]);
+      await other.query('select pg_advisory_unlock($1, hashtext($2))', [MAPPING_RULES_LOCK_CLASS, tenant.tenantId]);
     } finally {
       other.release();
     }

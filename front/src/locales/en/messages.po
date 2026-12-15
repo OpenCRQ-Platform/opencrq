@@ -2115,8 +2115,8 @@ msgstr "A dash means the scenario carries no current figure, not that its exposu
 msgid "a deleted user"
 msgstr "a deleted user"
 
-msgid "A deletion cannot be undone. Under a year, the remediation pace, the activity of findings, the monthly tests and the history of postures lose the oldest findings they show. Leave empty to keep every finding."
-msgstr "A deletion cannot be undone. Under a year, the remediation pace, the activity of findings, the monthly tests and the history of postures lose the oldest findings they show. Leave empty to keep every finding."
+msgid "A deletion cannot be undone. Below 367 days, the remediation pace, the activity of findings, the monthly tests and the history of postures lose the oldest findings they show. Leave empty to keep every finding."
+msgstr "A deletion cannot be undone. Below 367 days, the remediation pace, the activity of findings, the monthly tests and the history of postures lose the oldest findings they show. Leave empty to keep every finding."
 
 msgid "A desire to assert superiority over someone or something else."
 msgstr "A desire to assert superiority over someone or something else."

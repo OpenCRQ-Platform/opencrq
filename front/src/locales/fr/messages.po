@@ -2115,8 +2115,8 @@ msgstr "Un tiret signifie que le scénario ne porte aucun chiffre courant, non q
 msgid "a deleted user"
 msgstr "un utilisateur supprimé"
 
-msgid "A deletion cannot be undone. Under a year, the remediation pace, the activity of findings, the monthly tests and the history of postures lose the oldest findings they show. Leave empty to keep every finding."
-msgstr "Une suppression est définitive. En dessous d'un an, le rythme de remédiation, l'activité des findings, les tests mensuels et l'historique des postures perdent les findings les plus anciens qu'ils montrent. Laissez vide pour garder tous les findings."
+msgid "A deletion cannot be undone. Below 367 days, the remediation pace, the activity of findings, the monthly tests and the history of postures lose the oldest findings they show. Leave empty to keep every finding."
+msgstr "Une suppression est définitive. En dessous de 367 jours, le rythme de remédiation, l'activité des findings, les tests mensuels et l'historique des postures perdent les findings les plus anciens qu'ils montrent. Laissez vide pour garder tous les findings."
 
 msgid "A desire to assert superiority over someone or something else."
 msgstr "Un désir d'affirmer sa supériorité sur quelqu'un ou quelque chose."

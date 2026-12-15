@@ -29,7 +29,7 @@ export const CrqSettingsFindingRetentionSection: FunctionComponent<CrqSettingsFi
         render={({ field, fieldState }) => (
           <NullableNumberInput
             label={t`Delete findings unobserved for (days)`}
-            helperText={t`A deletion cannot be undone. Under a year, the remediation pace, the activity of findings, the monthly tests and the history of postures lose the oldest findings they show. Leave empty to keep every finding.`}
+            helperText={t`A deletion cannot be undone. Below 367 days, the remediation pace, the activity of findings, the monthly tests and the history of postures lose the oldest findings they show. Leave empty to keep every finding.`}
             step="1"
             min={1}
             max={FINDING_RETENTION_MAX_DAYS}

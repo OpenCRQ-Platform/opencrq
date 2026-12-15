@@ -3405,8 +3405,8 @@ export const supportingAssetsService = defineService(
    * runs holds from the next page on; `signal` is read between two pages, and the next run walks again
    * from the start. A page waits on no message and no rule write: one the tenant's mapping-rules lock
    * is not free for is left to the next run, and so is a finding a sync holds, or whose definition it
-   * holds. Runs as a job, whose origin no marking narrows: a finding
-   * out of a member's clearance would otherwise read as absent.
+   * holds. Runs as a job, whose origin no marking narrows: a finding out of a member's clearance would
+   * otherwise read as absent.
    */
   purgeUnobservedFindings: async ({ atomic, eventOrigin }, params: {
     silentSince: () => Promise<Date | null>,
