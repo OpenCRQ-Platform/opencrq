@@ -32,14 +32,12 @@ interface EnterpriseEditionDialogProps {
   onOpenChange: (open: boolean) => void,
   onCloseAutoFocus: (event: Event) => void,
   title: string,
-  /** What a platform administrator is told, and what anyone else is told, to switch to Enterprise Edition. */
   adminDescription: string,
   memberDescription: string,
   canManagePlatform: boolean,
   xtmOneUrl: string | null,
 }
 
-/** Explains that a feature needs Enterprise Edition, with the license settings in XTM One for an administrator. */
 export const EnterpriseEditionDialog: FunctionComponent<EnterpriseEditionDialogProps> = ({
   open,
   onOpenChange,
