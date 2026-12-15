@@ -114,6 +114,10 @@ msgstr "{0, plural, one {# build line} other {# build lines}}"
 msgid "{0, plural, one {# campaign} other {# campaigns}}"
 msgstr "{0, plural, one {# campaign} other {# campaigns}}"
 
+#. placeholder {0}: cases.length
+msgid "{0, plural, one {# case} other {# cases}}"
+msgstr "{0, plural, one {# case} other {# cases}}"
+
 #. placeholder {0}: cell.count
 msgid "{0, plural, one {# citation} other {# citations}}"
 msgstr "{0, plural, one {# citation} other {# citations}}"
@@ -9872,6 +9876,9 @@ msgstr "Open in OpenAEV"
 
 msgid "Open in OpenCTI"
 msgstr "Open in OpenCTI"
+
+msgid "Open in XTM One"
+msgstr "Open in XTM One"
 
 msgid "Open its page"
 msgstr "Open its page"

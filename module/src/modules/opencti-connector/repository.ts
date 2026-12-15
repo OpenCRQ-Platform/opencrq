@@ -735,10 +735,13 @@ export const openctiConnectorRepository = defineRepository({
     return markPendingWhere(db, mirror, tenantId, reached);
   },
 
-  countStreamObjects: async ({ db, views }, tenantId: string) =>
-    db.select({ count: sql<number>`count(*)::int` }).from(views.openctiStreamObjects)
-      .where(and(eq(views.openctiStreamObjects.tenantId, tenantId), isNull(views.openctiStreamObjects.deletedAt)))
-      .then((rows) => rows[0]?.count ?? 0),
+  countStreamObjects: async ({ db, rawDb, views }, tenantId: string) => {
+    const reachable = db.select({ one: sql`1` }).from(views.tenants).where(eq(views.tenants.id, tenantId));
+    // eslint-disable-next-line no-restricted-syntax -- a marking hides an object, never a count of the import's progress; the tenant gate is the `exists` on the tenants view below
+    const rows = await rawDb().select({ count: sql<number>`count(*)::int` }).from(openctiStreamObjects)
+      .where(and(eq(openctiStreamObjects.tenantId, tenantId), isNull(openctiStreamObjects.deletedAt), exists(reachable)));
+    return rows[0]?.count ?? 0;
+  },
 
   /**
    * The rebuild's one-runner lock, held until the surrounding transaction ends and never waited on:

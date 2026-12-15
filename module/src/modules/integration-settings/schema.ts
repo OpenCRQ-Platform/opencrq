@@ -1,5 +1,5 @@
 import type { IntegrationSource } from './constants';
-import { pgTable, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
+import { foreignKey, pgTable, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 import { defineSecurityPolicies, tenantIsolationPolicy } from '../../security';
 import { serviceAccounts } from '../service-accounts/schema';
 import { tenants } from '../tenants';
@@ -11,7 +11,7 @@ export const integrationSettings = pgTable('integration_settings', {
   id: uuid('id').primaryKey(),
   tenantId: uuid('tenant_id').notNull().references(() => tenants.id, { onDelete: 'cascade' }),
   source: text('source').notNull().$type<IntegrationSource>(),
-  serviceAccountId: uuid('service_account_id').references(() => serviceAccounts.id, { onDelete: 'set null' }),
+  serviceAccountId: uuid('service_account_id'),
   lastReportedAt: timestamp('last_reported_at', { withTimezone: true, mode: 'date' }),
   /**
    * When an administrator last asked for a full inventory outside its cadence, until a run that read
@@ -22,6 +22,11 @@ export const integrationSettings = pgTable('integration_settings', {
   updatedAt: timestamp('updated_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
 }, (table) => [
   uniqueIndex('integration_settings_tenantid_source_idx').on(table.tenantId, table.source),
+  foreignKey({
+    name: 'integration_settings_service_account_fk',
+    columns: [table.serviceAccountId, table.tenantId],
+    foreignColumns: [serviceAccounts.id, serviceAccounts.tenantId],
+  }).onDelete('set null'),
 ]);
 
 defineSecurityPolicies(integrationSettings, tenantIsolationPolicy);

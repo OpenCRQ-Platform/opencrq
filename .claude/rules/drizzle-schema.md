@@ -98,6 +98,8 @@ If you regenerate the migration for any reason, re-append the triggers: regenera
 
 Re-order by hand, too, when a composite foreign key targets a `UNIQUE (id, tenant_id)` the same migration adds: `db:generate` emits the foreign key before the unique constraint, and a fresh database then fails with "there is no unique constraint matching given keys".
 
+Hand-edit, too, a composite foreign key to a tenant table that is `onDelete('set null')`: `db:generate` writes a plain `ON DELETE set null`, which would also null the `NOT NULL` `tenant_id` and fail the delete. Write `ON DELETE SET NULL ("<column>")` so only the reference is cleared (PostgreSQL 15 and later). `yarn db:squash` carries the column list into the baseline, and `integration-tests/src/tests/service/db-schema.test.ts` fails on a key that holds `tenant_id` and sets null without naming its column.
+
 ## Sync dates and the doorbell
 
 A sync that re-confirms what it already reported must wake nothing: a doorbell wakes the observed jobs and the refetched queries, and each recomputes on rows that did not change.

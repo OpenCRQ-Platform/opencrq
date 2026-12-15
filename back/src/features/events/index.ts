@@ -12,6 +12,7 @@ import { eventsRouter } from './events-router';
 import { installQueryDependencyIndex, QueryDependencyIndex } from './query-dependency-index';
 import { startDataChangedListener } from './data-changed-listener';
 import { startSessionRevokedListener } from './session-revoked-listener';
+import { watchTenantAccess } from './tenant-access-reconcile';
 
 const { logTrace, logFromError } = createLogger({ feature: 'events' });
 
@@ -91,5 +92,12 @@ registerFeature({
         reconcileRevokedSessions().catch((err) => logFromError(err, 'session reconcile after reconnect failed'));
       },
     }).catch((err) => logFromError(err, 'session_revoked LISTEN listener stopped unexpectedly'));
+
+    // Inbound: PG tenant_access_changed LISTEN → the user's streams re-check their tenant.
+    watchTenantAccess({
+      signal,
+      hub,
+      listTenantReachingPairs: (pairs) => auth.listTenantReachingPairs(pairs),
+    }).catch((err) => logFromError(err, 'tenant_access_changed LISTEN listener stopped unexpectedly'));
   },
 });

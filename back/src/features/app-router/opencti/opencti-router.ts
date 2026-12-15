@@ -233,19 +233,16 @@ export const openctiRouter = (procedure: TenantProcedure, db: DrizzleDB) => rout
     }),
 
   getBackfillProgress: procedure
-    .output(z.object({
-      mirroredObjectCount: z.number(),
-      isCatchingUp: z.boolean(),
-      progressPercent: z.number().nullable(),
-    }))
+    .output(z.discriminatedUnion('isCatchingUp', [
+      z.object({ isCatchingUp: z.literal(true), mirroredObjectCount: z.number(), progressPercent: z.number().nullable() }),
+      z.object({ isCatchingUp: z.literal(false), progressPercent: z.number().nullable() }),
+    ]))
     .query(async ({ ctx: { services, origin } }) => {
       if (!origin.tenantId) {
         throw new TRPCError({ code: 'UNAUTHORIZED' });
       }
-      const [mirroredObjectCount, settings] = await Promise.all([
-        services.withOrigin(origin).openctiConnector.countStreamObjects(origin.tenantId),
-        services.withOrigin(origin).openctiConnector.getSettings(origin.tenantId),
-      ]);
+      const connector = services.withOrigin(origin).openctiConnector;
+      const settings = await connector.getSettings(origin.tenantId);
       // `reachedLiveTailAt` is a permanent latch (see `opencti-connector-manager.ts`): once set, a
       // later quiet live period can never make this look like we're catching up again.
       const isCatchingUp = !!settings?.enabled && !settings.reachedLiveTailAt;
@@ -254,6 +251,8 @@ export const openctiRouter = (procedure: TenantProcedure, db: DrizzleDB) => rout
         backfillTargetAt: settings?.backfillTargetAt ?? null,
         currentEventAt: settings?.lastEventAt ?? null,
       });
-      return { mirroredObjectCount, isCatchingUp, progressPercent };
+      return isCatchingUp
+        ? { isCatchingUp, mirroredObjectCount: await connector.countStreamObjects(), progressPercent }
+        : { isCatchingUp, progressPercent };
     }),
 });

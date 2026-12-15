@@ -116,4 +116,23 @@ describe('DB schema conventions', () => {
     expect(unserved.map((row) => row.foreign_key).toSorted()).toEqual([]);
     expect(staleExceptions).toEqual([]);
   });
+
+  // A composite key holding `tenant_id` with a plain `ON DELETE SET NULL` would null the tenant too,
+  // which is NOT NULL, so the delete would fail. drizzle-kit writes it plain; the migration names the
+  // column to null, and a regenerated migration that drops the list fails here.
+  it('every foreign key holding tenant_id that sets null or a default on delete names the columns it clears', async () => {
+    const result = await db.execute<{ foreign_key: string }>(sql`
+      SELECT c.conrelid::regclass::text || ': ' || c.conname AS foreign_key
+      FROM pg_constraint c
+      JOIN pg_namespace n ON n.oid = c.connamespace
+      WHERE n.nspname = 'public' AND c.contype = 'f' AND c.confdeltype IN ('n', 'd')
+        AND EXISTS (SELECT 1 FROM pg_attribute a WHERE a.attrelid = c.conrelid AND a.attnum = ANY(c.conkey) AND a.attname = 'tenant_id')
+        AND (
+          c.confdelsetcols IS NULL
+          OR EXISTS (SELECT 1 FROM pg_attribute a WHERE a.attrelid = c.conrelid AND a.attnum = ANY(c.confdelsetcols) AND a.attname = 'tenant_id')
+        )
+    `);
+
+    expect(result.rows.map((row) => row.foreign_key).toSorted()).toEqual([]);
+  });
 });

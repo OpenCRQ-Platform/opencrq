@@ -1,7 +1,8 @@
 import type { EventOrigin } from '@app/module';
+import { sql } from 'drizzle-orm';
 import { uuidv7 } from 'uuidv7';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { createAdminUser } from '../../helpers/factories';
+import { createAdminUser, createTenantWithAdmin, createUser } from '../../helpers/factories';
 import { db } from '../../setup/db';
 import { createTestServices, truncateAllTables } from '../../setup/test-context';
 
@@ -59,6 +60,41 @@ describe('Auth Service', () => {
       const result = await services.withOrigin(authOrigin)
         .auth.validateSession(uuidv7());
       expect(result).toBeNull();
+    });
+  });
+
+  describe('tenant reaching pairs', () => {
+    it('should keep only the pairs whose user is a member of an existing tenant or the super administrator', async () => {
+      const { tenantId, userId: memberId } = await createTenantWithAdmin(services);
+      const { tenantId: otherTenantId, userId: otherMemberId } = await createTenantWithAdmin(services);
+      const superAdminId = (await createUser(db)).userId;
+      await db.execute(sql`UPDATE users SET is_super_admin = true WHERE id = ${superAdminId}`);
+      const strangerId = (await createUser(db)).userId;
+      const deletedTenantId = uuidv7();
+
+      const reaching = await services.withOrigin(authOrigin).auth.listTenantReachingPairs([
+        { userId: memberId, tenantId },
+        { userId: memberId, tenantId: otherTenantId },
+        { userId: otherMemberId, tenantId: otherTenantId },
+        { userId: superAdminId, tenantId },
+        { userId: superAdminId, tenantId: deletedTenantId },
+        { userId: strangerId, tenantId },
+      ]);
+
+      expect(reaching).toEqual(expect.arrayContaining([
+        { userId: memberId, tenantId },
+        { userId: otherMemberId, tenantId: otherTenantId },
+        { userId: superAdminId, tenantId },
+      ]));
+      expect(reaching).toHaveLength(3);
+    });
+
+    it('should drop a pair once its membership is removed', async () => {
+      const { tenantId, userId: memberId } = await createTenantWithAdmin(services);
+
+      await db.execute(sql`DELETE FROM tenant_users WHERE tenant_id = ${tenantId} AND user_id = ${memberId}`);
+
+      await expect(services.withOrigin(authOrigin).auth.listTenantReachingPairs([{ userId: memberId, tenantId }])).resolves.toEqual([]);
     });
   });
 });

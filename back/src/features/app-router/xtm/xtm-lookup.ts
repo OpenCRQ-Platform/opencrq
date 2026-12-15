@@ -1,5 +1,5 @@
 import type { CounterpartKind } from './xtm-counterpart-utils';
-import { normaliseCounterpartKeys } from './xtm-counterpart-utils';
+import { MAX_COUNTERPART_KEYS, normaliseCounterpartKeys } from './xtm-counterpart-utils';
 
 /**
  * The reverse lookup OpenCTI and OpenAEV call on OpenCRQ: which of the keys they hold name an
@@ -27,8 +27,10 @@ export interface XtmLookupReader {
   threatsByStixIds: (stixIds: Array<string>) => Promise<Array<{ id: string, stixId: string, name: string, entityType: string }>>,
   cvesByCveIds: (cveIds: Array<string>) => Promise<Array<{ id: string, cveId: string }>>,
   assetsByHostnames: (hostnames: Array<string>) => Promise<Array<{ id: string, name: string | null, hostname: string | null }>>,
+  /** The findings XTM One pushed and still reports, by source key, with the OpenCRQ finding each stands on. */
+  pushedFindings: (sourceFindingIds: Array<string>) => Promise<Array<{ sourceFindingId: string, assetEvidenceId: string }>>,
   /** The quantified exposure of the objects found, keyed by their OpenCRQ id (a CVE by its row id). */
-  exposure: (kind: XtmLookupKind, objectIds: Array<string>) => Promise<ReadonlyMap<string, XtmLookupExposure>>,
+  exposure: (kind: XtmExposureKind, objectIds: Array<string>) => Promise<ReadonlyMap<string, XtmLookupExposure>>,
 }
 
 export interface XtmLookupExposure {
@@ -53,9 +55,32 @@ export const exposureFacts = (exposure: XtmLookupExposure | undefined): Array<{ 
   ];
 }
 
-/** The kinds OpenCRQ answers for. An ATT&CK technique has no page of its own here, so it is not one. */
-export const XTM_LOOKUP_KINDS = ['THREAT', 'VULNERABILITY', 'ASSET'] as const satisfies ReadonlyArray<CounterpartKind>;
+/**
+ * The kinds OpenCRQ answers for. An ATT&CK technique has no page of its own here, so it is not one.
+ * `FINDING` is XTM One's alone: the findings it pushed here, by the source key it pushed them under
+ * (`xtm_one:<source>:<XTM One finding id>`, opencrq #713), so its finding page links to ours (opencrq #930).
+ */
+export const XTM_LOOKUP_KINDS = ['THREAT', 'VULNERABILITY', 'ASSET', 'FINDING'] as const;
 export type XtmLookupKind = typeof XTM_LOOKUP_KINDS[number];
+/** The kinds that carry an exposure here; a pushed finding answers its link only. */
+export type XtmExposureKind = Exclude<XtmLookupKind, 'FINDING'> & CounterpartKind;
+
+const PUSHED_FINDING_KEY = /^xtm_one:[a-z0-9_.-]{1,64}:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
+/** The pushed-finding keys that can match, lower-cased (XTM One writes its source and uuid lower case). */
+export const normalisePushedFindingKeys = (keys: ReadonlyArray<string>): Array<string> => {
+  const out = new Set<string>();
+  for (const key of keys) {
+    const lower = key.trim().toLowerCase();
+    if (PUSHED_FINDING_KEY.test(lower)) {
+      out.add(lower);
+    }
+    if (out.size >= MAX_COUNTERPART_KEYS) {
+      break;
+    }
+  }
+  return [...out];
+};
 
 const enc = encodeURIComponent;
 
@@ -113,13 +138,36 @@ export const lookupXtmObjects = async (
   reader: XtmLookupReader,
 ): Promise<Array<XtmLookupObject>> => {
   const noExposure = new Map<string, XtmLookupExposure>();
-  const exposureOf = async (kind: XtmLookupKind, objectIds: Array<string>): Promise<ReadonlyMap<string, XtmLookupExposure>> =>
+  const exposureOf = async (kind: XtmExposureKind, objectIds: Array<string>): Promise<ReadonlyMap<string, XtmLookupExposure>> =>
     (params.withFacts && objectIds.length > 0 ? reader.exposure(kind, objectIds) : noExposure);
+  const tenantBase = `${params.baseUrl.replace(/\/+$/, '')}/${enc(params.tenantId)}`;
+  if (params.kind === 'FINDING') {
+    const findingKeys = normalisePushedFindingKeys(params.keys);
+    if (findingKeys.length === 0) {
+      return [];
+    }
+    const seen = new Set<string>();
+    const out: Array<XtmLookupObject> = [];
+    for (const row of await reader.pushedFindings(findingKeys)) {
+      if (seen.has(row.sourceFindingId)) {
+        continue;
+      }
+      seen.add(row.sourceFindingId);
+      out.push({
+        object_key: row.sourceFindingId,
+        object_id: row.assetEvidenceId,
+        object_type: 'finding',
+        object_name: null,
+        object_url: `${tenantBase}/findings/${enc(row.assetEvidenceId)}/overview`,
+        object_facts: [],
+      });
+    }
+    return out;
+  }
   const keys = normaliseCounterpartKeys(params.kind, params.keys);
   if (keys.length === 0) {
     return [];
   }
-  const tenantBase = `${params.baseUrl.replace(/\/+$/, '')}/${enc(params.tenantId)}`;
   switch (params.kind) {
     case 'THREAT': {
       const threats = await reader.threatsByStixIds(keys);

@@ -1,5 +1,5 @@
 import { uuidv7 } from 'uuidv7';
-import type { XtmProfile } from './repository';
+import type { UserTenantPair, XtmProfile } from './repository';
 import { isUniqueViolationOf } from '../../db/pg-errors';
 import { defineService } from '../../registry';
 import { USERS_EMAIL_UNIQUE, USERS_XTM_SUBJECT_UNIQUE } from '../users/schema';
@@ -79,4 +79,5 @@ export const authService = defineService(
     return sessionId;
   },
   listActiveSessionIds: ({ repo }, sessionIds: ReadonlyArray<string>) => repo.getActiveSessionIds(sessionIds),
+  listTenantReachingPairs: ({ repo }, pairs: ReadonlyArray<UserTenantPair>) => repo.getTenantReachingPairs(pairs),
 });

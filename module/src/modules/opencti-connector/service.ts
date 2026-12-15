@@ -4,7 +4,7 @@ import type { ParsedThreatInput } from '../threat-analyses';
 import type { PendingMark } from './pending-batch';
 import type { OpenctiThreatVisibility } from './threat-visibility';
 import { defineService } from '../../registry';
-import { requireClientTenantId } from '../../security';
+import { requireClientTenantId, requireTenantId } from '../../security';
 import { capabilitiesService } from '../capabilities/service';
 import { serviceAccountsService } from '../service-accounts/service';
 import { threatAnalysesService } from '../threat-analyses';
@@ -266,7 +266,7 @@ export const openctiConnectorService = defineService(
     return marked;
   },
 
-  countStreamObjects: async ({ repo }, tenantId: string) => repo.countStreamObjects(tenantId),
+  countStreamObjects: async ({ repo, eventOrigin }) => repo.countStreamObjects(requireTenantId(eventOrigin)),
   isBoundServiceAccountActive: async ({ repo }, tenantId: string) => repo.isBoundServiceAccountActive(tenantId),
 
   /**

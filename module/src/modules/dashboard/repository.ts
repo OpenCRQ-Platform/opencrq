@@ -33,14 +33,16 @@ const inOrganizationReach = ({ db, views }: ReadContext, column: PgColumn, organ
   );
 
 /**
- * One row per (asset, CVE): when several sources attached the same pair, the most recent wins, and
- * it carries its stored state.
+ * The findings that count today: for each (asset, CVE) pair, the most recent finding when its state
+ * is not `dismissed`. A pair whose most recent finding is dismissed counts nothing, so an older
+ * applicable finding of that pair never takes its place.
  *
- * Callers filter the state on this subquery, never inside it. A `dismissed` predicate pushed under
- * the dedupe would let an older applicable row of the same pair take the place of the dismissal
- * that superseded it.
+ * A finding qualifies when no more recent finding of the same pair exists, whatever that finding's
+ * state, which the probe reads through the same views as the finding itself. It lets Postgres read
+ * only the applicable findings and probe the others by `(asset, CVE)`, where ranking every finding
+ * of the tenant would sort them all.
  */
-const dedupedFindings = ({ db, views }: ReadContext, organizationId?: string) => {
+const currentApplicableFindings = ({ db, views }: ReadContext, organizationId?: string) => {
   const inScope = and(
     isNotNull(views.assetEvidence.cveId),
     organizationId ? inOrganizationReach({ db, views }, views.assetEvidence.supportingAssetId, organizationId) : undefined,
@@ -48,30 +50,43 @@ const dedupedFindings = ({ db, views }: ReadContext, organizationId?: string) =>
 
   // A connector persists the CVE id verbatim, and one-argument `btrim` strips spaces alone, so the
   // character set is spelled out to keep a tab- or newline-padded id grouping with its clean form.
-  const cveKey = sql<string>`upper(btrim(${views.cve.cveId}, E' \\t\\n\\r\\f\\v'))`;
-  const recency = sql`greatest(${views.assetEvidence.currentStateChangedAt}, ${views.assetEvidence.createdAt})`;
-  const { asset, join } = findingAsset(views);
+  const cveKeyOf = (cveId: SQLWrapper) => sql<string>`upper(btrim(${cveId}, E' \\t\\n\\r\\f\\v'))`;
+  const recencyOf = (changedAt: SQLWrapper, createdAt: SQLWrapper) => sql`greatest(${changedAt}, ${createdAt})`;
+  const newer = db
+    .select({
+      id: views.assetEvidence.id,
+      supportingAssetId: views.assetEvidence.supportingAssetId,
+      cveId: views.assetEvidence.cveId,
+      currentStateChangedAt: views.assetEvidence.currentStateChangedAt,
+      createdAt: views.assetEvidence.createdAt,
+    })
+    .from(views.assetEvidence)
+    .as('newer_evidence');
+  const newerCve = db.select({ id: views.cve.id, cveId: views.cve.cveId }).from(views.cve).as('newer_cve');
 
-  // bounded-by: a dedupe its callers read whole as their FROM, never joined on its key
+  const supersededBy = db
+    .select({ one: sql`1` })
+    .from(newer)
+    .innerJoin(newerCve, eq(newer.cveId, newerCve.id))
+    .where(and(
+      eq(newer.supportingAssetId, views.assetEvidence.supportingAssetId),
+      sql`${cveKeyOf(newerCve.cveId)} = ${cveKeyOf(views.cve.cveId)}`,
+      sql`(${recencyOf(newer.currentStateChangedAt, newer.createdAt)}, ${newer.id}) > (${recencyOf(views.assetEvidence.currentStateChangedAt, views.assetEvidence.createdAt)}, ${views.assetEvidence.id})`,
+    ));
+
   return db
-    .selectDistinctOn([views.assetEvidence.supportingAssetId, cveKey], {
+    .select({
       evidenceId: views.assetEvidence.id,
       supportingAssetId: views.assetEvidence.supportingAssetId,
-      assetName: asset.name,
-      assetDerivedName: asset.derivedName,
       cveId: views.cve.cveId,
-      cveKey: cveKey.as('cve_key'),
+      cveKey: cveKeyOf(views.cve.cveId).as('cve_key'),
       cvss: ratedOrNull(views.cve.cvss).as('cvss'),
       epss: ratedOrNull(views.cve.epss).as('epss'),
       kev: cisaListedSql(views.cve).as('kev'),
-      currentState: views.assetEvidence.currentState,
     })
     .from(views.assetEvidence)
     .innerJoin(views.cve, eq(views.assetEvidence.cveId, views.cve.id))
-    .innerJoin(...join)
-    .where(inScope)
-    .orderBy(views.assetEvidence.supportingAssetId, cveKey, desc(recency), desc(views.assetEvidence.id))
-    .as('deduped_findings');
+    .where(and(inScope, notDismissed(views.assetEvidence.currentState), not(exists(supersededBy))));
 };
 
 const notDismissed = (currentState: SQLWrapper) => sql`${currentState} <> 'dismissed'`;
@@ -578,108 +593,146 @@ export const dashboardRepository = defineRepository({
    * snapshot: a second read taken while a connector commits would rank a CVE the counters no
    * longer agree with.
    *
-   * The per-CVE window counts rows rather than distinct assets, which the dedupe makes equivalent:
-   * a (asset, CVE) pair reaches this point exactly once.
+   * The current findings are read once, as a CTE, and each figure is its own aggregate over it: no
+   * window numbers every row, since the top lists need only their first rows. A CVE's impacted
+   * assets are counted as rows, which holds because a (asset, CVE) pair is one current finding.
    */
   findFindingsOverview: async (
-    { db, views },
+    { db, views, rawDb },
     { organizationId, topFindingsLimit, topCvesLimit }: { organizationId?: string, topFindingsLimit: number, topCvesLimit: number },
   ) => {
-    const deduped = dedupedFindings({ db, views }, organizationId);
+    // eslint-disable-next-line no-restricted-syntax -- a CTE needs the unprotected builder; every row it reads comes from the secured views
+    const current = rawDb().$with('current_findings').as(
+      currentApplicableFindings({ db, views }, organizationId),
+    );
 
-    // bounded-by: the overview aggregates every row of the scope, so no key could narrow it
-    const applicable = db
+    const severity = cvssSeverityBucketSql(current.cvss);
+    const bucketCount = (bucket: string) => sql<number>`(count(*) filter (where ${severity} = ${bucket}))::int`;
+
+    const counters = db
       .select({
-        evidenceId: deduped.evidenceId,
-        supportingAssetId: deduped.supportingAssetId,
-        assetName: deduped.assetName,
-        assetDerivedName: deduped.assetDerivedName,
-        cveId: deduped.cveId,
-        cveKey: deduped.cveKey,
-        cvss: deduped.cvss,
-        epss: deduped.epss,
-        kev: deduped.kev,
-        severity: cvssSeverityBucketSql(deduped.cvss).as('severity'),
-        findingRank: sql<number>`row_number() over (order by
-          coalesce(${deduped.kev}, false) desc,
-          coalesce(${deduped.cvss}, -1) desc,
-          coalesce(${deduped.epss}, -1) desc,
-          ${deduped.cveId},
-          ${deduped.evidenceId}
-        )`.as('finding_rank'),
-        cveAssetCount: sql<number>`(count(*) over (partition by ${deduped.cveKey}))::int`.as('cve_asset_count'),
-        cveCvss: sql<number | null>`max(${deduped.cvss}) over (partition by ${deduped.cveKey})`.as('cve_cvss'),
-        cveEpss: sql<number | null>`max(${deduped.epss}) over (partition by ${deduped.cveKey})`.as('cve_epss'),
-        cveKev: sql<boolean>`bool_or(${deduped.kev} is true) over (partition by ${deduped.cveKey})`.as('cve_kev'),
-        cveRowNumber: sql<number>`row_number() over (partition by ${deduped.cveKey} order by ${deduped.evidenceId})`.as('cve_row_number'),
+        activeCount: sql<number>`count(*)::int`.as('active_count'),
+        kevCount: sql<number>`(count(*) filter (where ${current.kev} is true))::int`.as('kev_count'),
+        criticalCount: bucketCount('critical').as('critical_count'),
+        highCount: bucketCount('high').as('high_count'),
+        mediumCount: bucketCount('medium').as('medium_count'),
+        lowCount: bucketCount('low').as('low_count'),
+        noneCount: bucketCount('none').as('none_count'),
+        unscoredCount: bucketCount('unscored').as('unscored_count'),
       })
-      .from(deduped)
-      .where(notDismissed(deduped.currentState))
-      .as('applicable_findings');
+      .from(current)
+      .as('counters');
 
-    // `cve_key` closes the ordering, so the rows of one CVE are peers and `dense_rank` numbers the
-    // CVEs themselves.
-    const ranked = db
+    const impactedAssets = db
+      .select({ supportingAssetId: current.supportingAssetId })
+      .from(current)
+      .groupBy(current.supportingAssetId)
+      .as('impacted_assets');
+
+    const findingOrder = (source: { kev: SQLWrapper, cvss: SQLWrapper, epss: SQLWrapper, cveId: SQLWrapper, evidenceId: SQLWrapper }) => sql`
+      coalesce(${source.kev}, false) desc,
+      coalesce(${source.cvss}, -1) desc,
+      coalesce(${source.epss}, -1) desc,
+      ${source.cveId},
+      ${source.evidenceId}`;
+
+    const topFindings = db
       .select({
-        evidenceId: applicable.evidenceId,
-        supportingAssetId: applicable.supportingAssetId,
-        assetName: applicable.assetName,
-        assetDerivedName: applicable.assetDerivedName,
-        cveId: applicable.cveId,
-        cveKey: applicable.cveKey,
-        cvss: applicable.cvss,
-        epss: applicable.epss,
-        kev: applicable.kev,
-        severity: applicable.severity,
-        findingRank: applicable.findingRank,
-        cveAssetCount: applicable.cveAssetCount,
-        cveCvss: applicable.cveCvss,
-        cveEpss: applicable.cveEpss,
-        cveKev: applicable.cveKev,
-        cveRowNumber: applicable.cveRowNumber,
-        cveRank: sql<number>`dense_rank() over (order by
-          ${applicable.cveAssetCount} desc,
-          ${applicable.cveKev} desc,
-          coalesce(${applicable.cveCvss}, -1) desc,
-          coalesce(${applicable.cveEpss}, -1) desc,
-          ${applicable.cveKey}
-        )`.as('cve_rank'),
+        evidenceId: current.evidenceId,
+        supportingAssetId: current.supportingAssetId,
+        cveId: current.cveId,
+        cvss: current.cvss,
+        epss: current.epss,
+        kev: current.kev,
       })
-      .from(applicable)
-      .as('ranked_findings');
+      .from(current)
+      .orderBy(findingOrder(current))
+      .limit(topFindingsLimit)
+      .as('top_findings');
 
-    const bucketCount = (bucket: string) => sql<number>`(count(*) filter (where ${ranked.severity} = ${bucket}))::int`;
-
-    const [row] = await db
+    // The asset's names are read for the rows kept only. A finding the reader sees has an asset the
+    // reader sees, so the inner joins drop none.
+    const { asset, join } = findingAsset(views);
+    const topFindingRows = db
       .select({
-        activeCount: sql<number>`count(*)::int`,
-        kevCount: sql<number>`(count(*) filter (where ${ranked.kev} is true))::int`,
-        impactedAssetCount: sql<number>`count(distinct ${ranked.supportingAssetId})::int`,
-        criticalCount: bucketCount('critical'),
-        highCount: bucketCount('high'),
-        mediumCount: bucketCount('medium'),
-        lowCount: bucketCount('low'),
-        noneCount: bucketCount('none'),
-        unscoredCount: bucketCount('unscored'),
-        topFindings: sql<Array<DashboardTopFinding>>`coalesce(json_agg(json_build_object(
-          'evidenceId', ${ranked.evidenceId},
-          'supportingAssetId', ${ranked.supportingAssetId},
-          'assetName', ${ranked.assetName},
-          'assetDerivedName', ${ranked.assetDerivedName},
-          'cveId', ${ranked.cveId},
-          'cvss', ${ranked.cvss},
-          'epss', ${ranked.epss},
-          'kev', ${ranked.kev}
-        ) order by ${ranked.findingRank}) filter (where ${ranked.findingRank} <= ${topFindingsLimit}), '[]'::json)`,
-        topCves: sql<Array<DashboardTopCve>>`coalesce(json_agg(json_build_object(
-          'cveId', ${ranked.cveKey},
-          'cvss', ${ranked.cveCvss},
-          'epss', ${ranked.cveEpss},
-          'kev', ${ranked.cveKev},
-          'impactedAssetCount', ${ranked.cveAssetCount}
-        ) order by ${ranked.cveRank}) filter (where ${ranked.cveRowNumber} = 1 and ${ranked.cveRank} <= ${topCvesLimit}), '[]'::json)`,
+        evidenceId: topFindings.evidenceId,
+        supportingAssetId: topFindings.supportingAssetId,
+        assetName: asset.name,
+        assetDerivedName: asset.derivedName,
+        cveId: topFindings.cveId,
+        cvss: topFindings.cvss,
+        epss: topFindings.epss,
+        kev: topFindings.kev,
       })
-      .from(ranked);
+      .from(topFindings)
+      .innerJoin(views.assetEvidence, eq(views.assetEvidence.id, topFindings.evidenceId))
+      .innerJoin(...join)
+      .as('top_finding_rows');
+
+    const cveGroups = db
+      .select({
+        cveKey: current.cveKey,
+        cvss: sql<number | null>`max(${current.cvss})`.as('cvss'),
+        epss: sql<number | null>`max(${current.epss})`.as('epss'),
+        kev: sql<boolean>`bool_or(${current.kev} is true)`.as('kev'),
+        impactedAssetCount: sql<number>`count(*)::int`.as('impacted_asset_count'),
+      })
+      .from(current)
+      .groupBy(current.cveKey)
+      .as('cve_groups');
+
+    const cveOrder = (source: { impactedAssetCount: SQLWrapper, kev: SQLWrapper, cvss: SQLWrapper, epss: SQLWrapper, cveKey: SQLWrapper }) => sql`
+      ${source.impactedAssetCount} desc,
+      ${source.kev} desc,
+      coalesce(${source.cvss}, -1) desc,
+      coalesce(${source.epss}, -1) desc,
+      ${source.cveKey}`;
+
+    const topCveRows = db
+      .select({
+        cveKey: cveGroups.cveKey,
+        cvss: cveGroups.cvss,
+        epss: cveGroups.epss,
+        kev: cveGroups.kev,
+        impactedAssetCount: cveGroups.impactedAssetCount,
+      })
+      .from(cveGroups)
+      .orderBy(cveOrder(cveGroups))
+      .limit(topCvesLimit)
+      .as('top_cve_rows');
+
+    // eslint-disable-next-line no-restricted-syntax -- the WITH clause needs the unprotected builder; every row read comes from the secured views
+    const [row] = await rawDb()
+      .with(current)
+      .select({
+        activeCount: counters.activeCount,
+        kevCount: counters.kevCount,
+        impactedAssetCount: sql<number>`(select count(*)::int from ${impactedAssets})`,
+        criticalCount: counters.criticalCount,
+        highCount: counters.highCount,
+        mediumCount: counters.mediumCount,
+        lowCount: counters.lowCount,
+        noneCount: counters.noneCount,
+        unscoredCount: counters.unscoredCount,
+        topFindings: sql<Array<DashboardTopFinding>>`(select coalesce(json_agg(json_build_object(
+          'evidenceId', ${topFindingRows.evidenceId},
+          'supportingAssetId', ${topFindingRows.supportingAssetId},
+          'assetName', ${topFindingRows.assetName},
+          'assetDerivedName', ${topFindingRows.assetDerivedName},
+          'cveId', ${topFindingRows.cveId},
+          'cvss', ${topFindingRows.cvss},
+          'epss', ${topFindingRows.epss},
+          'kev', ${topFindingRows.kev}
+        ) order by ${findingOrder(topFindingRows)}), '[]'::json) from ${topFindingRows})`,
+        topCves: sql<Array<DashboardTopCve>>`(select coalesce(json_agg(json_build_object(
+          'cveId', ${topCveRows.cveKey},
+          'cvss', ${topCveRows.cvss},
+          'epss', ${topCveRows.epss},
+          'kev', ${topCveRows.kev},
+          'impactedAssetCount', ${topCveRows.impactedAssetCount}
+        ) order by ${cveOrder(topCveRows)}), '[]'::json) from ${topCveRows})`,
+      })
+      .from(counters);
 
     return row ?? emptyFindingsOverview();
   },
@@ -696,19 +749,18 @@ export const dashboardRepository = defineRepository({
     { db, views },
     { organizationId, topLimit }: { organizationId?: string, topLimit: number },
   ) => {
-    const deduped = dedupedFindings({ db, views }, organizationId);
-    const severity = cvssSeverityBucketSql(deduped.cvss);
+    const current = currentApplicableFindings({ db, views }, organizationId).as('current_findings');
+    const severity = cvssSeverityBucketSql(current.cvss);
 
     const perAsset = db
       .select({
-        supportingAssetId: deduped.supportingAssetId,
-        findingsWeight: sql<number>`sum(${severityWeight(severity)} * case when ${deduped.kev} is true then 2 else 1 end)`.as('findings_weight'),
+        supportingAssetId: current.supportingAssetId,
+        findingsWeight: sql<number>`sum(${severityWeight(severity)} * case when ${current.kev} is true then 2 else 1 end)`.as('findings_weight'),
         applicableCount: sql<number>`count(*)::int`.as('applicable_count'),
         criticalOrHighCount: sql<number>`(count(*) filter (where ${severity} in ('critical', 'high')))::int`.as('critical_or_high_count'),
       })
-      .from(deduped)
-      .where(notDismissed(deduped.currentState))
-      .groupBy(deduped.supportingAssetId)
+      .from(current)
+      .groupBy(current.supportingAssetId)
       .as('per_asset');
 
     const derivedRanks = derivedCriticalityRanks({ db, views });

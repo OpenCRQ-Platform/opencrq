@@ -468,7 +468,7 @@ export const connectorsRouter = (
       const scoped = services.withOrigin(origin);
       const [settings, objectsHeld, runtimeAnswering, serviceAccountActive] = await Promise.all([
         scoped.openctiConnector.getSettings(tenantId),
-        scoped.openctiConnector.countStreamObjects(tenantId),
+        scoped.openctiConnector.countStreamObjects(),
         scoped.workers.isAnyWorkerAlive(workerStaleAfterSeconds()),
         scoped.openctiConnector.isBoundServiceAccountActive(tenantId),
       ]);
