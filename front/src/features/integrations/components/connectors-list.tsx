@@ -69,8 +69,7 @@ export const getConnectors = (): Record<ConnectorSource, ConnectorItem> => ({
     description: t`Import your compliance posture from Drata. Syncs your security frameworks (ISO 27001, SOC 2) with their requirements and control readiness, providing evidence to assess your security capabilities.`,
     type: t`COMPLIANCE`,
     shortDescription: t`Your compliance posture: security frameworks with their requirements and control readiness, as evidence for capability assessments.`,
-    // Drata's own logo may not be shown in the product, so OpenCRQ's stands in for it.
-    icon: '/img/icon-opencrq.svg',
+    icon: '/img/icon-drata.svg',
     linkOption: connectorLink('drata'),
   },
   opencti: {

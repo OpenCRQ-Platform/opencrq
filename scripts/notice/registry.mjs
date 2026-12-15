@@ -181,6 +181,7 @@ export const REVIEWED = [
     reason: 'Logos of third-party organisations and products, a trademark matter outside this file.',
     files: [
       'front/public/img/icon-cisa.png',
+      'front/public/img/icon-drata.svg',
       'front/public/img/icon-first.png',
       'front/public/img/icon-microsoft-defender.png',
       'front/public/img/icon-nist.png',
