@@ -8,6 +8,7 @@ import { orderByFolded } from '../../db/fold-text';
 import { LATERAL_ON } from '../../db/lateral';
 import { inUuids } from '../../db/uuid-array';
 import { cisaListedSql } from '../cve/cisa-listing';
+import { cveKeyOf } from '../cve/cve-key';
 import { latestEvidenceState } from '../supporting-assets/latest-evidence-state';
 
 type ReadContext = Pick<RepositoryContext, 'db' | 'views'>;
@@ -35,19 +36,19 @@ export const NO_SCENARIO_FINDING_SEVERITIES: ScenarioFindingSeverities = {
 };
 
 /**
- * One row per (asset, CVE) among the CVE findings on the assets `primaryAssetIds` reach: when
- * several sources attached the same pair, the most recent wins, the latest of its state change and
- * its creation dating it, and it carries its stored state and the reason and origin of its latest
- * history row.
+ * One row per (asset, CVE) among the CVE findings on the assets `primaryAssetIds` reach: a pair is
+ * open while any of its findings is, as the dashboard counts it. When several sources attached the
+ * same pair, an open finding wins over a dismissed one, then the most recent, the latest of its
+ * state change and its creation dating it. The row carries its stored state and the reason and
+ * origin of its latest history row.
  *
  * Callers filter the state on this subquery, never inside it: a `dismissed` predicate under the
- * dedupe would let an older applicable row of the pair take the place of the dismissal that
- * superseded it.
+ * dedupe would list as dismissed a pair another source still reports open.
  */
 export const scenarioFindings = ({ db, views }: ReadContext, primaryAssetIds: Array<string>) => {
   const latest = latestEvidenceState({ db, views }, views.assetEvidence.id);
-  // A connector persists the CVE id verbatim, and one-argument `btrim` strips spaces alone.
-  const cveKey = sql<string>`upper(btrim(${views.cve.cveId}, E' \\t\\n\\r\\f\\v'))`;
+  const cveKey = cveKeyOf(views.cve.cveId);
+  const dismissed = sql`(${views.assetEvidence.currentState} = 'dismissed')`;
   const recency = sql`greatest(${views.assetEvidence.currentStateChangedAt}, ${views.assetEvidence.createdAt})`;
 
   // bounded-by: restricted inside to the findings on the assets the scenario's primary assets reach
@@ -78,7 +79,7 @@ export const scenarioFindings = ({ db, views }: ReadContext, primaryAssetIds: Ar
         .from(views.primaryAssetReach)
         .where(inUuids(views.primaryAssetReach.primaryAssetId, primaryAssetIds)),
     ))
-    .orderBy(views.assetEvidence.supportingAssetId, cveKey, desc(recency), desc(views.assetEvidence.id))
+    .orderBy(views.assetEvidence.supportingAssetId, cveKey, asc(dismissed), desc(recency), desc(views.assetEvidence.id))
     .as('scenario_findings');
 };
 

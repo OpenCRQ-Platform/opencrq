@@ -8,6 +8,7 @@ import { and, asc, desc, eq, exists, gte, inArray, isNotNull, min, not, sql } fr
 import { LATERAL_ON } from '../../db/lateral';
 import { defineRepository } from '../../registry';
 import { cisaListedSql } from '../cve/cisa-listing';
+import { cveKeyOf } from '../cve/cve-key';
 import { cvssSeverityBucketSql } from '../cve/severity';
 import { familyRunsQuery } from '../crq-indicators/family-runs';
 import { latestRunOf } from '../crq-indicators/latest-run';
@@ -32,14 +33,10 @@ const inOrganizationReach = ({ db, views }: ReadContext, column: PgColumn, organ
       .where(eq(views.primaryAssetReach.organizationId, organizationId)),
   );
 
-// A connector persists the CVE id verbatim, and one-argument `btrim` strips spaces alone, so the
-// character set is spelled out to keep a tab- or newline-padded id grouping with its clean form.
-const cveKeyOf = (cveId: SQLWrapper) => sql<string>`upper(btrim(${cveId}, E' \\t\\n\\r\\f\\v'))`;
-
 /**
  * The (asset, CVE) pairs that count today: a pair is open while any of its findings is not
  * `dismissed`, whichever source reported it, so dismissing one source's finding never hides what
- * another still reports. A pair carries the worst rating of its findings' CVE rows, which differ
+ * another still reports. A pair carries the worst rating of its open findings' CVE rows, which differ
  * only when a connector spelled the CVE id another way.
  */
 const openPairs = ({ db, views }: ReadContext, organizationId?: string) => {

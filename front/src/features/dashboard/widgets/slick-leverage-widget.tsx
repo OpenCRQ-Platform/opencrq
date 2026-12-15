@@ -82,9 +82,9 @@ export const SlickLeverageWidget: FunctionComponent<SlickLeverageWidgetProps> = 
           how={
             <Trans>
               Active findings grouped by CVE and ranked by how many distinct assets carry it, so the
-              figure is the number of findings one patch would close. Where the same CVE reaches an
-              asset from several sources the most recent record wins, so an asset is counted once.
-              Severity chips show the highest CVSS and EPSS recorded for that CVE across the estate.
+              figure is the number of assets one patch would fix. A CVE counts once on an asset, as
+              long as any source still reports it there. Severity chips show the highest CVSS and EPSS
+              among the CVE's active findings.
             </Trans>
           }
           caveat={
