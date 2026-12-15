@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { EventOrigin } from '@app/module';
-import { assetEvidence, assetEvidenceSources, cve, findingDefinitions, findingSourceRegistrations, integrationSettings, users } from '@app/module';
+import { assetEvidence, assetEvidenceSourceEffects, assetEvidenceSources, assetEvidenceSourceSoftware, cve, findingDefinitions, findingSourceRegistrations, integrationSettings, users } from '@app/module';
 import { and, asc, eq, sql } from 'drizzle-orm';
 import { uuidv7 } from 'uuidv7';
 import { beforeEach, describe, expect, it } from 'vitest';
@@ -209,16 +209,53 @@ describe('evidence observations', () => {
       .toEqual([{ port: 443, updatedAt }]);
   });
 
-  it('keeps the location an observation holds when a later message names none', async () => {
+  it('keeps the location of the latest message, which an older message does not move and a newer one naming none clears', async () => {
     const report = (observedAt: Date, location?: { port: number, url: string }) => fileObservations(services.withOrigin(defender.origin), defender.id, [{
       ...cveMessage({ id: `${DEVICE}:${CVE_ID}`, assetId, observedAt, cve: CVE_ID }),
       ...(location === undefined ? {} : { location }),
     }]);
-    await report(new Date('2026-11-01T00:00:00Z'), { port: 8443, url: 'https://portal.example/login' });
-    await report(new Date('2026-11-02T00:00:00Z'));
+    const held = async () => (await db.select({ port: assetEvidenceSources.locationPort, url: assetEvidenceSources.locationUrl, updatedAt: assetEvidenceSources.updatedAt })
+      .from(assetEvidenceSources))[0];
+    const portal = { port: 8443, url: 'https://portal.example/login' };
 
-    expect(await db.select({ port: assetEvidenceSources.locationPort, url: assetEvidenceSources.locationUrl }).from(assetEvidenceSources))
-      .toEqual([{ port: 8443, url: 'https://portal.example/login' }]);
+    await report(new Date('2026-11-02T00:00:00Z'), portal);
+    const first = await held();
+    expect(first).toEqual({ ...portal, updatedAt: expect.any(Date) });
+    await report(new Date('2026-11-02T00:00:00Z'), portal);
+    expect(await held()).toEqual(first);
+    await report(new Date('2026-11-01T00:00:00Z'));
+    expect(await held()).toEqual(first);
+    await report(new Date('2026-11-03T00:00:00Z'));
+
+    expect(await held()).toEqual({ port: null, url: null, updatedAt: expect.any(Date) });
+  });
+
+  it('keeps the location, the software and the effects of an observation a statement of its source closes', async () => {
+    await fileObservations(services.withOrigin(defender.origin), defender.id, [{
+      ...cveMessage({ id: `${DEVICE}:${CVE_ID}`, assetId, observedAt: new Date(), cve: CVE_ID, software: [{ vendor: 'acme', name: 'httpd', version: '2.4.1' }] }),
+      location: { port: 8443 },
+    }]);
+    await tlsPqcReport(new Date());
+    const said = async () => ({
+      observations: await db.select({ source: assetEvidenceSources.source, status: assetEvidenceSources.status, port: assetEvidenceSources.locationPort })
+        .from(assetEvidenceSources).orderBy(asc(assetEvidenceSources.source)),
+      software: await db.select({ name: assetEvidenceSourceSoftware.name }).from(assetEvidenceSourceSoftware),
+      effects: (await db.select({ id: assetEvidenceSourceEffects.id }).from(assetEvidenceSourceEffects)).length,
+    });
+    const before = await said();
+    expect(before.software).toEqual([{ name: 'httpd' }]);
+    expect(before.effects).toBeGreaterThan(0);
+
+    await walk(defender, '');
+    await walk(openaev, `tls-pqc:${OPENAEV_ASSET}:443`);
+
+    expect(await said()).toEqual({
+      ...before,
+      observations: [
+        { source: 'microsoft_graph', status: 'not_reported', port: 8443 },
+        { source: 'openaev', status: 'retired', port: 443 },
+      ],
+    });
   });
 
   it('files a message whose values run past the message bounds, cut to them', async () => {

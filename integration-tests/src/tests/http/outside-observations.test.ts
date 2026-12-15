@@ -1,5 +1,17 @@
 import type { EventOrigin, ObservationMessage, PushedEvidenceInput } from '@app/module';
-import { assetEvidence, assetEvidenceHistory, assetEvidenceSources, assetEvidenceSourceSoftware, controlCapabilities, findingDefinitionMappings, findingSourceRegistrations, OBSERVATION_MESSAGE_VERSION, OutsideSourceTokenRefusedError } from '@app/module';
+import {
+  assetEvidence,
+  assetEvidenceHistory,
+  assetEvidenceSourceEffects,
+  assetEvidenceSources,
+  assetEvidenceSourceSoftware,
+  controlCapabilities,
+  findingDefinitionMappingChanges,
+  findingDefinitionMappings,
+  findingSourceRegistrations,
+  OBSERVATION_MESSAGE_VERSION,
+  OutsideSourceTokenRefusedError,
+} from '@app/module';
 import { asc, count, eq } from 'drizzle-orm';
 import { fastify } from 'fastify';
 import { uuidv7 } from 'uuidv7';
@@ -137,7 +149,7 @@ describe('Observations posted by an outside source (HTTP)', () => {
     expect(await observationsOfAsset()).toEqual([{ source: 'acme', sourceFindingId: 'acme:m-1', status: 'open', origin: 'connector' }]);
   });
 
-  it('keeps every field of the latest message on its observation, of which an older message moves only the dates of first sighting and last report', async () => {
+  it('keeps every field of the latest message on its observation, the injector contract apart, of which an older message moves only the dates of first sighting and last report', async () => {
     const { plainToken } = await register('acme');
     const at = (minutes: number) => new Date(Date.UTC(2026, 11, 1, 12, minutes));
     const message = (minutes: number, sent: Partial<ObservationMessage>): ObservationMessage => ({ ...cveMessage({ id: 'm-1', assetId, observedAt: at(minutes), cve: CVE_ID }), ...sent });
@@ -147,9 +159,11 @@ describe('Observations posted by an outside source (HTTP)', () => {
       severity: { level: 'high', reported: 'Important', cvss: 8.1 },
       remediation: 'Upgrade httpd to 2.4.62.',
       tags: ['internet-facing', 'pci'],
-      provenance: { product: 'Acme Scanner 4.2' },
+      provenance: { product: 'Acme Scanner 4.2', injectorContract: 'contract-a' },
       versions: { installed: '2.4.1' },
       software: [{ vendor: 'acme', name: 'httpd', version: '2.4.1' }],
+      location: { port: 443, protocol: 'tcp', path: '/login', url: 'https://pay-gw-01.example/login' },
+      effects: { controls: [{ id: 'PATCH', techniques: [{ id: 'T1190', function: 'prevent' }] }] },
     });
     const observation = async () => {
       const [row] = await db.select({
@@ -162,14 +176,31 @@ describe('Observations posted by an outside source (HTTP)', () => {
         scope: assetEvidenceSources.scope,
         subSource: assetEvidenceSources.subSource,
         readsVersion: assetEvidenceSources.readsVersion,
+        injectorContract: assetEvidenceSources.sourceInjectorContractId,
+        locationPort: assetEvidenceSources.locationPort,
+        locationProtocol: assetEvidenceSources.locationProtocol,
+        locationPath: assetEvidenceSources.locationPath,
+        locationUrl: assetEvidenceSources.locationUrl,
         firstSeenAt: assetEvidenceSources.firstSeenAt,
         lastReportedAt: assetEvidenceSources.lastReportedAt,
         updatedAt: assetEvidenceSources.updatedAt,
       }).from(assetEvidenceSources).where(eq(assetEvidenceSources.sourceFindingId, 'acme:m-1'));
       const software = await db.select({ vendor: assetEvidenceSourceSoftware.vendor, name: assetEvidenceSourceSoftware.name, version: assetEvidenceSourceSoftware.version })
         .from(assetEvidenceSourceSoftware);
-      return { ...row, software };
+      const effects = (await db.select({ control: controlCapabilities.externalId, technique: assetEvidenceSourceEffects.techniqueExternalId })
+        .from(assetEvidenceSourceEffects)
+        .innerJoin(controlCapabilities, eq(controlCapabilities.id, assetEvidenceSourceEffects.capabilityId)))
+        .map(({ control, technique }) => `${control}:${technique ?? ''}`).sort();
+      const mapping = (await db.select({ source: findingDefinitionMappings.source, control: controlCapabilities.externalId, technique: findingDefinitionMappings.techniqueExternalId })
+        .from(findingDefinitionMappings)
+        .innerJoin(controlCapabilities, eq(controlCapabilities.id, findingDefinitionMappings.capabilityId)))
+        .map(({ source, control, technique }) => `${source}:${control}:${technique ?? ''}`).sort();
+      return { ...row, software, effects, mapping };
     };
+    const mappingChanges = async () => (await db
+      .select({ change: findingDefinitionMappingChanges.change, cause: findingDefinitionMappingChanges.cause, source: findingDefinitionMappingChanges.source, technique: findingDefinitionMappingChanges.techniqueExternalId })
+      .from(findingDefinitionMappingChanges))
+      .map(({ change, cause, source, technique }) => `${change}:${cause}:${source}:${technique ?? ''}`).sort();
     const said = ({ firstSeenAt: _first, lastReportedAt: _reported, updatedAt: _updated, ...rest }: Awaited<ReturnType<typeof observation>>) => rest;
 
     expect((await post(plainToken, { messages: [full] })).json()).toEqual({ answers: [{ id: 'm-1', outcome: 'accepted' }] });
@@ -185,19 +216,29 @@ describe('Observations posted by an outside source (HTTP)', () => {
       scope: 'web',
       subSource: 'acme-web',
       readsVersion: true,
+      injectorContract: 'contract-a',
+      locationPort: 443,
+      locationProtocol: 'tcp',
+      locationPath: '/login',
+      locationUrl: 'https://pay-gw-01.example/login',
       software: [{ vendor: 'acme', name: 'httpd', version: '2.4.1' }],
+      effects: ['PATCH:', 'PATCH:T1190'],
+      mapping: ['acme:PATCH:', 'acme:PATCH:T1190'],
     });
+    const asserted = await mappingChanges();
+    expect(asserted).toEqual(['added:source_asserted:acme:', 'added:source_asserted:acme:T1190']);
 
     await post(plainToken, { messages: [full] });
     const resent = await observation();
     expect([said(resent), resent.updatedAt]).toEqual([said(kept), kept.updatedAt]);
 
-    const older = await post(plainToken, { messages: [message(5, { scope: 'db', subSource: 'other', software: [{ vendor: null, name: 'nginx', version: '1.0' }] })] });
+    const older = await post(plainToken, { messages: [message(5, { scope: 'db', subSource: 'other' })] });
     expect(older.json()).toEqual({ answers: [{ id: 'm-1', outcome: 'ignored', reason: 'older' }] });
     const afterOlder = await observation();
     expect([said(afterOlder), afterOlder.updatedAt]).toEqual([said(kept), kept.updatedAt]);
     expect(afterOlder.firstSeenAt).toEqual(at(5));
     expect(afterOlder.lastReportedAt.getTime()).toBeGreaterThan(kept.lastReportedAt.getTime());
+    expect(await mappingChanges()).toEqual(asserted);
 
     await post(plainToken, { messages: [message(20, {})] });
     const cleared = await observation();
@@ -212,8 +253,16 @@ describe('Observations posted by an outside source (HTTP)', () => {
       scope: '',
       subSource: null,
       readsVersion: false,
-      software: [{ vendor: 'acme', name: 'httpd', version: '2.4.1' }],
+      injectorContract: 'contract-a',
+      locationPort: null,
+      locationProtocol: null,
+      locationPath: null,
+      locationUrl: null,
+      software: [],
+      effects: [],
+      mapping: [],
     });
+    expect(await mappingChanges()).toEqual([...asserted, 'fell:source_changed:acme:', 'fell:source_changed:acme:T1190'].sort());
   });
 
   it('files one finding with two observations when the endpoint and the XTM One push report the same CVE', async () => {

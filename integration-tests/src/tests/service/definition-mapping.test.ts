@@ -321,6 +321,7 @@ describe('Definition mapping', () => {
       expect(older.answer).toEqual({ outcome: 'ignored', reason: 'older' });
       expect(await db.select().from(assetEvidenceSourceEffects)).toHaveLength(2);
       await fileObservations(services.withOrigin(connectorOrigin), connectorId, [weakness('obs-a', first, 2)]);
+      expect(await db.select().from(assetEvidenceSourceEffects)).toHaveLength(1);
       expect(await sourceValues(definitionId)).toEqual(['openaev:OSH:']);
       await fileObservations(services.withOrigin(connectorOrigin), connectorId, [weakness('obs-a', first, 3, effects([{ id: 'NDR' }]))]);
       expect(await sourceValues(definitionId)).toEqual(['openaev:NDR:', 'openaev:OSH:']);
