@@ -21,6 +21,7 @@ import { createTenant, createTenantWithAdmin } from '../../helpers/factories';
 import { MAXIMAL_CVSS_VECTOR } from '../../helpers/finding-score-fixtures';
 import { db } from '../../setup/db';
 import { createTestServices, truncateAllTables } from '../../setup/test-context';
+import { withDefinitions } from '../../helpers/finding-definitions';
 
 const services = createTestServices(db);
 
@@ -75,9 +76,9 @@ describe('Unique findings', () => {
   ): Promise<string> => {
     const id = uuidv7();
     const tenantId = options.tenantId ?? adminTenantId;
-    await db.insert(assetEvidence).values([{
+    await db.insert(assetEvidence).values(await withDefinitions([{
       id, supportingAssetId, tenantId, cveId: cveRef, userId: adminUserId, createdAt: options.firstSeenAt ?? new Date(),
-    }]);
+    }]));
     await db.insert(findingScores).values([{
       assetEvidenceId: id, tenantId, score, band: resolveSeverityBand(score),
     }]);
@@ -99,9 +100,9 @@ describe('Unique findings', () => {
     group: { mitreTechniqueId?: string, expectationType?: 'prevention' | 'detection' } = {},
   ): Promise<string> => {
     const id = uuidv7();
-    await db.insert(assetEvidence).values([{
+    await db.insert(assetEvidence).values(await withDefinitions([{
       id, supportingAssetId, tenantId: adminTenantId, mitreTechniqueId: group.mitreTechniqueId ?? TECHNIQUE_T1003, expectationType: group.expectationType ?? 'prevention', evaluatedAt: new Date(),
-    }]);
+    }]));
     await reportedBy(id, connectorId);
     return id;
   };
@@ -714,9 +715,9 @@ describe('Unique findings', () => {
     });
 
     it('should count as still being scored only the findings of the vulnerability asked', async () => {
-      await db.insert(assetEvidence).values([{
+      await db.insert(assetEvidence).values(await withDefinitions([{
         id: uuidv7(), supportingAssetId: assetIds[0], tenantId: adminTenantId, cveId: await insertCve('CVE-2026-7000'), userId: adminUserId,
-      }]);
+      }]));
 
       expect((await listFindings({ kind: 'cve', cveId: 'CVE-2026-1000' })).unscored).toBe(0);
       expect((await listFindings({ kind: 'cve', cveId: 'CVE-2026-7000' }))).toMatchObject({ unscored: 1, total: 0 });
@@ -780,9 +781,9 @@ describe('Unique findings', () => {
 
     it('should count an asset once however many findings of the group it holds, which the findings list lists apart', async () => {
       const id = uuidv7();
-      await db.insert(assetEvidence).values([{
+      await db.insert(assetEvidence).values(await withDefinitions([{
         id, supportingAssetId: assetIds[0], tenantId: adminTenantId, mitreTechniqueId: TECHNIQUE_T1003, expectationType: 'prevention', securityPlatformType: 'EDR', evaluatedAt: new Date(),
-      }]);
+      }]));
       await reportedBy(id, openaevConnectorId);
 
       const findings = await services.withOrigin(adminOrigin).findingScore.listScoredFindings({
@@ -826,9 +827,9 @@ describe('Unique findings', () => {
       const otherOrigin: EventOrigin = { type: 'client', userId: adminUserId, tenantId: otherTenantId };
       const otherAsset = await createAsset(otherOrigin, 'other-asset');
       await reportPlatform(otherAsset, 'android', otherTenantId);
-      await db.insert(assetEvidence).values([{
+      await db.insert(assetEvidence).values(await withDefinitions([{
         id: uuidv7(), supportingAssetId: otherAsset, tenantId: otherTenantId, mitreTechniqueId: TECHNIQUE_T1003, expectationType: 'prevention', evaluatedAt: new Date(),
-      }]);
+      }]));
 
       expect(await getTechnique()).toMatchObject({ affectedAssetCount: 2, platforms: ['linux', 'windows'] });
       expect(await getTechnique({}, otherOrigin)).toMatchObject({ affectedAssetCount: 1, platforms: ['android'], sources: [] });

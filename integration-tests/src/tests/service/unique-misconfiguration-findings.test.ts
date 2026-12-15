@@ -7,6 +7,7 @@ import { createTenantWithAdmin } from '../../helpers/factories';
 import { MAXIMAL_CVSS_VECTOR } from '../../helpers/finding-score-fixtures';
 import { db } from '../../setup/db';
 import { createTestServices, truncateAllTables } from '../../setup/test-context';
+import { withDefinitions } from '../../helpers/finding-definitions';
 
 const services = createTestServices(db);
 
@@ -50,7 +51,7 @@ describe('Misconfigurations as unique findings', () => {
   ): Promise<string> => {
     const createdAt = options.createdAt ?? new Date();
     const port = options.port === undefined ? 443 : options.port;
-    const [filed] = await db.insert(assetEvidence).values([{
+    const [filed] = await db.insert(assetEvidence).values(await withDefinitions([{
       id: uuidv7(),
       supportingAssetId,
       tenantId,
@@ -60,7 +61,7 @@ describe('Misconfigurations as unique findings', () => {
       misconfigurationDetail: options.detail ?? null,
       createdAt,
       evaluatedAt: options.evaluatedAt ?? createdAt,
-    }]).onConflictDoNothing().returning({ id: assetEvidence.id });
+    }])).onConflictDoNothing().returning({ id: assetEvidence.id });
     if (filed === undefined) {
       // A second port of a check the asset already holds is an observation of its finding.
       const [{ id }] = await db.select({ id: assetEvidence.id }).from(assetEvidence)
@@ -137,7 +138,7 @@ describe('Misconfigurations as unique findings', () => {
     const cveRef = uuidv7();
     await db.insert(cve).values([{ id: cveRef, tenantId, cveId: 'CVE-2026-1000', cveTitle: 'title', cvssVector: MAXIMAL_CVSS_VECTOR }]);
     const cveFindingId = uuidv7();
-    await db.insert(assetEvidence).values([{ id: cveFindingId, supportingAssetId: assetIds[0], tenantId, cveId: cveRef, userId }]);
+    await db.insert(assetEvidence).values(await withDefinitions([{ id: cveFindingId, supportingAssetId: assetIds[0], tenantId, cveId: cveRef, userId }]));
     await db.insert(findingScores).values([{ assetEvidenceId: cveFindingId, tenantId, score: 80, band: resolveSeverityBand(80) }]);
   });
 
@@ -375,9 +376,9 @@ describe('Misconfigurations as unique findings', () => {
     it('should never read another tenant\'s findings of the same kind', async () => {
       const other = await createTenantWithAdmin(services);
       const foreignAsset = await createAsset(other.origin, 'Foreign');
-      await db.insert(assetEvidence).values([{
+      await db.insert(assetEvidence).values(await withDefinitions([{
         id: uuidv7(), supportingAssetId: foreignAsset, tenantId: other.tenantId, misconfigurationCheck: 'tls-pqc', misconfigurationKind: 'no_hybrid_key_exchange', misconfigurationPort: 9443,
-      }]);
+      }]));
 
       expect((await scoped().findingScore.getUniqueMisconfigurationFinding(ref)).ports).not.toContain(9443);
       const theirs = await scoped(other.origin).findingScore.getUniqueMisconfigurationFinding(ref);

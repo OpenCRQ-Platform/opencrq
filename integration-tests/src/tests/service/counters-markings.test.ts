@@ -7,6 +7,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { createTenantUser, createTenantWithAdmin } from '../../helpers/factories';
 import { db } from '../../setup/db';
 import { createTestServices, truncateAllTables } from '../../setup/test-context';
+import { withDefinition } from '../../helpers/finding-definitions';
 
 const services = createTestServices(db);
 
@@ -101,9 +102,9 @@ describe('Counters count the records hidden from their reader', () => {
     const recordsOf = async (origin: EventOrigin) => services.withOrigin(origin).connectors.countIngestedRecords(tenantId);
     const insertFinding = async (sourceAssetId: string, expectationType: 'prevention' | 'detection', markingRefs: Array<string> = []) => {
       const evidenceId = uuidv7();
-      await db.insert(assetEvidence).values({
+      await db.insert(assetEvidence).values(await withDefinition({
         id: evidenceId, supportingAssetId: assetIds.get(sourceAssetId)!, tenantId, mitreTechniqueId: TECHNIQUE_T1003, expectationType, evaluatedAt: new Date(), markingRefs,
-      });
+      }));
       await db.insert(assetEvidenceSources).values({ source: 'openaev', id: uuidv7(), tenantId, assetEvidenceId: evidenceId, connectorId });
     };
 

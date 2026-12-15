@@ -18,6 +18,7 @@ import { createTenant, createTenantWithAdmin } from '../../helpers/factories';
 import { mapEveryFamilyByRules } from '../../helpers/mapping-rules';
 import { db } from '../../setup/db';
 import { createTestServices, truncateAllTables } from '../../setup/test-context';
+import { withDefinitions } from '../../helpers/finding-definitions';
 
 const services = createTestServices(db);
 
@@ -72,7 +73,7 @@ describe('Proven posture history', () => {
     options: { scenarioId?: string, evaluatedAt?: Date } = {},
   ): Promise<string> => {
     const id = uuidv7();
-    await db.insert(assetEvidence).values([{
+    await db.insert(assetEvidence).values(await withDefinitions([{
       id,
       supportingAssetId,
       tenantId: adminTenantId,
@@ -83,7 +84,7 @@ describe('Proven posture history', () => {
       sourceScenarioName: 'Ransomware drill',
       sourceSimulationId: 'simulation-1',
       evaluatedAt: options.evaluatedAt ?? verdicts.at(-1)!.at,
-    }]);
+    }]));
     for (const verdict of verdicts) {
       await insertSyncedVerdict(id, verdict.state, verdict.at);
     }
@@ -312,10 +313,10 @@ describe('Proven posture history', () => {
     const assetId = await createAsset('Workstation');
     const scenarioResult = async (scenarioId: string, state: 'applicable' | 'dismissed', at: Date): Promise<string> => {
       const id = uuidv7();
-      await db.insert(assetEvidence).values([{
+      await db.insert(assetEvidence).values(await withDefinitions([{
         id, supportingAssetId: assetId, tenantId: adminTenantId, mitreTechniqueId: TECHNIQUE_T1027, expectationType: 'prevention',
         securityPlatformType: EDR_PLATFORM_TYPE, sourceScenarioId: scenarioId, sourceSimulationId: `simulation-${scenarioId}`, evaluatedAt: at,
-      }]);
+      }]));
       await insertSyncedVerdict(id, state, at, { scope: scenarioId });
       return id;
     };

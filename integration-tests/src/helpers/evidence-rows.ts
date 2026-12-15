@@ -5,6 +5,7 @@ import {
 import { desc, eq, inArray, sql } from 'drizzle-orm';
 import { uuidv7 } from 'uuidv7';
 import { db } from '../setup/db';
+import { withDefinition } from './finding-definitions';
 
 /**
  * Every evidence row of an asset, as stored: the technique's attributes (platform type, scenario,
@@ -169,7 +170,8 @@ export const declareFamilyEffects = async (...sourceIds: Array<string>): Promise
  * makes the finding, and a later one finds it there. `scope` is what `insertSyncedVerdict` takes to
  * record the run: empty on the finding's own scenario, the later one's otherwise.
  */
-export const fileTechniqueResult = async (values: typeof assetEvidence.$inferInsert): Promise<{ id: string, scope: string }> => {
+export const fileTechniqueResult = async (finding: Parameters<typeof withDefinition>[0]): Promise<{ id: string, scope: string }> => {
+  const values = await withDefinition(finding);
   const [{ id }] = await db.insert(assetEvidence).values([values]).onConflictDoUpdate({
     target: [assetEvidence.supportingAssetId, assetEvidence.definitionId],
     set: { updatedAt: sql`${assetEvidence.updatedAt}` },

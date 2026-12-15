@@ -39,6 +39,7 @@ import { createTenantUser, createTenantWithAdmin } from '../../helpers/factories
 import { legacyRuleInput } from '../../helpers/mapping-rules';
 import { db } from '../../setup/db';
 import { createTestServices, repositoryContextOf, truncateAllTables } from '../../setup/test-context';
+import { withDefinition, withDefinitions } from '../../helpers/finding-definitions';
 
 const services = createTestServices(db);
 
@@ -135,7 +136,7 @@ describe('Reads of the tables hanging off an asset or a finding follow its marki
     const cveRowId = uuidv7();
     await db.insert(cve).values({ id: cveRowId, tenantId, cveId: 'CVE-2026-0001' });
     redFinding = uuidv7();
-    await db.insert(assetEvidence).values({ id: redFinding, supportingAssetId: red, tenantId, cveId: cveRowId, userId: adminId });
+    await db.insert(assetEvidence).values(await withDefinition({ id: redFinding, supportingAssetId: red, tenantId, cveId: cveRowId, userId: adminId }));
     await db.insert(assetEvidenceHistory).values({ id: uuidv7(), tenantId, assetEvidenceId: redFinding, state: 'dismissed', stateChangedAt: now, origin: 'user' });
     await db.insert(findingScoreHistory).values({ id: uuidv7(), assetEvidenceId: redFinding, tenantId, score: 80, band: 'high', changedAt: now });
     await db.insert(assetPostureHistory).values({ id: uuidv7(), supportingAssetId: red, tenantId, score: 80, changedAt: now, worstAssetEvidenceId: redFinding, worstExploitability: 80, criticalCount: 0, highCount: 1, mediumCount: 0, lowCount: 0 });
@@ -287,7 +288,7 @@ describe('Reads of the tables hanging off an asset or a finding follow its marki
     it('should name no hidden finding as the worst behind a visible asset\'s posture line', async () => {
       const [cveRow] = await db.select({ id: cve.id }).from(cve);
       const markedFinding = uuidv7();
-      await db.insert(assetEvidence).values({ id: markedFinding, supportingAssetId: open, tenantId, cveId: cveRow.id, userId: adminId, markingRefs: [redMarking] });
+      await db.insert(assetEvidence).values(await withDefinition({ id: markedFinding, supportingAssetId: open, tenantId, cveId: cveRow.id, userId: adminId, markingRefs: [redMarking] }));
       await db.insert(assetPostureHistory).values({ id: uuidv7(), supportingAssetId: open, tenantId, score: 80, changedAt: new Date(), worstAssetEvidenceId: markedFinding, worstExploitability: 80, criticalCount: 0, highCount: 1, mediumCount: 0, lowCount: 0 });
 
       const { cleared, uncleared } = await asBoth(async (origin) => (await services.withOrigin(origin).findingScore.getAssetPostureHistory(open))
@@ -335,10 +336,10 @@ describe('Reads of the tables hanging off an asset or a finding follow its marki
       await db.insert(cve).values({ id: otherCveRowId, tenantId, cveId: 'CVE-2026-0002' });
       const visibleFinding = uuidv7();
       markedFinding = uuidv7();
-      await db.insert(assetEvidence).values([
+      await db.insert(assetEvidence).values(await withDefinitions([
         { id: visibleFinding, supportingAssetId: open, tenantId, cveId: otherCveRowId, userId: adminId },
         { id: markedFinding, supportingAssetId: open, tenantId, cveId: cveRow.id, userId: adminId, markingRefs: [redMarking] },
-      ]);
+      ]));
       await db.insert(findingScores).values([
         { assetEvidenceId: visibleFinding, tenantId, score: 0.3, band: 'low', exploitability: 0.3, impact: 1 },
         { assetEvidenceId: markedFinding, tenantId, score: 0.7, band: 'high', exploitability: 0.8, impact: 0.9 },
@@ -355,7 +356,7 @@ describe('Reads of the tables hanging off an asset or a finding follow its marki
     it('should give no posture of a hidden asset', async () => {
       const [cveRow] = await db.select({ id: cve.id }).from(cve).where(eq(cve.cveId, 'CVE-2026-0002'));
       const applicableRedFinding = uuidv7();
-      await db.insert(assetEvidence).values({ id: applicableRedFinding, supportingAssetId: red, tenantId, cveId: cveRow.id, userId: adminId });
+      await db.insert(assetEvidence).values(await withDefinition({ id: applicableRedFinding, supportingAssetId: red, tenantId, cveId: cveRow.id, userId: adminId }));
       await db.insert(findingScores).values({ assetEvidenceId: applicableRedFinding, tenantId, score: 0.5, band: 'medium', exploitability: 0.5, impact: 1 });
 
       const { cleared, uncleared } = await asBoth((origin) => services.withOrigin(origin).findingScore.getAssetPosture(red));
@@ -388,9 +389,9 @@ describe('Reads of the tables hanging off an asset or a finding follow its marki
       });
 
       /** An OpenAEV result on the technique: an open finding until a verdict closes it, a test once one is read. */
-      const insertResult = (id: string) => db.insert(assetEvidence).values({
+      const insertResult = async (id: string) => db.insert(assetEvidence).values(await withDefinition({
         id, supportingAssetId: open, tenantId, mitreTechniqueId: outside, expectationType: 'prevention', securityPlatformType: 'EDR', sourceScenarioId: 'scenario', evaluatedAt: new Date(),
-      });
+      }));
       const hiddenOf = async (origin: EventOrigin) => (await services.withOrigin(origin).findingScore.getAssetTechniqueScores(open)).hidden;
 
       it('should list no row for the hidden cell when nothing else names its technique', async () => {
@@ -424,9 +425,9 @@ describe('Reads of the tables hanging off an asset or a finding follow its marki
       it('should read the row a misconfiguration opens as its visible row reads it, through the functions kept', async () => {
         const [{ externalId }] = await db.select({ externalId: mitreTechniques.externalId }).from(mitreTechniques).where(eq(mitreTechniques.id, outside));
         await legacyProtocolOpens(externalId);
-        await db.insert(assetEvidence).values({
+        await db.insert(assetEvidence).values(await withDefinition({
           id: uuidv7(), supportingAssetId: open, tenantId, misconfigurationCheck: 'tls-pqc', misconfigurationKind: 'legacy_protocol', misconfigurationPort: 443,
-        });
+        }));
 
         expect(await hiddenOf(member)).toEqual([{ verdict: 'open_untested', shownAs: 'open_untested' }]);
         expect((await services.withOrigin(member).findingScore.getAssetTechniqueScores(open, ['detect'])).hidden)
@@ -438,10 +439,10 @@ describe('Reads of the tables hanging off an asset or a finding follow its marki
         const [{ externalId }] = await db.select({ externalId: mitreTechniques.externalId }).from(mitreTechniques).where(eq(mitreTechniques.id, outside));
         await legacyProtocolOpens(externalId);
         const hiddenMisconfiguration = uuidv7();
-        await db.insert(assetEvidence).values({
+        await db.insert(assetEvidence).values(await withDefinition({
           id: hiddenMisconfiguration, supportingAssetId: open, tenantId, misconfigurationCheck: 'tls-pqc', misconfigurationKind: 'legacy_protocol', misconfigurationPort: 443,
           markingRefs: [redMarking],
-        });
+        }));
 
         const read = await services.withOrigin(member).findingScore.getAssetTechniqueScores(open);
         // The rule's other technique, which the category carries, comes with this one.
@@ -461,9 +462,9 @@ describe('Reads of the tables hanging off an asset or a finding follow its marki
     ] as const)('should open the same techniques through $finding whether the reader sees it or its markings hide it', async ({ row }) => {
       const findingId = uuidv7();
       const [technique] = row.mitreTechniqueId === undefined ? [] : await db.select({ id: mitreTechniques.id }).from(mitreTechniques).where(eq(mitreTechniques.externalId, row.mitreTechniqueId));
-      await db.insert(assetEvidence).values({
+      await db.insert(assetEvidence).values(await withDefinition({
         id: findingId, supportingAssetId: open, tenantId, ...row, ...(technique === undefined ? {} : { mitreTechniqueId: technique.id, evaluatedAt: new Date() }),
-      });
+      }));
       const [{ definitionId }] = await db.select({ definitionId: assetEvidence.definitionId }).from(assetEvidence).where(eq(assetEvidence.id, findingId));
       const [dit] = await db.select({ id: controlCapabilities.id }).from(controlCapabilities).where(eq(controlCapabilities.externalId, 'DIT'));
       await db.insert(findingDefinitionMappings).values(([['T1557', 'prevent'], ['T1040', 'detect']] as const).map(([techniqueExternalId, fn]) => ({

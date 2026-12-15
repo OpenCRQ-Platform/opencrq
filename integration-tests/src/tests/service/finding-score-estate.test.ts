@@ -7,6 +7,7 @@ import { createTenant, createTenantWithAdmin } from '../../helpers/factories';
 import { findingScoreFixtures } from '../../helpers/finding-score-fixtures';
 import { db } from '../../setup/db';
 import { createTestServices, truncateAllTables } from '../../setup/test-context';
+import { withDefinitions } from '../../helpers/finding-definitions';
 
 const services = createTestServices(db);
 
@@ -80,7 +81,7 @@ describe('Finding Score Service', () => {
       const flaw = await insertCve('CVE-2026-0099');
       const assetId = await createAsset('Orphaned source host');
       const evidenceId = uuidv7();
-      await db.insert(assetEvidence).values([{ id: evidenceId, supportingAssetId: assetId, tenantId: adminTenantId, cveId: flaw }]);
+      await db.insert(assetEvidence).values(await withDefinitions([{ id: evidenceId, supportingAssetId: assetId, tenantId: adminTenantId, cveId: flaw }]));
       await db.insert(assetEvidenceSources).values([{
         source: 'openaev', id: uuidv7(), tenantId: adminTenantId, assetEvidenceId: evidenceId, connectorId, sourceFindingId: `${assetId}:CVE-2026-0099`, evaluatedAt: new Date(),
       }]);
@@ -108,9 +109,9 @@ describe('Finding Score Service', () => {
       const reportedBy = async (cveTextId: string, connectorIds: Array<string>): Promise<string> => {
         const evidenceId = uuidv7();
         const flaw = await insertCve(cveTextId);
-        await db.insert(assetEvidence).values([{
+        await db.insert(assetEvidence).values(await withDefinitions([{
           id: evidenceId, supportingAssetId: assetId, tenantId: adminTenantId, cveId: flaw,
-        }]);
+        }]));
         await db.insert(assetEvidenceSources).values(connectorIds.map((connectorId) => ({
           id: uuidv7(),
           source: 'openaev' as const,

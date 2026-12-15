@@ -7,6 +7,7 @@ import { db } from '../../setup/db';
 import { createTestServices, truncateAllTables } from '../../setup/test-context';
 import { getTestServer } from '../../setup/test-server';
 import { signInAsFirstAdmin } from '../../helpers/sign-in';
+import { withDefinitions } from '../../helpers/finding-definitions';
 
 const ADMIN_EMAIL = 'admin@test.com';
 
@@ -65,7 +66,7 @@ describe('Control validation (HTTP/tRPC)', () => {
         id: supportingAssetId, name, description: null, ownerId: null, exposure: 'unknown', categoryId: 'host', criticality: 'unknown',
       });
       const evidenceId = uuidv7();
-      await db.insert(assetEvidence).values([{
+      await db.insert(assetEvidence).values(await withDefinitions([{
         id: evidenceId,
         supportingAssetId,
         tenantId,
@@ -76,7 +77,7 @@ describe('Control validation (HTTP/tRPC)', () => {
         sourceScenarioName: 'Ransomware drill',
         sourceSimulationId: 'simulation-1',
         evaluatedAt,
-      }]);
+      }]));
       await insertSyncedVerdict(evidenceId, 'dismissed', evaluatedAt);
     }
 

@@ -3,6 +3,7 @@ import { assetEvidence, assetEvidenceSources, cve, TECHNIQUE_T1003 } from '@app/
 import { uuidv7 } from 'uuidv7';
 import type { TestServices } from '../setup/test-context';
 import { declareFamilyEffects, insertSyncedVerdict } from './evidence-rows';
+import { withDefinition } from './finding-definitions';
 
 /** Access, impact and complexity all at 1: the reading that holds no factor of the score back. */
 export const MAXIMAL_CVSS_VECTOR = 'CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H';
@@ -60,7 +61,7 @@ export const findingScoreFixtures = (services: TestServices, db: DrizzleDB, admi
 
   const attachCve = async (supportingAssetId: string, cveUuid: string, tenantId?: string): Promise<string> => {
     const id = uuidv7();
-    await db.insert(assetEvidence).values([{
+    await db.insert(assetEvidence).values([await withDefinition({
       id,
       supportingAssetId,
       tenantId: tenantId ?? admin().tenantId,
@@ -69,7 +70,7 @@ export const findingScoreFixtures = (services: TestServices, db: DrizzleDB, admi
       // Off the clock the tests date state changes with, never the database's: a finding with no
       // history stands in its state since its creation, and a state change dated before it is ignored.
       createdAt: new Date(),
-    }]);
+    }, db)]);
     return id;
   };
 
@@ -80,7 +81,7 @@ export const findingScoreFixtures = (services: TestServices, db: DrizzleDB, admi
     options: { mitreTechniqueId?: string, expectationType?: 'prevention' | 'detection', securityPlatformType?: string, tenantId?: string } = {},
   ): Promise<string> => {
     const id = uuidv7();
-    await db.insert(assetEvidence).values([{
+    await db.insert(assetEvidence).values([await withDefinition({
       id,
       supportingAssetId,
       tenantId: options.tenantId ?? admin().tenantId,
@@ -90,7 +91,7 @@ export const findingScoreFixtures = (services: TestServices, db: DrizzleDB, admi
       evaluatedAt,
       // On the tests' clock, as in attachCve.
       createdAt: new Date(),
-    }]);
+    }, db)]);
     if (connectorId) {
       const sourceId = uuidv7();
       await db.insert(assetEvidenceSources).values([{

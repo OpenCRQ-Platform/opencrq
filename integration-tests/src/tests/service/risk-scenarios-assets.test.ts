@@ -19,6 +19,7 @@ import { createTenant, createTenantWithAdmin } from '../../helpers/factories';
 import { recomputePrimaryAssetReach } from '../../helpers/primary-asset-reach';
 import { db } from '../../setup/db';
 import { createTestServices, truncateAllTables } from '../../setup/test-context';
+import { withDefinitions } from '../../helpers/finding-definitions';
 
 const services = createTestServices(db);
 
@@ -786,14 +787,14 @@ describe('Risk Scenarios Service', () => {
       }]);
       await attachEvidence(saId, await insertCve('CVE-2021-34527', { cvss: 8.8 }));
       // One finding per asset and CVE record: two sources meet on one asset through two spellings of the id.
-      await db.insert(assetEvidence).values([{
+      await db.insert(assetEvidence).values(await withDefinitions([{
         id: uuidv7(),
         tenantId: adminTenantId,
         supportingAssetId: saId,
         cveId: await insertCve('cve-2021-34527', { cvss: 8.8 }),
         userId: adminUserId,
         sourceScenarioId: 'scenario-duplicate-2',
-      }]);
+      }]));
       const scenarioId = await createScenario([paId]);
 
       const findings = await findingsOf(adminOrigin, scenarioId);
@@ -822,13 +823,13 @@ describe('Risk Scenarios Service', () => {
       }]);
       const daysAgo = (days: number) => new Date(Date.now() - days * 86_400_000);
       const dismissedLater = uuidv7();
-      await db.insert(assetEvidence).values([
+      await db.insert(assetEvidence).values(await withDefinitions([
         { id: dismissedLater, tenantId: adminTenantId, supportingAssetId: saId, cveId: await insertCve('CVE-2021-40444', { cvss: 8.8 }), userId: adminUserId, createdAt: daysAgo(10) },
         {
           id: uuidv7(), tenantId: adminTenantId, supportingAssetId: saId, cveId: await insertCve('cve-2021-40444', { cvss: 8.8 }), userId: adminUserId,
           sourceScenarioId: 'scenario-recency-2', createdAt: daysAgo(5),
         },
-      ]);
+      ]));
       await services.withOrigin(adminOrigin).supportingAssets.dismissEvidence({
         evidenceId: dismissedLater, dismissalType: 'false_positive', reasonCode: 'detection_error', reason: 'Handled', changedByUserId: adminUserId,
       });

@@ -13,6 +13,7 @@ import { createTenantWithAdmin } from '../../helpers/factories';
 import { fileObservations, techniqueMessage, tlsPqcMessage } from '../../helpers/finding-messages';
 import { db, pool } from '../../setup/db';
 import { createTestServices, truncateAllTables } from '../../setup/test-context';
+import { withDefinition } from '../../helpers/finding-definitions';
 
 const services = createTestServices(db);
 
@@ -89,7 +90,7 @@ describe.each([
   /** A failed TLS 1.3 check on a port, filed under the one definition every port of it shares. */
   const checkFinding = async (port: number, createdAt: Date, options: { supportingAssetId?: string, tenantId?: string, markingRefs?: Array<string> } = {}) => {
     const id = uuidv7();
-    await db.insert(assetEvidence).values({
+    await db.insert(assetEvidence).values(await withDefinition({
       id,
       tenantId: options.tenantId ?? tenantId,
       supportingAssetId: options.supportingAssetId ?? assetId,
@@ -98,7 +99,7 @@ describe.each([
       misconfigurationPort: port,
       createdAt,
       markingRefs: options.markingRefs ?? [],
-    });
+    }));
     return id;
   };
 
@@ -412,9 +413,9 @@ describe('a merge of findings filed under another definition', () => {
   const finding = async (supportingAssetId: string, kind: 'no_tls13' | 'no_hybrid_key_exchange', createdAt: Date, options: { tenantId?: string, markingRefs?: Array<string> } = {}) => {
     const id = uuidv7();
     const findingTenantId = options.tenantId ?? tenantId;
-    await db.insert(assetEvidence).values({
+    await db.insert(assetEvidence).values(await withDefinition({
       id, tenantId: findingTenantId, supportingAssetId, misconfigurationCheck: 'tls-pqc', misconfigurationKind: kind, misconfigurationPort: 443, createdAt, markingRefs: options.markingRefs ?? [],
-    });
+    }));
     await db.insert(assetEvidenceSources).values({
       id: uuidv7(), tenantId: findingTenantId, assetEvidenceId: id, sourceFindingId: `oaev-asset:tls-pqc:${kind}:443`, source: 'openaev',
       result: 'fail', isExposed: true, observedAt: createdAt, firstSeenAt: createdAt, lastSeenAt: createdAt, evaluatedAt: createdAt,

@@ -198,13 +198,23 @@ type UpsertedEvidenceRow = {
   cveId: string | null,
 };
 
-type EvidenceSourceRefsUpdateRow = {
-  id: string,
+type EvidenceSourceRefs = {
   sourceScenarioId: string | null,
   sourceScenarioName: string | null,
   sourceSimulationId: string | null,
   sourceInjectId: string | null,
 };
+
+const evidenceSourceRefsOf = ({ message, sourceScenarioId }: BulkEvidenceRow): EvidenceSourceRefs => ({
+  sourceScenarioId: sourceScenarioId ?? null,
+  sourceScenarioName: message.provenance?.scenario ?? null,
+  sourceSimulationId: message.provenance?.run ?? null,
+  sourceInjectId: message.provenance?.inject ?? null,
+});
+
+const sameEvidenceSourceRefs = (a: EvidenceSourceRefs, b: EvidenceSourceRefs): boolean =>
+  a.sourceScenarioId === b.sourceScenarioId && a.sourceScenarioName === b.sourceScenarioName
+  && a.sourceSimulationId === b.sourceSimulationId && a.sourceInjectId === b.sourceInjectId;
 
 const dedupeEvidenceByMostRecent = (evidences: Array<FiledEvidenceRow>): Array<FiledEvidenceRow> => {
   const mostRecentByKey = new Map<string, FiledEvidenceRow>();
@@ -434,15 +444,12 @@ const upsertEvidenceBatch = async (
       mitreTechniqueId: e.mitreTechniqueId,
       expectationType: e.expectationType,
       securityPlatformType: e.securityPlatformType,
-      sourceScenarioId: e.sourceScenarioId,
       misconfigurationCheck: e.misconfigurationCheck,
       misconfigurationKind: e.misconfigurationKind,
       misconfigurationPort: e.misconfigurationPort,
       misconfigurationDetail: e.misconfigurationDetail,
       evaluatedAt: e.evaluatedAt,
-      sourceScenarioName: e.message.provenance?.scenario ?? null,
-      sourceSimulationId: e.message.provenance?.run ?? null,
-      sourceInjectId: e.message.provenance?.inject ?? null,
+      ...evidenceSourceRefsOf(e),
       userId: e.createdBy ?? null,
       definitionId: e.definitionId,
       createdAt: replay?.at,
@@ -566,13 +573,15 @@ const upsertEvidenceBatch = async (
       agreeingByEvidenceId.set(evidenceId, evidence);
     }
   }
-  const sourceRefsUpdates: Array<EvidenceSourceRefsUpdateRow> = [...agreeingByEvidenceId].map(([id, { message, sourceScenarioId }]) => ({
-    id,
-    sourceScenarioId: sourceScenarioId ?? null,
-    sourceScenarioName: message.provenance?.scenario ?? null,
-    sourceSimulationId: message.provenance?.run ?? null,
-    sourceInjectId: message.provenance?.inject ?? null,
-  }));
+  const insertedIds = new Set(upsertResults.flatMap((row) => (row.isNew ? [row.id] : [])));
+  const insertedRefs = new Map(dedupedForUpsert.flatMap((e) => (insertedIds.has(e.id) ? [[e.id, evidenceSourceRefsOf(e)] as const] : [])));
+  const sourceRefsUpdates = [...agreeingByEvidenceId].flatMap(([id, evidence]) => {
+    const refs = evidenceSourceRefsOf(evidence);
+    const inserted = insertedRefs.get(id);
+    // A finding this call inserted holds the transaction's `now()` as `updated_at` already, so the
+    // write would change nothing. On an existing finding it is what moves `updated_at` with its state.
+    return inserted !== undefined && sameEvidenceSourceRefs(inserted, refs) ? [] : [{ id, ...refs }];
+  });
   for (let i = 0; i < sourceRefsUpdates.length; i += BATCH_CHUNK_SIZE) {
     await repo.updateEvidenceSourceRefsBatch(sourceRefsUpdates.slice(i, i + BATCH_CHUNK_SIZE));
   }
@@ -1525,7 +1534,7 @@ const closeUnreportedInScopes = async (
 };
 
 interface ObservationBatchOptions {
-  /** Why each message was sent, kept on its observation and on the history row a closing writes; its evidence when absent. */
+  /** Why each message was sent, kept on its observation (its evidence when absent) and on the history row a closing writes (none when absent). */
   reasonOf?: (message: ValidObservationMessage) => string | null,
   replay?: SeedReplay,
 }

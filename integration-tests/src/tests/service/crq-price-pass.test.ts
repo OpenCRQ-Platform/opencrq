@@ -9,6 +9,7 @@ import { seedAttackRunScenario } from '../../helpers/attack-run-scenario';
 import { db } from '../../setup/db';
 import { createTestServices, truncateAllTables } from '../../setup/test-context';
 import { heldCveFeeds } from '../../helpers/held-cve-feeds';
+import { withDefinition } from '../../helpers/finding-definitions';
 
 const services = createTestServices(db);
 
@@ -148,7 +149,7 @@ describe('CRQ price pass over unchanged inputs', () => {
     ['a finding on an asset', async () => {
       await heldCveFeeds(scoped().cve).upsertCvssScores([{ cveId: 'CVE-2024-3400', cvss: 10, lastModified: '2024-04-12T00:00:00.000Z' }]);
       const flaw = await scoped().cve.getCveByCveId('CVE-2024-3400');
-      await db.insert(assetEvidence).values({ id: uuidv7(), tenantId, supportingAssetId: await supportingAssetNamed('Workstation 1'), cveId: flaw!.id });
+      await db.insert(assetEvidence).values(await withDefinition({ id: uuidv7(), tenantId, supportingAssetId: await supportingAssetNamed('Workstation 1'), cveId: flaw!.id }));
     }],
     ['a control assessment', async () => scoped().controlCapabilities.upsertAssessment(await capabilityPricedHere(), 'L3', 'L3', null)],
     ['the techniques of an actor', () => scoped().threatAnalyses.ingestBundle([{

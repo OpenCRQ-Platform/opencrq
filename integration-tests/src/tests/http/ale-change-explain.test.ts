@@ -27,6 +27,7 @@ import { testFeatureFlags } from '../../setup/mock';
 import { createTestServices, truncateAllTables } from '../../setup/test-context';
 import { getTestServer } from '../../setup/test-server';
 import { signInAsFirstAdmin } from '../../helpers/sign-in';
+import { withDefinition } from '../../helpers/finding-definitions';
 
 const ADMIN_EMAIL = 'admin@test.com';
 
@@ -795,7 +796,7 @@ describe('What changed between two runs of a risk scenario (HTTP/tRPC)', () => {
         const cveRowId = await journal(cveId, [[day(-30), 'high', assetsBefore], [day(-3), null, null]], journalScope);
         for (const [index, { origin, at, since = day(-30), createdAt = day(-30) }] of dismissals.entries()) {
           const evidenceId = uuidv7();
-          await db.insert(assetEvidence).values({ id: evidenceId, supportingAssetId: assetIds[index], tenantId, cveId: cveRowId, userId: adminId, createdAt });
+          await db.insert(assetEvidence).values(await withDefinition({ id: evidenceId, supportingAssetId: assetIds[index], tenantId, cveId: cveRowId, userId: adminId, createdAt }));
           await db.insert(assetEvidenceHistory).values([
             { id: uuidv7(), tenantId, assetEvidenceId: evidenceId, state: 'applicable', stateChangedAt: since, observedAt: since, origin: 'exposed' },
             { id: uuidv7(), tenantId, assetEvidenceId: evidenceId, state: 'dismissed', stateChangedAt: at, observedAt: origin === 'user' ? null : at, origin },

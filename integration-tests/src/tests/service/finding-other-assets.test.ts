@@ -7,6 +7,7 @@ import { insertSyncedVerdict } from '../../helpers/evidence-rows';
 import { createTenantUser, createTenantWithAdmin } from '../../helpers/factories';
 import { db } from '../../setup/db';
 import { createTestServices, truncateAllTables } from '../../setup/test-context';
+import { withDefinitions } from '../../helpers/finding-definitions';
 
 const services = createTestServices(db);
 
@@ -52,7 +53,7 @@ describe('The other assets of a finding\'s definition', () => {
     options: { check?: MisconfigurationCheck, kind?: MisconfigurationKind, port?: number | null, detail?: string, tenantId?: string } = {},
   ): Promise<string> => {
     const id = uuidv7();
-    await db.insert(assetEvidence).values([{
+    await db.insert(assetEvidence).values(await withDefinitions([{
       id,
       supportingAssetId,
       tenantId: options.tenantId ?? tenantId,
@@ -61,7 +62,7 @@ describe('The other assets of a finding\'s definition', () => {
       misconfigurationPort: options.port === undefined ? 443 : options.port,
       misconfigurationDetail: options.detail ?? null,
       evaluatedAt: daysAgo(2),
-    }]);
+    }]));
     await insertSyncedVerdict(id, state, daysAgo(2));
     return id;
   };
@@ -72,7 +73,7 @@ describe('The other assets of a finding\'s definition', () => {
     options: { expectationType?: 'prevention' | 'detection', securityPlatformType?: string } = {},
   ): Promise<string> => {
     const id = uuidv7();
-    await db.insert(assetEvidence).values([{
+    await db.insert(assetEvidence).values(await withDefinitions([{
       id,
       supportingAssetId,
       tenantId,
@@ -81,7 +82,7 @@ describe('The other assets of a finding\'s definition', () => {
       securityPlatformType: options.securityPlatformType ?? 'ISPM',
       sourceScenarioId: 'scenario-1',
       evaluatedAt: daysAgo(2),
-    }]);
+    }]));
     await insertSyncedVerdict(id, state, daysAgo(2));
     return id;
   };

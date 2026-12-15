@@ -7,6 +7,7 @@ import { createTenantUser, createTenantWithAdmin, createUser, grantCapability } 
 import { buildParsedEntry, DEFAULT_LIST_PARAMS } from '../../helpers/threat-analyses-fixtures';
 import { db } from '../../setup/db';
 import { createTestServices, truncateAllTables } from '../../setup/test-context';
+import { withDefinitions } from '../../helpers/finding-definitions';
 
 const services = createTestServices(db);
 
@@ -68,9 +69,9 @@ describe('Marking definition deletion', () => {
       properties: { family: 'machine', hostname: 'srv-secret.corp.example' },
     };
     const markedAssetId = (await services.withOrigin({ type: 'connector', serviceAccountId, tenantId: tenant }).supportingAssets.bulkUpsertAssets([asset])).get('oaev-secret')!;
-    await db.insert(assetEvidence).values([{
+    await db.insert(assetEvidence).values(await withDefinitions([{
       id: uuidv7(), supportingAssetId: markedAssetId, tenantId: tenant, mitreTechniqueId: TECHNIQUE_T1003, expectationType: 'prevention', evaluatedAt: new Date(), markingRefs: [created.stixId],
-    }]);
+    }]));
 
     const organizationId = uuidv7();
     await scoped.organizations.createOrganizations([{ id: organizationId, name: 'Test Organization' }]);

@@ -438,16 +438,17 @@ admin the seed already creates, then start on an empty database so the seed runs
 
 ```bash
 yarn env:down                # the reset below wipes the database under a backend that would not re-migrate
-yarn env:up --reset          # the profile writes about 1.3M rows into a 415 MB database, in about three minutes
+yarn env:up --reset          # the profile writes about 1.3M rows into a 1.4 GB database, in fifteen to twenty minutes
 yarn env:snapshot large-estate --dir D:/snapshots
 ```
 
 The seed stops as soon as its admin user exists, so turning the profile on and restarting an
 already-seeded stack does nothing: the empty database is the point of `--reset`.
 
-The ids of the park's assets, findings and observations are scrambled, so their order is unrelated to
-the order they were written in. A snapshot older than the scrambling still holds sequential ids: regenerate
-it with `--reset`.
+The ids of the park's assets are scrambled, so their order is unrelated to the order they were written
+in. Its findings and observations go through the service that applies every source's messages, and take
+the ids it gives them. A snapshot older than the scrambling still holds sequential ids: regenerate it with
+`--reset`.
 
 Take the snapshot once and every other worktree loads the park in seconds instead of reseeding:
 

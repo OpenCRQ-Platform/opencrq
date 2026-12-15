@@ -6,6 +6,7 @@ import { insertSyncedVerdict } from '../../helpers/evidence-rows';
 import { createTenantWithAdmin } from '../../helpers/factories';
 import { db } from '../../setup/db';
 import { createTestServices, truncateAllTables } from '../../setup/test-context';
+import { withDefinitions } from '../../helpers/finding-definitions';
 
 const services = createTestServices(db);
 
@@ -58,14 +59,14 @@ describe('Dashboard estate figures', () => {
       cvssVector: OPEN_VECTOR,
     }]);
     const id = uuidv7();
-    await db.insert(assetEvidence).values([{
+    await db.insert(assetEvidence).values(await withDefinitions([{
       id,
       supportingAssetId,
       tenantId: adminTenantId,
       cveId: cveUuid,
       userId: adminUserId,
       createdAt: daysAgo(options.firstSeenDaysAgo ?? 1),
-    }]);
+    }]));
     return id;
   };
 
@@ -75,7 +76,7 @@ describe('Dashboard estate figures', () => {
     securityPlatformType: string | null = null,
   ): Promise<string> => {
     const id = uuidv7();
-    await db.insert(assetEvidence).values([{
+    await db.insert(assetEvidence).values(await withDefinitions([{
       id,
       supportingAssetId,
       tenantId: adminTenantId,
@@ -83,7 +84,7 @@ describe('Dashboard estate figures', () => {
       expectationType,
       securityPlatformType,
       evaluatedAt: new Date(),
-    }]);
+    }]));
     return id;
   };
 

@@ -6,6 +6,7 @@ import { db } from '../../setup/db';
 import { createTestServices, truncateAllTables } from '../../setup/test-context';
 import { getTestServer } from '../../setup/test-server';
 import { signInAsFirstAdmin } from '../../helpers/sign-in';
+import { withDefinitions } from '../../helpers/finding-definitions';
 
 const ADMIN_EMAIL = 'admin@test.com';
 
@@ -39,7 +40,7 @@ describe('Finding score history (HTTP/tRPC)', () => {
     cveRowId = uuidv7();
     await db.insert(cve).values([{ id: cveRowId, tenantId, cveId: 'CVE-2024-3400', epss: 0.9, kev: null }]);
     evidenceId = uuidv7();
-    await db.insert(assetEvidence).values([{ id: evidenceId, supportingAssetId, tenantId, cveId: cveRowId }]);
+    await db.insert(assetEvidence).values(await withDefinitions([{ id: evidenceId, supportingAssetId, tenantId, cveId: cveRowId }]));
   });
 
   it('should serve the lines oldest first with their instant as an ISO string and their band', async () => {

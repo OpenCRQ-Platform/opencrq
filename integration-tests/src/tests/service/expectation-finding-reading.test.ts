@@ -6,6 +6,7 @@ import { insertSyncedVerdict } from '../../helpers/evidence-rows';
 import { createTenant, createTenantWithAdmin } from '../../helpers/factories';
 import { db } from '../../setup/db';
 import { createTestServices, truncateAllTables } from '../../setup/test-context';
+import { withDefinitions } from '../../helpers/finding-definitions';
 
 const services = createTestServices(db);
 
@@ -52,7 +53,7 @@ describe('Expectation finding reading', () => {
   ): Promise<string> => {
     const evidenceId = uuidv7();
     const at = options.at ?? daysAgo(2);
-    await db.insert(assetEvidence).values([{
+    await db.insert(assetEvidence).values(await withDefinitions([{
       id: evidenceId,
       supportingAssetId: options.supportingAssetId ?? assetId,
       tenantId,
@@ -64,7 +65,7 @@ describe('Expectation finding reading', () => {
       sourceSimulationId: 'simulation-1',
       sourceInjectId: options.injectId === undefined ? 'inject-1' : options.injectId,
       evaluatedAt: at,
-    }]);
+    }]));
     await insertSyncedVerdict(evidenceId, state, at);
     return evidenceId;
   };

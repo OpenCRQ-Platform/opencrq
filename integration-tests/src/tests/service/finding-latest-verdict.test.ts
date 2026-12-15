@@ -10,6 +10,7 @@ import { overlappingWrites } from '../../helpers/overlapping-writes';
 import { expectReplayedSyncSilent } from '../../helpers/replayed-sync';
 import { db } from '../../setup/db';
 import { createTestServices, truncateAllTables } from '../../setup/test-context';
+import { withDefinitions } from '../../helpers/finding-definitions';
 
 const services = createTestServices(db);
 
@@ -32,9 +33,9 @@ describe('The stored latest verdict of a finding', () => {
 
   const finding = async (): Promise<string> => {
     const id = uuidv7();
-    await db.insert(assetEvidence).values([{
+    await db.insert(assetEvidence).values(await withDefinitions([{
       id, supportingAssetId: assetId, tenantId: adminTenantId, cveId: await insertCve(), userId: adminUserId,
-    }]);
+    }]));
     return id;
   };
 

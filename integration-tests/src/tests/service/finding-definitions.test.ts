@@ -23,6 +23,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { backendPid, untilBlockedOn } from '../../helpers/overlapping-writes';
 import { createTenantWithAdmin } from '../../helpers/factories';
 import { cveMessage, fileObservations, techniqueMessage, tlsPqcMessage, weaknessMessage } from '../../helpers/finding-messages';
+import { withDefinition } from '../../helpers/finding-definitions';
 import { db } from '../../setup/db';
 import { createTestServices, repositoryContextOf, truncateAllTables } from '../../setup/test-context';
 
@@ -236,17 +237,13 @@ describe('Finding definitions', () => {
     expect(await definitions()).toEqual(filed);
   });
 
-  it('should file the definition of a finding attached by hand and of one inserted straight into the table', async () => {
+  it('should file the definition of a finding attached by hand', async () => {
     const assetId = await asset();
     await services.withOrigin(adminOrigin).supportingAssets.createEvidence({
       id: uuidv7(), supportingAssetId: assetId, cve: { publishedId: 'CVE-2026-0002' }, userId,
     });
-    await db.insert(assetEvidence).values([{
-      id: uuidv7(), supportingAssetId: assetId, tenantId, misconfigurationCheck: 'xtm-one-weakness', misconfigurationKind: 'xtm_one_weakness', misconfigurationDetail: 'Open S3 bucket',
-    }]);
 
     expect((await definitions()).map(({ kind, identifier }) => ({ kind, identifier }))).toEqual([
-      { kind: 'misconfiguration', identifier: 'open s3 bucket' },
       { kind: 'vulnerability', identifier: 'CVE-2026-0002' },
     ]);
   });
@@ -264,23 +261,23 @@ describe('Finding definitions', () => {
 
     const [technique] = await db.select({ name: mitreTechniques.name }).from(mitreTechniques).where(eq(mitreTechniques.id, TECHNIQUE_T1003));
     const columns = ['id', 'kind', 'identifier', 'code', 'name', 'tests_techniques', 'tests_function', 'tests_family'];
-    const { rows: [filed] } = await db.execute<{ stored: Record<string, unknown>, trigger: Record<string, unknown> }>(sql`
+    const { rows: [filed] } = await db.execute<{ stored: Record<string, unknown>, rule: Record<string, unknown> }>(sql`
       select json_build_object(${sql.raw(columns.map((column) => `'${column}', f.${column}`).join(', '))}) as stored,
-        json_build_object(${sql.raw(columns.map((column) => `'${column}', d.${column}`).join(', '))}) as trigger
+        json_build_object(${sql.raw(columns.map((column) => `'${column}', d.${column}`).join(', '))}) as rule
       from asset_evidence e
       join finding_definitions f on f.id = e.definition_id
       join mitre_techniques t on t.id = e.mitre_technique_id
       cross join lateral finding_definition_of(e.id, e.cve_id, null, t.external_id, t.name, e.expectation_type, e.security_platform_type,
         e.misconfiguration_check, e.misconfiguration_kind, e.misconfiguration_detail) d
       where e.id = ${findingId}`);
-    expect(filed.stored).toEqual(filed.trigger);
+    expect(filed.stored).toEqual(filed.rule);
     expect(filed.stored).toEqual({
       id: findingId, kind: 'expectation', identifier: `T1003:${expectationType}:`, code: `T1003:${expectationType}:`, name: technique.name,
       tests_techniques: ['T1003'], tests_function: testsFunction, tests_family: null,
     });
   });
 
-  it('should file every finding a message brings under the definition the database trigger files it under', async () => {
+  it('should file every finding a message brings under the definition the database rule names for it', async () => {
     const assetId = await asset();
     await insertCve('CVE-2026-0004');
     await sync([
@@ -292,8 +289,8 @@ describe('Finding definitions', () => {
       observed(assetId, { misconfiguration: { check: 'openaev-weakness', kind: 'openaev_weakness', detail: 'GitHub:\tOpen  S3 bucket' } }),
     ]);
 
-    const filed = await db.execute<{ kind: string, identifier: string, triggerKind: string, triggerIdentifier: string }>(sql`
-      select f.kind, f.identifier, d.kind as "triggerKind", d.identifier as "triggerIdentifier"
+    const filed = await db.execute<{ kind: string, identifier: string, ruleKind: string, ruleIdentifier: string }>(sql`
+      select f.kind, f.identifier, d.kind as "ruleKind", d.identifier as "ruleIdentifier"
       from asset_evidence e
       join finding_definitions f on f.id = e.definition_id
       left join cve c on c.id = e.cve_id
@@ -303,22 +300,8 @@ describe('Finding definitions', () => {
       where e.supporting_asset_id = ${assetId}`);
     expect(filed.rows).toHaveLength(12);
     for (const row of filed.rows) {
-      expect({ kind: row.triggerKind, identifier: row.triggerIdentifier }).toEqual({ kind: row.kind, identifier: row.identifier });
+      expect({ kind: row.ruleKind, identifier: row.ruleIdentifier }).toEqual({ kind: row.kind, identifier: row.identifier });
     }
-  });
-
-  it('should file a finding written straight into the table with a long defence family under the definition its message files', async () => {
-    const [messaged, inserted] = [await asset(), await asset()];
-    await sync([observed(messaged, { technique: { expectationType: 'detection', platform: LONG_FAMILY, scenario: 'scenario-a' } })]);
-    await db.insert(assetEvidence).values([{
-      id: uuidv7(), supportingAssetId: inserted, tenantId, mitreTechniqueId: TECHNIQUE_T1003, expectationType: 'detection', securityPlatformType: LONG_FAMILY,
-    }]);
-
-    const [first, second] = [(await definitionsOfFindings(messaged))[0].definitionId, (await definitionsOfFindings(inserted))[0].definitionId];
-    expect(second).toBe(first);
-    expect((await definitions()).map(({ identifier, testsFamily }) => ({ identifier, testsFamily }))).toEqual([
-      { identifier: `T1003:detection:${fitDefenceFamily(LONG_FAMILY)}`, testsFamily: fitDefenceFamily(LONG_FAMILY) },
-    ]);
   });
 
   it('should fold a name in the database as the service folds it', async () => {
@@ -405,17 +388,6 @@ describe('Finding definitions', () => {
       expect(answers.map(({ answer }) => answer)).toEqual([{ outcome: 'asset_unknown' }, { outcome: 'refused', reason: 'subject_missing' }]);
       expect(await definitions()).toEqual([]);
     });
-
-    it('should be refused by the database when written past the service, filing nothing', async () => {
-      const assetId = await asset();
-      const insert = (kind: MisconfigurationKind, check: MisconfigurationCheck, detail: string | null) => db.insert(assetEvidence).values([{
-        id: uuidv7(), supportingAssetId: assetId, tenantId, misconfigurationCheck: check, misconfigurationKind: kind, misconfigurationDetail: detail,
-      }]);
-
-      await expect(insert('not_checked', 'tls-pqc', null)).rejects.toThrow(expect.objectContaining({ cause: expect.objectContaining({ message: expect.stringContaining('none of its checks') }) }));
-      await expect(insert('openaev_weakness', 'openaev-weakness', null)).rejects.toThrow(expect.objectContaining({ cause: expect.objectContaining({ message: expect.stringContaining('no detail to name it') }) }));
-      expect(await definitions()).toEqual([]);
-    });
   });
 
   it('should have the migration delete, before its backfill, the tls-pqc findings no definition files', async () => {
@@ -427,7 +399,6 @@ describe('Finding definitions', () => {
     const unfiledAssetIds = [await asset(), await asset()];
 
     await expect(db.transaction(async (tx) => {
-      await tx.execute(sql`ALTER TABLE asset_evidence DISABLE TRIGGER asset_evidence_file_definition`);
       await tx.insert(assetEvidence).values((['handshake_failed', 'not_checked'] as const).map((kind, index) => ({
         id: uuidv7(), supportingAssetId: unfiledAssetIds[index], tenantId, misconfigurationCheck: 'tls-pqc' as const, misconfigurationKind: kind, misconfigurationPort: 443, definitionId,
       })));
@@ -443,9 +414,9 @@ describe('Finding definitions', () => {
     const other = await createTenantWithAdmin(services);
     const otherAssetId = await asset(other.origin);
     await sync([observed(assetId, { misconfiguration: { check: 'openaev-weakness', kind: 'openaev_weakness', detail: 'Directory listing' } })]);
-    await db.insert(assetEvidence).values([{
-      id: uuidv7(), supportingAssetId: otherAssetId, tenantId: other.tenantId, misconfigurationCheck: 'openaev-weakness', misconfigurationKind: 'openaev_weakness', misconfigurationDetail: 'Directory listing',
-    }]);
+    await db.insert(assetEvidence).values([await withDefinition({
+      supportingAssetId: otherAssetId, tenantId: other.tenantId, misconfigurationCheck: 'openaev-weakness', misconfigurationKind: 'openaev_weakness', misconfigurationDetail: 'Directory listing',
+    })]);
 
     const [ours] = await definitions();
     await expect(db.insert(findingDefinitions).values([{

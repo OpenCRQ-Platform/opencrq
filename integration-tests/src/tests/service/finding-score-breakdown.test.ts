@@ -7,6 +7,7 @@ import { createTenant, createTenantWithAdmin } from '../../helpers/factories';
 import { findingScoreFixtures } from '../../helpers/finding-score-fixtures';
 import { db } from '../../setup/db';
 import { createTestServices, truncateAllTables } from '../../setup/test-context';
+import { withDefinitions } from '../../helpers/finding-definitions';
 
 const services = createTestServices(db);
 
@@ -364,14 +365,14 @@ describe('Finding Score Service', () => {
       createdAt: Date,
     ): Promise<string> => {
       const id = uuidv7();
-      await db.insert(assetEvidence).values([{
+      await db.insert(assetEvidence).values(await withDefinitions([{
         id,
         supportingAssetId,
         tenantId: adminTenantId,
         cveId: await insertCve(cveTextId),
         userId: adminUserId,
         createdAt,
-      }]);
+      }]));
       return id;
     };
 
@@ -413,7 +414,7 @@ describe('Finding Score Service', () => {
     });
 
     it('should count a technique finding in the stock, as the panel counts it', async () => {
-      await db.insert(assetEvidence).values([{
+      await db.insert(assetEvidence).values(await withDefinitions([{
         id: uuidv7(),
         supportingAssetId: await createAsset('Tested host'),
         tenantId: adminTenantId,
@@ -421,7 +422,7 @@ describe('Finding Score Service', () => {
         expectationType: 'prevention',
         evaluatedAt: daysAgo(10),
         createdAt: daysAgo(10),
-      }]);
+      }]));
 
       const baselines = await services.withOrigin(adminOrigin).findingScore.getFindingBaselines();
 
@@ -521,10 +522,10 @@ describe('Finding Score Service', () => {
         exposure: 'internet_facing', categoryId: 'host', criticality: 'high',
       });
       const cveB = await insertCve('CVE-2026-0007', { kev: true }, tenantBId);
-      await db.insert(assetEvidence).values([{
+      await db.insert(assetEvidence).values(await withDefinitions([{
         id: uuidv7(), supportingAssetId: assetB, tenantId: tenantBId, cveId: cveB, userId: adminUserId,
         createdAt: daysAgo(10),
-      }]);
+      }]));
 
       await services.withOrigin(adminOrigin).findingScore.recomputeFindingScores();
       await services.withOrigin(originB).findingScore.recomputeFindingScores();
@@ -583,9 +584,9 @@ describe('Finding Score Service', () => {
           exposure: 'internet_facing', categoryId: 'host', criticality: 'high',
         });
       const cveB = await insertCve('CVE-2026-0009', { kev: true }, tenantBId);
-      await db.insert(assetEvidence).values([{
+      await db.insert(assetEvidence).values(await withDefinitions([{
         id: uuidv7(), supportingAssetId: assetB, tenantId: tenantBId, cveId: cveB, userId: adminUserId,
-      }]);
+      }]));
 
       expect(await services.withOrigin(jobA).findingScore.recomputeFindingScores()).toMatchObject({ scored: 1 });
       expect(await services.withOrigin(jobB).findingScore.recomputeFindingScores()).toMatchObject({ scored: 1 });
