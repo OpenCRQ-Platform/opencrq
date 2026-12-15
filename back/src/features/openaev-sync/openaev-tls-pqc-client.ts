@@ -33,7 +33,7 @@ export const createOpenaevTlsPqcClient = (baseUrl: string, token: string, signal
     },
 
     // The filter engine requires each filter object to carry a unique string `id`.
-    searchFinishedSimulations: async (tenantId: string, page: number): Promise<Page<{ exercise_id: string, exercise_updated_at?: string | null }>> => {
+    searchFinishedSimulations: async (tenantId: string, page: number): Promise<Page<{ exercise_id: string, exercise_name?: string | null, exercise_updated_at?: string | null }>> => {
       const raw = await post(tenantPath(tenantId, '/exercises/search'), {
         page,
         size: PAGE_SIZE,

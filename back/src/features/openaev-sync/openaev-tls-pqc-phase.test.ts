@@ -292,6 +292,7 @@ describe('the checks of syncTlsPqcChecks', () => {
     .map((row) => `${row.provenance?.inject} ${'assetId' in row.asset ? row.asset.assetId : ''} ${row.id.split(':')[2]}:${row.location?.port ?? ''} ${row.result === 'pass' ? 'passed' : 'failed'}`);
 
   it('writes every check of every port the report proves tested, failed where the run reported its defect, with its run', async () => {
+    mocks.searchFinishedSimulations.mockResolvedValue(page([{ exercise_id: 'simulation-1', exercise_name: 'Weekly TLS run', exercise_updated_at: '2026-12-04T00:00:00Z' }]));
     givenInjects([tlsPqcInject('inject-1', '2026-12-04T10:00:00Z', ['asset-a'], { inject_exercise: 'simulation-1' })], {
       'inject-1': [{ finding_id: 'e-1', finding_type: 'cve', finding_value: 'TLS-PQC-CLASSICAL-KEY-EXCHANGE', finding_asset: { asset_id: 'asset-a' } }],
     });
@@ -307,7 +308,7 @@ describe('the checks of syncTlsPqcChecks', () => {
       'inject-1 sa-a key_below_transition_floor:443 passed',
       'inject-1 sa-a weak_certificate:443 passed',
     ]);
-    expect(writtenRows()).toEqual(expect.arrayContaining([expect.objectContaining({ provenance: expect.objectContaining({ run: 'simulation-1', inject: 'inject-1' }) })]));
+    expect(writtenRows()).toEqual(expect.arrayContaining([expect.objectContaining({ provenance: expect.objectContaining({ run: 'simulation-1', runName: 'Weekly TLS run', inject: 'inject-1' }) })]));
     expect(mocks.applyStatement).toHaveBeenCalledWith(expect.objectContaining({
       pairs: [{ supportingAssetId: 'sa-a', scope: 'tls-pqc:asset-a' }, { supportingAssetId: 'sa-a', scope: 'tls-pqc:asset-a:443' }],
     }));

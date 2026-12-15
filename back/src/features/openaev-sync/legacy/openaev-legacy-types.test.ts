@@ -50,10 +50,9 @@ describe('legacy response schemas', () => {
     expect(parsed.exercise_scenario ?? 'ex-1').toBe('ex-1');
   });
 
-  it('parses an inject with no attack pattern and no title', () => {
+  it('parses an inject with no attack pattern', () => {
     const parsed = injectSchema.parse({ inject_id: 'inject-1', inject_title: null });
     expect(parsed.inject_attack_patterns).toEqual([]);
-    expect(parsed.inject_title).toBeNull();
   });
 
   it('parses a finding of an atomic test, which carries no simulation at all', () => {

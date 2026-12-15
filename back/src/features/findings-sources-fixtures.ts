@@ -46,7 +46,7 @@ export const findingsSourceReads = ({ assetId }: { assetId: string }): FindingsS
     },
     'openaev-tls-pqc-checks': {
       run: {
-        injectId: 'inject-1', simulationId: 'sim-1', finishedAt: new Date(at), failed: false, targetAssetIds: [], targetAssetGroupIds: [],
+        injectId: 'inject-1', simulationId: 'sim-1', simulationName: 'Drill', finishedAt: new Date(at), failed: false, targetAssetIds: [], targetAssetGroupIds: [],
         findings: [{ finding_id: 'f-1', finding_type: 'vulnerability', finding_value: 'pay.example:8443: TLS 1.3 not supported', finding_assets: [{ asset_id: 'oaev-asset-7' }] }],
         endpoints: [{ openaevAssetId: 'oaev-asset-7', port: 8443, reachable: true, hybridKeyExchange: false, acceptedVersions: ['TLSv1.2'] }],
       },
@@ -70,7 +70,6 @@ export const findingsSourceReads = ({ assetId }: { assetId: string }): FindingsS
       }],
       assetIdMap,
       exerciseInjectPatterns: new Map([['inject-1', ['T1059.001']]]),
-      injectTitleMap: new Map([['inject-1', 'PowerShell download']]),
       injectorContractIdMap: new Map([['inject-1', 'contract-55']]),
       techniqueNames: new Map([['T1059.001', 'PowerShell']]),
       scenarioId: 'scenario-1',
@@ -90,10 +89,10 @@ export const findingsSourceReads = ({ assetId }: { assetId: string }): FindingsS
     },
     'platform-seed-technique-tests': [{
       openaevAssetId: 'oaev-asset-7', assetId, observedAt: new Date(at), technique: { externalId: 'T1059.001', name: 'PowerShell' },
-      expectationType: 'prevention', securityPlatformType: 'EDR', failed: true, scenario: { id: 'scenario-1', name: 'Ransomware' }, simulationId: 'sim-1', injectId: 'inject-1',
+      expectationType: 'prevention', securityPlatformType: 'EDR', failed: true, scenario: { id: 'scenario-1', name: 'Ransomware' }, simulation: { id: 'sim-1', name: 'Drill' }, injectId: 'inject-1',
     }],
     'platform-seed-tls-pqc-checks': {
-      run: { simulationId: 'sim-1', injectId: 'inject-1', finishedAt: new Date(at) },
+      run: { simulationId: 'sim-1', simulationName: 'Drill', injectId: 'inject-1', finishedAt: new Date(at) },
       checks: [
         { openaevAssetId: 'oaev-asset-7', assetId, kind: 'no_hybrid_key_exchange', port: 8443, line: 'pay.example:8443: no hybrid key exchange' },
         { openaevAssetId: 'oaev-asset-7', assetId, kind: 'no_tls13', port: 8443, line: null },

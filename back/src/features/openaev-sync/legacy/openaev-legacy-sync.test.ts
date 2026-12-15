@@ -473,10 +473,10 @@ describe('runLegacySync', () => {
         subject: { code: 'T1110.001:detection:SIEM', name: 'Password Guessing' },
         tests: { techniques: ['T1110.001'], function: 'detect', defenceFamily: 'SIEM' },
         result: 'fail',
-        provenance: { scenario: 'Credential Harvesting', run: 'ex-1', inject: 'inject-1', injectorContract: null },
+        provenance: { scenario: 'Credential Harvesting', run: 'ex-1', runName: null, inject: 'inject-1', injectorContract: null },
         id: 'asset-openaev-1:T1110.001:detection:SIEM:scenario-1',
         scope: 'scenario-1',
-        evidence: 'Not detected by SIEM in simulation ex-1 (inject: Brute force)',
+        evidence: 'Not detected by SIEM',
       })]);
     });
 
@@ -569,7 +569,7 @@ describe('runLegacySync', () => {
         status: 'open',
         scope: 'asset-openaev-1',
         id: 'asset-openaev-1:CVE-2024-1234',
-        provenance: { run: 'ex-1', inject: 'inject-1', link: 'finding-1' },
+        provenance: { run: 'ex-1', runName: 'Exercise 1', inject: 'inject-1', link: 'finding-1' },
       })]);
     });
 

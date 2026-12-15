@@ -165,7 +165,7 @@ describe('OpenAEV sync without the snapshot export, against a fake OpenAEV', () 
 
       await runSync();
 
-      expect(await stateOf('ep-1', attackLabel('T1003'))).toEqual({ state: 'applicable', reason: 'Not detected by EDR in simulation Exercise sim-1 (inject: Inject T1003)' });
+      expect(await stateOf('ep-1', attackLabel('T1003'))).toEqual({ state: 'applicable', reason: 'Not detected by EDR in simulation Exercise sim-1' });
       expect(await stateOf('ep-1', attackLabel('T1059'))).toMatchObject({ state: 'applicable' });
       expect(await stateOf('ep-1', 'CVE-2024-1111')).toEqual({ state: 'applicable', reason: 'Reported by OpenAEV' });
       expect((await lastReportedAt())?.getTime()).toBeGreaterThan(daysAgo(1).getTime());
