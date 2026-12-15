@@ -76,10 +76,18 @@ adoption work item for implementation, not a surprise discovered mid-story.
 
 - **A component FDS ships** (`beta` or `stable` in its `llms.txt`) is the one to use, even
   where the legacy folder has its own.
-- **Missing component or pattern**: report the gap as `skills/consumer/rules/Gaps.md` says (a
-  *Component gap* issue, label `consumer:gap`, or `FDS-GAPS.md` without access). Never create a local fork or approximation of an FDS component. The vendored legacy
-  library is the one exception, because it is the former dependency moved in-tree: nothing new
-  goes into it (see the FDS migration conventions).
+- **Missing component or pattern**: report the gap as
+  `node_modules/@filigran/design-system/skills/consumer/rules/Gaps.md` says (a *Component gap*
+  issue, label `consumer:gap`). Meanwhile, the fallback is a **local stopgap**: the smallest
+  component the screen needs, composed of FDS components and tokens only, with its
+  `fds-migration/LIBRARY-FEEDBACK.md` entry, and removed once the library ships the component
+  (`front/src/components/shared/notice.tsx` is one). This is how RULE-GAPS-02 applies here: the
+  existing library it names is the vendored legacy library, which takes no new consumer (see the
+  FDS migration conventions). On any other point the skill wins. Never fork or approximate a
+  component FDS ships, and never build a stopgap with another UI library or raw colors.
+- **No access to the design-system repository** (an outside contributor): commit the report in
+  `FDS-GAPS.md` at the root, as RULE-GAPS-06 says. A reviewer with access opens the issue, and the
+  file leaves the pull request before it merges.
 - **Dark is the default theme.** No theme class means dark; `.light` must be set
   explicitly. Mockups default to dark and should show both themes when theming is at stake.
 - **Fonts**: FDS ships no font files. Geologica and IBM Plex Sans are host-loaded; a
