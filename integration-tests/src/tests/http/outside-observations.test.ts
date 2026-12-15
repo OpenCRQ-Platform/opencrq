@@ -232,7 +232,13 @@ describe('Observations posted by an outside source (HTTP)', () => {
     const resent = await observation();
     expect([said(resent), resent.updatedAt]).toEqual([said(kept), kept.updatedAt]);
 
-    const older = await post(plainToken, { messages: [message(5, { scope: 'db', subSource: 'other' })] });
+    const older = await post(plainToken, { messages: [message(5, {
+      scope: 'db',
+      subSource: 'other',
+      software: [{ vendor: 'acme', name: 'nginx', version: '1.24.0' }],
+      location: { port: 8443, protocol: 'tcp', path: '/admin', url: 'https://pay-gw-01.example/admin' },
+      effects: { controls: [{ id: 'NDR', techniques: [{ id: 'T1021.002', function: 'detect' }] }] },
+    })] });
     expect(older.json()).toEqual({ answers: [{ id: 'm-1', outcome: 'ignored', reason: 'older' }] });
     const afterOlder = await observation();
     expect([said(afterOlder), afterOlder.updatedAt]).toEqual([said(kept), kept.updatedAt]);
