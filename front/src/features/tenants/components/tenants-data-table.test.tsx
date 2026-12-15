@@ -128,6 +128,7 @@ describe('TenantsDataTable, Enterprise Edition gate on creation', () => {
 
     const create = await screen.findByRole('button', { name: /^Create/ });
     expect(within(create).getByText('EE')).toBeTruthy();
+    expect(create.getAttribute('aria-description')).toBe('Requires the Enterprise Edition');
     await userEvent.click(create);
 
     const dialog = await screen.findByRole('dialog');
