@@ -15,12 +15,13 @@ import {
 import { asc, count, eq } from 'drizzle-orm';
 import { fastify } from 'fastify';
 import { uuidv7 } from 'uuidv7';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createObservationsRouteDeps } from '@app/back/src/features/observations-api/observations-deps';
 import { OBSERVATIONS_PATH, registerObservationsRoutes } from '@app/back/src/features/observations-api/observations-routes';
 import { createTenantWithAdmin } from '../../helpers/factories';
 import { ruleInput } from '../../helpers/mapping-rules';
 import { cveMessage, techniqueMessage } from '../../helpers/finding-messages';
+import { expectMappingDerived } from '../../helpers/mapping-derivation';
 import { db } from '../../setup/db';
 import { createTestServices, truncateAllTables } from '../../setup/test-context';
 import { getTestServer } from '../../setup/test-server';
@@ -29,6 +30,8 @@ const services = createTestServices(db);
 
 const CVE_ID = 'CVE-2026-79901';
 const TECHNIQUE = 'T1003';
+
+afterEach(expectMappingDerived);
 
 describe('Observations posted by an outside source (HTTP)', () => {
   let adminOrigin: EventOrigin;

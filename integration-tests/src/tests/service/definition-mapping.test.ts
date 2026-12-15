@@ -19,14 +19,17 @@ import {
 } from '@app/module';
 import { and, eq, sql } from 'drizzle-orm';
 import { uuidv7 } from 'uuidv7';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createTenantWithAdmin } from '../../helpers/factories';
 import { fileObservations, techniqueMessage, tlsPqcMessage, weaknessMessage } from '../../helpers/finding-messages';
 import { db } from '../../setup/db';
 import { createTestServices, truncateAllTables } from '../../setup/test-context';
 import { condition, definitionMappingState, ruleInput } from '../../helpers/mapping-rules';
+import { expectMappingDerived } from '../../helpers/mapping-derivation';
 
 const services = createTestServices(db);
+
+afterEach(expectMappingDerived);
 
 describe('Definition mapping', () => {
   let tenantId: string;

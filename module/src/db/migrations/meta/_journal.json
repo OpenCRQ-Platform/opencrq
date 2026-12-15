@@ -531,6 +531,13 @@
       "when": 1797323629001,
       "tag": "0075_mapping_rules_applied_at_the_entry",
       "breakpoints": true
+    },
+    {
+      "idx": 76,
+      "version": "7",
+      "when": 1797332662594,
+      "tag": "0076_mapping_derived_once_per_call",
+      "breakpoints": true
     }
   ],
   "version": "7",
