@@ -43,17 +43,21 @@ describe('XtmOneFindingLinks', () => {
     const link = screen.getByRole('link', { name: 'Open in XTM One' });
     expect(link.getAttribute('href')).toBe(FINDING_URL);
     expect(link.getAttribute('target')).toBe('_blank');
+    expect(link.querySelectorAll('svg')).toHaveLength(1);
   });
 
   it('is one menu named by its visible label, holding the finding page and every case', async () => {
     answer.current = { findingUrl: FINDING_URL, cases: [caseOf('c-1', 'Patch AML'), caseOf('c-2', 'Rotate keys')] };
     render(<XtmOneFindingLinks evidenceId="e-1" />);
     expect(screen.queryByRole('button', { name: 'More actions' })).toBeNull();
-    await userEvent.click(screen.getByRole('button', { name: 'Open in XTM One' }));
+    const trigger = screen.getByRole('button', { name: 'Open in XTM One' });
+    expect(trigger.querySelectorAll('svg')).toHaveLength(1);
+    await userEvent.click(trigger);
     const items = await screen.findAllByRole('menuitem');
     expect(items.map((item) => item.textContent)).toEqual(['Finding', 'Patch AML', 'Rotate keys']);
     expect(items[0].getAttribute('href')).toBe(FINDING_URL);
     expect(items[2].getAttribute('href')).toBe('https://xtm.example/ctem/cases/c-2');
-    expect(screen.getByText('2 cases')).toBeTruthy();
+    const group = screen.getByRole('group', { name: '2 cases' });
+    expect(Array.from(group.querySelectorAll('[role=menuitem]'), (item) => item.textContent)).toEqual(['Patch AML', 'Rotate keys']);
   });
 });
