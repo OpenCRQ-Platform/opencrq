@@ -33,7 +33,7 @@
     "@fontsource-variable/geologica": "5.3.1",
     "@fontsource-variable/ibm-plex-sans": "5.3.1",
     "@fontsource/ibm-plex-mono": "5.3.2",
-    "@hookform/resolvers": "7.0.13",
+    "@hookform/resolvers": "7.0.14",
     "@lingui/core": "6.13.0",
     "@lingui/react": "6.13.0",
     "@radix-ui/react-checkbox": "1.4.4",
