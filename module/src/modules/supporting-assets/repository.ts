@@ -2546,6 +2546,20 @@ export const supportingAssetsRepository = defineRepository({
       await db.insert(findingDefinitionMappingCalls).values(sorted.slice(i, i + MAPPING_CALL_CHUNK).map((id) => ({ id, tenantId })));
     }
   },
+  /** Whether any of these observations carries what its source declares or what a rule added to it. */
+  observationsCarryEffects: async ({ db, views }, observationIds: ReadonlyArray<string>): Promise<boolean> => {
+    if (observationIds.length === 0) {
+      return false;
+    }
+    const [declared] = await db.select({ id: views.assetEvidenceSourceEffects.id }).from(views.assetEvidenceSourceEffects)
+      .where(inUuids(views.assetEvidenceSourceEffects.assetEvidenceSourceId, observationIds)).limit(1);
+    if (declared !== undefined) {
+      return true;
+    }
+    const [added] = await db.select({ id: views.observationRuleEffects.id }).from(views.observationRuleEffects)
+      .where(inUuids(views.observationRuleEffects.assetEvidenceSourceId, observationIds)).limit(1);
+    return added !== undefined;
+  },
   /** Derives the mapping of every definition the open call touched, and closes the call. */
   deriveMappingCall: async ({ db }, tenantId: string): Promise<void> => {
     // The delete's statement trigger (`mapping_call_derive`) is what derives.

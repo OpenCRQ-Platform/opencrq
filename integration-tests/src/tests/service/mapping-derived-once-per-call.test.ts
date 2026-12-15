@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { EventOrigin, ObservationMessage } from '@app/module';
 import {
+  assetEvidenceSourceEffects,
   assetEvidenceSources,
   controlCapabilities,
   findingDefinitionMappingCalls,
@@ -265,5 +266,80 @@ describe('The mapping of a definition derived once per call', () => {
     await db.execute(sql`DELETE FROM finding_definition_mapping_carriers`);
     await db.execute(sql.raw(backfill[0]));
     expect(await counted()).toBeGreaterThan(0);
+  });
+
+  describe('a batch whose observations carry nothing', () => {
+    /** The observations `messages` register for a call of the mapping, filed in a transaction of their own. */
+    const registeredBy = (...messages: Array<ObservationMessage>): Promise<number> => db.transaction(async (tx) => {
+      const inserted = async () => (await tx.execute<{ n: number }>(sql`
+        SELECT n_tup_ins::int AS n FROM pg_stat_xact_user_tables WHERE relname = 'finding_definition_mapping_calls'`)).rows[0].n;
+      const before = await inserted();
+      await fileObservations(createTestServices(tx).withOrigin(connectorOrigin), connectorId, messages);
+      return (await inserted()) - before;
+    });
+
+    const changes = async () => (await db.select({ id: findingDefinitionMappingChanges.id }).from(findingDefinitionMappingChanges)).length;
+
+    it('should register nothing and leave the mapping, the log and the counts as they were', async () => {
+      const [first, second, third] = [await asset(), await asset(), await asset()];
+      await send(message('obs-1', first, effects('OSH')), message('obs-2', second));
+      const before = { mapping: await mapping(), changes: await changes(), counted: await counted() };
+
+      expect(await registeredBy(message('obs-2', second), message('obs-3', third))).toBe(0);
+
+      expect({ mapping: await mapping(), changes: await changes(), counted: await counted() }).toEqual(before);
+    });
+
+    it('should register the whole batch when one message of it carries', async () => {
+      const [first, second, third] = [await asset(), await asset(), await asset()];
+
+      expect(await registeredBy(message('obs-1', first), message('obs-2', second, effects('SEG')), message('obs-3', third))).toBe(3);
+
+      expect(await mapping()).toEqual(['openaev:SEG']);
+    });
+
+    it('should drop what an observation carried when its message no longer names it', async () => {
+      const assetId = await asset();
+      await send(message('obs-1', assetId, effects('OSH')));
+
+      expect(await registeredBy(message('obs-1', assetId))).toBe(1);
+
+      expect(await mapping()).toEqual([]);
+    });
+
+    it('should drop what an observation carried when a message fixes it', async () => {
+      const assetId = await asset();
+      await send(message('obs-1', assetId, effects('OSH')));
+
+      expect(await registeredBy(message('obs-1', assetId, { status: 'fixed' }))).toBe(1);
+
+      expect(await mapping()).toEqual([]);
+    });
+
+    it.each([
+      ['what it carried follows it', effects('OSH'), ['openaev:OSH'], 1],
+      ['it carries nothing on its new asset', {}, [], 0],
+    ] as const)('should map an observation moved to another asset when %s', async (_case, carried, expected, registered) => {
+      const [first, second] = [await asset(), await asset()];
+      await send(message('obs-1', first, effects('OSH')));
+
+      expect(await registeredBy(message('obs-1', second, carried))).toBe(registered);
+
+      expect(await mapping()).toEqual(expected);
+      expect(await counted()).toBe(expected.length);
+    });
+
+    it('should derive what an observation carries when it is written outside a call, after the call was skipped', async () => {
+      const assetId = await asset();
+      const osh = await capabilityIdOf('OSH');
+
+      await db.transaction(async (tx) => {
+        await fileObservations(createTestServices(tx).withOrigin(connectorOrigin), connectorId, [message('obs-1', assetId)]);
+        const [held] = await tx.select({ id: assetEvidenceSources.id }).from(assetEvidenceSources);
+        await tx.insert(assetEvidenceSourceEffects).values({ id: uuidv7(), tenantId, assetEvidenceSourceId: held.id, capabilityId: osh });
+      });
+
+      expect(await mapping()).toEqual(['openaev:OSH']);
+    });
   });
 });
