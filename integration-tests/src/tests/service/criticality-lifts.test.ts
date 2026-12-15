@@ -201,7 +201,7 @@ describe('criticality lifts', () => {
     await runJob();
 
     await services.withOrigin(adminOrigin).supportingAssets.deleteSupportingAssets([identityAssetId]);
-    expect(await db.select().from(supportingAssetCriticalityLifts)).toEqual([expect.objectContaining({ supportingAssetId: deviceAssetId, fromAssetId: null })]);
+    expect(await db.select().from(supportingAssetCriticalityLifts)).toEqual([expect.objectContaining({ supportingAssetId: deviceAssetId, tenantId, fromAssetId: null })]);
     await runJob();
     expect(await bandOf(deviceAssetId)).toBe('unknown');
 

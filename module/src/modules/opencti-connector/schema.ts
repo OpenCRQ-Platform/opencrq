@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm';
-import { bigint, boolean, check, index, integer, jsonb, pgTable, primaryKey, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
+import { bigint, boolean, check, foreignKey, index, integer, jsonb, pgTable, primaryKey, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 import type { OpenctiThreatVisibility } from './threat-visibility';
 import { defineSecurityPolicies, reportRefMarkingPolicy, streamObjectMarkingPolicy, tenantIsolationPolicy } from '../../security';
 import { serviceAccounts } from '../service-accounts/schema';
@@ -17,7 +17,7 @@ const THREAT_VISIBILITY_LITERALS = sql.raw(OPENCTI_THREAT_VISIBILITIES.map((visi
 export const openctiConnectorSettings = pgTable('opencti_connector_settings', {
   id: uuid('id').primaryKey(),
   tenantId: uuid('tenant_id').notNull().references(() => tenants.id, { onDelete: 'cascade' }),
-  serviceAccountId: uuid('service_account_id').references(() => serviceAccounts.id, { onDelete: 'set null' }),
+  serviceAccountId: uuid('service_account_id'),
   streamId: text('stream_id'),
   enabled: boolean('enabled').notNull().default(false),
   threatVisibility: text('threat_visibility').notNull().default('per_member').$type<OpenctiThreatVisibility>(),
@@ -34,6 +34,11 @@ export const openctiConnectorSettings = pgTable('opencti_connector_settings', {
   updatedAt: timestamp('updated_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
 }, (table) => [
   uniqueIndex('opencti_connector_settings_tenantid_idx').on(table.tenantId),
+  foreignKey({
+    name: 'opencti_connector_settings_service_account_fk',
+    columns: [table.serviceAccountId, table.tenantId],
+    foreignColumns: [serviceAccounts.id, serviceAccounts.tenantId],
+  }).onDelete('set null'),
   check('opencti_connector_settings_threat_visibility_ck', sql`${table.threatVisibility} IN (${THREAT_VISIBILITY_LITERALS})`),
 ]);
 

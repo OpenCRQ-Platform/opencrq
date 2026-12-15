@@ -108,7 +108,7 @@ export const financialProfileEvents = pgTable('financial_profile_events', {
   organizationId: uuid('organization_id').notNull(),
   field: text('field').notNull().$type<FinancialProfileAnswerField>(),
   userId: uuid('user_id').references(() => users.id, { onDelete: 'set null' }),
-  serviceAccountId: uuid('service_account_id').references(() => serviceAccounts.id, { onDelete: 'set null' }),
+  serviceAccountId: uuid('service_account_id'),
   oldValue: text('old_value'),
   newValue: text('new_value'),
   createdAt: journalCreatedAt(),
@@ -118,6 +118,11 @@ export const financialProfileEvents = pgTable('financial_profile_events', {
     columns: [table.organizationId, table.tenantId],
     foreignColumns: [organizations.id, organizations.tenantId],
   }).onDelete('cascade'),
+  foreignKey({
+    name: 'financial_profile_events_service_account_fk',
+    columns: [table.serviceAccountId, table.tenantId],
+    foreignColumns: [serviceAccounts.id, serviceAccounts.tenantId],
+  }).onDelete('set null'),
   check('financial_profile_events_one_actor_ck', sql`NOT (${table.userId} IS NOT NULL AND ${table.serviceAccountId} IS NOT NULL)`),
   index('financial_profile_events_organization_date_idx').on(table.organizationId, table.createdAt.desc().nullsFirst(), table.id.desc().nullsFirst()),
 ]);

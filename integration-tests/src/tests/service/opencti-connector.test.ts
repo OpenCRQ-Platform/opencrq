@@ -628,7 +628,9 @@ describe('OpenCTI Connector Service', () => {
 
       const tenantBId = await createTenant(services, adminUserId);
       const tenantBOrigin: EventOrigin = { type: 'client', userId: adminUserId, tenantId: tenantBId };
-      await services.withOrigin(tenantBOrigin).openctiConnector.configure(tenantBId, serviceAccountId, 'live-stream-2');
+      const tenantBServiceAccountId = uuidv7();
+      await services.withOrigin(tenantBOrigin).serviceAccounts.createServiceAccount({ id: tenantBServiceAccountId, name: 'Tenant B bot' });
+      await services.withOrigin(tenantBOrigin).openctiConnector.configure(tenantBId, tenantBServiceAccountId, 'live-stream-2');
       // tenantB is explicitly disabled after configuring, should not appear in the list.
       await services.withOrigin(tenantBOrigin).openctiConnector.setEnabled(tenantBId, false);
 

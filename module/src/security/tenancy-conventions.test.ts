@@ -47,7 +47,6 @@ const READ_THROUGH_VIEWS = 'Written from rows the writer read through views.* un
 const RECOMPUTED = 'Computed by the tenant\'s own job from rows it read through views.*.';
 const CONNECTOR_OF_THE_SYNC = 'Only the syncs write it, with integrationSettings.getConnectorId, which reads the tenant\'s own connector.';
 const CONNECTOR_CHECKED = 'Checked through views.integrationSettings before the write.';
-const SERVICE_ACCOUNT_OF_THE_ORIGIN = 'Taken from the origin, whose service account the policy proves to belong to the origin\'s tenant.';
 const BESIDE_OWN_SOURCE = 'Written beside the tenant\'s own source row, created or read through views.*.';
 
 /**
@@ -68,8 +67,6 @@ const PLAIN_TENANT_REFERENCES: Record<string, string> = {
   'asset_postures.supporting_asset_id -> supporting_assets': RECOMPUTED,
   'asset_technique_scores.asset_evidence_id -> asset_evidence': RECOMPUTED,
   'asset_technique_scores.supporting_asset_id -> supporting_assets': RECOMPUTED,
-  'compliance_assessments.created_by_service_account_id -> service_accounts': SERVICE_ACCOUNT_OF_THE_ORIGIN,
-  'compliance_assessments.published_by_service_account_id -> service_accounts': SERVICE_ACCOUNT_OF_THE_ORIGIN,
   'control_capability_assessment_events.organization_id -> organizations': 'Checked through views.organizations in the transaction that writes it.',
   'control_proven_posture_history.organization_id -> organizations': RECOMPUTED,
   'cve_affected_versions.cve_id -> cve': READ_THROUGH_VIEWS,
@@ -82,13 +79,9 @@ const PLAIN_TENANT_REFERENCES: Record<string, string> = {
   'entry_openings.asset_evidence_id -> asset_evidence': RECOMPUTED,
   'entry_openings.cve_id -> cve': RECOMPUTED,
   'entry_openings.supporting_asset_id -> supporting_assets': RECOMPUTED,
-  'declared_estate.set_by_service_account_id -> service_accounts': SERVICE_ACCOUNT_OF_THE_ORIGIN,
-  'declared_estate_events.service_account_id -> service_accounts': SERVICE_ACCOUNT_OF_THE_ORIGIN,
-  'financial_profile_events.service_account_id -> service_accounts': SERVICE_ACCOUNT_OF_THE_ORIGIN,
   'financial_profiles.organization_id -> organizations': 'The table\'s organizationTenantIsolationPolicy proves the scope\'s tenant on every insert.',
   'finding_score_history.asset_evidence_id -> asset_evidence': RECOMPUTED,
   'finding_scores.asset_evidence_id -> asset_evidence': RECOMPUTED,
-  'integration_settings.service_account_id -> service_accounts': 'Checked through views.serviceAccounts by the integrations router before the write.',
   'job_logs.job_id -> jobs': 'Taken with tenant_id from the same job row.',
   'job_step_counts.job_id -> jobs': 'Taken with tenant_id from the same job row.',
   'loss_drivers.loss_category_id -> loss_categories': 'Derived from the row\'s own tenant id, and written by no product path.',
@@ -97,13 +90,7 @@ const PLAIN_TENANT_REFERENCES: Record<string, string> = {
   'openaev_check_verdicts.connector_id -> integration_settings': CONNECTOR_CHECKED,
   'openaev_scan_measurements.connector_id -> integration_settings': CONNECTOR_OF_THE_SYNC,
   'openaev_sync_streams.connector_id -> integration_settings': CONNECTOR_CHECKED,
-  'opencti_connector_settings.service_account_id -> service_accounts': 'Checked through views.serviceAccounts by the OpenCTI router before the write.',
-  'organization_asset_mapping_events.service_account_id -> service_accounts': SERVICE_ACCOUNT_OF_THE_ORIGIN,
-  'organization_identity_events.service_account_id -> service_accounts': SERVICE_ACCOUNT_OF_THE_ORIGIN,
-  'service_account_tokens.service_account_id -> service_accounts': 'Checked through views.serviceAccounts against the origin\'s tenant before a token is issued.',
-  'stored_files.created_by_service_account_id -> service_accounts': SERVICE_ACCOUNT_OF_THE_ORIGIN,
   'supporting_asset_ai_target_properties.supporting_asset_source_id -> supporting_asset_sources': BESIDE_OWN_SOURCE,
-  'supporting_asset_criticality_lifts.from_asset_id -> supporting_assets': 'Copied from a relation whose composite key already holds it to the tenant.',
   'supporting_asset_identity_properties.supporting_asset_source_id -> supporting_asset_sources': BESIDE_OWN_SOURCE,
   'supporting_asset_machine_properties.supporting_asset_source_id -> supporting_asset_sources': BESIDE_OWN_SOURCE,
   'supporting_asset_relations.connector_id -> integration_settings': CONNECTOR_OF_THE_SYNC,

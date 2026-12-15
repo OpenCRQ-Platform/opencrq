@@ -51,14 +51,24 @@ export const complianceAssessments = pgTable('compliance_assessments', {
   name: text('name').notNull(),
   status: text('status').notNull().default('draft').$type<ComplianceAssessmentStatus>(),
   createdById: uuid('created_by_id').references(() => users.id, { onDelete: 'set null' }),
-  createdByServiceAccountId: uuid('created_by_service_account_id').references(() => serviceAccounts.id, { onDelete: 'set null' }),
+  createdByServiceAccountId: uuid('created_by_service_account_id'),
   publishedAt: timestamp('published_at', { withTimezone: true }),
   publishedById: uuid('published_by_id').references(() => users.id, { onDelete: 'set null' }),
-  publishedByServiceAccountId: uuid('published_by_service_account_id').references(() => serviceAccounts.id, { onDelete: 'set null' }),
+  publishedByServiceAccountId: uuid('published_by_service_account_id'),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 }, (table) => [
   unique('compliance_assessments_id_tenant_id_uq').on(table.id, table.tenantId),
+  foreignKey({
+    name: 'compliance_assessments_created_by_service_account_fk',
+    columns: [table.createdByServiceAccountId, table.tenantId],
+    foreignColumns: [serviceAccounts.id, serviceAccounts.tenantId],
+  }).onDelete('set null'),
+  foreignKey({
+    name: 'compliance_assessments_published_by_service_account_fk',
+    columns: [table.publishedByServiceAccountId, table.tenantId],
+    foreignColumns: [serviceAccounts.id, serviceAccounts.tenantId],
+  }).onDelete('set null'),
 ]);
 
 defineSecurityPolicies(complianceAssessments, tenantIsolationPolicy);
