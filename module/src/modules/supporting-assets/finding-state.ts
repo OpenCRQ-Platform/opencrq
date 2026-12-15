@@ -28,11 +28,12 @@ const nonBlank = (value: string | null): string | null => (value === null || val
 
 /**
  * The wording a history line takes from an observation, fixed when the line is written: a later run
- * renames the observation's run, never a line already written. The run is named by its name, else by
- * its identifier, a blank one counting as none. The handover in the repository spells it again in SQL.
+ * renames the observation's run, never a line already written. A run with no name, or a blank one, is
+ * not named: an observation stored before runs had a name of their own already names it in its reason.
+ * The handover in the repository spells it again in SQL.
  */
-export const historyReasonOf = (reason: string | null, run: { name: string | null, id: string | null }): string | null => {
-  const named = nonBlank(run.name) ?? nonBlank(run.id);
+export const historyReasonOf = (reason: string | null, runName: string | null): string | null => {
+  const named = nonBlank(runName);
   return reason === null || named === null ? reason : `${reason} in simulation ${named}`;
 };
 
@@ -48,7 +49,6 @@ export const standingOfObservation = (observation: {
   isExposed: boolean,
   observedAt: Date,
   reason: string | null,
-  runId: string | null,
   runName: string | null,
 }): SourceStanding => {
   const reporting = observation.status === 'open' || observation.status === 'fixed';
@@ -57,7 +57,7 @@ export const standingOfObservation = (observation: {
     verdictAt: observation.observedAt,
     exposed: reporting ? observation.status === 'open' && observation.result !== 'pass' : observation.isExposed,
     reporting,
-    reason: historyReasonOf(observation.reason, { name: observation.runName, id: observation.runId }),
+    reason: historyReasonOf(observation.reason, observation.runName),
   };
 };
 

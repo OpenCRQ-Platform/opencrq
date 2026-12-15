@@ -88,9 +88,10 @@ it. An empty `tags` list is kept as no tags, and read back as none rather than a
 on no page yet.
 
 When an observation changes the state of its finding, the line it adds to the finding's history reads
-its `evidence` followed by `in simulation` and its `provenance.runName`, or its `provenance.run` when
-it gives no name or a blank one, or its `evidence` alone when it names no run. The line is worded when it is written: a later message naming another run changes
-the observation, never a line already written.
+its `evidence` followed by `in simulation` and its `provenance.runName`, or its `evidence` alone when
+it gives no name or a blank one. A source sending `provenance.run` without `provenance.runName` gets its
+`evidence` alone: the run identifier never enters the line. The line is worded when it is written: a later
+message naming another run changes the observation, never a line already written.
 
 ### Naming the asset
 

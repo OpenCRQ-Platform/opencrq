@@ -32,9 +32,9 @@ describe('an observation keeps its own test', () => {
   let openaev: { origin: EventOrigin, id: string };
   let assetId: string;
 
-  const message = (scenario: string, observedAt: Date, provenance?: ObservationMessage['provenance'], passed = false) => techniqueMessage({
+  const message = (scenario: string, observedAt: Date, provenance?: ObservationMessage['provenance'], passed = false, evidence = passed ? 'Prevented by EDR' : 'Not prevented by EDR') => techniqueMessage({
     id: `${OPENAEV_ASSET}:${TECHNIQUE}:prevention:EDR:${scenario}`, assetId, observedAt, technique: TECHNIQUE, tested: 'prevent', family: 'EDR', scenario, passed,
-    evidence: passed ? 'Prevented by EDR' : 'Not prevented by EDR',
+    evidence,
     ...(provenance === undefined ? {} : { provenance }),
   });
 
@@ -150,11 +150,11 @@ describe('an observation keeps its own test', () => {
     expect(await historyLines()).toEqual([opened, expect.objectContaining({ state: 'dismissed', reason: 'Prevented by EDR in simulation Winter drill' })]);
   });
 
-  it('should name a run by its identifier in a history line when it has no name, a blank name counting as none', async () => {
-    await test(CREDENTIAL_THEFT, new Date('2026-11-02T10:00:00Z'), { scenario: 'Credential theft', run: 'run-1', inject: 'inject-1' });
+  it('should word a history line as the reason alone when the run has no name or a blank one, the reason of an older message naming it already', async () => {
+    await test(CREDENTIAL_THEFT, new Date('2026-11-02T10:00:00Z'), { scenario: 'Credential theft', run: 'run-1', inject: 'inject-1' }, false, 'Not prevented by EDR in simulation Spring drill');
     await test(CREDENTIAL_THEFT, new Date('2026-11-09T10:00:00Z'), { scenario: 'Credential theft', run: 'run-2', runName: ' ', inject: 'inject-2' }, true);
 
-    expect((await historyLines()).map(({ reason }) => reason)).toEqual(['Not prevented by EDR in simulation run-1', 'Prevented by EDR in simulation run-2']);
+    expect((await historyLines()).map(({ reason }) => reason)).toEqual(['Not prevented by EDR in simulation Spring drill', 'Prevented by EDR']);
   });
 
   it('should leave a history line written before the run had a place of its own as it reads', async () => {

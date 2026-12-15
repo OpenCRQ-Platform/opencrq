@@ -103,7 +103,7 @@ describe.each([
     return id;
   };
 
-  const observation = async (findingId: string, port: number, observedAt: Date, options: { exposed?: boolean, findingTenantId?: string, sourceFindingId?: string, status?: 'open' | 'fixed', reason?: string, runName?: string } = {}) => {
+  const observation = async (findingId: string, port: number, observedAt: Date, options: { exposed?: boolean, findingTenantId?: string, sourceFindingId?: string, status?: 'open' | 'fixed', reason?: string, runId?: string, runName?: string } = {}) => {
     const id = uuidv7();
     const exposed = options.exposed ?? true;
     await db.insert(assetEvidenceSources).values({
@@ -121,6 +121,7 @@ describe.each([
       evaluatedAt: observedAt,
       scope: `tls-pqc:oaev-asset:${port}`,
       reason: options.reason ?? null,
+      runId: options.runId ?? null,
       runName: options.runName ?? null,
     });
     return id;
@@ -313,23 +314,33 @@ describe.each([
     expect(new Set(rows.slice(0, -2).map(({ sourceId }) => sourceId))).toEqual(new Set(observationIds));
   });
 
-  // The upgrade ran before an observation named its run apart.
-  it.skipIf(merge === upgrade)('words the line it hands a finding back with the run its observation names', async () => {
+  /** The reason of the line a merge hands a finding back with, its one observation stored as given. */
+  const handedBackReason = async (stored: { reason: string, runId?: string, runName?: string }) => {
     let survivor = '';
     await upgradeFrom(async () => {
       survivor = await checkFinding(443, at(1));
       const setAside = await checkFinding(8443, at(2));
-      await observation(survivor, 443, at(4), { reason: 'pay.example:443: TLS 1.3 not supported', runName: 'Weekly TLS run' });
+      await observation(survivor, 443, at(4), stored);
       await observation(setAside, 8443, at(4));
       await history(survivor, 'applicable', 'exposed', at(4));
       await history(setAside, 'dismissed', 'user', at(5), { dismissalType: 'risk_accepted' });
     });
-
     const [handedBack] = await db.select({ reason: assetEvidenceHistory.reason }).from(assetEvidenceHistory)
       .where(and(eq(assetEvidenceHistory.assetEvidenceId, survivor), eq(assetEvidenceHistory.origin, 'exposed')))
       .orderBy(desc(assetEvidenceHistory.stateChangedAt))
       .limit(1);
-    expect(handedBack.reason).toBe('pay.example:443: TLS 1.3 not supported in simulation Weekly TLS run');
+    return handedBack.reason;
+  };
+
+  // The upgrade ran before an observation named its run apart.
+  it.skipIf(merge === upgrade)('words the line it hands a finding back with the run its observation names', async () => {
+    expect(await handedBackReason({ reason: 'pay.example:443: TLS 1.3 not supported', runId: 'run-1', runName: 'Weekly TLS run' }))
+      .toBe('pay.example:443: TLS 1.3 not supported in simulation Weekly TLS run');
+  });
+
+  it('hands a finding back with the reason alone when its observation names its run by identifier only, as one stored before runs had a name', async () => {
+    expect(await handedBackReason({ reason: 'pay.example:443: TLS 1.3 not supported in simulation Weekly TLS run', runId: 'run-1' }))
+      .toBe('pay.example:443: TLS 1.3 not supported in simulation Weekly TLS run');
   });
 
   it('hands a finding only people observed back to the state nobody decided on, never to one person\'s dismissal', async () => {

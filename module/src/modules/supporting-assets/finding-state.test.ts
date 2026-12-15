@@ -125,7 +125,7 @@ describe('deriveFindingState', () => {
 });
 
 describe('standingOfObservation', () => {
-  const observation = { id: 'o', isExposed: true, observedAt: day(4), reason: 'r', runId: null, runName: null };
+  const observation = { id: 'o', isExposed: true, observedAt: day(4), reason: 'r', runName: null };
 
   it.each<[string, Parameters<typeof standingOfObservation>[0]['status'], 'pass' | 'fail' | null, boolean, boolean, boolean]>([
     ['an open defect reports exposed', 'open', null, true, true, true],
@@ -146,16 +146,11 @@ describe('standingOfObservation', () => {
 });
 
 describe('historyReasonOf', () => {
-  it('names the run after the verdict, and leaves a verdict naming no run, or no verdict, as it is', () => {
-    expect(historyReasonOf('Reported by OpenAEV', { name: 'Weekly run', id: 'run-1' })).toBe('Reported by OpenAEV in simulation Weekly run');
-    expect(historyReasonOf('Reported by OpenAEV', { name: null, id: null })).toBe('Reported by OpenAEV');
-    expect(historyReasonOf(null, { name: 'Weekly run', id: 'run-1' })).toBeNull();
-  });
-
-  it('names the run by its identifier when it has no name, a blank one counting as none', () => {
-    expect(historyReasonOf('Reported by OpenAEV', { name: null, id: 'run-1' })).toBe('Reported by OpenAEV in simulation run-1');
-    expect(historyReasonOf('Reported by OpenAEV', { name: '  ', id: 'run-1' })).toBe('Reported by OpenAEV in simulation run-1');
-    expect(historyReasonOf('Reported by OpenAEV', { name: '', id: ' ' })).toBe('Reported by OpenAEV');
+  it('names the run after the verdict, and leaves a verdict naming no run, a blank name, or no verdict, as it is', () => {
+    expect(historyReasonOf('Reported by OpenAEV', 'Weekly run')).toBe('Reported by OpenAEV in simulation Weekly run');
+    expect(historyReasonOf('Reported by OpenAEV', null)).toBe('Reported by OpenAEV');
+    expect(historyReasonOf('Reported by OpenAEV', '  ')).toBe('Reported by OpenAEV');
+    expect(historyReasonOf(null, 'Weekly run')).toBeNull();
   });
 });
 
