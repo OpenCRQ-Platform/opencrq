@@ -13,10 +13,11 @@ import {
 } from '@app/module';
 import { and, asc, eq, sql } from 'drizzle-orm';
 import { uuidv7 } from 'uuidv7';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createTenantWithAdmin } from '../../helpers/factories';
 import { cveMessage, fileObservations, techniqueMessage, tlsPqcMessage, weaknessMessage } from '../../helpers/finding-messages';
 import { condition, ruleInput } from '../../helpers/mapping-rules';
+import { expectMappingDerived } from '../../helpers/mapping-derivation';
 import { db } from '../../setup/db';
 import { createTestServices, truncateAllTables } from '../../setup/test-context';
 
@@ -34,6 +35,8 @@ const gate = () => {
   });
   return { opened, open };
 };
+
+afterEach(expectMappingDerived);
 
 describe('Mapping rules on what a source says', () => {
   let tenantId: string;

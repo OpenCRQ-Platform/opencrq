@@ -21,6 +21,7 @@ import { foldedLike, orderByFolded } from '../../db/fold-text';
 import { updatedAtOnDataChange, valuesChange } from '../../db/write-guards';
 import { isIntegrationSource } from '../integration-settings/schema';
 import { MAPPING_RULES_LOCK_CLASS } from '../control-points/constants';
+import { findingDefinitionMappingCalls } from '../control-points/schema';
 import { openaevTenantOfAsset } from '../openaev-connector/openaev-tenant-of-asset';
 import { defineRepository } from '../../registry';
 import { estateFilter, estateOfMappedScope } from '../organizations/estate-filter';
@@ -58,6 +59,8 @@ import {
   tags,
   tagSources,
 } from './schema';
+
+const MAPPING_CALL_CHUNK = 5000;
 
 /**
  * Criticality and exposure are ordinal vocabularies held in text columns, so ordering on the column
@@ -2533,6 +2536,20 @@ export const supportingAssetsRepository = defineRepository({
     return matched;
   },
   /**
+   * Opens a call of the write path over the observations it is about to write, held or not yet
+   * (`mapping_call_begin`): the mapping is derived once, by `deriveMappingCall`, which the transaction
+   * must reach before it commits.
+   */
+  beginMappingCall: async ({ db }, tenantId: string, observationIds: ReadonlyArray<string>): Promise<void> => {
+    for (let i = 0; i < observationIds.length; i += MAPPING_CALL_CHUNK) {
+      await db.insert(findingDefinitionMappingCalls).values(observationIds.slice(i, i + MAPPING_CALL_CHUNK).map((id) => ({ id, tenantId })));
+    }
+  },
+  /** Derives the mapping of every definition the open call touched (`mapping_call_derive`), and closes the call. */
+  deriveMappingCall: async ({ db }, tenantId: string): Promise<void> => {
+    await db.delete(findingDefinitionMappingCalls).where(eq(findingDefinitionMappingCalls.tenantId, tenantId));
+  },
+  /**
    * Replaces what the rules added to each observation when its last message entered, as a diff: a
    * value it keeps is not rewritten, and one whose rule changed its name, mode or reach is updated in
    * place. A tenant holding none, sent none, pays one probe.
@@ -2740,6 +2757,7 @@ export const supportingAssetsRepository = defineRepository({
     }
     return db
       .select({
+        id: views.assetEvidenceSources.id,
         assetEvidenceId: views.assetEvidenceSources.assetEvidenceId,
         connectorId: views.assetEvidenceSources.connectorId,
         sourceFindingId: views.assetEvidenceSources.sourceFindingId,
