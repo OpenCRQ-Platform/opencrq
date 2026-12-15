@@ -123,6 +123,11 @@ const AskArianePanel: FunctionComponent<AskArianePanelProps> = ({
           // Read as `{apiBaseUrl}/conversations/{conversation_id}/pending-approvals`
           // to recover a prompt a reload dropped.
           pendingApprovals: '/conversations',
+          // Read as `{apiBaseUrl}/conversations/{conversation_id}/events?client_id=<id>`:
+          // the turns this panel did not start, and its own turn once its send
+          // stream dropped or went silent in a background tab. Naming it also
+          // makes the panel send `X-Chat-Client-Id` on its turns.
+          events: '/conversations',
           sessions: '/sessions',
           upload: '/upload',
           download: '/files',

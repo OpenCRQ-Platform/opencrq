@@ -42,6 +42,13 @@ const artifactDownloadSchema = z.object({ format: z.string().regex(/^[a-z0-9_]{1
 /** Agent runs can stream for several minutes - no timeout, abort on client close. */
 const SSE_ERROR_EVENT = (content: string): string => `data: ${JSON.stringify({ type: 'error', content })}\n\n`;
 const CHAT_UNAVAILABLE = 'Unable to connect to the AI assistant. Please try again.';
+/**
+ * The id a chat panel names itself with on the conversation's event stream
+ * (`client_id`) and on every turn it starts (`X-Chat-Client-Id`), so XTM One
+ * never relays a panel's own turn back to it. Anything else is not forwarded.
+ */
+const CLIENT_ID_RE = /^[A-Za-z0-9_-]{1,128}$/;
+const CLIENT_ID_HEADER = 'X-Chat-Client-Id';
 /** XTM One's error body: a 422 names its invalid fields in an array, not a sentence. */
 const upstreamRefusalSchema = z.object({ detail: z.string().trim().min(1) });
 
@@ -62,6 +69,12 @@ interface ChatContext {
   settings: XtmOneSettings,
   headers: Record<string, string>,
 }
+
+/** The panel's `X-Chat-Client-Id`, passed on to XTM One when it is a well-formed id. */
+const clientIdHeader = (req: FastifyRequest): Record<string, string> => {
+  const value = req.headers[CLIENT_ID_HEADER.toLowerCase()];
+  return typeof value === 'string' && CLIENT_ID_RE.test(value) ? { [CLIENT_ID_HEADER]: value } : {};
+};
 
 /**
  * One uploaded file as a multipart/form-data body for XTM One. `onProgress` is
@@ -183,11 +196,12 @@ export const registerXtmOneRoutes = (server: FastifyInstance, db: DrizzleDB): vo
     method: string,
     path: string,
     body?: unknown,
+    extraHeaders: Record<string, string> = {},
   ): Promise<FastifyReply> => {
     try {
       const response = await fetch(`${ctx.settings.url}${path}`, {
         method,
-        headers: { ...ctx.headers, 'Content-Type': 'application/json' },
+        headers: { ...ctx.headers, ...extraHeaders, 'Content-Type': 'application/json' },
         body: body === undefined ? undefined : JSON.stringify(body),
         signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
       });
@@ -308,7 +322,7 @@ export const registerXtmOneRoutes = (server: FastifyInstance, db: DrizzleDB): vo
     if (!ctx) {
       return;
     }
-    return forwardJson(reply, ctx, 'POST', '/api/v1/platform/chat/messages/steer', req.body ?? {});
+    return forwardJson(reply, ctx, 'POST', '/api/v1/platform/chat/messages/steer', req.body ?? {}, clientIdHeader(req));
   });
 
   // -- Tool approval (human-in-the-loop) ------------------------------------
@@ -331,7 +345,7 @@ export const registerXtmOneRoutes = (server: FastifyInstance, db: DrizzleDB): vo
       reply.code(400).send({ error: 'Invalid approval decisions' });
       return;
     }
-    return forwardJson(reply, ctx, 'POST', '/api/v1/platform/chat/messages/approve', decisions);
+    return forwardJson(reply, ctx, 'POST', '/api/v1/platform/chat/messages/approve', decisions, clientIdHeader(req));
   });
 
   // Reload recovery: `approval_required` is a single event on the SSE stream,
@@ -359,6 +373,80 @@ export const registerXtmOneRoutes = (server: FastifyInstance, db: DrizzleDB): vo
     );
   });
 
+  // -- Conversation events (SSE stream piped through) -------------------------
+  // The turns this panel did not start (another tab, a reload mid-turn) and
+  // its own turn once its send stream dropped or went silent in a background
+  // tab. XTM One's refusal status passes through before any byte: the panel
+  // stops on a 404 or 405 (an XTM One without the route), retries a 401 or
+  // 403 when its headers change, and waits out a 502, 503 or 504.
+  server.get(`${CHAT_BASE}/conversations/:conversationId/events`, async (req, reply) => {
+    const ctx = await chatContext(req, reply);
+    if (!ctx) {
+      return;
+    }
+    // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion -- Fastify route params; type guaranteed by route pattern
+    const { conversationId } = req.params as { conversationId: string };
+    // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion -- Fastify query string; checked below
+    const { client_id: clientId } = req.query as { client_id?: unknown };
+    if (!UUID_RE.test(conversationId) || typeof clientId !== 'string' || !CLIENT_ID_RE.test(clientId)) {
+      return reply.code(400).send({ error: 'Invalid conversation events request' });
+    }
+    // The browser leaving is told by the response's `close`: a GET request's
+    // own `close` does not wait for the stream.
+    const browserGone = new AbortController();
+    reply.raw.once('close', () => {
+      if (!reply.raw.writableEnded) {
+        browserGone.abort();
+      }
+    });
+    if (reply.raw.destroyed) {
+      return;
+    }
+    let upstream: Response;
+    try {
+      upstream = await fetch(
+        `${ctx.settings.url}/api/v1/platform/chat/conversations/${conversationId}/events?client_id=${encodeURIComponent(clientId)}`,
+        {
+          headers: { ...ctx.headers, [CLIENT_ID_HEADER]: clientId, 'Accept': 'text/event-stream' },
+          signal: browserGone.signal,
+        },
+      );
+    } catch (error) {
+      if (browserGone.signal.aborted) {
+        return;
+      }
+      logFromError(error, 'XTM One conversation events request failed');
+      return reply.code(502).send({ error: 'Unable to reach the AI assistant service' });
+    }
+    if (!upstream.ok || !upstream.body) {
+      await upstream.body?.cancel().catch(() => undefined);
+      return reply.code(upstream.ok ? 502 : upstream.status).send({ error: 'Unable to follow the conversation' });
+    }
+    // Unbuffered: a frame reaches the panel as XTM One writes it, keep-alive
+    // comments included, which is how the panel tells a live stream from a
+    // half-open one.
+    reply.hijack();
+    reply.raw.writeHead(200, {
+      'Content-Type': 'text/event-stream',
+      'Cache-Control': 'no-cache',
+      'Connection': 'keep-alive',
+      'X-Accel-Buffering': 'no',
+    });
+    reply.raw.flushHeaders?.();
+    try {
+      for await (const chunk of upstream.body) {
+        reply.raw.write(chunk);
+      }
+    } catch (error) {
+      if (!browserGone.signal.aborted) {
+        // The panel reopens a stream that ends; nothing else to tell it.
+        logFromError(error, 'XTM One conversation events stream failed');
+      }
+    } finally {
+      reply.raw.end();
+    }
+  });
+
   // -- Messages (SSE stream piped through) -----------------------------------
   server.post(`${CHAT_BASE}/messages`, async (req, reply) => {
     const ctx = await chatContext(req, reply);
@@ -384,7 +472,7 @@ export const registerXtmOneRoutes = (server: FastifyInstance, db: DrizzleDB): vo
     try {
       const upstream = await fetch(`${ctx.settings.url}/api/v1/platform/chat/messages`, {
         method: 'POST',
-        headers: { ...ctx.headers, 'Content-Type': 'application/json', 'Accept': 'text/event-stream' },
+        headers: { ...ctx.headers, ...clientIdHeader(req), 'Content-Type': 'application/json', 'Accept': 'text/event-stream' },
         body: JSON.stringify(req.body ?? {}),
         signal: AbortSignal.any([abort.signal, refusalRead.signal]),
       });
