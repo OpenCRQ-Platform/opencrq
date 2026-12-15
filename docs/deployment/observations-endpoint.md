@@ -139,7 +139,7 @@ The asset is named as in a message, either way. A closing statement never pairs 
 its hints name the asset for that statement only.
 
 It closes the observations of this source on that asset and in that scope that were not sent again
-since `asOf`, and no others. It changes their status alone: each keeps what its last message said.
+since `asOf`, and no others. It changes their status and dates alone: each keeps what its last message said.
 A source that sends its own closings gets it refused with `closing_not_allowed`.
 
 ## The answer
