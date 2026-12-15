@@ -11,6 +11,7 @@ import type { ReportedSoftware } from './types';
 import type { ObservationEffectRow, ObservationRuleEffectRow } from './observation-effects';
 import type { OwnerCandidate } from './owner-resolution';
 import type { DefinitionTests, FiledDefinition, MappingSubject } from './finding-definition';
+import type { JournaledProperty, ObservationActor, ObservationJournalLine } from './observation-journal';
 import type { AssetSortKey, SupportingAssetExposure } from './schema';
 import type { RepositoryContext } from '../../registry';
 import type { DrizzleDB } from '../../db';
@@ -33,11 +34,14 @@ import { reportedObservation } from './reported-observation';
 import { compareFindingDefinitionKeys, findingLockOrder } from './finding-lock-order';
 import { historyRowEnteredAt, latestEvidenceState } from './latest-evidence-state';
 import { ASSET_CRITICALITY_SEVERITY, DEFAULT_EVIDENCE_STATE } from './constants';
+import { OBSERVATION_JOURNAL_FIELDS, statusLine } from './observation-journal';
+import { encodeJournalValue } from '../../db/journal-value';
 import {
   ASSET_EVIDENCE_KEY,
   assetEvidence,
   assetEvidenceHistory,
   assetEvidenceSourceEffects,
+  assetEvidenceSourceEvents,
   assetEvidenceSources,
   assetEvidenceSourceSoftware,
   assetEvidenceVerdicts,
@@ -61,6 +65,65 @@ import {
 } from './schema';
 
 const MAPPING_CALL_CHUNK = 5000;
+
+/** A line binds ten parameters: a chunk stays far below the 65,535 one statement takes. */
+const JOURNAL_CHUNK_SIZE = 2000;
+
+/** A line of an observation's journal, with the observation and the date it is written for. */
+export interface ObservationJournalEntry extends ObservationJournalLine {
+  tenantId: string,
+  assetEvidenceSourceId: string,
+  observedAt: Date,
+}
+
+const writeObservationJournal = async ({ db }: Pick<RepositoryContext, 'db'>, actor: ObservationActor, entries: ReadonlyArray<ObservationJournalEntry>) => {
+  for (let i = 0; i < entries.length; i += JOURNAL_CHUNK_SIZE) {
+    await db.insert(assetEvidenceSourceEvents).values(entries.slice(i, i + JOURNAL_CHUNK_SIZE).map((entry) => ({
+      id: uuidv7(),
+      tenantId: entry.tenantId,
+      assetEvidenceSourceId: entry.assetEvidenceSourceId,
+      field: entry.field,
+      oldValue: entry.oldValue,
+      newValue: entry.newValue,
+      userId: actor.userId,
+      serviceAccountId: actor.serviceAccountId,
+      observedAt: entry.observedAt,
+    })));
+  }
+};
+
+/** What the journal records a change of, read from an observation table or its view. */
+const journaledColumns = <T extends Pick<typeof assetEvidenceSources, JournaledProperty>>(table: T): Pick<T, JournaledProperty> => ({
+  status: table.status,
+  result: table.result,
+  reason: table.reason,
+  scope: table.scope,
+  subSource: table.subSource,
+  readsVersion: table.readsVersion,
+  installedVersion: table.installedVersion,
+  fixedVersion: table.fixedVersion,
+  fixAvailable: table.fixAvailable,
+  reportedSeverity: table.reportedSeverity,
+  severityLevel: table.severityLevel,
+  cvssScore: table.cvssScore,
+  remediation: table.remediation,
+  tags: table.tags,
+  reportingProduct: table.reportingProduct,
+  reportedCweIds: table.reportedCweIds,
+  locationPort: table.locationPort,
+  locationProtocol: table.locationProtocol,
+  locationPath: table.locationPath,
+  locationUrl: table.locationUrl,
+  sourceInjectorContractId: table.sourceInjectorContractId,
+  scenarioName: table.scenarioName,
+});
+
+/** The status each of these observations holds, read before a closing or a reopening writes over it. */
+const heldStatuses = async ({ db, views }: Pick<RepositoryContext, 'db' | 'views'>, ids: ReadonlyArray<string>) =>
+  new Map((await db.select({ id: views.assetEvidenceSources.id, status: views.assetEvidenceSources.status })
+    .from(views.assetEvidenceSources)
+    .where(inUuids(views.assetEvidenceSources.id, [...ids])))
+    .map((row) => [row.id, row.status]));
 
 /**
  * Criticality and exposure are ordinal vocabularies held in text columns, so ordering on the column
@@ -500,6 +563,12 @@ const foldCollidingObservations = async (raw: Executor, groups: SQL): Promise<Fo
     from ${foldPairs}
     where h.asset_evidence_source_id = f.folded_id
   `);
+  // The journal of the folded observation goes to the one kept, every line saying what it said.
+  await raw.execute(sql`
+    update asset_evidence_source_events j set asset_evidence_source_id = f.keeper_id, handed_over_from = coalesce(j.handed_over_from, f.folded_id)
+    from ${foldPairs}
+    where j.asset_evidence_source_id = f.folded_id
+  `);
   await raw.execute(sql`
     update asset_evidence_sources k set
       first_seen_at = least(k.first_seen_at, w.first_seen_at),
@@ -534,7 +603,7 @@ export const mergeFindings = async (
   raw: Executor,
   mergedIds: ReadonlyArray<string>,
   survivorIds: ReadonlyArray<string>,
-  { definitionId }: { definitionId?: string } = {},
+  { definitionId, actor }: { definitionId?: string, actor: ObservationActor },
 ): Promise<FoldCount> => {
   if (mergedIds.length !== survivorIds.length) {
     throw newError('mergeFindings: every merged finding names the finding it merges into');
@@ -631,6 +700,23 @@ export const mergeFindings = async (
   const foldCount = await foldCollidingObservations(raw, groups);
 
   // An observation stored without a location was made on its finding's port.
+  const located = (await raw.execute<{ id: string, tenant_id: string, port: number }>(sql`
+    select src.id, src.tenant_id, m.misconfiguration_port as port
+    from ${pairs}
+    join asset_evidence m on m.id = p.merged_id
+    join asset_evidence_sources src on src.asset_evidence_id = p.merged_id
+    where src.location_port is null and m.misconfiguration_port is not null
+  `)).rows;
+  if (located.length > 0) {
+    await raw.execute(sql`
+      insert into asset_evidence_source_events (id, tenant_id, asset_evidence_source_id, field, new_value, user_id, service_account_id, observed_at)
+      select l.id, l.tenant_id, l.source_id, ${OBSERVATION_JOURNAL_FIELDS.locationPort}, l.new_value, ${actor.userId}::uuid, ${actor.serviceAccountId}::uuid, now()
+      from unnest(
+        ${uuidArray(located.map(() => uuidv7()))}, ${uuidArray(located.map((row) => row.tenant_id))}, ${uuidArray(located.map((row) => row.id))},
+        ${sql.param(located.map((row) => encodeJournalValue(row.port)))}::text[]
+      ) l(id, tenant_id, source_id, new_value)
+    `);
+  }
   await raw.execute(sql`
     update asset_evidence_sources src set
       asset_evidence_id = p.survivor_id,
@@ -1543,7 +1629,7 @@ export const supportingAssetsRepository = defineRepository({
    * The duplicates are then deleted.
    * Runs on the caller's transaction, after both sides are locked for deletion.
    */
-  mergeSupportingAssetsInto: async ({ rawDb }, tenantId: string, survivorId: string, duplicateIds: Array<string>) => {
+  mergeSupportingAssetsInto: async ({ rawDb }, tenantId: string, survivorId: string, duplicateIds: Array<string>, actor: ObservationActor) => {
     if (duplicateIds.length === 0) {
       return;
     }
@@ -1564,7 +1650,7 @@ export const supportingAssetsRepository = defineRepository({
       ) g
       where g.rank > 1
     `)).rows;
-    await mergeFindings(tx, findingMerges.map(({ id }) => id), findingMerges.map(({ keep_id: keepId }) => keepId));
+    await mergeFindings(tx, findingMerges.map(({ id }) => id), findingMerges.map(({ keep_id: keepId }) => keepId), { actor });
     await tx.execute(sql`update asset_evidence d set supporting_asset_id = ${s} where d.tenant_id = ${t} and d.supporting_asset_id = any(${dups})`);
     await tx.execute(sql`update entry_openings e set supporting_asset_id = ae.supporting_asset_id from asset_evidence ae where e.asset_evidence_id = ae.id and e.tenant_id = ${t} and e.supporting_asset_id = any(${dups}) and ae.supporting_asset_id = ${s}`);
     // Rows keyed on the asset alone or with other columns: moved where the survivor holds no twin.
@@ -2732,11 +2818,12 @@ export const supportingAssetsRepository = defineRepository({
         sql`${views.assetEvidenceSources.lastReportedAt} < ${asOf.toISOString()}::timestamptz`,
       ));
   },
-  /** Closes these observations at `asOf` with `status`, those still open or fixed and not reported since. */
-  closeUnreportedObservations: async ({ db }, ids: ReadonlyArray<string>, status: ObservationStatus, asOf: Date) => {
+  /** Closes these observations at `asOf` with `status`, those still open or fixed and not reported since, each writing its line. */
+  closeUnreportedObservations: async ({ db, views }, ids: ReadonlyArray<string>, status: ObservationStatus, asOf: Date, actor: ObservationActor) => {
     if (ids.length === 0) {
       return 0;
     }
+    const held = await heldStatuses({ db, views }, ids);
     const at = sql`${asOf.toISOString()}::timestamptz`;
     const closed = await db.update(assetEvidenceSources)
       .set({
@@ -2752,6 +2839,10 @@ export const supportingAssetsRepository = defineRepository({
         sql`${assetEvidenceSources.lastReportedAt} < ${at}`,
       ))
       .returning();
+    await writeObservationJournal({ db }, actor, closed.flatMap((row) => {
+      const before = held.get(row.id);
+      return before === undefined ? [] : [{ ...statusLine(before, status), tenantId: row.tenantId, assetEvidenceSourceId: row.id, observedAt: asOf }];
+    }));
     return closed.length;
   },
   findConnectorRegistration: async ({ db, views }, connectorId: string) => {
@@ -2799,22 +2890,29 @@ export const supportingAssetsRepository = defineRepository({
       .where(inArray(views.mitreTechniques.externalId, [...externalIds]));
     return new Map(rows.map((row) => [row.externalId, row.id]));
   },
-  /** The verdict each source of these findings holds, which a new observation is compared against before it replaces it. */
+  /**
+   * What each source of these findings holds, which a new observation is compared against before it
+   * replaces it: its verdict, and what its journal records a change of.
+   */
   findEvidenceSourceStandings: ({ db, views }, evidenceIds: Array<string>) => {
     if (evidenceIds.length === 0) {
       return Promise.resolve([]);
     }
+    const held = views.assetEvidenceSources;
     return db
       .select({
-        id: views.assetEvidenceSources.id,
-        assetEvidenceId: views.assetEvidenceSources.assetEvidenceId,
-        connectorId: views.assetEvidenceSources.connectorId,
-        sourceFindingId: views.assetEvidenceSources.sourceFindingId,
-        isExposed: views.assetEvidenceSources.isExposed,
-        evaluatedAt: views.assetEvidenceSources.evaluatedAt,
+        id: held.id,
+        assetEvidenceId: held.assetEvidenceId,
+        connectorId: held.connectorId,
+        sourceFindingId: held.sourceFindingId,
+        isExposed: held.isExposed,
+        evaluatedAt: held.evaluatedAt,
+        origin: held.origin,
+        observedAt: held.observedAt,
+        ...journaledColumns(held),
       })
-      .from(views.assetEvidenceSources)
-      .where(inArray(views.assetEvidenceSources.assetEvidenceId, evidenceIds));
+      .from(held)
+      .where(inArray(held.assetEvidenceId, evidenceIds));
   },
   /**
    * Every distinct (asset, scope) this connector reported CVE evidence under since the given
@@ -2881,15 +2979,17 @@ export const supportingAssetsRepository = defineRepository({
       ));
     return rows.map((row) => row.id);
   },
-  /** Reopens those of these observations a statement retired: their source stands behind them again. */
-  reopenRetiredObservations: async ({ db }, ids: ReadonlyArray<string>) => {
+  /** Reopens at `at` those of these observations a statement retired: their source stands behind them again. */
+  reopenRetiredObservations: async ({ db }, ids: ReadonlyArray<string>, at: Date, actor: ObservationActor) => {
     if (ids.length === 0) {
       return;
     }
-    await db.update(assetEvidenceSources)
+    const reopened = await db.update(assetEvidenceSources)
       // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion -- Drizzle: sql template literal must be cast to Date for timestamp columns
       .set({ status: 'open', updatedAt: sql`now()` as unknown as Date })
-      .where(and(inUuids(assetEvidenceSources.id, [...ids]), eq(assetEvidenceSources.status, 'retired')));
+      .where(and(inUuids(assetEvidenceSources.id, [...ids]), eq(assetEvidenceSources.status, 'retired')))
+      .returning();
+    await writeObservationJournal({ db }, actor, reopened.map((row) => ({ ...statusLine('retired', 'open'), tenantId: row.tenantId, assetEvidenceSourceId: row.id, observedAt: at })));
   },
   /** Only the sync clock moves, and never backwards: a stale caller must not make a source look older than it is. */
   setEvidenceSourcesReportedAt: async ({ db }, ids: Array<string>, reportedAt: Date) => {
@@ -3154,7 +3254,15 @@ export const supportingAssetsRepository = defineRepository({
       cveId: row.cveId,
     }));
   },
-  upsertAssetEvidenceSourceBatch: async ({ db }, rows: Array<typeof assetEvidenceSources.$inferInsert>) => {
+  /**
+   * Files these observations, then the lines of their journal the caller derived from what they held
+   * before (`journalOfMessage`), which applies the rule of this upsert.
+   */
+  upsertAssetEvidenceSourceBatch: async (
+    { db },
+    rows: Array<typeof assetEvidenceSources.$inferInsert>,
+    journal: { actor: ObservationActor, entries: ReadonlyArray<ObservationJournalEntry> },
+  ) => {
     if (rows.length === 0) {
       return;
     }
@@ -3211,6 +3319,7 @@ export const supportingAssetsRepository = defineRepository({
       set: { ...written, ...sighted, updatedAt: updatedAtOnDataChange(assetEvidenceSources, written) },
       setWhere: valuesChange(assetEvidenceSources, { ...written, ...sighted }),
     });
+    await writeObservationJournal({ db }, journal.actor, journal.entries);
   },
   /** With the asset and the finding each is bound to, which a message for its id must not move. */
   findObservationsBySourceIds: ({ db, views }, source: ObservationSource, sourceFindingIds: ReadonlyArray<string>) => {
@@ -3252,10 +3361,11 @@ export const supportingAssetsRepository = defineRepository({
    * already say; a withdrawal keeps the first date it was withdrawn at. `createdBy`, the person who
    * sent the closing, replaces the observation's author. Returns the ids it closed.
    */
-  closeObservations: async ({ db }, ids: ReadonlyArray<string>, status: ObservationStatus, observedAt: Date, createdBy?: string) => {
+  closeObservations: async ({ db, views }, ids: ReadonlyArray<string>, status: ObservationStatus, observedAt: Date, actor: ObservationActor, createdBy?: string) => {
     if (ids.length === 0) {
       return [];
     }
+    const held = await heldStatuses({ db, views }, ids);
     const at = sql`${observedAt.toISOString()}::timestamptz`;
     const closed = await db.update(assetEvidenceSources)
       .set({
@@ -3273,6 +3383,10 @@ export const supportingAssetsRepository = defineRepository({
         or(sql`${assetEvidenceSources.observedAt} < ${at}`, and(sql`${assetEvidenceSources.observedAt} = ${at}`, ne(assetEvidenceSources.status, 'open'))),
       ))
       .returning();
+    await writeObservationJournal({ db }, actor, closed.flatMap((row) => {
+      const before = held.get(row.id);
+      return before === undefined ? [] : [{ ...statusLine(before, status), tenantId: row.tenantId, assetEvidenceSourceId: row.id, observedAt }];
+    }));
     return closed.map((row) => row.id);
   },
   findFindingIdsPage: async ({ db, views }, after: string | null, limit: number) =>

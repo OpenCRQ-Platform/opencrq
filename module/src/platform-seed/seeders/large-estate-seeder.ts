@@ -73,6 +73,7 @@ import {
   largeEstatePrimaryLinkId,
   largeEstateScenarioId,
   Organization_AcmeRetailNetwork,
+  ServiceAccount_CveSyncAcme,
   Tenant_Acme,
   User_Admin,
 } from '../data/ids';
@@ -233,7 +234,13 @@ const QUIET_TABLES = [
 /** What one call to the service carries: a sync run sends a large estate's findings in pages too. */
 const MESSAGES_PER_CALL = 5_000;
 
-const acmeDefenderOrigin = { type: 'job', tenantId: Tenant_Acme, jobKind: 'microsoft-graph-sync', interactive: false } as const;
+/** The Defender sync, played under the service account the seeded connector runs under. */
+const acmeDefenderOrigin = {
+  type: 'connector',
+  serviceAccountId: ServiceAccount_CveSyncAcme,
+  tenantId: Tenant_Acme,
+  job: { jobKind: 'microsoft-graph-sync', interactive: false },
+} as const;
 
 /** Each hangs on mapped supporting assets of its own. */
 const PRIMARY_ASSET_SPECS = [

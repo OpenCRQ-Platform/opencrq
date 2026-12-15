@@ -33,6 +33,7 @@ import type { DedupeAsset } from './dedupe-plan';
 import type { ObservationAnswer, ObservationMessage, SentAsset, ValidObservationClosing, ValidObservationMessage } from './observation-message';
 import type { AssetHintMatch, NormalizedAssetHints } from './asset-hints';
 import type { FindingColumns } from './observation-finding';
+import type { ObservationActor } from './observation-journal';
 import type { ObservationEffectRow, ObservationRuleEffectRow } from './observation-effects';
 import type { EventOrigin } from '../../security';
 import { isUniqueViolationOf } from '../../db/pg-errors';
@@ -58,6 +59,7 @@ import { observationScope } from './observation-reading';
 import { findingIsExpectation, observationResult, observationStatus } from './observation-status';
 import { isClosingStatus, isObservationClosing, observationClosingSchema, parseObservationMessage } from './observation-message';
 import { latestObservation, observationEffect } from './observation-ordering';
+import { journalOfMessage, observationActorOf, personActor } from './observation-journal';
 import { loggedVerdicts, supersedes } from './verdict-history';
 import { effectIdsOf, hasIgnoredEffects, observationEffectsOf } from './observation-effects';
 import { fitObservationMessage } from './message-bounds';
@@ -424,6 +426,7 @@ const upsertEvidenceBatch = async (
   { repo, deps, eventOrigin }: EvidenceWriteContext,
   evidences: Array<BulkEvidenceRow>,
   replay: SeedReplay | undefined,
+  actor: ObservationActor,
 ): Promise<Set<string>> => {
   if (!('tenantId' in eventOrigin)) {
     throw newError('Tenant context required');
@@ -493,7 +496,7 @@ const upsertEvidenceBatch = async (
   const upsertedByKey = new Map(upsertResults.map((r) => [evidenceUniqueKey(r), r]));
   const evidenceIds = upsertResults.map((r) => r.id);
 
-  const standings = new Map<string, SourceStandingRow>();
+  const standings = new Map<string, Awaited<ReturnType<SupportingAssetsRepo['findEvidenceSourceStandings']>>[number]>();
   for (let i = 0; i < evidenceIds.length; i += BATCH_CHUNK_SIZE) {
     for (const row of await repo.findEvidenceSourceStandings(evidenceIds.slice(i, i + BATCH_CHUNK_SIZE))) {
       standings.set(sourceKey(row.assetEvidenceId, row.connectorId, row.sourceFindingId), row);
@@ -558,8 +561,7 @@ const upsertEvidenceBatch = async (
       locationUrl: message.location?.url ?? null,
     } }];
   });
-  const sourceRows = sourceReports.map(({ row }) => row);
-  const observationOf = (row: (typeof sourceRows)[number]) => ({ assetEvidenceId: row.assetEvidenceId, connectorId: row.connectorId, sourceFindingId: row.sourceFindingId });
+  const observationOf = (row: (typeof sourceReports)[number]['row']) => ({ assetEvidenceId: row.assetEvidenceId, connectorId: row.connectorId, sourceFindingId: row.sourceFindingId });
   const effectWrites = (reports: typeof sourceReports) => ({
     rules: reports.flatMap(({ row, ruleEffects: effects, older }) => (older || effects === undefined ? [] : [{ ...observationOf(row), effects }])),
     sources: reports.flatMap(({ row, effects, older }) => (older || effects === undefined ? [] : [{ ...observationOf(row), effects }])),
@@ -583,8 +585,20 @@ const upsertEvidenceBatch = async (
     await repo.beginMappingCall(eventOrigin.tenantId, [...new Set(sourceReports.map((report) => heldOf(report)?.id ?? report.row.id))]);
   }
   await writeEffects(heldWrites);
-  for (let i = 0; i < sourceRows.length; i += BATCH_CHUNK_SIZE) {
-    await repo.upsertAssetEvidenceSourceBatch(sourceRows.slice(i, i + BATCH_CHUNK_SIZE));
+  for (let i = 0; i < sourceReports.length; i += BATCH_CHUNK_SIZE) {
+    const chunk = sourceReports.slice(i, i + BATCH_CHUNK_SIZE);
+    await repo.upsertAssetEvidenceSourceBatch(chunk.map(({ row }) => row), {
+      actor,
+      entries: chunk.flatMap((report) => {
+        const held = heldOf(report);
+        return journalOfMessage(held, report.row).map((line) => ({
+          ...line,
+          tenantId: report.row.tenantId,
+          assetEvidenceSourceId: held?.id ?? report.row.id,
+          observedAt: report.row.observedAt,
+        }));
+      }),
+    });
   }
   await writeEffects(freshWrites);
   if (derives) {
@@ -1560,6 +1574,7 @@ const closeUnreportedInScopes = async (
   { scopesByAssetId, assetIds, asOf }: { scopesByAssetId: ReadonlyMap<string, ReadonlySet<string>>, assetIds: Array<string>, asOf: Date },
   reason: string | null,
   replay: SeedReplay | undefined,
+  actor: ObservationActor,
 ): Promise<number> => {
   await claimFindingLocks(repo, replay);
   const lockedIds = new Set((await repo.lockFindingsOnAssets(assetIds)).map(({ id }) => id));
@@ -1567,7 +1582,7 @@ const closeUnreportedInScopes = async (
     .filter((row) => scopesByAssetId.get(row.supportingAssetId)?.has(row.scope));
   for (const [expectation, rows] of Map.groupBy(unreported, (row) => findingIsExpectation(row))) {
     for (let j = 0; j < rows.length; j += BATCH_CHUNK_SIZE) {
-      await repo.closeUnreportedObservations(rows.slice(j, j + BATCH_CHUNK_SIZE).map((row) => row.id), expectation ? 'retired' : 'not_reported', asOf);
+      await repo.closeUnreportedObservations(rows.slice(j, j + BATCH_CHUNK_SIZE).map((row) => row.id), expectation ? 'retired' : 'not_reported', asOf, actor);
     }
   }
   const written = await rederiveFindings(repo, tenantId, { assetIds, lockedIds }, reason, replay?.at ?? new Date());
@@ -1648,6 +1663,7 @@ const applyObservationBatch = async (
 ): Promise<{ applied: Array<AppliedObservation>, closed: number, dismissed: number }> => {
   const { repo, eventOrigin } = ctx;
   const tenantId = requireTenantId(eventOrigin);
+  const actor = sender.kind === 'manual' ? personActor(sender.userId) : observationActorOf(eventOrigin);
   const receivedAt = options.replay?.at ?? new Date();
   const answers = new Map<number, AppliedObservation>();
   const answer = (index: number, message: { id: string }, supportingAssetId: string | null, value: ObservationAnswer) =>
@@ -1732,7 +1748,7 @@ const applyObservationBatch = async (
         older,
       },
     }));
-    const testsDiffer = await upsertEvidenceBatch(ctx, rows.map(({ row }) => row), options.replay);
+    const testsDiffer = await upsertEvidenceBatch(ctx, rows.map(({ row }) => row), options.replay, actor);
     for (const { index, row } of rows) {
       const given = answers.get(index)?.answer;
       if (testsDiffer.has(row.id) && given?.outcome === 'accepted') {
@@ -1741,7 +1757,7 @@ const applyObservationBatch = async (
     }
   }
   for (const [expectation, rows] of Map.groupBy(movedAway, (row) => findingIsExpectation(row))) {
-    await repo.closeUnreportedObservations(rows.map((row) => row.id), expectation ? 'retired' : 'not_reported', receivedAt);
+    await repo.closeUnreportedObservations(rows.map((row) => row.id), expectation ? 'retired' : 'not_reported', receivedAt, actor);
   }
   if (movedAway.length > 0) {
     await rederiveFindings(repo, tenantId, { evidenceIds: [...new Set(movedAway.map((row) => row.assetEvidenceId))] }, null, options.replay?.at ?? new Date());
@@ -1753,7 +1769,7 @@ const applyObservationBatch = async (
     await claimFindingLocks(repo, options.replay);
     for (const group of Map.groupBy(closings, ({ entry }) => `${entry.status}\u0000${entry.observedAt.toISOString()}`).values()) {
       const { entry } = group[0];
-      for (const id of await repo.closeObservations(group.map(({ bound }) => bound.id), entry.status, entry.observedAt, sender.kind === 'manual' ? sender.userId : undefined)) {
+      for (const id of await repo.closeObservations(group.map(({ bound }) => bound.id), entry.status, entry.observedAt, actor, sender.kind === 'manual' ? sender.userId : undefined)) {
         closedIds.add(id);
       }
     }
@@ -2167,6 +2183,7 @@ export const supportingAssetsService = defineService(
    */
   dedupeTenantAssets: async ({ atomic, eventOrigin }, params: { dryRun: boolean }) => {
     const tenantId = requireTenantId(eventOrigin);
+    const actor = observationActorOf(eventOrigin);
     const assets: Array<DedupeAsset> = [];
     const heads = new Map<string, { name: string | null, categoryId: AssetCategory }>();
     let after: string | null = null;
@@ -2208,7 +2225,7 @@ export const supportingAssetsService = defineService(
           await claimFindingLocks(repo, undefined);
           await repo.lockFindingsOnAssets(ids);
           await deps.organizations.markEstateChangedByAssets(group.duplicateIds);
-          await repo.mergeSupportingAssetsInto(tenantId, group.survivorId, group.duplicateIds);
+          await repo.mergeSupportingAssetsInto(tenantId, group.survivorId, group.duplicateIds, actor);
           await reprojectAssets(repo, [group.survivorId]);
         });
       }
@@ -3378,7 +3395,7 @@ export const supportingAssetsService = defineService(
    * retired opens again; neither the finding, its history, `evaluatedAt` nor the source's verdict is
    * touched. Returns the number of sources refreshed.
    */
-  refreshEvidenceSources: async ({ repo }, params: {
+  refreshEvidenceSources: async ({ repo, eventOrigin }, params: {
     connectorId: string,
     keys: Array<{
       supportingAssetId: string,
@@ -3389,11 +3406,12 @@ export const supportingAssetsService = defineService(
     }>,
     reportedAt: Date,
   }): Promise<number> => {
+    const actor = observationActorOf(eventOrigin);
     let refreshed = 0;
     for (let i = 0; i < params.keys.length; i += BATCH_CHUNK_SIZE) {
       const sourceIds = await repo.findEvidenceSourceIdsMatchingKeys(params.connectorId, params.keys.slice(i, i + BATCH_CHUNK_SIZE));
       refreshed += await repo.setEvidenceSourcesReportedAt(sourceIds, params.reportedAt);
-      await repo.reopenRetiredObservations(sourceIds);
+      await repo.reopenRetiredObservations(sourceIds, params.reportedAt, actor);
     }
     return refreshed;
   },
@@ -3511,6 +3529,7 @@ export const supportingAssetsService = defineService(
   }, dated?: SeedReplay): Promise<number> => {
     const replay = seedReplayOf(dated);
     const tenantId = requireTenantId(eventOrigin);
+    const actor = observationActorOf(eventOrigin);
     const registration = await repo.findConnectorRegistration(statement.connectorId);
     if (registration?.closesItself !== false) {
       throw new StatementRefusedError(registration === undefined ? 'unregistered' : 'closes_itself');
@@ -3530,6 +3549,7 @@ export const supportingAssetsService = defineService(
         { scopesByAssetId, assetIds, asOf: statement.asOf },
         statement.reason,
         replay,
+        actor,
       ));
     }
     return dismissed;
@@ -3631,6 +3651,7 @@ export const supportingAssetsService = defineService(
         { scopesByAssetId: new Map([[match.assetId, new Set([closing.scope])]]), assetIds: [match.assetId], asOf: closing.asOf },
         null,
         undefined,
+        observationActorOf(eventOrigin),
       ));
       answers[index] = { id: null, answer: { outcome: 'accepted' } };
     }

@@ -41,6 +41,7 @@ import {
   shrinkPageSize,
 } from './graph-paging-utils';
 import { deviceIdSchema, optionalText } from './graph-types';
+import { connectorSyncOrigin } from '../connector-sync-origin';
 
 const { logTrace, logTraceFromError } = createLogger({ feature: 'microsoft-graph-sync' });
 /** Devices per transaction: a whole page of dense devices is a hundred thousand findings, minutes in one. */
@@ -429,7 +430,7 @@ export const graphSyncHandler: JobHandler<GraphSyncPayload, GraphSyncState> = as
     throw new NonRetryableError('microsoft_graph config is missing for this tenant');
   }
 
-  const origin = { type: 'connector' as const, serviceAccountId: ctx.payload.serviceAccountId, tenantId: ctx.tenantId, job: { jobKind: ctx.kind, interactive: ctx.interactive } };
+  const origin = connectorSyncOrigin(ctx);
   const services = createServices([...allServiceDefinitions], dbEngine.db)
     .withOrigin(origin);
 

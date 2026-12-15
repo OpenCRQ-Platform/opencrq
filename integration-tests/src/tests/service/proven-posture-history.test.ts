@@ -355,7 +355,7 @@ describe('Proven posture history', () => {
       before = await replayedLines();
       await db.delete(controlProvenPostureHistory).where(eq(controlProvenPostureHistory.tenantId, adminTenantId));
 
-      await mergeFindings(db, [gotThrough], [held]);
+      await mergeFindings(db, [gotThrough], [held], { actor: { userId: adminUserId, serviceAccountId: null } });
     } finally {
       await db.execute(sql`alter table asset_evidence add constraint asset_evidence_uq unique (supporting_asset_id, definition_id)`);
     }

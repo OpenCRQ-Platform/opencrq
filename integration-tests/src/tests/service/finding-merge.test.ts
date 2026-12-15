@@ -26,6 +26,9 @@ const UPGRADE_STATEMENT = readFileSync(MIGRATION, 'utf8')
 
 type FoldCount = Awaited<ReturnType<typeof mergeFindings>>;
 
+/** Who the merges of this file are made by: a person, whom no line has to resolve. */
+const MERGED_BY = { userId: uuidv7(), serviceAccountId: null };
+
 /** The upgrade, with the fold it reports. */
 const upgrade = async (): Promise<FoldCount> => {
   const client = await pool.connect();
@@ -53,7 +56,7 @@ const mergeAsTheProductDoes = async (): Promise<FoldCount> => {
     ) g
     where g.rank > 1
   `);
-  return mergeFindings(db, rows.map(({ id }) => id), rows.map(({ survivor_id: survivorId }) => survivorId));
+  return mergeFindings(db, rows.map(({ id }) => id), rows.map(({ survivor_id: survivorId }) => survivorId), { actor: MERGED_BY });
 };
 
 const at = (day: number, hour = 10) => new Date(Date.UTC(2026, 10, day, hour));
@@ -470,7 +473,7 @@ describe.each([
     expect((await findingsOn(otherAsset)).map(({ id }) => id)).toEqual([theirs[0]]);
     const anotherOfOurs = await asset();
     const lone = await checkFinding(443, at(3), { supportingAssetId: anotherOfOurs });
-    await expect(mergeFindings(db, [lone], [theirs[0]])).rejects.toThrow();
+    await expect(mergeFindings(db, [lone], [theirs[0]], { actor: MERGED_BY })).rejects.toThrow();
     expect((await findingsOn(anotherOfOurs)).map(({ id }) => id)).toEqual([lone]);
   });
 });
@@ -516,7 +519,7 @@ describe('a merge of findings filed under another definition', () => {
     const before = await Promise.all([assetEvidenceSources, assetEvidenceVerdicts, assetEvidenceHistory].map(async (table) =>
       (await db.select({ value: count() }).from(table).where(inArray(table.assetEvidenceId, ids)))[0].value));
 
-    await db.transaction(async (tx) => mergeFindings(tx, [newer.id], [older.id], { definitionId: newer.definitionId }));
+    await db.transaction(async (tx) => mergeFindings(tx, [newer.id], [older.id], { definitionId: newer.definitionId, actor: MERGED_BY }));
 
     const after = await Promise.all([assetEvidenceSources, assetEvidenceVerdicts, assetEvidenceHistory].map(async (table) =>
       (await db.select({ value: count() }).from(table).where(eq(table.assetEvidenceId, older.id)))[0].value));
@@ -534,9 +537,9 @@ describe('a merge of findings filed under another definition', () => {
     const theirs = await finding(await asset(other.origin), 'no_hybrid_key_exchange', at(1), { tenantId: other.tenantId });
     const sameAsset = await finding((await db.select({ id: assetEvidence.supportingAssetId }).from(assetEvidence).where(eq(assetEvidence.id, ours.id)))[0].id, 'no_hybrid_key_exchange', at(3));
 
-    await expect(mergeFindings(db, [ours.id], [theirs.id], { definitionId: theirs.definitionId })).rejects.toThrow();
-    await expect(mergeFindings(db, [ours.id], [theirs.id], { definitionId: ours.definitionId })).rejects.toThrow();
-    await expect(mergeFindings(db, [ours.id], [sameAsset.id], { definitionId: ours.definitionId })).rejects.toThrow();
+    await expect(mergeFindings(db, [ours.id], [theirs.id], { definitionId: theirs.definitionId, actor: MERGED_BY })).rejects.toThrow();
+    await expect(mergeFindings(db, [ours.id], [theirs.id], { definitionId: ours.definitionId, actor: MERGED_BY })).rejects.toThrow();
+    await expect(mergeFindings(db, [ours.id], [sameAsset.id], { definitionId: ours.definitionId, actor: MERGED_BY })).rejects.toThrow();
     expect((await db.select({ id: assetEvidence.id }).from(assetEvidence).where(inArray(assetEvidence.id, [ours.id, theirs.id, sameAsset.id]))).length).toBe(3);
   });
 });
