@@ -1,6 +1,6 @@
 import type { TRPCRouter } from '@app/back/src/types/trpc-router';
-import { Button, Chip, IconButton, Paper, Separator, Skeleton } from '@filigran/design-system';
-import { t } from '@lingui/core/macro';
+import { Button, Chip, Icon, IconButton, Paper, Separator, Skeleton } from '@filigran/design-system';
+import { plural, t } from '@lingui/core/macro';
 import { useQueries, useQuery } from '@tanstack/react-query';
 import type { inferRouterOutputs } from '@trpc/server';
 import { Link } from '@tanstack/react-router';
@@ -304,6 +304,22 @@ export const xtmEmblemState = (product: CounterpartProduct, input: XtmEmblemInpu
   return match ? { kind: 'found', counterpart: match } : { kind: 'not-found' };
 };
 
+/** A further XTM One object the found counterpart joined (a case of a finding), opened in a new tab. */
+export interface XtmSectionLink {
+  id: string,
+  label: string,
+  url: string,
+}
+
+/**
+ * The XTM One counterpart an object came from (a finding XTM One pushed): found from its source, never
+ * looked up, with the XTM One objects it joined (its cases).
+ */
+export interface XtmOneSourced {
+  counterpart: XtmCounterpart,
+  links?: ReadonlyArray<XtmSectionLink>,
+}
+
 interface XtmPivotEmblemsProps {
   kind: CounterpartKind,
   /** The key the products share (hostname, CVE id, STIX id); `null` when the object has none. */
@@ -312,12 +328,19 @@ interface XtmPivotEmblemsProps {
   objectKeys?: ReadonlyArray<string>,
   /** The object as its source opens it in a product it came from: that emblem is found, never looked up. */
   sourced?: Partial<Record<XtmProduct, XtmCounterpart>>,
+  /**
+   * The XTM One object this one came from, whatever the kind (a finding XTM One pushed): its section
+   * comes first, found, with its links; absent, XTM One is shown on assets alone.
+   */
+  xtmOne?: XtmOneSourced,
 }
 
 /** One section of the cross-product surface: a product and its state. */
 export interface XtmSurfaceSection {
   product: CounterpartProduct,
   state: XtmEmblemState,
+  /** Further objects of that product the found one joined (the cases of an XTM One finding). */
+  links?: ReadonlyArray<XtmSectionLink>,
 }
 
 /**
@@ -344,7 +367,7 @@ const noAccessText = (issue: Exclude<ReaderAccessIssue, 'unavailable'>, name: st
     : t`${name} has no account for your email, so OpenCRQ cannot look this object up there as you. Ask an administrator of ${name} to create one.`
 );
 
-const SurfaceSection: FunctionComponent<XtmSurfaceSection & { kind: CounterpartKind }> = ({ product, state, kind }) => {
+const SurfaceSection: FunctionComponent<XtmSurfaceSection & { kind: CounterpartKind }> = ({ product, state, kind, links }) => {
   const name = productName(product);
   const labels = FACT_LABELS();
   let chip: ReactElement;
@@ -388,6 +411,7 @@ const SurfaceSection: FunctionComponent<XtmSurfaceSection & { kind: CounterpartK
               </Button>
             </span>
           )}
+          <SectionLinks links={links} />
         </>
       )}
       {state.kind === 'not-found' && <span className="text-default-secondary">{howItGetsThere(kind, product)}</span>}
@@ -407,6 +431,31 @@ const SurfaceSection: FunctionComponent<XtmSurfaceSection & { kind: CounterpartK
         </span>
       )}
     </section>
+  );
+};
+
+/** The further objects of a found counterpart (the cases of an XTM One finding), each a link in a new tab. */
+const SectionLinks: FunctionComponent<{ links?: ReadonlyArray<XtmSectionLink> }> = ({ links }) => {
+  const safe = (links ?? []).flatMap((link) => {
+    const url = safeCounterpartUrl(link.url);
+    return url ? [{ ...link, url }] : [];
+  });
+  if (safe.length === 0) {
+    return null;
+  }
+  const heading = plural(safe.length, { one: '# case', other: '# cases' });
+  return (
+    <div className="flex flex-col gap-1" data-testid="xtm-section-links">
+      <span className="text-default-secondary">{heading}</span>
+      <ul className="m-0 flex list-none flex-col gap-1 p-0" aria-label={heading}>
+        {safe.map((link) => (
+          <li key={link.id} className="flex min-w-0 items-center gap-2">
+            <Icon name="briefcase" size={16} aria-hidden />
+            <a href={link.url} target="_blank" rel="noreferrer noopener" className="min-w-0 truncate font-semibold hover:underline">{link.label}</a>
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 };
 
@@ -497,12 +546,17 @@ export const XtmSurface: FunctionComponent<{ kind: CounterpartKind, sections: Re
  * feature flag in OpenCRQ: its authentication mechanism differs, and a sibling that does not answer
  * (a 404 included) is shown unavailable or left out, never an error.
  */
-export const XtmPivotEmblems: FunctionComponent<XtmPivotEmblemsProps> = ({ kind, objectKey, objectKeys, sourced }) => {
+export const XtmPivotEmblems: FunctionComponent<XtmPivotEmblemsProps> = ({ kind, objectKey, objectKeys, sourced, xtmOne }) => {
   const connections = useXtmConnections();
   const { counterparts: readerAccess } = useReaderAccess();
   const canManageSecurity = useHasManageSecurity();
   const lookup = useCounterpartLookup(kind, [objectKey, ...(objectKeys ?? [])]);
-  const sections = emblemProducts(kind).map((product) => ({
+  const products = xtmOne && !emblemProducts(kind).includes('xtmone') ? ['xtmone' as const, ...emblemProducts(kind)] : emblemProducts(kind);
+  const sections: Array<XtmSurfaceSection> = products.map((product) => (product === 'xtmone' && xtmOne ? {
+    product,
+    state: { kind: 'found', counterpart: xtmOne.counterpart },
+    links: xtmOne.links,
+  } : {
     product,
     state: xtmEmblemState(product, {
       connected: connections.data?.find((c) => c.product === product)?.connected ?? (connections.data ? false : undefined),

@@ -24,7 +24,7 @@ import { useTRPC } from '../../../lib';
 import { formatDateTime, getExpectationTypeLabel } from '../../../utils';
 import { FindingStateActions } from './finding-state-actions';
 import { FixAssetGainsCard } from './fix-asset-gains-card';
-import { XtmOneFindingLinks } from './xtm-one-finding-links';
+import { FindingCounterparts } from './finding-counterparts';
 
 interface ObservedFindingPageProps {
   evidenceId: string,
@@ -91,7 +91,8 @@ export const ObservedFindingPage: FunctionComponent<ObservedFindingPageProps> = 
         title={findingTitle}
         actions={
           <div className="flex items-center gap-2">
-            <XtmOneFindingLinks evidenceId={evidenceId} />
+            {/* The same finding in XTM One (with its cases), its technique in OpenCTI and OpenAEV. */}
+            <FindingCounterparts evidenceId={evidenceId} kind="ATTACK_PATTERN" objectKey={finding.mitreTechniqueExternalId} />
             <FindingStateActions
               evidenceId={evidenceId}
               currentState={current}

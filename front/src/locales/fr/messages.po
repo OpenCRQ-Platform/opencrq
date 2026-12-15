@@ -114,7 +114,7 @@ msgstr "{0, plural, one {# ligne de travaux} other {# lignes de travaux}}"
 msgid "{0, plural, one {# campaign} other {# campaigns}}"
 msgstr "{0, plural, one {# campagne} other {# campagnes}}"
 
-#. placeholder {0}: cases.length
+#. placeholder {0}: safe.length
 msgid "{0, plural, one {# case} other {# cases}}"
 msgstr "{0, plural, one {# cas} other {# cas}}"
 
@@ -9885,9 +9885,6 @@ msgstr "Ouvrir dans OpenAEV"
 
 msgid "Open in OpenCTI"
 msgstr "Ouvrir dans OpenCTI"
-
-msgid "Open in XTM One"
-msgstr "Ouvrir dans XTM One"
 
 msgid "Open its page"
 msgstr "Ouvrir la fiche"
