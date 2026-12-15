@@ -24,6 +24,7 @@ import { useTRPC } from '../../../lib';
 import { formatDateTime, getExpectationTypeLabel } from '../../../utils';
 import { FindingStateActions } from './finding-state-actions';
 import { FixAssetGainsCard } from './fix-asset-gains-card';
+import { XtmOneFindingLinks } from './xtm-one-finding-links';
 
 interface ObservedFindingPageProps {
   evidenceId: string,
@@ -90,6 +91,7 @@ export const ObservedFindingPage: FunctionComponent<ObservedFindingPageProps> = 
         title={findingTitle}
         actions={
           <div className="flex items-center gap-2">
+            <XtmOneFindingLinks evidenceId={evidenceId} />
             <FindingStateActions
               evidenceId={evidenceId}
               currentState={current}

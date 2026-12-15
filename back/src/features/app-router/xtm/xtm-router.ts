@@ -20,6 +20,7 @@ import { openctiPublicUrl } from './opencti-public-url';
 import { publicProductUrls } from './public-product-urls';
 import { lookupXtmObjects,resolveLookupFactsOrigin, XTM_LOOKUP_KINDS, XTM_USER_TOKEN_HEADER } from './xtm-lookup';
 import { openaevProvider, openctiProvider, xtmOneProvider } from './xtm-providers';
+import { readXtmOneFindingLinks } from './xtm-one-finding';
 
 /** An authorization with no reader identity to sign, and why: a lookup made with it reaches nothing. */
 const signsNothing = (unsigned: string): ReaderAuthorization => Object.assign(() => Promise.resolve(null), { unsigned });
@@ -210,6 +211,27 @@ export const xtmRouter = (procedure: TenantProcedure, db: DrizzleDB) => router({
       const hidesThreats = readerAccessIssue !== null
         && await services.withOrigin(withoutReaderScope(origin)).threatAnalyses.hasThreatHiddenFromUnresolvedReader();
       return { threats: hidesThreats ? readerAccessIssue : null, threatVisibility, counterparts };
+    }),
+
+  // bounded-by: one finding, one XTM One read of its cases
+  // The XTM One counterpart of a finding XTM One pushed: its page and the cases it joined, read as the reader.
+  findingLinks: procedure
+    .input(z.object({ evidenceId: z.uuid() }))
+    .output(z.object({
+      findingUrl: z.string(),
+      cases: z.array(z.object({ id: z.string(), title: z.string(), state: z.string(), url: z.string() })),
+    }).nullable())
+    .query(async ({ input, ctx: { services, origin, user } }) => {
+      await authorizedTenant(origin, (t) => services.withOrigin(origin).tenants.callerReachesTenant(t));
+      const finding = await services.withOrigin(origin).supportingAssets.getEvidenceDetail(input.evidenceId);
+      if (!finding) {
+        return null;
+      }
+      return readXtmOneFindingLinks(
+        getXtmOneSettings()?.url ?? null,
+        xtmOneReaderHeaders(db, user),
+        finding.sources.map((source) => source.sourceFindingId),
+      );
     }),
 
   // bounded-by: MAX_COUNTERPART_KEYS keys per call, one batched read of one kind
