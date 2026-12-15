@@ -57,9 +57,9 @@ describe('criticality lifts', () => {
       retiredIds,
     });
 
-  const runJob = (forTenantId = tenantId) => services
+  const runJob = (forTenantId = tenantId, params: { batchSize?: number } = {}) => services
     .withOrigin({ type: 'job', tenantId: forTenantId, jobKind: 'asset-criticality-lift-recompute', interactive: false })
-    .supportingAssets.recomputeCriticalityLifts();
+    .supportingAssets.recomputeCriticalityLifts(params);
 
   const bandOf = async (assetId: string) =>
     (await db.select({ criticality: supportingAssets.criticality }).from(supportingAssets).where(eq(supportingAssets.id, assetId)))[0].criticality;
@@ -201,7 +201,7 @@ describe('criticality lifts', () => {
   });
 
   it('should lift every device of a run that reprojects more than one batch', async () => {
-    const inputs = Array.from({ length: 1_001 }, (_, i) => deviceInput({
+    const inputs = Array.from({ length: 2 }, (_, i) => deviceInput({
       sourceAssetId: `dev-batch-${i}`,
       name: `ACME-LT-B${i}`,
       properties: { family: 'machine', hostname: `acme-lt-b${i}.corp.example`, directoryDeviceId: `aad-batch-${i}` },
@@ -215,9 +215,9 @@ describe('criticality lifts', () => {
       retiredIds: [],
     });
 
-    expect(await runJob()).toEqual({ lifted: 1_002, changed: 1_002 });
+    expect(await runJob(tenantId, { batchSize: 2 })).toEqual({ lifted: 3, changed: 3 });
     const bands = await db.select({ criticality: supportingAssets.criticality }).from(supportingAssets).where(eq(supportingAssets.categoryId, 'host'));
-    expect(bands).toHaveLength(1_002);
+    expect(bands).toHaveLength(3);
     expect(bands.every(({ criticality }) => criticality === 'high')).toBe(true);
   });
 

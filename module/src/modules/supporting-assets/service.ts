@@ -3255,24 +3255,25 @@ export const supportingAssetsService = defineService(
    * devices whose lift changed and those alone: a reprojection is a write on the asset, so a run
    * with nothing to change has to write nothing.
    */
-  recomputeCriticalityLifts: async ({ atomic, eventOrigin }) => {
+  recomputeCriticalityLifts: async ({ atomic, eventOrigin }, params: { batchSize?: number } = {}) => {
     if (eventOrigin.type !== 'job') {
       throw newError('Criticality lifts are recomputed by their job alone', { origin: eventOrigin.type });
     }
     const { tenantId } = eventOrigin;
+    const { batchSize = BATCH_CHUNK_SIZE } = params;
     return await atomic(async ({ repo: atomicRepo }) => {
       const assignments = await atomicRepo.findCriticalityLiftAssignments();
       const stored = await atomicRepo.findAllCriticalityLifts();
       const computed = computeCriticalityLifts(assignments);
       const { upserts, deletedAssetIds, changedAssetIds } = diffCriticalityLifts(stored, computed);
-      for (let i = 0; i < upserts.length; i += BATCH_CHUNK_SIZE) {
-        await atomicRepo.upsertCriticalityLifts(upserts.slice(i, i + BATCH_CHUNK_SIZE).map((lift) => ({ ...lift, tenantId })));
+      for (let i = 0; i < upserts.length; i += batchSize) {
+        await atomicRepo.upsertCriticalityLifts(upserts.slice(i, i + batchSize).map((lift) => ({ ...lift, tenantId })));
       }
-      for (let i = 0; i < deletedAssetIds.length; i += BATCH_CHUNK_SIZE) {
-        await atomicRepo.deleteCriticalityLiftsByAssetIds(deletedAssetIds.slice(i, i + BATCH_CHUNK_SIZE));
+      for (let i = 0; i < deletedAssetIds.length; i += batchSize) {
+        await atomicRepo.deleteCriticalityLiftsByAssetIds(deletedAssetIds.slice(i, i + batchSize));
       }
       // A first run after a large sync can change more devices than a statement takes parameters.
-      for (const batch of toReprojectionBatches(changedAssetIds, BATCH_CHUNK_SIZE)) {
+      for (const batch of toReprojectionBatches(changedAssetIds, batchSize)) {
         await reprojectAssets(atomicRepo, batch);
       }
       return { lifted: computed.length, changed: changedAssetIds.length };
