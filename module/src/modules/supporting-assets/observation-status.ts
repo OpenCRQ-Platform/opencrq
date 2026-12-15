@@ -1,4 +1,4 @@
-import type { EvidenceSourceOrigin, ObservationResult, ObservationStatus } from './constants';
+import type { ObservationResult, ObservationStatus } from './constants';
 
 /**
  * Whether a finding is an expectation, the kind `finding_definition_of` files it under: a technique
@@ -24,14 +24,10 @@ export const observationResult = (expectation: boolean, exposed: boolean): Obser
  */
 export const observationStatus = (observation: {
   expectation: boolean,
-  origin: EvidenceSourceOrigin,
   withdrawn: boolean,
   exposed: boolean,
   reporting: boolean,
 }): ObservationStatus => {
-  if (observation.origin === 'manual') {
-    return 'open';
-  }
   if (observation.withdrawn) {
     return 'withdrawn';
   }

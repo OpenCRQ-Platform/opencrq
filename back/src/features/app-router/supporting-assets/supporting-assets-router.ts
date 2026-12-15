@@ -7,7 +7,6 @@ import {
   ASSET_SORT_KEYS,
   ASSET_SUBCATEGORY_VALUES,
   CLOUD_PROVIDER_VALUES,
-  ConnectorBackedEvidenceError,
   CVE_AFFECTED_ASSET_SORT_KEYS,
   CVE_ID_MAX_LENGTH,
   CVE_ID_PATTERN,
@@ -26,6 +25,7 @@ import {
   INTEGRATION_SOURCES,
   InvalidAssetClassificationError,
   MISCONFIGURATION_DETAIL_MAX_LENGTH,
+  NoOpenHandEntryError,
   OBSERVATION_RESULT_VALUES,
   OBSERVATION_STATUS_VALUES,
   REPORTED_CWE_IDS_MAX,
@@ -261,6 +261,16 @@ const PUSHED_EVIDENCE_SCHEMA = PUSHED_FINDING_KEY_SCHEMA.extend({
 }).refine((finding) => (finding.cveId === undefined) !== (finding.weakness === undefined), {
   error: 'A pushed finding names exactly one of cveId and weakness',
 });
+
+const closeEvidenceEntryProcedure = (procedure: TenantProcedure) => procedure
+  .input(z.object({ evidenceId: z.uuid() }))
+  .mutation(({ input, ctx: { services, origin, user } }) => {
+    if (!user) {
+      throw new TRPCError({ code: 'FORBIDDEN' });
+    }
+    return withConflictOn(NoOpenHandEntryError, () =>
+      services.withOrigin(origin).supportingAssets.closeEvidenceEntry({ evidenceId: input.evidenceId, userId: user.id }));
+  });
 
 export const supportingAssetsRouter = (procedure: TenantProcedure, securityProcedure: TenantSecurityProcedure) => router({
   /**
@@ -620,19 +630,12 @@ export const supportingAssetsRouter = (procedure: TenantProcedure, securityProce
           supportingAssetId: input.supportingAssetId,
           cve: input.cveId,
           userId: user.id,
-          changedByUserId: user.id,
         }))));
     }),
 
-  deleteAssetEvidence: procedure
-    .input(z.object({ evidenceId: z.uuid() }))
-    .mutation(({ input, ctx: { services, origin, user } }) => {
-      if (!user) {
-        throw new TRPCError({ code: 'FORBIDDEN' });
-      }
-      return withConflictOn(ConnectorBackedEvidenceError, () =>
-        services.withOrigin(origin).supportingAssets.deleteEvidence({ evidenceId: input.evidenceId }));
-    }),
+  closeEvidenceEntry: closeEvidenceEntryProcedure(procedure),
+  // eslint-disable-next-line app/no-unused-router-endpoint -- the name an existing caller of the API knows the closing by
+  deleteAssetEvidence: closeEvidenceEntryProcedure(procedure),
 
   updateEvidenceState: procedure
     .input(z.discriminatedUnion('state', [

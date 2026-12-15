@@ -1,5 +1,5 @@
 import type { ConnectorAssetInput, EventOrigin, PushedAssetInput } from '@app/module';
-import { supportingAssets, supportingAssetSources } from '@app/module';
+import { cve, supportingAssets, supportingAssetSources } from '@app/module';
 import { eq } from 'drizzle-orm';
 import { uuidv7 } from 'uuidv7';
 import { beforeEach, describe, expect, it } from 'vitest';
@@ -13,6 +13,7 @@ const services = createTestServices(db);
 describe('XTM One asset push', () => {
   let adminOrigin: EventOrigin;
   let tenantId: string;
+  let adminUserId: string;
   let openaevOrigin: EventOrigin;
   let openaevConnectorId: string;
 
@@ -56,6 +57,7 @@ describe('XTM One asset push', () => {
     const setup = await createTenantWithAdmin(services);
     adminOrigin = setup.origin;
     tenantId = setup.tenantId;
+    adminUserId = setup.userId;
     const serviceAccountId = uuidv7();
     const scoped = services.withOrigin(adminOrigin);
     await scoped.serviceAccounts.createServiceAccount({ id: serviceAccountId, name: 'Test OpenAEV Bot' });
@@ -120,6 +122,20 @@ describe('XTM One asset push', () => {
     expect(withdrawn).toEqual({ sources: 2, assets: 1 });
     expect(await assetCount()).toBe(1);
     expect(await originsOf(openaevAssetId)).toEqual(['connector']);
+  });
+
+  it('keeps a pushed-only asset a person entered a finding on, though the entry was closed since', async () => {
+    await push([pushedHost('xtm-1', 'srv-01.corp.example')]);
+    const [{ id: assetId }] = await db.select({ id: supportingAssets.id }).from(supportingAssets).where(eq(supportingAssets.tenantId, tenantId));
+    const cveRowId = uuidv7();
+    await db.insert(cve).values({ id: cveRowId, tenantId, cveId: 'CVE-2024-1111' });
+    const evidenceId = uuidv7();
+    const scoped = services.withOrigin(adminOrigin);
+    await scoped.supportingAssets.createEvidence({ id: evidenceId, supportingAssetId: assetId, cve: { rowId: cveRowId }, userId: adminUserId });
+    await scoped.supportingAssets.closeEvidenceEntry({ evidenceId, userId: adminUserId });
+
+    expect(await scoped.supportingAssets.withdrawPushedAssets(['xtm-1'])).toEqual({ sources: 1, assets: 0 });
+    expect(await assetCount()).toBe(1);
   });
 
   // opencrq #767: XTM One reads the same OpenAEV assets the connector reads, so the record it names in

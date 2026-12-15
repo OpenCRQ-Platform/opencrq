@@ -44,6 +44,7 @@ export type SupportingAssetExposure = 'internet_facing' | 'internal' | 'unknown'
 export type DeclaredExposure = Exclude<SupportingAssetExposure, 'unknown'>;
 
 export const ASSET_EVIDENCE_UNIQUE = 'asset_evidence_uq';
+export const MANUAL_OBSERVATION_UNIQUE = 'asset_evidence_sources_manual_uq';
 /**
  * The columns of `asset_evidence_uq`, in its order, each with its type: what the sync's upsert
  * conflicts on and dedupes by, and the order findings are locked in (`finding-lock-order.ts`).
@@ -816,8 +817,8 @@ export const assetEvidenceSources = pgTable('asset_evidence_sources', {
   unique('asset_evidence_sources_id_tenant_id_uq').on(table.id, table.tenantId),
   // The tenant-wide reads count and join a tenant's findings from this index alone.
   index('asset_evidence_sources_tenant_evidence_idx').on(table.tenantId, table.assetEvidenceId),
-  // A read telling a person's entries apart finds the few it holds here, not by scanning every observation.
-  index('asset_evidence_sources_manual_idx').on(table.tenantId, table.assetEvidenceId).where(sql`${table.origin} = 'manual'`),
+  // A finding holds one observation entered by hand, whoever entered it, and a read telling entries apart finds them here.
+  uniqueIndex(MANUAL_OBSERVATION_UNIQUE).on(table.tenantId, table.assetEvidenceId).where(sql`${table.origin} = 'manual'`),
   foreignKey({
     name: 'asset_evidence_sources_evidence_tenant_fk',
     columns: [table.assetEvidenceId, table.tenantId],

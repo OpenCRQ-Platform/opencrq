@@ -17,4 +17,4 @@ export type { IgnoredEffects, ObservationAnswer, ObservationMessage, Observation
 export { mergeFindings, supportingAssetsRepository } from './repository';
 export { xtmOnePushMessages, xtmOneWithdrawalMessages } from './xtm-one-adapter';
 export type { AppliedObservation, OutsideAnswer } from './service';
-export { ConnectorBackedEvidenceError, CveNotFoundError, EvidenceAlreadyExistsError, InvalidAssetClassificationError, StatementRefusedError, SupportingAssetNotFoundError, supportingAssetsService, TagMergeRefusedError, TagNameTakenError, TagNotFoundError } from './service';
+export { CveNotFoundError, EvidenceAlreadyExistsError, InvalidAssetClassificationError, NoOpenHandEntryError, StatementRefusedError, SupportingAssetNotFoundError, supportingAssetsService, TagMergeRefusedError, TagNameTakenError, TagNotFoundError } from './service';

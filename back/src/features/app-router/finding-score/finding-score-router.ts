@@ -463,6 +463,7 @@ const FindingListRowSchema = z.object({
   assetExposure: z.enum(ASSET_EXPOSURE_VALUES),
   sources: z.array(z.string()),
   sourceCount: z.number().int(),
+  hasOpenHandEntry: z.boolean(),
   lastEvaluatedAt: z.date().nullable(),
   staleTest: StaleTestSchema.nullable(),
   firstSeenAt: z.date(),
@@ -579,6 +580,8 @@ const UniqueFindingMemberEventSchema = z.object({
   changedByUserId: z.uuid().nullable(),
   changedByUserName: z.string().nullable(),
   origin: z.enum(EVIDENCE_HISTORY_ORIGINS),
+  isEntry: z.boolean(),
+  enteredBefore: z.boolean(),
   previous: z.object({
     state: z.enum(EVIDENCE_STATE_VALUES),
     origin: z.enum(EVIDENCE_HISTORY_ORIGINS),

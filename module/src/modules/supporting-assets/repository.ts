@@ -485,14 +485,14 @@ const foldCollidingObservations = async (raw: Executor, groups: SQL): Promise<Fo
  * Merges each finding of `mergedIds` into the finding at the same position of `survivorIds`, one of
  * its tenant and its definition: its observations, runs, history, markings and every record naming it
  * move to the survivor, and it is deleted. A survivor whose findings stood in different states or
- * decisions is handed back to its sources, which then give its state as `deriveFindingState` does.
+ * decisions, or on an entry by hand, is handed back, then given its state as `deriveFindingRow` does.
  *
  * With `definitionId`, a definition of their tenant, a finding merges into an older one of its asset
  * whatever their definitions, and the one survivor of each asset is filed under `definitionId`.
  * The call is refused when a finding left out of the merge already holds that definition there.
  *
- * The upgrade to one finding per asset and definition runs these statements in its own SQL: a change
- * here is a change there, and the merge tests run both.
+ * The upgrade to one finding per asset and definition ran these statements in its own SQL, before an
+ * entry by hand held a finding: the merge tests run both, and only this one reads entries.
  */
 export const mergeFindings = async (
   raw: Executor,
@@ -552,19 +552,32 @@ export const mergeFindings = async (
     for update
   `);
 
+  // A finding standing on an entry by hand, as `isEntryRow` reads one, is handed back too: the merge
+  // may leave its line where it is no longer its finding's first.
   const handedBack = await idsOf(raw, sql`
     select g.survivor_id as id
     from ${groups}
     join asset_evidence f on f.id = g.finding_id
     left join lateral (
-      select h.dismissal_type, h.dismissal_reason_code
+      select h.id, h.state, h.origin, h.dismissal_type, h.dismissal_reason_code
       from asset_evidence_history h
       where h.tenant_id = f.tenant_id and h.asset_evidence_id = f.id
       order by h.state_changed_at desc, h.id desc
       limit 1
     ) l on true
+    left join lateral (
+      select h.id
+      from asset_evidence_history h
+      where h.tenant_id = f.tenant_id and h.asset_evidence_id = f.id
+      order by h.state_changed_at, h.id
+      limit 1
+    ) first_row on true
     group by g.survivor_id
     having count(distinct (f.current_state, f.current_state_origin, l.dismissal_type, l.dismissal_reason_code)) > 1
+      or bool_or(l.origin = 'entered' or (
+        l.origin = 'user' and l.state = 'applicable' and l.id = first_row.id
+        and exists (select 1 from asset_evidence_sources m where m.tenant_id = f.tenant_id and m.asset_evidence_id = f.id and m.origin = 'manual')
+      ))
   `);
 
   // Each finding's history marked with its first observation, which its reappearances are counted on.
@@ -690,7 +703,28 @@ export const mergeFindings = async (
       from asset_evidence e
       where e.id = any(${handed})
     `);
-    // `deriveFindingState` over every observation but a person's, after the handover above.
+    const openEntry = sql`exists (
+      select 1 from asset_evidence_sources m
+      where m.tenant_id = e.tenant_id and m.asset_evidence_id = e.id and m.origin = 'manual' and m.status = 'open'
+    )`;
+    // `deriveFindingRow` after the handover above: an open entry by hand holds the finding, its sources
+    // give its state otherwise, and a finding nothing observes is no longer reported.
+    await raw.execute(sql`
+      insert into asset_evidence_history (id, tenant_id, asset_evidence_id, state_changed_at, observed_at, state, reason, changed_by_user_id, origin)
+      select gen_random_uuid(), e.tenant_id, e.id, now() + interval '1 microsecond', now() + interval '1 microsecond', 'applicable', null, m.created_by, 'entered'
+      from asset_evidence e
+      join asset_evidence_sources m on m.tenant_id = e.tenant_id and m.asset_evidence_id = e.id and m.origin = 'manual' and m.status = 'open'
+      where e.id = any(${handed})
+    `);
+    await raw.execute(sql`
+      insert into asset_evidence_history (id, tenant_id, asset_evidence_id, state_changed_at, observed_at, state, reason, origin)
+      select gen_random_uuid(), e.tenant_id, e.id, now() + interval '1 microsecond', now() + interval '1 microsecond', 'dismissed', null, 'no_longer_reported'
+      from asset_evidence e
+      where e.id = any(${handed}) and not ${openEntry} and not exists (
+        select 1 from asset_evidence_sources src
+        where src.tenant_id = e.tenant_id and src.asset_evidence_id = e.id and src.origin <> 'manual'
+      )
+    `);
     await raw.execute(sql`
       insert into asset_evidence_history (id, tenant_id, asset_evidence_id, state_changed_at, observed_at, state, reason, origin)
       select gen_random_uuid(), e.tenant_id, e.id, now() + interval '1 microsecond', d.observed_at, d.state, d.reason, d.origin
@@ -721,7 +755,7 @@ export const mergeFindings = async (
           having count(*) > 0
         ) o
       ) d
-      where e.id = any(${handed})
+      where e.id = any(${handed}) and not ${openEntry}
     `);
   }
   return foldCount;
@@ -1793,7 +1827,7 @@ export const supportingAssetsRepository = defineRepository({
       db.select({ id: views.assetEvidence.supportingAssetId })
         .from(views.assetEvidenceHistory)
         .innerJoin(views.assetEvidence, eq(views.assetEvidenceHistory.assetEvidenceId, views.assetEvidence.id))
-        .where(and(inArray(views.assetEvidence.supportingAssetId, assetIds), eq(views.assetEvidenceHistory.origin, 'user'))),
+        .where(and(inArray(views.assetEvidence.supportingAssetId, assetIds), inArray(views.assetEvidenceHistory.origin, ['user', 'entered']))),
     ];
     const rows = await unionAll(first, ...rest);
     return rows.map((row) => row.id);
@@ -2120,8 +2154,6 @@ export const supportingAssetsRepository = defineRepository({
       .where(inUuids(views.assetEvidence.supportingAssetId, assetIds))
       .orderBy(...findingLockOrder(views.assetEvidence))
       .for('no key update'),
-  deleteAssetEvidence: ({ db }, id: string) =>
-    db.delete(assetEvidence).where(eq(assetEvidence.id, id)),
   /** The techniques an asset has at least one applicable result on, each once. */
   findApplicableTechniquesForAsset: ({ db, views }, assetId: string) =>
     db
@@ -2586,10 +2618,7 @@ export const supportingAssetsRepository = defineRepository({
       .where(inArray(views.controlCapabilities.externalId, [...externalIds]));
     return new Map(rows.map((row) => [row.externalId, row.id]));
   },
-  /**
-   * Every source verdict on the given assets, each paired with the mark of the run that could
-   * have refreshed it. A finding added by hand has no row here and keeps whatever state it was given.
-   */
+  /** Every observation of the given findings, or of the findings of the given assets, as the derivation of their state reads it. */
   findEvidenceSourceVerdicts: ({ db, views }, scope: { assetIds: Array<string> } | { evidenceIds: Array<string> }) => {
     const ids = 'assetIds' in scope ? scope.assetIds : scope.evidenceIds;
     if (ids.length === 0) {
@@ -2606,6 +2635,7 @@ export const supportingAssetsRepository = defineRepository({
         observedAt: views.assetEvidenceSources.observedAt,
         reason: views.assetEvidenceSources.reason,
         runName: views.assetEvidenceSources.runName,
+        createdBy: views.assetEvidenceSources.createdBy,
       })
       .from(views.assetEvidenceSources)
       .innerJoin(views.assetEvidence, eq(views.assetEvidence.id, views.assetEvidenceSources.assetEvidenceId))
@@ -3095,6 +3125,7 @@ export const supportingAssetsRepository = defineRepository({
       lastSeenAt: sql`GREATEST(asset_evidence_sources.last_seen_at, excluded.last_seen_at)`,
       evaluatedAt: sql`GREATEST(asset_evidence_sources.evaluated_at, excluded.evaluated_at)`,
       withdrawnAt: newerOr('withdrawn_at'),
+      createdBy: newerOr('created_by'),
       readsVersion: newerOr('reads_version'),
       subSource: newerOr('sub_source'),
       locationPort: newerOr('location_port'),
@@ -3151,9 +3182,10 @@ export const supportingAssetsRepository = defineRepository({
   },
   /**
    * Closes these observations with `status` at `observedAt`, the ones it supersedes and does not
-   * already say; a withdrawal keeps the first date it was withdrawn at. Returns the ids it closed.
+   * already say; a withdrawal keeps the first date it was withdrawn at. `createdBy`, the person who
+   * sent the closing, replaces the observation's author. Returns the ids it closed.
    */
-  closeObservations: async ({ db }, ids: ReadonlyArray<string>, status: ObservationStatus, observedAt: Date) => {
+  closeObservations: async ({ db }, ids: ReadonlyArray<string>, status: ObservationStatus, observedAt: Date, createdBy?: string) => {
     if (ids.length === 0) {
       return [];
     }
@@ -3165,6 +3197,7 @@ export const supportingAssetsRepository = defineRepository({
         observedAt: sql`GREATEST(${assetEvidenceSources.observedAt}, ${at})` as unknown as Date,
         // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion -- Drizzle: sql template literal must be cast to Date for timestamp columns
         withdrawnAt: (status === 'withdrawn' ? sql`coalesce(${assetEvidenceSources.withdrawnAt}, ${at})` : sql`NULL`) as unknown as Date,
+        ...(createdBy === undefined ? {} : { createdBy }),
         updatedAt: observedAt,
       })
       .where(and(
@@ -3339,6 +3372,7 @@ export const supportingAssetsRepository = defineRepository({
     // bounded-by: the given findings, whose history holds a row per change the connectors derive and per person decision
     return db
       .selectDistinctOn([views.assetEvidenceHistory.assetEvidenceId], {
+        id: views.assetEvidenceHistory.id,
         assetEvidenceId: views.assetEvidenceHistory.assetEvidenceId,
         state: views.assetEvidenceHistory.state,
         stateChangedAt: views.assetEvidenceHistory.stateChangedAt,
@@ -3348,6 +3382,38 @@ export const supportingAssetsRepository = defineRepository({
       .from(views.assetEvidenceHistory)
       .where(inArray(views.assetEvidenceHistory.assetEvidenceId, evidenceIds))
       .orderBy(views.assetEvidenceHistory.assetEvidenceId, desc(views.assetEvidenceHistory.stateChangedAt), desc(views.assetEvidenceHistory.id));
+  },
+  /** The observation entered by hand on a finding, if it holds one, with what a message on it names. */
+  findHandObservation: async ({ db, views }, evidenceId: string) => {
+    const [row] = await db
+      .select({
+        sourceFindingId: views.assetEvidenceSources.sourceFindingId,
+        status: views.assetEvidenceSources.status,
+        supportingAssetId: views.assetEvidence.supportingAssetId,
+        cveId: views.assetEvidence.cveId,
+        cveCode: views.cve.cveId,
+      })
+      .from(views.assetEvidenceSources)
+      .innerJoin(views.assetEvidence, eq(views.assetEvidence.id, views.assetEvidenceSources.assetEvidenceId))
+      .leftJoin(views.cve, eq(views.cve.id, views.assetEvidence.cveId))
+      .where(and(eq(views.assetEvidenceSources.assetEvidenceId, evidenceId), eq(views.assetEvidenceSources.origin, 'manual')))
+      .limit(1);
+    return row ?? null;
+  },
+  /** The first history row of each of these findings, in the order `findLatestStatesByEvidenceIds` reads the last. */
+  findFirstHistoryRows: ({ db, views }, evidenceIds: Array<string>) => {
+    if (evidenceIds.length === 0) {
+      return Promise.resolve([]);
+    }
+    // bounded-by: the given findings, whose history holds a row per change the connectors derive and per person decision
+    return db
+      .selectDistinctOn([views.assetEvidenceHistory.assetEvidenceId], {
+        id: views.assetEvidenceHistory.id,
+        assetEvidenceId: views.assetEvidenceHistory.assetEvidenceId,
+      })
+      .from(views.assetEvidenceHistory)
+      .where(inArray(views.assetEvidenceHistory.assetEvidenceId, evidenceIds))
+      .orderBy(views.assetEvidenceHistory.assetEvidenceId, asc(views.assetEvidenceHistory.stateChangedAt), asc(views.assetEvidenceHistory.id));
   },
   /** One row per `sourceTagId` already known to this connector, keyed for the resolution to read before it writes. */
   findTagSourcesForConnector: async (

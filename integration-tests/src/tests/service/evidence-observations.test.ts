@@ -298,7 +298,7 @@ describe('evidence observations', () => {
     it('lists every source of a finding, the person who added it and an XTM One push included, each named by itself', async () => {
       const evidenceId = uuidv7();
       await services.withOrigin(adminOrigin).supportingAssets.createEvidence({
-        id: evidenceId, supportingAssetId: assetId, cve: { rowId: cveRowId }, userId: adminUserId, changedByUserId: adminUserId,
+        id: evidenceId, supportingAssetId: assetId, cve: { rowId: cveRowId }, userId: adminUserId,
       });
       await defenderReport(new Date('2026-11-02T10:00:00Z'));
       await push('open', new Date('2026-11-03T10:00:00Z'));
@@ -340,7 +340,7 @@ describe('evidence observations', () => {
     beforeEach(async () => {
       evidenceId = uuidv7();
       await services.withOrigin(adminOrigin).supportingAssets.createEvidence({
-        id: evidenceId, supportingAssetId: assetId, cve: { rowId: cveRowId }, userId: adminUserId, changedByUserId: adminUserId,
+        id: evidenceId, supportingAssetId: assetId, cve: { rowId: cveRowId }, userId: adminUserId,
       });
     });
 
@@ -350,19 +350,19 @@ describe('evidence observations', () => {
       })]);
     });
 
-    it('is still reported by nobody, counted among no connector\'s findings, shows no source and can be removed', async () => {
+    it('is still reported by nobody, counted among no connector\'s findings, shows no source, and closes through the message path', async () => {
       await services.withOrigin(adminOrigin).findingScore.recomputeFindingScores();
       const counts = await services.withOrigin(adminOrigin).findingScore.getFindingCountsBySource();
       expect(counts).toEqual([{ source: 'user', findingCount: 1 }]);
       expect((await services.withOrigin(adminOrigin).supportingAssets.getEvidenceDetail(evidenceId))?.sources).toEqual([]);
       const ingested = await services.withOrigin(adminOrigin).connectors.countIngestedRecords(tenantId);
 
-      await services.withOrigin(adminOrigin).supportingAssets.deleteEvidence({ evidenceId });
-      expect(await observationsOf()).toEqual([]);
+      await services.withOrigin(adminOrigin).supportingAssets.closeEvidenceEntry({ evidenceId, userId: adminUserId });
+      expect(await observationsOf()).toEqual([expect.objectContaining({ origin: 'manual', status: 'withdrawn', createdBy: adminUserId })]);
       expect(await services.withOrigin(adminOrigin).connectors.countIngestedRecords(tenantId)).toBe(ingested);
     });
 
-    it('holds the person\'s entry as their decision whatever a source then reports on it, until they decide again', async () => {
+    it('holds the finding applicable while the person\'s entry is open, whatever a source then reports on it, until they decide', async () => {
       const aloneId = uuidv7();
       await services.withOrigin(adminOrigin).supportingAssets.createSupportingAsset({
         id: aloneId, name: 'web-02', description: null, ownerId: null, exposure: 'internet_facing', categoryId: 'host',
@@ -393,9 +393,9 @@ describe('evidence observations', () => {
       const applicable = (origin: string) => ({ state: 'applicable', origin });
       const dismissed = (origin: string) => ({ state: 'dismissed', origin });
       expect(steps).toEqual([
-        { entered: applicable('user'), alone: applicable('exposed') },
-        { entered: applicable('user'), alone: dismissed('not_exposed') },
-        { entered: applicable('user'), alone: applicable('exposed') },
+        { entered: applicable('entered'), alone: applicable('exposed') },
+        { entered: applicable('entered'), alone: dismissed('not_exposed') },
+        { entered: applicable('entered'), alone: applicable('exposed') },
         { entered: dismissed('user'), alone: dismissed('user') },
         { entered: dismissed('user'), alone: dismissed('user') },
       ]);

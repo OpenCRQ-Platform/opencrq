@@ -12,7 +12,6 @@ import type {
   AssetSubcategory,
   CloudProvider,
   EndpointArch,
-  EvidenceState,
   ExpectationType,
   supportingAssetAiTargetProperties,
   SupportingAssetExposure,
@@ -25,7 +24,7 @@ import type { EvidenceActivityDay } from './evidence-activity';
 import type { ExtractPublicFromDef, InferRepository, ServiceContext } from '../../registry';
 import type { AssetManualValue, AssetObservation, AssetObservationProperties, ConnectorAssetInput, ConnectorAssetProperties, ManualAssetProperties, PushedAssetInput, PushedEvidenceInput, ReportedSoftware } from './types';
 import type { IdentityFamily } from './identity-families';
-import type { FindingStateRow, SourceStanding } from './finding-state';
+import type { FindingStateRow, HandEntryStanding, SourceStanding } from './finding-state';
 import type { DependencyCandidateScope } from './repository';
 import type { DisplayedTag, TagMergeRefusal } from './tag-merge';
 import type { AssetOwnerSource, OwnerDecision } from './owner-resolution';
@@ -49,12 +48,12 @@ import { normalizeApplicationName, normalizeApplicationUrl } from './matchers/ap
 import { DISMISSAL_REASON_CODES_BY_TYPE, EVIDENCE_ACTIVITY_DAYS, isTlsPqcCheckKind, SUBCATEGORY_TO_CATEGORY, UNRECOGNISED_LINE_KIND } from './constants';
 import { calendarDayIn, countSpansByDay, daysEndingOn } from './evidence-activity';
 import { supportingAssetsRepository } from './repository';
-import { ASSET_EVIDENCE_KEY, TAG_NAME_UNIQUE } from './schema';
+import { ASSET_EVIDENCE_KEY, ASSET_EVIDENCE_UNIQUE, MANUAL_OBSERVATION_UNIQUE, TAG_NAME_UNIQUE } from './schema';
 import { normalizeAiTargetProperties, normalizeEndpointUrl, normalizeHostname, normalizeIdentifier, normalizeIdentityProperties, normalizeMachineProperties, normalizeMacs, normalizeSid } from './normalization';
 import { buildAssetIdentityIndex } from './asset-identity';
 import { assetHintIdentities, matchAssetHints, readAssetHints } from './asset-hints';
 import { compareFindingKeys } from './finding-lock-order';
-import { closingOfUnobservedFinding, deriveFindingState, standingOfObservation } from './finding-state';
+import { deriveFindingRow, isEntryRow, standingOfObservation } from './finding-state';
 import { observationScope } from './observation-reading';
 import { findingIsExpectation, observationResult, observationStatus } from './observation-status';
 import { isClosingStatus, isObservationClosing, observationClosingSchema, parseObservationMessage } from './observation-message';
@@ -62,7 +61,7 @@ import { latestObservation, observationEffect } from './observation-ordering';
 import { loggedVerdicts, supersedes } from './verdict-history';
 import { effectIdsOf, hasIgnoredEffects, observationEffectsOf } from './observation-effects';
 import { fitObservationMessage } from './message-bounds';
-import { manualEntryMessages } from './manual-entry';
+import { manualClosingMessages, manualEntryMessages } from './manual-entry';
 import { isPlatformSeedRunning } from './seed-replay';
 import { findingColumnsOf } from './observation-finding';
 import { XTM_ONE_REGISTRATION } from './finding-source-registration';
@@ -105,11 +104,14 @@ export class StatementRefusedError extends StructuredError {
   }
 }
 
-export class ConnectorBackedEvidenceError extends StructuredError {
-  override readonly name: string = 'ConnectorBackedEvidenceError';
+/** Only an open observation entered by hand is closed by hand. */
+export class NoOpenHandEntryError extends StructuredError {
+  override readonly name: string = 'NoOpenHandEntryError';
+
+  override readonly reason: string = 'NO_OPEN_HAND_ENTRY';
 
   constructor() {
-    super('This finding was reported by a connector and cannot be deleted', { data: {} });
+    super('This finding holds no open observation entered by hand', { data: {} });
   }
 }
 
@@ -321,7 +323,7 @@ const claimFindingLocks = async (repo: SupportingAssetsRepo, replay: SeedReplay 
 };
 
 /**
- * Appends, dated `now`, the history row each finding's observations call for (`deriveFindingState`,
+ * Appends, dated `now`, the history row each finding's observations call for (`deriveFindingRow`,
  * read from their stored status), over the given findings, or over the findings of the given assets
  * the caller holds locked. A finding left with no observation at all is retired. Returns the rows
  * written, each with the state its finding held before.
@@ -335,7 +337,7 @@ const rederiveFindings = async (
 ) => {
   const ids = 'assetIds' in scope ? scope.assetIds : scope.evidenceIds;
   const sourcesByEvidenceId = new Map<string, Array<SourceStanding>>();
-  const observed = new Set<string>();
+  const handEntryByEvidenceId = new Map<string, HandEntryStanding>();
   for (let i = 0; i < ids.length; i += BATCH_CHUNK_SIZE) {
     const chunk = ids.slice(i, i + BATCH_CHUNK_SIZE);
     for (const source of await repo.findEvidenceSourceVerdicts('assetIds' in scope ? { assetIds: chunk } : { evidenceIds: chunk })) {
@@ -343,20 +345,19 @@ const rederiveFindings = async (
       if ('lockedIds' in scope && !scope.lockedIds.has(source.assetEvidenceId)) {
         continue;
       }
-      observed.add(source.assetEvidenceId);
-      // A person's observation never speaks for the state: their decision does.
-      if (source.origin === 'manual') {
-        continue;
-      }
       const sources = sourcesByEvidenceId.get(source.assetEvidenceId) ?? [];
-      sources.push(standingOfObservation(source));
+      if (source.origin === 'manual') {
+        handEntryByEvidenceId.set(source.assetEvidenceId, { open: source.status === 'open', by: source.createdBy });
+      } else {
+        sources.push(standingOfObservation(source));
+      }
       sourcesByEvidenceId.set(source.assetEvidenceId, sources);
     }
   }
-  const unobserved = ('lockedIds' in scope ? [...scope.lockedIds] : scope.evidenceIds).filter((id) => !observed.has(id));
+  const unobserved = ('lockedIds' in scope ? [...scope.lockedIds] : scope.evidenceIds).filter((id) => !sourcesByEvidenceId.has(id));
 
   const evidenceIds = [...sourcesByEvidenceId.keys(), ...unobserved];
-  const latestByEvidenceId = new Map<string, FindingStateRow>();
+  const latestByEvidenceId = new Map<string, FindingStateRow & { id: string }>();
   const handedBackAtByEvidenceId = new Map<string, Date>();
   for (let i = 0; i < evidenceIds.length; i += BATCH_CHUNK_SIZE) {
     const chunk = evidenceIds.slice(i, i + BATCH_CHUNK_SIZE);
@@ -367,13 +368,25 @@ const rederiveFindings = async (
       handedBackAtByEvidenceId.set(row.assetEvidenceId, row.stateChangedAt);
     }
   }
+  const personRowIds = evidenceIds.filter((id) => latestByEvidenceId.get(id)?.origin === 'user' && handEntryByEvidenceId.has(id));
+  const firstRowIdByEvidenceId = new Map<string, string>();
+  for (let i = 0; i < personRowIds.length; i += BATCH_CHUNK_SIZE) {
+    for (const row of await repo.findFirstHistoryRows(personRowIds.slice(i, i + BATCH_CHUNK_SIZE))) {
+      firstRowIdByEvidenceId.set(row.assetEvidenceId, row.id);
+    }
+  }
 
   const written = evidenceIds.flatMap((assetEvidenceId) => {
     const latest = latestByEvidenceId.get(assetEvidenceId) ?? null;
-    const sources = sourcesByEvidenceId.get(assetEvidenceId);
-    const derived = sources === undefined
-      ? (observed.has(assetEvidenceId) ? null : closingOfUnobservedFinding(latest, handedBackAtByEvidenceId.get(assetEvidenceId) ?? null, now, retirementReason))
-      : deriveFindingState({ sources, latest, handedBackAt: handedBackAtByEvidenceId.get(assetEvidenceId) ?? null, retirementReason });
+    const derived = deriveFindingRow({
+      sources: sourcesByEvidenceId.get(assetEvidenceId) ?? [],
+      latest,
+      latestIsFirstRow: latest !== null && firstRowIdByEvidenceId.get(assetEvidenceId) === latest.id,
+      handEntry: handEntryByEvidenceId.get(assetEvidenceId) ?? null,
+      handedBackAt: handedBackAtByEvidenceId.get(assetEvidenceId) ?? null,
+      retirementReason,
+      now,
+    });
     return derived === null ? [] : [{
       row: {
         id: uuidv7(),
@@ -383,7 +396,7 @@ const rederiveFindings = async (
         observedAt: derived.observedAt,
         state: derived.state,
         reason: derived.reason,
-        changedByUserId: null,
+        changedByUserId: derived.changedByUserId ?? null,
         origin: derived.origin,
       },
       previousState: latest?.state ?? null,
@@ -503,7 +516,7 @@ const upsertEvidenceBatch = async (
       sourceFindingId: e.sourceFindingId,
       origin,
       source: sourceOf(e),
-      status: observationStatus({ expectation, origin, withdrawn: false, exposed: e.isExposed, reporting: true }),
+      status: observationStatus({ expectation, withdrawn: false, exposed: e.isExposed, reporting: true }),
       result: observationResult(expectation, e.isExposed),
       observedAt: e.evaluatedAt,
       subSource: message.subSource ?? null,
@@ -1724,7 +1737,7 @@ const applyObservationBatch = async (
     await claimFindingLocks(repo, options.replay);
     for (const group of Map.groupBy(closings, ({ entry }) => `${entry.status}\u0000${entry.observedAt.toISOString()}`).values()) {
       const { entry } = group[0];
-      for (const id of await repo.closeObservations(group.map(({ bound }) => bound.id), entry.status, entry.observedAt)) {
+      for (const id of await repo.closeObservations(group.map(({ bound }) => bound.id), entry.status, entry.observedAt, sender.kind === 'manual' ? sender.userId : undefined)) {
         closedIds.add(id);
       }
     }
@@ -2592,33 +2605,33 @@ export const supportingAssetsService = defineService(
   getAssetCountsBySource: async ({ repo }, mappedToOrganizationId: string | null = null) => repo.getAssetCountsBySource(mappedToOrganizationId),
 
   /**
-   * Attaches a finding by hand, through the message every source sends. A CVE is named by its row or
-   * by its published id, which brings a CVE the tenant does not hold into its scope.
+   * Says a finding is there on an asset, by hand, through the message every source sends. A CVE is
+   * named by its row or by its published id, which brings a CVE the tenant does not hold into its scope.
    *
-   * Refused when the asset already holds a finding under that definition, whoever reported it.
+   * Filed on the asset's finding of that CVE whatever its state and whoever reports it: a finding holds
+   * one observation entered by hand, whoever entered it, which the message opens, reopens or repeats
+   * under its author. Two people entering at once both land on it: the one that lost the race runs once
+   * more and finds the observation the other filed. Refused when the finding is one the person's
+   * markings hide from them.
    */
   createEvidence: async ({ repo, atomic, eventOrigin }, values: {
     id: string,
     supportingAssetId: string,
     cve: { rowId: string } | { publishedId: string },
     userId?: string | null,
-    initialState?: EvidenceState,
-    changedByUserId?: string | null,
   }, dated?: SeedReplay) => {
     const replay = seedReplayOf(dated);
-    if (!('tenantId' in eventOrigin)) {
-      throw newError('Tenant context required');
-    }
     if (!values.userId) {
       throw newError('userId is required to attach a finding by hand');
     }
+    const userId = values.userId;
+    requireTenantId(eventOrigin);
     const named = values.cve;
     const asset = await repo.findSupportingAssetById(values.supportingAssetId);
     if (!asset) {
       throw new SupportingAssetNotFoundError();
     }
-    const now = replay?.at ?? new Date();
-    await atomic(async (ctx) => {
+    const enter = () => atomic(async (ctx) => {
       const { repo: atomicRepo, deps } = ctx;
       // The row is held until the finding commits: the daily purge deletes a CVE nothing carries.
       const cveId = 'rowId' in named
@@ -2628,46 +2641,73 @@ export const supportingAssetsService = defineService(
       if (cveId === null || cveCode === undefined) {
         throw new CveNotFoundError();
       }
-      const [message] = manualEntryMessages([{
-        id: uuidv7(),
-        observedAt: now,
-        assetId: values.supportingAssetId,
-        cveCode,
-      }]);
-      const parsed = parseObservationMessage(message);
+      const entry = { id: uuidv7(), observedAt: replay?.at ?? new Date(), assetId: values.supportingAssetId, cveCode };
+      const parsed = parseObservationMessage(manualEntryMessages([entry])[0]);
       const definition = 'refusal' in parsed ? null : findingDefinitionOfMessage(parsed.message, { id: values.id, cveId });
       if (definition === null) {
-        throw newError('A finding added by hand names no definition', { message });
+        throw newError('A finding added by hand names no definition', { entry });
       }
-      if (await atomicRepo.findFindingIdOfDefinition(values.supportingAssetId, definition) !== null) {
-        throw new EvidenceAlreadyExistsError();
-      }
-      const { applied: [observation] } = await applyObservationBatch(ctx, { kind: 'manual', userId: values.userId! }, [message], () => Promise.resolve(new Map([[message.id, {
+      const heldId = await atomicRepo.findFindingIdOfDefinition(values.supportingAssetId, definition);
+      const held = heldId === null ? null : await atomicRepo.findHandObservation(heldId);
+      const evidenceId = heldId ?? values.id;
+      const [message] = manualEntryMessages([{ ...entry, id: held?.sourceFindingId ?? entry.id }]);
+      const { applied: [observation] } = await applyObservationBatch(ctx, { kind: 'manual', userId }, [message], () => Promise.resolve(new Map([[message.id, {
         supportingAssetId: values.supportingAssetId,
         cveId,
         mitreTechniqueId: null,
         expectationType: null,
-        assetEvidenceId: values.id,
+        assetEvidenceId: evidenceId,
       }]])), { replay });
       if (observation?.answer.outcome !== 'accepted') {
         throw newError('The observation of a finding added by hand was not accepted', { answer: observation?.answer });
       }
-      // A finding filed meanwhile, or one this person cannot read, took the observation in: the transaction rolls it back.
-      if (await atomicRepo.findFindingIdOfDefinition(values.supportingAssetId, definition) !== values.id) {
+      // Another finding took the observation in, one filed meanwhile or one this person cannot read: the transaction rolls it back.
+      if (await atomicRepo.findFindingIdOfDefinition(values.supportingAssetId, definition) !== evidenceId) {
         throw new EvidenceAlreadyExistsError();
       }
-      await atomicRepo.insertEvidenceHistory({
-        id: uuidv7(),
-        tenantId: eventOrigin.tenantId,
-        assetEvidenceId: values.id,
-        stateChangedAt: now,
-        state: values.initialState ?? 'applicable',
-        reason: null,
-        changedByUserId: values.changedByUserId ?? null,
-        origin: 'user',
-      });
     });
+    const lostRace = (error: unknown) => error instanceof EvidenceAlreadyExistsError
+      || isUniqueViolationOf(error, MANUAL_OBSERVATION_UNIQUE) || isUniqueViolationOf(error, ASSET_EVIDENCE_UNIQUE);
+    try {
+      await enter();
+    } catch (error) {
+      if (!lostRace(error)) {
+        throw error;
+      }
+      try {
+        await enter();
+      } catch (again) {
+        // A second loss is read as a finding this person cannot read, though a third person racing causes one too.
+        throw lostRace(again) ? new EvidenceAlreadyExistsError() : again;
+      }
+    }
   },
+
+  /**
+   * Says a finding entered by hand is no longer there: a `withdrawn` message closes its observation
+   * entered by hand, whoever entered it, through the path every message takes. The finding stays, in
+   * the state its other sources give, or no longer reported when it has none; a person's decision on it
+   * stands. Refused when the finding holds no open observation entered by hand.
+   */
+  closeEvidenceEntry: async ({ atomic }, params: { evidenceId: string, userId: string }) =>
+    atomic(async (ctx) => {
+      const held = await ctx.repo.findHandObservation(params.evidenceId);
+      if (held?.status !== 'open' || held.sourceFindingId === null || held.cveId === null || held.cveCode === null) {
+        throw new NoOpenHandEntryError();
+      }
+      const { cveId, supportingAssetId } = held;
+      const [message] = manualClosingMessages([{ id: held.sourceFindingId, observedAt: new Date(), assetId: supportingAssetId, cveCode: held.cveCode }]);
+      const { applied: [observation] } = await applyObservationBatch(ctx, { kind: 'manual', userId: params.userId }, [message], () => Promise.resolve(new Map([[message.id, {
+        supportingAssetId,
+        cveId,
+        mitreTechniqueId: null,
+        expectationType: null,
+        assetEvidenceId: params.evidenceId,
+      }]])));
+      if (observation?.answer.outcome !== 'accepted') {
+        throw new NoOpenHandEntryError();
+      }
+    }),
 
   /**
    * Sets a finding aside under a type and a reason code, with the rationale on top of the code.
@@ -2745,7 +2785,11 @@ export const supportingAssetsService = defineService(
     if (!latest) {
       throw newError('Evidence has no history');
     }
-    if (latest.origin !== 'user') {
+    // An entry by hand is no decision to hand back: closing the entry is what leaves the state to the sources.
+    const [[first], held] = latest.origin === 'user'
+      ? await Promise.all([repo.findFirstHistoryRows([params.evidenceId]), repo.findHandObservation(params.evidenceId)])
+      : [[], null];
+    if (latest.origin !== 'user' || isEntryRow(latest, first?.id === latest.id, held !== null)) {
       throw newError('Evidence state is not manually set');
     }
     await repo.insertEvidenceHistory({
@@ -2762,46 +2806,25 @@ export const supportingAssetsService = defineService(
     });
   },
 
-  /**
-   * Drops a finding a person attached by hand, with everything hanging off it (its `manual`
-   * observation, history, score and its journal, all cascading).
-   *
-   * Refused as soon as one reported observation exists, whatever its connector's fate: a connector still
-   * reporting it would recreate it at the next sync, and one since deleted left a row that is a
-   * record of what was actually seen. Setting aside is what answers on those.
-   */
-  deleteEvidence: async ({ atomic }, params: { evidenceId: string }) =>
-    atomic(async ({ repo }) => {
-      // Locked before its sources are read: a sync committing between the check and the delete
-      // would otherwise lose the observation it just recorded, to the cascade.
-      const [locked] = await repo.lockAssetEvidence(params.evidenceId);
-      if (!locked) {
-        throw newError('Evidence not found');
-      }
-      const sources = await repo.findEvidenceSourcesByEvidenceIds([params.evidenceId]);
-      if (sources.length > 0) {
-        throw new ConnectorBackedEvidenceError();
-      }
-      await repo.deleteAssetEvidence(params.evidenceId);
-    }),
-
   getEvidenceDetail: async ({ repo }, evidenceId: string) => {
     const evidence = await repo.findEvidenceById(evidenceId);
     if (!evidence) {
       return null;
     }
-    const [history, sources, software, observationSources] = await Promise.all([
+    const [history, sources, software, observationSources, held] = await Promise.all([
       repo.findEvidenceHistoryByEvidenceId(evidenceId),
       repo.findEvidenceSourcesByEvidenceIds([evidenceId]),
       repo.findEvidenceSoftwareByEvidenceIds([evidenceId]),
       repo.findEvidenceObservationSources(evidenceId),
+      repo.findHandObservation(evidenceId),
     ]);
     const currentState = history.at(-1)?.state ?? null;
     return {
       ...evidence,
       currentState,
-      history,
+      history: history.map((row, index) => ({ ...row, isEntry: isEntryRow(row, index === 0, held !== null) })),
       sources,
+      hasOpenHandEntry: held?.status === 'open',
       observationSources:observationSources.map(({ source }) => source),
       software: software.map(({ vendor, name, version }) => ({ vendor, name, version })),
     };

@@ -1,4 +1,4 @@
-import { assetEvidence, cve } from '@app/module';
+import { assetEvidence, assetEvidenceSources, cve } from '@app/module';
 import { eq } from 'drizzle-orm';
 import { uuidv7 } from 'uuidv7';
 import { beforeEach, describe, expect, it } from 'vitest';
@@ -78,12 +78,44 @@ describe('Attaching a CVE to an asset (HTTP/tRPC)', () => {
       expect(await heldCveIds()).toEqual([]);
     });
 
-    it('should answer a CVE the asset already carries with a reason the drawer tells apart', async () => {
+    it('should take a CVE the asset already carries as the same entry sent again', async () => {
       await attach({ supportingAssetId, cveId: 'CVE-2021-44228' });
 
       const res = await attach({ supportingAssetId, cveId: 'cve-2021-44228' });
 
-      expect(res.json.error).toMatchObject({ data: { code: 'CONFLICT', reason: 'EVIDENCE_ALREADY_EXISTS' } });
+      expect(res.status).toBe(200);
+      expect(res.json.error).toBeUndefined();
+      expect(await db.select({ id: assetEvidence.id }).from(assetEvidence).where(eq(assetEvidence.supportingAssetId, supportingAssetId))).toHaveLength(1);
+    });
+  });
+
+  describe('marking an entry as no longer present', () => {
+    const observationsOf = async (evidenceId: string) => db
+      .select({ origin: assetEvidenceSources.origin, status: assetEvidenceSources.status })
+      .from(assetEvidenceSources)
+      .where(eq(assetEvidenceSources.assetEvidenceId, evidenceId));
+
+    it('should close the entry under the name an existing caller knows, with the input and the empty answer it expects', async () => {
+      await attach({ supportingAssetId, cveId: 'CVE-2021-44228' });
+      const [{ id: evidenceId }] = await db.select({ id: assetEvidence.id }).from(assetEvidence).where(eq(assetEvidence.supportingAssetId, supportingAssetId));
+
+      const res = await client.mutation('supportingAssets.deleteAssetEvidence', { evidenceId }, { tenantId });
+
+      expect(res.status).toBe(200);
+      expect(res.json.error).toBeUndefined();
+      expect(res.json.result?.data ?? null).toBeNull();
+      expect(await observationsOf(evidenceId)).toEqual([{ origin: 'manual', status: 'withdrawn' }]);
+      expect(await db.select({ id: assetEvidence.id }).from(assetEvidence).where(eq(assetEvidence.id, evidenceId))).toHaveLength(1);
+    });
+
+    it('should answer a conflict when the finding holds no open entry by hand', async () => {
+      await attach({ supportingAssetId, cveId: 'CVE-2021-44228' });
+      const [{ id: evidenceId }] = await db.select({ id: assetEvidence.id }).from(assetEvidence).where(eq(assetEvidence.supportingAssetId, supportingAssetId));
+      await client.mutation('supportingAssets.closeEvidenceEntry', { evidenceId }, { tenantId });
+
+      const res = await client.mutation('supportingAssets.deleteAssetEvidence', { evidenceId }, { tenantId });
+
+      expect(res.json.error).toMatchObject({ data: { code: 'CONFLICT', reason: 'NO_OPEN_HAND_ENTRY' } });
     });
   });
 });

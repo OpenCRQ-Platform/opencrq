@@ -20,6 +20,7 @@ const STATE_OF_ORIGIN: Record<EvidenceHistoryOrigin, 'applicable' | 'dismissed'>
   no_longer_reported: 'dismissed',
   user: 'dismissed',
   reset: 'applicable',
+  entered: 'applicable',
 };
 
 describe('The findings lists by list state', () => {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { DerivedFindingState, FindingStateRow, SourceStanding } from './finding-state';
-import { closingOfUnobservedFinding, deriveFindingState, historyReasonOf, standingOfObservation } from './finding-state';
+import type { DerivedFindingState, FindingStateRow, HandEntryStanding, SourceStanding } from './finding-state';
+import { closingOfUnobservedFinding, deriveFindingRow, deriveFindingState, historyReasonOf, isEntryRow, standingOfObservation } from './finding-state';
 
 const day = (n: number) => new Date(Date.UTC(2026, 0, n));
 
@@ -164,5 +164,123 @@ describe('closingOfUnobservedFinding', () => {
     expect(closingOfUnobservedFinding(row('applicable', 'user'), null, day(9), RETIRED)).toBeNull();
     expect(closingOfUnobservedFinding(row('applicable', 'reset'), day(8), day(9), RETIRED)).toBeNull();
     expect(closingOfUnobservedFinding(row('dismissed', 'no_longer_reported'), null, day(9), RETIRED)).toBeNull();
+  });
+});
+
+describe('isEntryRow', () => {
+  it('reads an entered row as an entry, and a person\'s row as one only when it is the applicable first row of a finding entered by hand', () => {
+    expect(isEntryRow(row('applicable', 'entered'), false, false)).toBe(true);
+    expect(isEntryRow(row('applicable', 'user'), true, true)).toBe(true);
+    expect(isEntryRow(row('applicable', 'user'), false, true)).toBe(false);
+    expect(isEntryRow(row('applicable', 'user'), true, false)).toBe(false);
+    expect(isEntryRow(row('dismissed', 'user'), true, true)).toBe(false);
+    expect(isEntryRow(row('applicable', 'exposed'), true, true)).toBe(false);
+  });
+});
+
+describe('deriveFindingRow', () => {
+  const ALICE = 'alice';
+  const open = (by = ALICE): HandEntryStanding => ({ open: true, by });
+  const CLOSED: HandEntryStanding = { open: false, by: ALICE };
+  const toEntered = (by = ALICE): DerivedFindingState =>
+    ({ state: 'applicable', origin: 'entered', observedAt: day(20), reason: null, changedByUserId: by });
+  const deriveRow = (params: {
+    latest: FindingStateRow | null,
+    sources?: Array<SourceStanding>,
+    handEntry: HandEntryStanding | null,
+    latestIsFirstRow?: boolean,
+    handedBackAt?: Date,
+  }) =>
+    deriveFindingRow({
+      sources: params.sources ?? [],
+      latest: params.latest,
+      latestIsFirstRow: params.latestIsFirstRow ?? false,
+      handEntry: params.handEntry,
+      handedBackAt: params.handedBackAt ?? null,
+      retirementReason: RETIRED,
+      now: day(20),
+    });
+
+  it('opens a new finding a person enters as entered by them', () => {
+    expect(deriveRow({ latest: null, handEntry: open() })).toEqual(toEntered());
+  });
+
+  it('writes an entered row on a finding a source reports open, its state unchanged', () => {
+    expect(deriveRow({ latest: row('applicable', 'exposed'), sources: [exposed(1)], handEntry: open() })).toEqual(toEntered());
+  });
+
+  it('makes a finding its source reports fixed, or no source reports any more, applicable', () => {
+    expect(deriveRow({ latest: row('dismissed', 'not_exposed'), sources: [notExposed(1)], handEntry: open() })).toEqual(toEntered());
+    expect(deriveRow({ latest: row('dismissed', 'no_longer_reported'), sources: [silent(1)], handEntry: open() })).toEqual(toEntered());
+  });
+
+  it('writes nothing for an entry repeated while it is open', () => {
+    expect(deriveRow({ latest: row('applicable', 'entered'), handEntry: open('bob') })).toBeNull();
+  });
+
+  it('holds an open entry against a source that reports the finding fixed or stops reporting it', () => {
+    expect(deriveRow({ latest: row('applicable', 'entered'), sources: [notExposed(3)], handEntry: open() })).toBeNull();
+    expect(deriveRow({ latest: row('applicable', 'entered'), sources: [silent(3)], handEntry: open() })).toBeNull();
+  });
+
+  it('dates an entry when it is written, so the state it opens is dated by its line', () => {
+    expect(deriveRow({ latest: null, handEntry: open() })?.observedAt).toEqual(day(20));
+  });
+
+  it('gives the state its sources last said once an entry made after a handover closes, the handover being superseded', () => {
+    expect(deriveRow({ latest: row('applicable', 'entered'), sources: [notExposed(2)], handEntry: CLOSED, handedBackAt: day(3) })).toEqual(toNotExposed(2));
+    expect(deriveRow({ latest: row('applicable', 'entered'), handEntry: CLOSED, handedBackAt: day(3) }))
+      .toEqual({ state: 'dismissed', origin: 'no_longer_reported', observedAt: day(20), reason: RETIRED });
+  });
+
+  it('writes an entered row on a handed-back finding whose entry is open, whatever its source then says', () => {
+    expect(deriveRow({ latest: row('dismissed', 'reset'), sources: [notExposed(4)], handEntry: open(), handedBackAt: day(3) })).toEqual(toEntered());
+  });
+
+  it('reopens a closed entry under its new author', () => {
+    expect(deriveRow({ latest: row('dismissed', 'no_longer_reported'), handEntry: open('bob') })).toEqual(toEntered('bob'));
+  });
+
+  it('closes a finding only an entry held as no longer reported, naming no one', () => {
+    expect(deriveRow({ latest: row('applicable', 'entered'), handEntry: CLOSED }))
+      .toEqual({ state: 'dismissed', origin: 'no_longer_reported', observedAt: day(20), reason: RETIRED });
+  });
+
+  it('leaves a finding a source also reports to the state its source gives once the entry closes', () => {
+    expect(deriveRow({ latest: row('applicable', 'entered'), sources: [exposed(1)], handEntry: CLOSED })).toEqual(toExposed(1));
+    expect(deriveRow({ latest: row('applicable', 'entered'), sources: [notExposed(2)], handEntry: CLOSED })).toEqual(toNotExposed(2));
+  });
+
+  it.each<[string, FindingStateRow]>([
+    ['accepted or set aside', row('dismissed', 'user')],
+    ['marked applicable', row('applicable', 'user')],
+  ])('keeps a decision while %s, whether the entry opens, repeats or closes', (_, latest) => {
+    expect(deriveRow({ latest, handEntry: open() })).toBeNull();
+    expect(deriveRow({ latest, sources: [exposed(1)], handEntry: open() })).toBeNull();
+    expect(deriveRow({ latest, handEntry: CLOSED })).toBeNull();
+    expect(deriveRow({ latest, sources: [notExposed(1)], handEntry: CLOSED })).toBeNull();
+  });
+
+  describe('an entry stored as a person\'s first row', () => {
+    const storedEntry = row('applicable', 'user');
+
+    it('holds the finding as an entry while it is open', () => {
+      expect(deriveRow({ latest: storedEntry, latestIsFirstRow: true, sources: [notExposed(3)], handEntry: open() })).toBeNull();
+    });
+
+    it('reads as resolved once closed, whether no source or a silent one is left', () => {
+      expect(deriveRow({ latest: storedEntry, latestIsFirstRow: true, handEntry: CLOSED }))
+        .toEqual({ state: 'dismissed', origin: 'no_longer_reported', observedAt: day(20), reason: RETIRED });
+      expect(deriveRow({ latest: storedEntry, latestIsFirstRow: true, sources: [silent(2)], handEntry: CLOSED })).toEqual(toNoLongerReported(2));
+    });
+
+    it('reads as a decision when it sets the finding aside, entry or not', () => {
+      expect(deriveRow({ latest: row('dismissed', 'user'), latestIsFirstRow: true, handEntry: CLOSED })).toBeNull();
+      expect(deriveRow({ latest: row('dismissed', 'user'), latestIsFirstRow: true, sources: [exposed(4)], handEntry: open() })).toBeNull();
+    });
+
+    it('reads as a decision on a finding holding no observation entered by hand', () => {
+      expect(deriveRow({ latest: storedEntry, latestIsFirstRow: true, sources: [silent(2)], handEntry: null })).toBeNull();
+    });
   });
 });

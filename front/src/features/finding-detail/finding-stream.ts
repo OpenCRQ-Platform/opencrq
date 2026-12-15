@@ -2,6 +2,7 @@ import { t } from '@lingui/core/macro';
 import type { FindingHistoryEntry } from '../supporting-assets/components/finding-history';
 import { describeHistoryRow } from '../supporting-assets/components/finding-history';
 import { getConnectorIconBySource, getConnectorNameBySource } from '../integrations';
+import { enteredBefore } from './finding-cause-utils';
 
 export interface FindingSourceReport {
   connectorId: string | null,
@@ -62,7 +63,7 @@ export const getFindingStream = (
   sources: ReadonlyArray<FindingSourceReport>,
   connectorName: string,
 ): Array<FindingStreamEntry> => {
-  const described = history.map((entry, index) => describeHistoryRow(entry, history[index - 1] ?? null, { kind: 'cve', connectorName }));
+  const described = history.map((entry, index) => describeHistoryRow(entry, history[index - 1] ?? null, { kind: 'cve', connectorName, enteredBefore: enteredBefore(history, index) }));
   const stateEntries: Array<FindingStreamEntry> = history
     .map((entry, index) => {
       const { facts, title, actor, testedAt } = described[index];

@@ -7,9 +7,12 @@ import { stateDurationLabel } from '../finding-score/ui/red-duration';
 import { applicableStateLabel, dismissedStateFilterLabel, dismissedStateLabel, findingListStateFilterLabel, findingListStateLabel } from './dismissal-vocabulary';
 import { misconfigurationFlawKind } from './misconfiguration-vocabulary';
 
-const getHistoryTitle = (entry: FindingHistoryEntry, previousEntry: FindingHistoryEntry | null, kind: FlawKind) =>
-  describeHistoryRow(entry, previousEntry, { kind, connectorName: 'OpenAEV' }).title;
-const getHistoryTestedAt = (entry: FindingHistoryEntry) => describeHistoryRow(entry, null, { kind: 'technique', connectorName: 'OpenAEV' }).testedAt;
+type UnmarkedEntry = Omit<FindingHistoryEntry, 'isEntry'> & { isEntry?: boolean };
+
+const marked = (entry: UnmarkedEntry): FindingHistoryEntry => ({ ...entry, isEntry: entry.isEntry ?? false });
+const getHistoryTitle = (entry: UnmarkedEntry, previousEntry: UnmarkedEntry | null, kind: FlawKind) =>
+  describeHistoryRow(marked(entry), previousEntry === null ? null : marked(previousEntry), { kind, connectorName: 'OpenAEV', enteredBefore: false }).title;
+const getHistoryTestedAt = (entry: UnmarkedEntry) => describeHistoryRow(marked(entry), null, { kind: 'technique', connectorName: 'OpenAEV', enteredBefore: false }).testedAt;
 
 beforeAll(() => {
   i18n.load('en', {});
@@ -114,16 +117,16 @@ describe('describeHistoryRow: title', () => {
     expect(getHistoryTitle({ ...row, state: 'dismissed', origin: 'no_longer_reported' }, resetTo, 'technique')).toBe('No longer reported by any connector.');
   });
 
-  it('words a person\'s rows as theirs, the first one and the later ones', () => {
-    expect(getHistoryTitle({ ...row, state: 'applicable', origin: 'user' }, null, 'cve')).toBe('Finding marked as applicable by user.');
+  it('words a person\'s first row as the entry it was stored for, and the later ones as their decisions', () => {
+    expect(getHistoryTitle({ ...row, state: 'applicable', origin: 'user', isEntry: true }, null, 'cve')).toBe('Finding entered by hand.');
+    expect(getHistoryTitle({ ...row, state: 'applicable', origin: 'user' }, null, 'cve')).toBe('State changed to applicable by user.');
     expect(getHistoryTitle({ ...row, state: 'applicable', origin: 'user' }, { ...exposed, state: 'dismissed', origin: 'not_exposed' }, 'cve')).toBe('State changed to applicable by user.');
     expect(getHistoryTitle({ ...row, state: 'dismissed', origin: 'user', dismissalType: 'risk_accepted', dismissalReasonCode: 'wont_fix' }, exposed, 'cve')).toBe('Set aside as Risk accepted: Won\'t fix.');
   });
 
-  it('words a failing expectation as failed, from its first report to a person\'s rows', () => {
+  it('words a failing expectation as failed, from its first report to a person\'s decisions', () => {
     expect(getHistoryTitle({ ...row, state: 'applicable', origin: 'exposed' }, null, 'technique')).toBe('Finding reported as failed.');
     expect(getHistoryTitle({ ...row, state: 'applicable', origin: 'exposed' }, null, 'cve')).toBe('Finding reported as applicable.');
-    expect(getHistoryTitle({ ...row, state: 'applicable', origin: 'user' }, null, 'technique')).toBe('Finding marked as failed by user.');
     expect(getHistoryTitle({ ...row, state: 'applicable', origin: 'user' }, { ...exposed, state: 'dismissed', origin: 'not_exposed' }, 'technique')).toBe('State changed to failed by user.');
     expect(getHistoryTitle({ ...row, state: 'dismissed', origin: 'user' }, exposed, 'technique')).toBe('Finding set aside by user.');
   });

@@ -1,14 +1,12 @@
 import { Button, Icon } from '@filigran/design-system';
 import { msg, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
-import { useNavigate } from '@tanstack/react-router';
 import type { FunctionComponent } from 'react';
 import { useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import { ConfirmDialog } from '../../../components/shared';
-import { IconActions, IconActionsItem } from '../../../components/shared/icon-actions';
-import { DeleteConfirmDialog } from '../../../components/shared/delete-confirm-dialog';
 import { EvidenceStateDialog } from '../../supporting-assets/components/evidence-state-dialog';
+import { NoLongerPresentDialog } from '../../supporting-assets/components/no-longer-present-dialog';
 import { useConfirmationDialog } from '../../../hooks/utils/use-confirmation-dialog';
 import { useTRPC } from '../../../lib';
 
@@ -19,36 +17,29 @@ interface FindingStateActionsProps {
   isManuallySet: boolean,
   /** A finding nobody syncs has no automation to hand control back to, so it is offered no resync. */
   isConnectorBacked: boolean,
-  /** True when no connector ever reported the finding, the only case where deleting it is offered. */
-  isHandAttached: boolean,
+  /** True while the observation a person entered by hand is open, whoever else reports the finding. */
+  hasOpenHandEntry: boolean,
 }
 
-/** Set aside, mark applicable, resync and delete, acting in place on whichever finding page hosts them. */
+/** Set aside, mark applicable, resync and close an entry by hand, acting in place on whichever finding page hosts them. */
 export const FindingStateActions: FunctionComponent<FindingStateActionsProps> = ({
   evidenceId,
   currentState,
   isManuallySet,
   isConnectorBacked,
-  isHandAttached,
+  hasOpenHandEntry,
 }) => {
   const trpc = useTRPC();
-  const navigate = useNavigate();
   const [stateDialogOpen, setStateDialogOpen] = useState(false);
   const resetConfirmation = useConfirmationDialog();
-  const deleteConfirmation = useConfirmationDialog();
+  const closeEntryConfirmation = useConfirmationDialog();
 
   const resetEvidenceState = useMutation(trpc.supportingAssets.resetEvidenceState.mutationOptions({
     meta: { successMessage: msg`Finding resynced with the connector successfully.` },
   }));
 
-  const deleteEvidence = useMutation(trpc.supportingAssets.deleteAssetEvidence.mutationOptions({
-    meta: { successMessage: msg`Finding deleted successfully.` },
-    onSuccess: () => {
-      void navigate({
-        from: '/$tenantId/{-$organizationId}/findings/$evidenceId',
-        to: '/$tenantId/{-$organizationId}/findings',
-      });
-    },
+  const closeEvidenceEntry = useMutation(trpc.supportingAssets.closeEvidenceEntry.mutationOptions({
+    meta: { successMessage: msg`Entry marked as no longer present.` },
   }));
 
   const toggleTarget = currentState === 'applicable' ? 'dismissed' : 'applicable';
@@ -73,16 +64,15 @@ export const FindingStateActions: FunctionComponent<FindingStateActionsProps> = 
       >
         {currentState === 'applicable' ? t({ message: 'Set aside', context: 'action' }) : t`Mark applicable`}
       </Button>
-      {isHandAttached && (
-        <IconActions icon={<Icon name="ellipsis-vertical" size={16} className="text-filigran-brand-primary" />}>
-          <IconActionsItem
-            className="text-feedback-error-primary"
-            startIcon={<Icon name="trash-2" size={16} className="text-feedback-error-primary" />}
-            onClick={() => deleteConfirmation.requestConfirmation(evidenceId)}
-          >
-            {t`Delete`}
-          </IconActionsItem>
-        </IconActions>
+      {hasOpenHandEntry && (
+        <Button
+          size="sm"
+          priority="tertiary"
+          startIcon={<Icon name="circle-check" size={16} />}
+          onClick={() => closeEntryConfirmation.requestConfirmation(evidenceId)}
+        >
+          <Trans>No longer present</Trans>
+        </Button>
       )}
 
       <EvidenceStateDialog
@@ -108,24 +98,13 @@ export const FindingStateActions: FunctionComponent<FindingStateActionsProps> = 
         submitButtonText={<Trans>Resync</Trans>}
       />
 
-      <DeleteConfirmDialog
-        open={deleteConfirmation.isOpen}
-        onOpenChange={(open) => {
-          if (!open) {
-            deleteConfirmation.cancel();
-          }
-        }}
+      <NoLongerPresentDialog
+        open={closeEntryConfirmation.isOpen}
+        onCancel={closeEntryConfirmation.cancel}
         onConfirm={() => {
-          deleteConfirmation.confirm();
-          deleteEvidence.mutate({ evidenceId });
+          closeEntryConfirmation.confirm();
+          closeEvidenceEntry.mutate({ evidenceId });
         }}
-        title={<Trans>Delete finding</Trans>}
-        description={(
-          <Trans>
-            No connector reports this finding, so deleting it drops it for good, along with its
-            history and its score.
-          </Trans>
-        )}
       />
     </>
   );

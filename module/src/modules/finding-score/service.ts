@@ -182,6 +182,8 @@ export interface ScoredFindingPage {
     sources: Array<string>,
     /** Every reporting source, a deleted connector's included: zero means nobody reports it. */
     sourceCount: number,
+    /** Whether a person may still say the finding they entered by hand is no longer there. */
+    hasOpenHandEntry: boolean,
     lastEvaluatedAt: Date | null,
     firstSeenAt: Date,
   }>,

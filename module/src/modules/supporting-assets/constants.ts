@@ -410,12 +410,15 @@ export const DEFAULT_EVIDENCE_STATE: EvidenceState = 'applicable';
 /**
  * Why a finding is in the state its history row records. The three sync causes are derived from the
  * finding's sources: one still reports it exposed (`exposed`), one still reports it and none exposed
- * (`not_exposed`), or none reports it any more (`no_longer_reported`). The other two are a person's
- * decision (`user`) and a person handing the finding back to its sources (`reset`).
+ * (`not_exposed`), or none reports it any more (`no_longer_reported`). The others are a person's
+ * decision (`user`), a person handing the finding back to its sources (`reset`), and a person
+ * entering the finding by hand (`entered`), which is no decision: it holds the finding only while
+ * the observation entered by hand stays open. An entry stored before `entered` existed is a `user`
+ * row, the first row of its finding.
  *
  * A history row is never a test run: those are `asset_evidence_verdicts`.
  */
-export const EVIDENCE_HISTORY_ORIGINS = ['exposed', 'not_exposed', 'no_longer_reported', 'user', 'reset'] as const;
+export const EVIDENCE_HISTORY_ORIGINS = ['exposed', 'not_exposed', 'no_longer_reported', 'user', 'reset', 'entered'] as const;
 export type EvidenceHistoryOrigin = (typeof EVIDENCE_HISTORY_ORIGINS)[number];
 
 /** The causes derived from a finding's sources, as opposed to a person's decision or handover. */

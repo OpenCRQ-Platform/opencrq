@@ -5435,9 +5435,6 @@ msgstr "Supprimer le bilan budgétaire"
 msgid "Delete dependency"
 msgstr "Supprimer la dépendance"
 
-msgid "Delete finding"
-msgstr "Supprimer le finding"
-
 msgid "Delete group"
 msgstr "Supprimer le groupe"
 
@@ -6151,6 +6148,9 @@ msgstr "Détail de l'entité"
 msgid "Entity type"
 msgstr "Type d'entité"
 
+msgid "Entry marked as no longer present."
+msgstr "Saisie marquée comme n'étant plus présente."
+
 msgid "Entry path"
 msgstr "Chemin d'entrée"
 
@@ -6746,14 +6746,11 @@ msgstr "Trouver une personne"
 msgid "Finding"
 msgstr "Finding"
 
-msgid "Finding deleted successfully."
-msgstr "Finding supprimé avec succès."
+msgid "Finding entered by hand again."
+msgstr "Finding saisi à nouveau manuellement."
 
-msgid "Finding marked as applicable by user."
-msgstr "Finding marqué comme applicable par un utilisateur."
-
-msgid "Finding marked as failed by user."
-msgstr "Finding marqué comme en échec par un utilisateur."
+msgid "Finding entered by hand."
+msgstr "Finding saisi manuellement."
 
 msgid "Finding name"
 msgstr "Nom du finding"
@@ -9373,9 +9370,6 @@ msgstr "Aucune allégation n'a été lue ici."
 msgid "No connector matches these filters."
 msgstr "Aucun connecteur ne correspond à ces filtres."
 
-msgid "No connector reports this finding, so deleting it drops it for good, along with its history and its score."
-msgstr "Aucun connecteur ne remonte ce finding : le supprimer l'efface définitivement, avec son historique et son score."
-
 msgid "No control credited on it."
 msgstr "Aucun contrôle crédité dessus."
 
@@ -9657,6 +9651,9 @@ msgstr "Aucune localisation ciblée."
 
 msgid "No logs available"
 msgstr "Aucun journal disponible"
+
+msgid "No longer present"
+msgstr "Plus présent"
 
 msgid "No longer reported by any connector."
 msgstr "N'est plus signalé par aucun connecteur."
@@ -14965,6 +14962,9 @@ msgstr "La licence Filigran installée sur cette instance ne la couvre pas"
 msgid "The finding count on a technique is corroboration, not an input: the engine models how much of the estate a technique touches and how well controls resist it, never whether an asset is actually vulnerable. So a finding never moves these figures."
 msgstr "Le décompte de findings sur une technique est une corroboration, pas une entrée : le moteur modélise quelle part du parc une technique touche et dans quelle mesure les contrôles y résistent, jamais si un actif est réellement vulnérable. Un finding ne fait donc jamais bouger ces chiffres."
 
+msgid "The finding entered by hand is marked as no longer present. It stays on the asset with its history, and reads as resolved unless a connector still reports it. Entering it again reopens it."
+msgstr "Le finding saisi manuellement est marqué comme n'étant plus présent. Il reste sur l'actif avec son historique, et se lit comme résolu sauf si un connecteur le remonte encore. Le saisir à nouveau le rouvre."
+
 msgid "The findings a measurement rule counts for {externalId} or one of its layers, from every source. A failed one lowers the control on its asset, a passed one proves it."
 msgstr "Les findings qu'une règle de mesure compte pour {externalId} ou l'une de ses couches, de toutes les sources. Un finding échoué abaisse le contrôle sur son actif, un finding réussi le prouve."
 
@@ -15632,6 +15632,9 @@ msgstr "cet actif"
 msgid "This asset has been deleted or is no longer accessible."
 msgstr "Cet actif a été supprimé ou n'est plus accessible."
 
+msgid "This asset holds this CVE under a marking you are not cleared for."
+msgstr "Cet actif porte cette CVE sous un marquage auquel vous n'avez pas accès."
+
 msgid "This asset is linked to {primaryAssetName} with no role, so no harvest scenario can tell whether it carries the data. Say how it does."
 msgstr "Cet actif est lié à {primaryAssetName} sans rôle : aucun scénario de collecte ne peut savoir s'il porte les données. Indiquez comment il les porte."
 
@@ -15691,9 +15694,6 @@ msgstr "Ce contrôle est équivalent aux exigences et contrôles listés ci-dess
 
 msgid "This CVE changed since the CVE values were last computed: a new threat signal, or new assets in the scenario. Recompute them to price its fix."
 msgstr "Cette CVE a changé depuis le dernier calcul de la valeur des CVE : nouveau signal de menace, ou nouveaux actifs dans le scénario. Recalculez-la pour chiffrer sa correction."
-
-msgid "This CVE is already attached to this asset"
-msgstr "Cette CVE est déjà associée à cet actif"
 
 msgid "This dashboard has been deleted or is no longer accessible."
 msgstr "Ce tableau de bord a été supprimé ou n'est plus accessible."

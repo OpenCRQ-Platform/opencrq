@@ -132,7 +132,6 @@ registerPlatformSeed('asset-findings', async ({ db, services, now }) => {
         supportingAssetId: spec.assetId,
         cve: { rowId: spec.cveRowId },
         userId: User_Alice,
-        changedByUserId: User_Alice,
       }, { at: createdAt }) });
     }
     if (spec.dismissal !== undefined && decision === undefined && spec.source === 'user') {

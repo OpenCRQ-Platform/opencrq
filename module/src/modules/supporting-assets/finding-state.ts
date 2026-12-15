@@ -19,9 +19,18 @@ export interface FindingStateRow {
 
 export interface DerivedFindingState {
   state: EvidenceState,
-  origin: (typeof SYNC_ORIGINS)[number],
+  origin: (typeof SYNC_ORIGINS)[number] | 'entered',
   observedAt: Date,
   reason: string | null,
+  /** The person who entered the finding, on an `entered` row only. */
+  changedByUserId?: string | null,
+}
+
+/** The observation entered by hand on a finding, which never speaks for its state as a source does. */
+export interface HandEntryStanding {
+  open: boolean,
+  /** Who sent its latest message. */
+  by: string | null,
 }
 
 const nonBlank = (value: string | null): string | null => (value === null || value.trim() === '' ? null : value.trim());
@@ -62,8 +71,9 @@ export const standingOfObservation = (observation: {
 };
 
 /**
- * The closing the platform writes on a finding left with no observation at all. A person's decision
- * stands, and so does a finding a person handed back, which only a source may speak for again.
+ * The closing the platform writes on a finding nothing observes any more: no source, and no entry by
+ * hand still open. A person's decision stands, and so does a finding a person handed back, which only
+ * a source may speak for again.
  */
 export const closingOfUnobservedFinding = (
   latest: FindingStateRow | null,
@@ -133,4 +143,50 @@ export const deriveFindingState = (params: {
     return null;
   }
   return derived;
+};
+
+/**
+ * Whether a history row is the one an entry by hand wrote rather than a person's decision: an
+ * `entered` row, or, as entries were stored before `entered` existed, an applicable `user` row that is
+ * its finding's first, on a finding holding an observation entered by hand. Every entry holds one: the
+ * upgrade that gave observations a status gave one to every finding no source reported, and none is
+ * deleted since. A first `user` row without one is a decision on a finding its source filed with no
+ * row of its own. The finding merge spells this rule again in SQL.
+ */
+export const isEntryRow = (row: FindingStateRow, isFirstRow: boolean, holdsHandObservation: boolean): boolean =>
+  row.origin === 'entered' || (row.origin === 'user' && row.state === 'applicable' && isFirstRow && holdsHandObservation);
+
+/**
+ * The history row a finding calls for, its observation entered by hand included.
+ *
+ * A person who says a finding is there holds it applicable while their observation stays open,
+ * whatever its sources report, through an `entered` row: no decision, since it lasts only as long as
+ * the observation. Once that closes the sources give the state from what they last said, a handover
+ * before the entry included, or the finding is no longer reported when none is left. A person's
+ * decision stands whatever the entry does.
+ *
+ * `sources` are every observation but the one entered by hand.
+ */
+export const deriveFindingRow = (params: {
+  sources: ReadonlyArray<SourceStanding>,
+  latest: FindingStateRow | null,
+  latestIsFirstRow: boolean,
+  handEntry: HandEntryStanding | null,
+  handedBackAt: Date | null,
+  retirementReason: string | null,
+  now: Date,
+}): DerivedFindingState | null => {
+  const { latest: latestRow, handEntry } = params;
+  const entryRow = latestRow !== null && isEntryRow(latestRow, params.latestIsFirstRow, handEntry !== null);
+  if (latestRow?.origin === 'user' && !entryRow) {
+    return null;
+  }
+  if (handEntry?.open) {
+    return entryRow ? null : { state: 'applicable', origin: 'entered', observedAt: params.now, reason: null, changedByUserId: handEntry.by };
+  }
+  const read: FindingStateRow | null = entryRow && latestRow !== null ? { state: latestRow.state, origin: 'entered' } : latestRow;
+  const handedBackAt = entryRow ? null : params.handedBackAt;
+  return params.sources.length === 0
+    ? closingOfUnobservedFinding(read, handedBackAt, params.now, params.retirementReason)
+    : deriveFindingState({ sources: params.sources, latest: read, handedBackAt, retirementReason: params.retirementReason });
 };

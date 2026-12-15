@@ -17,6 +17,8 @@ describe('historyEntriesOf', () => {
     changedByUserId: null,
     changedByUserName: null,
     origin: 'not_exposed',
+    isEntry: false,
+    enteredBefore: false,
     previous: { state: 'applicable', origin: 'exposed', stateChangedAt: '2026-11-01T10:00:00Z' },
   };
 
