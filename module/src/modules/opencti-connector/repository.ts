@@ -363,6 +363,18 @@ export const openctiConnectorRepository = defineRepository({
       .returning();
   },
 
+  latchLiveTail: async ({ db }, tenantId: string, reachedLiveTailCandidate: Date, generation: number) => {
+    // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion -- Drizzle: sql template literal must be cast to Date for timestamp columns
+    const reachedLiveTailAt = sql`coalesce(${openctiStreamState.reachedLiveTailAt}, ${reachedLiveTailCandidate})` as unknown as Date;
+    return db.update(openctiStreamState)
+      .set({ reachedLiveTailAt })
+      .where(and(
+        eq(openctiStreamState.tenantId, tenantId),
+        eq(openctiStreamState.streamGeneration, generation),
+      ))
+      .returning();
+  },
+
   // No resume position with the live tail latched anyway, which opens the stream at its live edge, so
   // the abandoned backfill is never replayed.
   reconnectAtLiveTail: async ({ db }, tenantId: string) => {

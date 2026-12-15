@@ -196,6 +196,50 @@ describe('OpenCTI Connector Service', () => {
       expect((await getStateRow(tenantId))[0].cursor).toBeNull();
     });
 
+    describe('latchLiveTail', () => {
+      it('should set the latch and leave the position, its dates and the read total where the last event left them', async () => {
+        await services.withOrigin(adminOrigin).openctiConnector.configure(tenantId, serviceAccountId, 'live-stream-1');
+        const lastEventAt = new Date('2026-07-20T00:00:00.000Z');
+        await services.withOrigin(adminOrigin).openctiConnector.updateCursor(tenantId, '1784505600000-0', lastEventAt, null, 40, 0);
+        const before = (await getStateRow(tenantId))[0];
+        const reachedAt = new Date('2026-07-30T10:00:00.000Z');
+
+        const persisted = await services.withOrigin(adminOrigin).openctiConnector.latchLiveTail(tenantId, reachedAt, 0);
+
+        expect(persisted).toEqual({ reachedLiveTailAt: reachedAt, objectsRead: 40 });
+        expect((await getStateRow(tenantId))[0]).toEqual({ ...before, reachedLiveTailAt: reachedAt });
+      });
+
+      it('should latch a stream that has no position yet', async () => {
+        await services.withOrigin(adminOrigin).openctiConnector.configure(tenantId, serviceAccountId, 'live-stream-1');
+        const reachedAt = new Date('2026-07-30T10:00:00.000Z');
+
+        await services.withOrigin(adminOrigin).openctiConnector.latchLiveTail(tenantId, reachedAt, 0);
+
+        expect((await getStateRow(tenantId))[0]).toMatchObject({ cursor: null, reachedLiveTailAt: reachedAt });
+      });
+
+      it('should keep a latch already set', async () => {
+        await services.withOrigin(adminOrigin).openctiConnector.configure(tenantId, serviceAccountId, 'live-stream-1');
+        const reachedAt = new Date('2026-07-30T10:00:00.000Z');
+        await services.withOrigin(adminOrigin).openctiConnector.latchLiveTail(tenantId, reachedAt, 0);
+
+        const persisted = await services.withOrigin(adminOrigin).openctiConnector.latchLiveTail(tenantId, new Date('2026-07-31T10:00:00.000Z'), 0);
+
+        expect(persisted?.reachedLiveTailAt).toEqual(reachedAt);
+      });
+
+      it('should return null and latch nothing when the generation guard refuses it', async () => {
+        await services.withOrigin(adminOrigin).openctiConnector.configure(tenantId, serviceAccountId, 'live-stream-1');
+        await services.withOrigin(adminOrigin).openctiConnector.resetStreamState(tenantId);
+
+        const persisted = await services.withOrigin(adminOrigin).openctiConnector.latchLiveTail(tenantId, new Date(), 0);
+
+        expect(persisted).toBeNull();
+        expect((await getStateRow(tenantId))[0].reachedLiveTailAt).toBeNull();
+      });
+    });
+
     it('should not write to another tenant', async () => {
       await services.withOrigin(adminOrigin).openctiConnector.configure(tenantId, serviceAccountId, 'live-stream-1');
 
@@ -232,11 +276,12 @@ describe('OpenCTI Connector Service', () => {
       ).rejects.toThrow();
       await services.withOrigin(tenantBOrigin).openctiConnector.setEnabled(tenantId, true).catch(() => undefined);
       await services.withOrigin(tenantBOrigin).openctiConnector.updateCursor(tenantId, 'hijacked-cursor', new Date(), null, 0, 0).catch(() => undefined);
+      await services.withOrigin(tenantBOrigin).openctiConnector.latchLiveTail(tenantId, new Date(), 0).catch(() => undefined);
 
       const rows = await getSettingsRow(tenantId);
       expect(rows).toHaveLength(1);
       expect(rows[0]).toMatchObject({ streamId: 'live-stream-1', enabled: true });
-      expect((await getStateRow(tenantId))[0].cursor).toBeNull();
+      expect((await getStateRow(tenantId))[0]).toMatchObject({ cursor: null, reachedLiveTailAt: null });
     });
 
     it('should leave another tenant mirrored objects untouched on write attempts', async () => {

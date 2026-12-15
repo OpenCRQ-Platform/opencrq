@@ -128,6 +128,7 @@ const mockUpsertStreamObject = vi.fn(async (tenantId: string, stixId: string, st
 const mockDeleteStreamObject = vi.fn(fakeMirror.deleteStreamObject);
 const mockRepointStreamObjectRefs = vi.fn(fakeMirror.repointStreamObjectRefs);
 const mockUpdateCursor = vi.fn();
+const mockLatchLiveTail = vi.fn();
 // What the guarded update leaves in the row: the latch is a coalesce and the total a sum.
 const acceptCursorWrites = (startingLatch: Date | null = null): void => {
   let latch = startingLatch;
@@ -135,6 +136,10 @@ const acceptCursorWrites = (startingLatch: Date | null = null): void => {
   mockUpdateCursor.mockImplementation((_tenantId: string, _cursor: string, _at: Date, candidate: Date | null, read: number) => {
     latch = latch ?? candidate;
     total += read;
+    return Promise.resolve({ reachedLiveTailAt: latch, objectsRead: total });
+  });
+  mockLatchLiveTail.mockImplementation((_tenantId: string, candidate: Date) => {
+    latch = latch ?? candidate;
     return Promise.resolve({ reachedLiveTailAt: latch, objectsRead: total });
   });
 };
@@ -152,6 +157,7 @@ const mockWithOrigin = vi.fn().mockReturnValue({
     deleteStreamObject: mockDeleteStreamObject,
     repointStreamObjectRefs: mockRepointStreamObjectRefs,
     updateCursor: mockUpdateCursor,
+    latchLiveTail: mockLatchLiveTail,
     setEnabled: mockSetEnabled,
     markAuthFailed: mockMarkAuthFailed,
   },
@@ -1268,22 +1274,120 @@ describe('opencti-connector-manager', () => {
     expect(mockUpdateCursor).not.toHaveBeenCalled();
   });
 
-  it('does not let a heartbeat mid-backfill falsely signal "reached the live tail", even though its own id is near "now"', async () => {
-    vi.useFakeTimers();
+  describe('the live edge a heartbeat reports', () => {
     const now = new Date('2026-07-30T10:00:00.000Z');
-    vi.setSystemTime(now);
-    mockGetSettings.mockResolvedValue({ tenantId: 'tenant-a', ...baseSettings });
-    mockConsumeOpenCtiStream.mockReturnValue(fakeStream([
-      createEvent('1620249512318-0', 'create', stixThreat), // a genuinely old historical event
-      { id: `${now.getTime()}-0`, event: 'heartbeat', data: { data: {} } }, // heartbeat's id is real wall-clock "now"
-    ], controller.signal));
+    const OLD_EVENT_ID = '1620249512318-0';
+    const OLD_EVENT_AT = new Date(1620249512318);
+    const heartbeat = (id: string): FakeStreamEvent => ({ id, event: 'heartbeat', data: null });
+    const heartbeatAt = (at: Date): FakeStreamEvent => heartbeat(`${at.getTime()}-0`);
+    const connected: FakeStreamEvent = { id: '', event: 'connected', data: null };
 
-    startAll(controller.signal);
-    await vi.waitFor(() => expect(mockUpsertStreamObject).toHaveBeenCalled());
+    beforeEach(() => {
+      vi.useFakeTimers();
+      vi.setSystemTime(now);
+    });
 
-    await vi.advanceTimersByTimeAsync(3_000);
-    // The persisted cursor/date reflects only the real content event — the heartbeat never moves it.
-    expect(mockUpdateCursor).toHaveBeenCalledWith('tenant-a', '1620249512318-0', new Date(1620249512318), null, expect.any(Number), expect.any(Number));
+    it('marks the stream up to date once the heartbeat reaches "now" after a replay whose last event is old, the position staying on that event', async () => {
+      mockConsumeOpenCtiStream.mockReturnValue(fakeStream([
+        createEvent(OLD_EVENT_ID, 'create', stixThreat),
+        heartbeat(OLD_EVENT_ID),
+        heartbeatAt(now),
+        heartbeatAt(new Date(now.getTime() + 5_000)),
+      ], controller.signal));
+
+      startAll(controller.signal);
+      await vi.waitFor(() => expect(mockLatchLiveTail).toHaveBeenCalled());
+      await vi.advanceTimersByTimeAsync(3_000);
+
+      expect(mockLatchLiveTail).toHaveBeenCalledTimes(1);
+      expect(mockLatchLiveTail).toHaveBeenCalledWith('tenant-a', expect.any(Date), 0);
+      expect(mockUpdateCursor).toHaveBeenCalledTimes(1);
+      expect(mockUpdateCursor).toHaveBeenCalledWith('tenant-a', OLD_EVENT_ID, OLD_EVENT_AT, null, 1, 0);
+      expect(mockUpdateCursor.mock.invocationCallOrder[0]).toBeLessThan(mockLatchLiveTail.mock.invocationCallOrder[0] ?? 0);
+      expect(mockLogTrace).toHaveBeenCalledWith('OpenCTI stream caught up with its live edge after reading 1 object', { tenantId: 'tenant-a' });
+    });
+
+    it('marks up to date a stream whose history held nothing for it, with no position to write', async () => {
+      mockConsumeOpenCtiStream.mockReturnValue(fakeStream([heartbeat('0-0'), heartbeatAt(now)], controller.signal));
+
+      startAll(controller.signal);
+      await vi.waitFor(() => expect(mockLatchLiveTail).toHaveBeenCalled());
+
+      expect(mockUpdateCursor).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ['the last event history sent', OLD_EVENT_ID],
+      ['a position an hour behind', `${now.getTime() - 60 * 60_000}-0`],
+    ])('keeps the stream catching up while the heartbeat carries %s', async (_, readerPosition) => {
+      mockConsumeOpenCtiStream.mockReturnValue(fakeStream([
+        createEvent(OLD_EVENT_ID, 'create', stixThreat),
+        heartbeat(readerPosition),
+      ], controller.signal));
+
+      startAll(controller.signal);
+      await vi.waitFor(() => expect(mockUpsertStreamObject).toHaveBeenCalled());
+      await vi.advanceTimersByTimeAsync(3_000);
+
+      expect(mockLatchLiveTail).not.toHaveBeenCalled();
+      expect(mockUpdateCursor).toHaveBeenCalledWith('tenant-a', OLD_EVENT_ID, OLD_EVENT_AT, null, 1, 0);
+    });
+
+    it('changes nothing on a heartbeat with no id, as an older OpenCTI may send', async () => {
+      mockConsumeOpenCtiStream.mockReturnValue(fakeStream([
+        createEvent(OLD_EVENT_ID, 'create', stixThreat),
+        { id: '', event: 'heartbeat', data: now.toISOString() },
+      ], controller.signal));
+
+      startAll(controller.signal);
+      await vi.waitFor(() => expect(mockUpsertStreamObject).toHaveBeenCalled());
+      await vi.advanceTimersByTimeAsync(3_000);
+
+      expect(mockLatchLiveTail).not.toHaveBeenCalled();
+      expect(mockUpdateCursor).toHaveBeenCalledWith('tenant-a', OLD_EVENT_ID, OLD_EVENT_AT, null, 1, 0);
+    });
+
+    it('writes nothing on a heartbeat at "now" once the stream is already up to date', async () => {
+      mockGetSettings.mockResolvedValue({ tenantId: 'tenant-a', ...baseSettings, cursor: OLD_EVENT_ID, reachedLiveTailAt: new Date('2026-07-01T00:00:00.000Z') });
+      mockConsumeOpenCtiStream.mockReturnValue(fakeStream([heartbeatAt(now)], controller.signal));
+
+      startAll(controller.signal);
+      await vi.waitFor(() => expect(mockConsumeOpenCtiStream).toHaveBeenCalled());
+      await vi.advanceTimersByTimeAsync(3_000);
+
+      expect(mockLatchLiveTail).not.toHaveBeenCalled();
+      expect(mockUpdateCursor).not.toHaveBeenCalled();
+    });
+
+    it('tries again on the next heartbeat when the write of the live edge fails', async () => {
+      mockLatchLiveTail.mockRejectedValueOnce(new Error('Connection terminated unexpectedly'));
+      mockConsumeOpenCtiStream.mockReturnValue(fakeStream([heartbeatAt(now), heartbeatAt(new Date(now.getTime() + 5_000))], controller.signal));
+
+      startAll(controller.signal);
+      await vi.waitFor(() => expect(mockLatchLiveTail).toHaveBeenCalledTimes(2));
+
+      expect(mockLogFromError).toHaveBeenCalledWith(expect.any(Error), 'OpenCTI stream live edge write failed', { tenantId: 'tenant-a' });
+    });
+
+    it('never marks the stream up to date on a connection that drops, then is refused, before OpenCTI reports its live edge', async () => {
+      mockConsumeOpenCtiStream
+        .mockReturnValueOnce((function* droppingStream() {
+          yield connected;
+          yield createEvent(OLD_EVENT_ID, 'create', stixThreat);
+          yield heartbeat(OLD_EVENT_ID);
+          throw new Error('read ECONNRESET');
+        })())
+        .mockImplementation(() => {
+          throw new Error('connect ECONNREFUSED');
+        });
+
+      startAll(controller.signal);
+      await vi.advanceTimersByTimeAsync(3 * STREAM_TIMING.maxReconnectDelayMs);
+
+      expect(mockConsumeOpenCtiStream.mock.calls.length).toBeGreaterThan(2);
+      expect(mockLatchLiveTail).not.toHaveBeenCalled();
+      expect(mockUpdateCursor.mock.calls.map((call) => call[3])).toEqual([null]);
+    });
   });
 
   it('does not let a malformed event id mid-backfill falsely signal "reached the live tail" (caught on review)', async () => {

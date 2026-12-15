@@ -325,6 +325,23 @@ describe('OpenCTI connector (HTTP/tRPC)', () => {
       expect(res.json.result.data.objectsReadAt).not.toBeNull();
     });
 
+    it('reports the backfill complete once the live tail is latched, the last event read still old', async () => {
+      await client.mutation('opencti.configure', { streamId: 'live-stream-1', serviceAccountId }, { tenantId });
+      const scoped = services.withOrigin({ type: 'client', userId: adminId, tenantId });
+      await scoped.openctiConnector
+        .updateCursor(tenantId, '1620249512318-0', new Date('2026-06-01T00:00:00.000Z'), null, 40, 0);
+      await scoped.openctiConnector.latchLiveTail(tenantId, new Date(), 0);
+
+      const res = await client.query('connectors.getStreamState', { source: 'opencti' }, { tenantId });
+
+      expect(res.json.result.data).toMatchObject({
+        cursor: '1620249512318-0',
+        lastEventAt: '2026-06-01T00:00:00.000Z',
+        reachedLiveTail: true,
+        backfillPercent: 100,
+      });
+    });
+
     it('refuses a connector that runs as a job and holds no stream', async () => {
       const res = await client.query('connectors.getStreamState', { source: 'drata' }, { tenantId });
 
