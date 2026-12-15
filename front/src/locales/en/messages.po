@@ -9846,9 +9846,6 @@ msgstr "Open <0>Settings > Security > Users</0> and click <1>Add members</1>."
 msgid "Open assets"
 msgstr "Open assets"
 
-msgid "Open case"
-msgstr "Open case"
-
 msgid "Open CTEM Command Center in XTM One"
 msgstr "Open CTEM Command Center in XTM One"
 

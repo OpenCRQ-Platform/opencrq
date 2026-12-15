@@ -77,23 +77,31 @@ export const FindingHeaderPanel: FunctionComponent<FindingHeaderPanelProps> = ({
   const categoryLabel = getAssetCategoryLabel(assetCategoryId);
   const bandWord = band === null ? '' : severityBandLabel(band);
   const otherAssetsLabel = plural(otherImpactedAssetCount, { one: 'other impacted asset', other: 'other impacted assets' });
+  // The pivots beside the title can cut it at 1080: its hint shows it whole, as the subtitle's does.
+  const title = assetNameDisplay(assetName).kind === 'unnamed' ? (
+    <span className="font-content-code">{cveId}</span>
+  ) : (
+    // One message rather than two ids around a translated preposition: the pair reads in
+    // its own order in a language that does not put the flaw first.
+    <Trans>
+      <span className="font-content-code">{cveId}</span>
+      {' '}
+      <span className="font-content-base text-default-secondary">on</span>
+      {' '}
+      <AssetName name={assetName.name} derivedName={assetName.derivedName} className="font-content-code" />
+    </Trans>
+  );
 
   return (
     <EntityHero
       kindIcon="bug"
       overline={t`CVE finding`}
-      title={assetNameDisplay(assetName).kind === 'unnamed' ? (
-        <span className="font-content-code">{cveId}</span>
-      ) : (
-        // One message rather than two ids around a translated preposition: the pair reads in
-        // its own order in a language that does not put the flaw first.
-        <Trans>
-          <span className="font-content-code">{cveId}</span>
-          {' '}
-          <span className="font-content-base text-default-secondary">on</span>
-          {' '}
-          <AssetName name={assetName.name} derivedName={assetName.derivedName} className="font-content-code" />
-        </Trans>
+      title={(
+        <TooltipHintProvider>
+          <TooltipHint hint={title}>
+            <span>{title}</span>
+          </TooltipHint>
+        </TooltipHintProvider>
       )}
       subtitle={cveTitle === null ? undefined : (
         <TooltipHintProvider>
