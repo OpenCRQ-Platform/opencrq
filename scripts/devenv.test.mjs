@@ -199,6 +199,123 @@ describe('devenv registry', { skip: process.platform === 'win32' && 'the fake do
   });
 });
 
+describe('devenv slot allocation', { skip: process.platform === 'win32' && 'the fake docker is a shell script' }, () => {
+  let base;
+  let main;
+  let root;
+  let env;
+
+  before(() => {
+    base = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'devenv-slots-')));
+    main = path.join(base, 'main');
+    fs.mkdirSync(main);
+    git(main, 'init', '--quiet');
+    git(main, 'commit', '--quiet', '--allow-empty', '-m', 'init');
+    root = path.join(base, 'wt');
+    git(main, 'worktree', 'add', '--quiet', '-b', 'wt', root);
+    const bin = path.join(base, 'bin');
+    fs.mkdirSync(bin);
+    fs.writeFileSync(path.join(bin, 'docker'), '#!/bin/sh\nexit 0\n', { mode: 0o755 });
+    env = { ...process.env, PATH: `${bin}${path.delimiter}${process.env.PATH}` };
+  });
+
+  after(() => {
+    fs.rmSync(base, { recursive: true, force: true });
+  });
+
+  it('skips every slot one of whose ports another slot already holds', async () => {
+    // Slots 1 to 59 taken, and slot 0 the main checkout's: from 60 to 119, a slot's frontend is the
+    // rustfsApi of the slot 60 below it (3000 + 6000 = 9000).
+    const instances = {};
+    for (let slot = 1; slot < 60; slot += 1) {
+      const ports = Object.fromEntries(Object.entries({ postgres: 5432, rustfsApi: 9000, frontend: 3000, backend: 3002 })
+        .map(([name, port]) => [name, port + slot * 100]));
+      instances[path.join(base, `gone-${slot}`)] = { slot, branch: `b${slot}`, suffix: `-b${slot}`, worktreeId: 'wt', ports, pids: {} };
+    }
+    fs.writeFileSync(path.join(main, '.git', 'devenv.json'), JSON.stringify({ version: 1, instances }));
+
+    const result = await run(root, env, 'ports', '--json');
+    assert.equal(result.code, 0, result.stderr);
+    const answer = JSON.parse(result.stdout);
+    assert.equal(answer.slot, 120);
+    const held = new Set([9000, ...Object.values(instances).flatMap((instance) => Object.values(instance.ports))]);
+    assert.deepEqual(Object.values(answer.ports).filter((port) => held.has(port)), []);
+  });
+
+  it('gives a fresh slot to a config whose frontend port another worktree\'s object storage holds', async () => {
+    const registryFile = path.join(main, '.git', 'devenv.json');
+    const registry = JSON.parse(fs.readFileSync(registryFile, 'utf8'));
+    delete registry.instances[root];
+    fs.writeFileSync(registryFile, JSON.stringify(registry));
+    // Slot 70's ports, written by an allocation that did not skip it: its frontend is slot 10's rustfsApi.
+    fs.mkdirSync(path.join(root, 'back', 'config'), { recursive: true });
+    fs.writeFileSync(path.join(root, 'back', 'config', 'development.local.json'), JSON.stringify({
+      http_server: { port: 10002 },
+      dev_server: { port: 10000 },
+      postgres: { port: 12432 },
+    }));
+
+    const result = await run(root, env, 'ports', '--json');
+    assert.equal(result.code, 0, result.stderr);
+    const answer = JSON.parse(result.stdout);
+    assert.equal(answer.slot, 120);
+    assert.equal(answer.ports.frontend, 15000);
+  });
+
+  const allocateWith = async (instances, config, checkout = root) => {
+    fs.writeFileSync(path.join(main, '.git', 'devenv.json'), JSON.stringify({ version: 1, instances }));
+    fs.mkdirSync(path.join(checkout, 'back', 'config'), { recursive: true });
+    fs.writeFileSync(path.join(checkout, 'back', 'config', 'development.local.json'), JSON.stringify(config));
+    const result = await run(checkout, env, 'ports', '--json');
+    assert.equal(result.code, 0, result.stderr);
+    return JSON.parse(result.stdout);
+  };
+  const slotTen = () => ({
+    [path.join(base, 'ten')]: {
+      slot: 10, branch: 'ten', suffix: '-ten', worktreeId: 'wt', pids: {},
+      ports: { postgres: 6432, rustfsApi: 10000, frontend: 4000, backend: 4002 },
+    },
+  });
+
+  it('gives a fresh slot to a config whose ports the unregistered main checkout holds', async () => {
+    const answer = await allocateWith({}, { http_server: { port: 9002 }, dev_server: { port: 9000 } });
+    // Slot 60's ports, whose frontend is the main checkout's rustfsApi.
+    assert.equal(answer.slot, 1);
+    assert.equal(answer.ports.frontend, 3100);
+  });
+
+  it('moves a carried slot one of whose derived ports another worktree holds', async () => {
+    // Slot 70's backend alone: its derived frontend, 10000, is slot 10's rustfsApi.
+    const answer = await allocateWith(slotTen(), { http_server: { port: 10002 } });
+    assert.equal(answer.slot, 1);
+    assert.notEqual(answer.ports.frontend, 10000);
+  });
+
+  it('keeps a carried slot whose config overrides the derived port another worktree holds', async () => {
+    const answer = await allocateWith(slotTen(), { http_server: { port: 10002 }, dev_server: { port: 10050 } });
+    assert.equal(answer.slot, 70);
+    assert.equal(answer.ports.frontend, 10050);
+  });
+
+  it('refuses the main checkout a carried port another worktree holds', async () => {
+    const five = { slot: 5, branch: 'five', suffix: '-five', worktreeId: 'wt', pids: {}, ports: { frontend: 3500, backend: 3502 } };
+    const answer = await allocateWith({ [path.join(base, 'five')]: five }, { http_server: { port: 3502 }, dev_server: { port: 3500 } }, main);
+    assert.equal(answer.slot, 0);
+    assert.equal(answer.ports.backend, 3002);
+  });
+
+  it('lets the main checkout keep a carried slot 0 port an older entry overlaps', async () => {
+    const sixty = { slot: 60, branch: 'sixty', suffix: '-sixty', worktreeId: 'wt', pids: {}, ports: { frontend: 9000, backend: 9002 } };
+    const answer = await allocateWith(
+      { [path.join(base, 'sixty')]: sixty },
+      { http_server: { port: 3002 }, dev_server: { port: 3001 }, file_storage: { endpoint: 'http://localhost:9000' } },
+      main,
+    );
+    assert.equal(answer.slot, 0);
+    assert.equal(answer.ports.frontend, 3001);
+  });
+});
+
 describe('devenv PostgreSQL move', { skip: process.platform === 'win32' && 'the fake docker is started by a shell script' }, () => {
   let base;
   let root;

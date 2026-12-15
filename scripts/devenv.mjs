@@ -53,8 +53,8 @@ delete process.env.ELECTRON_RUN_AS_NODE;
 const SPACING = 100;
 
 /**
- * Port families, as base value at slot 0. The spacing keeps every family apart at every slot:
- * two bases less than SPACING apart can never collide, whatever the slots.
+ * Port families, as base value at slot 0. Two bases that differ by a multiple of SPACING meet at
+ * slots that far apart (frontend and rustfsApi at 60), which `allocate` skips.
  */
 const PORTS = {
   postgres: 5432,
@@ -242,7 +242,7 @@ const slugify = (value) => value.replace(/[^a-zA-Z0-9]+/g, '-').toLowerCase().re
  * The values are adopted as they stand rather than recomputed from a slot: a stack that is already
  * running must not move because this tool met it for the first time.
  */
-const adopted = (root, registry) => {
+const adopted = (root) => {
   const file = path.join(root, 'back', 'config', 'development.local.json');
   if (!fs.existsSync(file)) {
     return null;
@@ -270,15 +270,6 @@ const adopted = (root, registry) => {
   if (ports.backend === undefined) {
     return null;
   }
-
-  // Another worktree already answering on this backend port means the config is stale, and keeping
-  // its ports would hand two stacks the same ones. Reallocating is then the safe answer.
-  const claimed = Object.entries(registry.instances)
-    .some(([other, instance]) => other !== root && instance.ports.backend === ports.backend);
-  if (claimed) {
-    return null;
-  }
-
   const slot = (ports.backend - PORTS.backend) / SPACING;
   return { ports, slot: Number.isInteger(slot) && slot >= 0 ? slot : null };
 };
@@ -446,15 +437,25 @@ const allocate = async (layout, registry) => {
     return raced;
   }
   const taken = new Set(Object.values(registry.instances).map((i) => i.slot));
-  const carried = adopted(layout.root, registry);
+  // Slot 0's ports belong to the main checkout whether or not it ever runs this tool, and it keeps
+  // them whatever an older entry overlaps: they are the ones every guide names.
+  const slotZero = Object.values(portsForSlot(0));
+  const registeredPorts = Object.values(registry.instances).flatMap((i) => Object.values(i.ports));
+  const heldPorts = new Set(layout.isMain ? [] : [...slotZero, ...registeredPorts]);
+  // A carried port someone else holds means the config is stale, copied from another checkout, or
+  // allocated on a slot that overlaps another: keeping it would hand two stacks the same port.
+  const claimed = layout.isMain ? new Set(registeredPorts.filter((port) => !slotZero.includes(port))) : heldPorts;
+  const found = adopted(layout.root);
+  const carried = found && !Object.values(found.ports).some((port) => claimed.has(port)) ? found : null;
+  const free = (candidate) => !taken.has(candidate) && Object.entries(portsForSlot(candidate))
+    .every(([name, port]) => carried?.ports[name] !== undefined || !heldPorts.has(port));
   let slot;
-  if (carried?.slot != null && !taken.has(carried.slot)) {
+  if (carried?.slot != null && free(carried.slot)) {
     slot = carried.slot;
   } else {
-    // Slot 0 is the documented set of ports, and belongs to the main checkout whether or not it
-    // ever runs this tool. A worktree that took it would move the ports every guide names.
+    // A worktree never takes slot 0: it would move the ports every guide names.
     slot = layout.isMain ? 0 : 1;
-    while (taken.has(slot)) {
+    while (!free(slot)) {
       slot += 1;
     }
   }
