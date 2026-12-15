@@ -89,8 +89,8 @@ export const latestVerdictsOf = (
 
 /**
  * A finding's latest test verdict as the finding stores it (`asset_evidence.latest_verdict_*`, kept by
- * `asset_evidence_verdicts_refresh_latest`), read off the finding row itself. A reader that leaves out
- * the findings no test has spoken about adds `spoken` to its `where`.
+ * `asset_evidence_verdicts_refresh_latest`), read off the finding row itself. `spoken` holds once any
+ * line is logged, the one a person's entry logs included.
  */
 export const storedFindingVerdict = ({ views }: Pick<RepositoryContext, 'views'>) => ({
   state: verdictState(views.assetEvidence.latestVerdictExposed),

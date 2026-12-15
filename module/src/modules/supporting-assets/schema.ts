@@ -656,8 +656,8 @@ export const assetEvidence = pgTable('asset_evidence', {
   /**
    * The finding's latest test verdict (latest `recorded_at`, then `observed_at`, then `id` of
    * `asset_evidence_verdicts`), re-read by `asset_evidence_verdicts_refresh_latest` after every insert
-   * into that table. Both are null while no test has spoken about the finding, which is what tells a
-   * state a person set apart from a measurement.
+   * into that table. Both are null while no line is logged: a finding a person entered holds the line
+   * their entry logged until a source reports on it.
    */
   latestVerdictExposed: boolean('latest_verdict_exposed'),
   latestVerdictObservedAt: timestamp('latest_verdict_observed_at', { withTimezone: true }),
