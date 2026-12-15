@@ -3,6 +3,9 @@ import { boolean, check, doublePrecision, foreignKey, index, integer, pgTable, p
 import { sql } from 'drizzle-orm';
 import type { AiTargetModality, AiTargetProvider, AssetCategory, AssetCriticality, AssetCriticalityRule, AssetIdentityProvider, AssetManualAttribute, AssetRelationKind, AssetRelationSource, AssetSourceOrigin, AssetSubcategory, CloudProvider, DismissalReasonCode, DismissalType, EndpointArch, EvidenceHistoryOrigin, EvidenceSourceOrigin, EvidenceState, ExpectationFunction, ExpectationType, FindingDefinitionKind, FindingSourcePushIdentity, MisconfigurationCheck, MisconfigurationKind, ObservationResult, ObservationSeverityLevel, ObservationSource, ObservationStatus } from './constants';
 import type { AssetOwnerSource } from './owner-resolution';
+import type { ObservationJournalField } from './observation-journal';
+import { journalCreatedAt } from '../../db/journal-value';
+import { OBSERVATION_JOURNAL_FIELD_VALUES } from './observation-journal';
 import type { CatalogueEdgeFunction } from '../controls/capability/constants';
 import type { MappingRuleMode } from '../control-points/constants';
 import { defineSecurityPolicies, nativeMarkingPolicy, supportingAssetMarkingPolicy, tenantIsolationPolicy } from '../../security';
@@ -849,6 +852,41 @@ export const assetEvidenceSourceSoftware = pgTable('asset_evidence_source_softwa
 ]);
 
 defineSecurityPolicies(assetEvidenceSourceSoftware, tenantIsolationPolicy);
+
+/**
+ * The journal of an observation: one line per change of what it says, each value as
+ * `encodeJournalValue` writes it, and one line with no field for its first message. A line only goes
+ * with its observation. Its sender is kept as an id with no foreign key, since a deleted person or
+ * account would otherwise rewrite the line.
+ */
+export const assetEvidenceSourceEvents = pgTable('asset_evidence_source_events', {
+  id: uuid('id').primaryKey(),
+  tenantId: uuid('tenant_id').notNull().references(() => tenants.id, { onDelete: 'cascade' }),
+  assetEvidenceSourceId: uuid('asset_evidence_source_id').notNull(),
+  /** Null on the line of the first message. */
+  field: text('field').$type<ObservationJournalField>(),
+  oldValue: text('old_value'),
+  newValue: text('new_value'),
+  userId: uuid('user_id'),
+  serviceAccountId: uuid('service_account_id'),
+  /** The date of the message, or of the closing, reopening or merge that wrote the line. */
+  observedAt: timestamp('observed_at', { withTimezone: true }).notNull(),
+  /** The observation a merge of two assets folded into this one, whose line it was. */
+  handedOverFrom: uuid('handed_over_from'),
+  createdAt: journalCreatedAt(),
+}, (table) => [
+  foreignKey({
+    name: 'asset_evidence_source_events_source_fk',
+    columns: [table.assetEvidenceSourceId, table.tenantId],
+    foreignColumns: [assetEvidenceSources.id, assetEvidenceSources.tenantId],
+  }).onDelete('cascade'),
+  index('asset_evidence_source_events_source_idx').on(table.assetEvidenceSourceId, table.createdAt, table.id),
+  check('asset_evidence_source_events_one_actor_ck', sql`num_nonnulls(${table.userId}, ${table.serviceAccountId}) = 1`),
+  check('asset_evidence_source_events_field_ck', sql`${table.field} IN (${literals(OBSERVATION_JOURNAL_FIELD_VALUES)})`),
+  check('asset_evidence_source_events_first_line_ck', sql`${table.field} IS NOT NULL OR (${table.oldValue} IS NULL AND ${table.newValue} IS NULL)`),
+]);
+
+defineSecurityPolicies(assetEvidenceSourceEvents, tenantIsolationPolicy);
 
 /**
  * What an observation's last message says a bad outcome touches, one row per control or layer and

@@ -26,6 +26,7 @@ import { syncOpenaevMarkings } from './openaev-marking-phase';
 import { syncObservationStreams } from './openaev-observation-phase';
 import { onCompleteMirrors } from './openaev-reconciliation-scope';
 import { retireAttackEvidence, retireCveEvidence } from './openaev-retirement';
+import { connectorSyncOrigin } from '../connector-sync-origin';
 
 const { logFromError, logTrace, logTraceFromError, logWarn } = createLogger({ feature: 'openaev-sync' });
 
@@ -58,7 +59,7 @@ export const openaevSyncHandler: JobHandler<OpenaevSyncPayload, OpenaevSyncState
 
   const services = createServices([...allServiceDefinitions], dbEngine.db);
 
-  const origin = { type: 'connector' as const, serviceAccountId: ctx.payload.serviceAccountId, tenantId: ctx.tenantId, job: { jobKind: ctx.kind, interactive: ctx.interactive } };
+  const origin = connectorSyncOrigin(ctx);
   const svc = services.withOrigin(origin);
   const inCveFindingsTransaction: CveFindingsTransaction = (work) =>
     dbEngine.db.transaction((tx) => work(createServices([...allServiceDefinitions], tx).withOrigin(origin)));

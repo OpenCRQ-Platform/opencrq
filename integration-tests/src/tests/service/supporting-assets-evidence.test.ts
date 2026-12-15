@@ -574,7 +574,7 @@ describe('Supporting Assets Service', () => {
         const [absorbed] = await db.select({ id: assetEvidence.id }).from(assetEvidence).where(eq(assetEvidence.supportingAssetId, otherAssetId));
         const evidenceId = await enterTheOldWay(assetId, 'CVE-2023-4444');
 
-        await db.transaction(async (tx) => mergeFindings(tx, [absorbed.id], [evidenceId]));
+        await db.transaction(async (tx) => mergeFindings(tx, [absorbed.id], [evidenceId], { actor: { userId: adminUserId, serviceAccountId: null } }));
 
         const merged = ['applicable/exposed', 'applicable/user', 'applicable/reset', 'applicable/entered'];
         expect((await historyRowsOf(evidenceId)).map(({ state, origin }) => `${state}/${origin}`)).toEqual(merged);

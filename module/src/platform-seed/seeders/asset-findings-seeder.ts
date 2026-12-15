@@ -9,6 +9,7 @@ import {
   assetFindingId,
   IntegrationSetting_AcmeMicrosoftGraph,
   IntegrationSetting_AcmeOpenaev,
+  ServiceAccount_CveSyncAcme,
   Tenant_Acme,
   User_Admin,
   User_Alice,
@@ -29,7 +30,9 @@ const LAST_SYNC_DAYS_AGO = 1;
 
 const DEFENDER_STATEMENT_REASON = 'No longer reported by Microsoft Defender';
 
-const acmeJobOrigin = (jobKind: 'microsoft-graph-sync' | 'openaev-findings-sync') => ({ type: 'job', tenantId: Tenant_Acme, jobKind, interactive: false } as const);
+/** A connector's sync, played under the service account the seeded connector runs under. */
+const acmeSyncOrigin = (jobKind: 'microsoft-graph-sync' | 'openaev-findings-sync') =>
+  ({ type: 'connector', serviceAccountId: ServiceAccount_CveSyncAcme, tenantId: Tenant_Acme, job: { jobKind, interactive: false } } as const);
 const acmeAdminOrigin = { type: 'client', userId: User_Admin, tenantId: Tenant_Acme } as const;
 
 /** One dated write of the replay. Of two at one instant, the lower `order` runs first. */
@@ -46,8 +49,8 @@ interface Step {
  */
 registerPlatformSeed('asset-findings', async ({ db, services, now }) => {
   const lastWalkAt = daysAgo(now, LAST_SYNC_DAYS_AGO);
-  const defender = services.withOrigin(acmeJobOrigin('microsoft-graph-sync')).supportingAssets;
-  const openaev = services.withOrigin(acmeJobOrigin('openaev-findings-sync')).supportingAssets;
+  const defender = services.withOrigin(acmeSyncOrigin('microsoft-graph-sync')).supportingAssets;
+  const openaev = services.withOrigin(acmeSyncOrigin('openaev-findings-sync')).supportingAssets;
   const person = services.withOrigin(acmeAdminOrigin).supportingAssets;
 
   // The ids the assets and techniques carry at their source, which the observation ids are built from.

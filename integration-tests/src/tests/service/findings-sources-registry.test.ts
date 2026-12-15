@@ -57,7 +57,7 @@ const OTHER_WRITERS: Readonly<Record<string, string>> = {
 };
 
 /** What a source of findings must not import: a finding table, a database handle, a way around the policies. */
-const FORBIDDEN_NAMES = new Set(['assetEvidence', 'assetEvidenceSources', 'findingDefinitions', 'rawDb', 'DrizzleDB', 'Transaction', 'dbEngine', 'createServices']);
+const FORBIDDEN_NAMES = new Set(['assetEvidence', 'assetEvidenceSourceEvents', 'assetEvidenceSources', 'findingDefinitions', 'rawDb', 'DrizzleDB', 'Transaction', 'dbEngine', 'createServices']);
 const FORBIDDEN_MODULES = [/^drizzle-orm/, /^pg$/, /\/db$/, /db-engine/, /supporting-assets\/(schema|repository|service)$/];
 
 const sourceFiles = (dir: string): Array<string> => readdirSync(join(ROOT, dir), { recursive: true, encoding: 'utf8' })
