@@ -17,7 +17,7 @@ __metadata:
     "@fastify/cookie": "npm:11.1.5"
     "@fastify/cors": "npm:11.4.3"
     "@fastify/helmet": "npm:13.2.1"
-    "@fastify/multipart": "npm:10.1.9"
+    "@fastify/multipart": "npm:10.1.10"
     "@fastify/static": "npm:11.0.0"
     "@opentelemetry/api": "npm:1.10.0"
     "@opentelemetry/auto-instrumentations-node": "npm:0.84.1"
@@ -1567,16 +1567,16 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@fastify/multipart@npm:10.1.9":
-  version: 10.1.9
-  resolution: "@fastify/multipart@npm:10.1.9"
+"@fastify/multipart@npm:10.1.10":
+  version: 10.1.10
+  resolution: "@fastify/multipart@npm:10.1.10"
   dependencies:
     "@fastify/busboy": "npm:^3.0.0"
     "@fastify/deepmerge": "npm:^3.0.0"
     "@fastify/error": "npm:^4.0.0"
     fastify-plugin: "npm:^6.0.0"
     secure-json-parse: "npm:^4.0.0"
-  checksum: 10c0/8e4ecfa3ee1d23c179d947e9fe242619812e17d68e796699af548a1e49edc2406868ccb5b22b19eb02740971398b80542a418e7353a9b4a04c00445a678486be
+  checksum: 10c0/fb08c7b6fcaf26174dc3078d0202cc7d4773ae5305a398e7e572ff0b075143a6eb1e4fcb9e29013d319e51a35f079c8844d3fdcfd3581d8cd2a28d0da81657b0
   languageName: node
   linkType: hard
 
