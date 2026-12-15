@@ -210,10 +210,10 @@ describe('evidence observations', () => {
   });
 
   it('keeps the location of the latest message, which an older message does not move and a newer one naming none clears', async () => {
-    const report = (observedAt: Date, location?: { port: number, url: string }) => fileObservations(services.withOrigin(defender.origin), defender.id, [{
+    const report = async (observedAt: Date, location?: { port: number, url: string }) => (await services.withOrigin(defender.origin).supportingAssets.applyObservations(defender.id, [{
       ...cveMessage({ id: `${DEVICE}:${CVE_ID}`, assetId, observedAt, cve: CVE_ID }),
       ...(location === undefined ? {} : { location }),
-    }]);
+    }]))[0].answer;
     const held = async () => (await db.select({ port: assetEvidenceSources.locationPort, url: assetEvidenceSources.locationUrl, updatedAt: assetEvidenceSources.updatedAt })
       .from(assetEvidenceSources))[0];
     const portal = { port: 8443, url: 'https://portal.example/login' };
@@ -223,9 +223,9 @@ describe('evidence observations', () => {
     expect(first).toEqual({ ...portal, updatedAt: expect.any(Date) });
     await report(new Date('2026-11-02T00:00:00Z'), portal);
     expect(await held()).toEqual(first);
-    await report(new Date('2026-11-01T00:00:00Z'));
+    expect(await report(new Date('2026-11-01T00:00:00Z'))).toEqual({ outcome: 'ignored', reason: 'older' });
     expect(await held()).toEqual(first);
-    await report(new Date('2026-11-03T00:00:00Z'));
+    expect(await report(new Date('2026-11-03T00:00:00Z'))).toEqual({ outcome: 'accepted' });
 
     expect(await held()).toEqual({ port: null, url: null, updatedAt: expect.any(Date) });
   });
