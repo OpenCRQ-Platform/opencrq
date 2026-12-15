@@ -8,12 +8,13 @@ import {
 } from '@app/module';
 import { and, asc, count, desc, eq, inArray, sql } from 'drizzle-orm';
 import { uuidv7 } from 'uuidv7';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createTenantWithAdmin } from '../../helpers/factories';
 import { fileObservations, techniqueMessage, tlsPqcMessage } from '../../helpers/finding-messages';
 import { db, pool } from '../../setup/db';
 import { createTestServices, truncateAllTables } from '../../setup/test-context';
 import { withDefinition } from '../../helpers/finding-definitions';
+import { expectMappingDerived } from '../../helpers/mapping-derivation';
 
 const services = createTestServices(db);
 
@@ -56,6 +57,8 @@ const mergeAsTheProductDoes = async (): Promise<FoldCount> => {
 };
 
 const at = (day: number, hour = 10) => new Date(Date.UTC(2026, 10, day, hour));
+
+afterEach(expectMappingDerived);
 
 describe.each([
   ['the upgrade', upgrade],
