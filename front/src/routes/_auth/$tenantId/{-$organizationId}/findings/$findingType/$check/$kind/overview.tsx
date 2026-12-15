@@ -9,10 +9,11 @@ const UniqueMisconfigurationFindingOverviewTab = () => {
   const trpc = useTRPC();
   const { tenantId, organizationId } = Route.useParams();
   const { finding: initialData } = UniqueMisconfigurationFindingRoute.useLoaderData();
-  const { data: finding } = useQuery(trpc.findingScore.getUniqueMisconfigurationFinding.queryOptions(
+  const { data } = useQuery(trpc.findingScore.getUniqueMisconfigurationFinding.queryOptions(
     { check: initialData.check, kind: initialData.kind, detail: initialData.detail, organizationId: organizationId ?? null },
     { initialData },
   ));
+  const finding = data ?? initialData;
   return <UniqueMisconfigurationOverview tenantId={tenantId} organizationId={organizationId ?? null} finding={finding} />;
 };
 

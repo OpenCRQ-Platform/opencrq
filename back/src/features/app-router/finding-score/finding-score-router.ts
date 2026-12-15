@@ -291,6 +291,7 @@ const AssetPostureHistoryLineSchema = z.object({
   score: z.number().int().nullable(),
   cause: z.object({
     worstFinding: z.object({ evidenceId: z.uuid(), name: z.string() }).nullable(),
+    worstFindingKept: z.boolean(),
     worstExploitability: z.number().int(),
     countsByBand: PostureCountsByBandSchema,
     change: AssetPostureChangeSchema.nullable(),
@@ -859,7 +860,7 @@ export const findingScoreRouter = (procedure: TenantProcedure) => router({
 
   getUniqueMisconfigurationFinding: procedure
     .input(uniqueMisconfigurationInput)
-    .output(UniqueMisconfigurationFindingSchema)
+    .output(UniqueMisconfigurationFindingSchema.nullable())
     .query(async ({ input, ctx: { services, origin } }) => {
       const svc = services.withOrigin(origin);
       return svc.findingScore.getUniqueMisconfigurationFinding({

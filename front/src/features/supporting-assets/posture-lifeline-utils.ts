@@ -12,6 +12,7 @@ export type PostureChange =
 
 export interface PostureCause {
   worstFinding: { evidenceId: string, name: string } | null,
+  worstFindingKept: boolean,
   worstExploitability: number,
   countsByBand: { critical: number, high: number, medium: number, low: number },
   change: PostureChange | null,

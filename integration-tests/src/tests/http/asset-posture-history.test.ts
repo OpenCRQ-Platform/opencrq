@@ -71,6 +71,7 @@ describe('Asset posture history (HTTP/tRPC)', () => {
     expect(res.status).toBe(200);
     expect(res.json.result.data[1].cause).toEqual({
       worstFinding: { evidenceId, name: 'CVE-2024-3400' },
+      worstFindingKept: true,
       worstExploitability: 46,
       countsByBand: { critical: 0, high: 0, medium: 1, low: 0 },
       change: { kind: 'exploitability', from: 45 },

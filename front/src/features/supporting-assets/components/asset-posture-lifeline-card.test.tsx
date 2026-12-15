@@ -29,6 +29,7 @@ const daysAgo = (days: number): string => new Date(Date.now() - days * DAY_MS).t
 
 const cause = (name: string, change: NonNullable<PostureHistoryLine['cause']>['change']): PostureHistoryLine['cause'] => ({
   worstFinding: { evidenceId: name, name },
+  worstFindingKept: true,
   worstExploitability: 40,
   countsByBand: { critical: 0, high: 1, medium: 0, low: 0 },
   change,

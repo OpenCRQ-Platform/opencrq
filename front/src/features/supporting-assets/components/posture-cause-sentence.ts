@@ -5,10 +5,14 @@ const worstSentence = (name: string, exploitability: number): string =>
   t`Worst finding: ${name}, exploitability ${exploitability}.`;
 
 /**
- * Null when the line records no cause, or its worst finding is gone. `headed` opens a first or a
- * regained posture's sentence by naming it.
+ * Null when the line records no cause, or its worst finding is hidden from the reader. `headed` opens
+ * a first or a regained posture's sentence by naming it.
  */
 const causeSentenceOf = (cause: PostureCause | null, headed: boolean): string | null => {
+  if (cause !== null && !cause.worstFindingKept) {
+    const exploitability = cause.worstExploitability;
+    return t`Worst finding no longer kept, exploitability ${exploitability}.`;
+  }
   if (cause === null || cause.worstFinding === null || cause.change === null) {
     return null;
   }
