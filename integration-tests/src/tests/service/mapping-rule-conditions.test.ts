@@ -2,6 +2,7 @@ import type { EventOrigin, ObservationMessage } from '@app/module';
 import {
   assetEvidenceSources,
   controlCapabilities,
+  cve as cves,
   findingDefinitionMappingChanges,
   findingDefinitionMappings,
   findingDefinitions,
@@ -305,6 +306,7 @@ describe('Mapping rules on what a source says', () => {
 
   it('should read the sub-source and the name on each message, the definition keeping the name it was first filed with', async () => {
     const [first, second] = [await asset(), await asset()];
+    await db.insert(cves).values({ id: uuidv7(), tenantId, cveId: 'CVE-2026-0101' });
     const [osh, ndr, seg, siem] = [await capabilityIdOf('OSH'), await capabilityIdOf('NDR'), await capabilityIdOf('SEG'), await capabilityIdOf('SIEM')];
     await scoped().createMappingRule(ruleInput('Nuclei', ndr, { subSource: 'nuclei' }));
     await scoped().createMappingRule(ruleInput('Nmap', seg, { subSource: 'nmap' }));

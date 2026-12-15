@@ -7,15 +7,15 @@ import {
   controlCapabilityTechniqueOverrides,
   controlProvenPostureHistory,
   mergeFindings,
+  securityPlatformFamilies,
   securityPlatformFamilyControls,
   TECHNIQUE_T1027,
 } from '@app/module';
 import { and, asc, eq, inArray, sql } from 'drizzle-orm';
 import { uuidv7 } from 'uuidv7';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { insertSyncedVerdict } from '../../helpers/evidence-rows';
+import { declareFamilyEffects, insertSyncedVerdict } from '../../helpers/evidence-rows';
 import { createTenant, createTenantWithAdmin } from '../../helpers/factories';
-import { mapEveryFamilyByRules } from '../../helpers/mapping-rules';
 import { db } from '../../setup/db';
 import { createTestServices, truncateAllTables } from '../../setup/test-context';
 import { withDefinitions } from '../../helpers/finding-definitions';
@@ -91,6 +91,27 @@ describe('Proven posture history', () => {
     return id;
   };
 
+  /**
+   * On an asset of its own, one open observation per security platform family carrying no result:
+   * its family's controls become votable through it, and it casts no vote.
+   */
+  const observeEveryFamily = async (tenantId: string, origin: EventOrigin): Promise<void> => {
+    const assetId = uuidv7();
+    await services.withOrigin(origin).supportingAssets.createSupportingAsset({
+      id: assetId, name: 'Every family', description: null, ownerId: null, exposure: 'unknown', categoryId: 'host', criticality: 'unknown',
+    });
+    for (const { family } of await db.select({ family: securityPlatformFamilies.platformTypeKey }).from(securityPlatformFamilies)) {
+      const evidenceId = uuidv7();
+      await db.insert(assetEvidence).values([{
+        id: evidenceId, supportingAssetId: assetId, tenantId, mitreTechniqueId: TECHNIQUE_T1027, expectationType: 'prevention', securityPlatformType: family, sourceScenarioId: 'every-family',
+      }]);
+      const [{ id: sourceId }] = await db.insert(assetEvidenceSources).values([{
+        id: uuidv7(), tenantId, assetEvidenceId: evidenceId, source: 'openaev', sourceFindingId: `every-family:${family}`, status: 'open', result: null,
+      }]).returning({ id: assetEvidenceSources.id });
+      await declareFamilyEffects(sourceId);
+    }
+  };
+
   const reachableCapabilityIds = async (): Promise<Set<string>> => new Set((await db
     .selectDistinct({ capabilityId: securityPlatformFamilyControls.capabilityId })
     .from(securityPlatformFamilyControls)).map((row) => row.capabilityId));
@@ -103,10 +124,10 @@ describe('Proven posture history', () => {
     adminUserId = setup.userId;
     const capabilities = await services.withOrigin(adminOrigin).controlCapabilities.getControlCapabilities();
     edrCapabilityId = capabilities.find((capability) => capability.externalId === 'EDR')!.id;
-    await mapEveryFamilyByRules(services, adminOrigin);
+    await observeEveryFamily(adminTenantId, adminOrigin);
   });
 
-  it('writes one tenant-level line per reachable control and credited function on the first run, tested or not', async () => {
+  it('writes one tenant-level line per control an open observation makes votable and credited function on the first run, tested or not', async () => {
     const reachable = await reachableCapabilityIds();
     const creditedKeys = new Set((await db
       .selectDistinct({ capabilityId: controlCapabilityEdges.capabilityId, function: controlCapabilityEdges.function })
@@ -350,7 +371,7 @@ describe('Proven posture history', () => {
 
   it('never reads nor touches another tenant’s lines', async () => {
     const tenantBId = await createTenant(services, adminUserId);
-    await mapEveryFamilyByRules(services, { type: 'client', userId: adminUserId, tenantId: tenantBId });
+    await observeEveryFamily(tenantBId, { type: 'client', userId: adminUserId, tenantId: tenantBId });
     await record(tenantBId);
     const tenantBLines = await linesOf(tenantBId);
     expect(tenantBLines.length).toBeGreaterThan(0);
