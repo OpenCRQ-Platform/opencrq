@@ -187,6 +187,15 @@ describe('events.onDataChanged tenant access', () => {
       await expect(endsWithin(stream)).resolves.toBe(true);
     });
 
+    it('should end the stream of the super administrator, who holds no membership, when the tenant is deleted', async () => {
+      const stream = await streamOf(superAdminId);
+      await firstDoorbell(stream);
+
+      await db.execute(sql`DELETE FROM tenants WHERE id = ${tenantId}`);
+
+      await expect(endsWithin(stream)).resolves.toBe(true);
+    });
+
     it('should keep the stream of a user who still reaches the tenant', async () => {
       const otherTenantId = await createTenant(services, memberId);
       const stream = await streamOf(memberId);

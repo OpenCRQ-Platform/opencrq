@@ -85,4 +85,50 @@ describe('events.onDataChanged tenant access', () => {
     expect(ended).toBe(true);
     expect(logFromError).toHaveBeenCalledWith(failure, expect.any(String), { userId, tenantId });
   });
+  it('should drop its access watcher and its connection slot once the stream ends', async () => {
+    const userId = uuidv7();
+    callerReachesTenant.mockResolvedValueOnce(true).mockResolvedValue(false);
+    const stream = await streamOf(userId, uuidv7());
+    const ending = endsWithin(stream);
+    await vi.waitFor(() => {
+      expect(hub.watchedTenantAccess()).toHaveLength(1);
+      expect(callerReachesTenant).toHaveBeenCalledTimes(1);
+    });
+
+    hub.notifyUserAccessChanged(userId);
+
+    expect(await ending).toBe(true);
+    expect(hub.watchedTenantAccess()).toEqual([]);
+    expect(hub.reserve(userId, 1)).toBe(true);
+  });
+
+  it('should drop the access watcher of a stream the server shuts down', async () => {
+    const userId = uuidv7();
+    callerReachesTenant.mockResolvedValue(true);
+    const stream = await streamOf(userId, uuidv7());
+    const ending = endsWithin(stream);
+    await vi.waitFor(() => {
+      expect(hub.watchedTenantAccess()).toHaveLength(1);
+      expect(callerReachesTenant).toHaveBeenCalledTimes(1);
+    });
+
+    shutdown.abort();
+
+    expect(await ending).toBe(true);
+    expect(hub.watchedTenantAccess()).toEqual([]);
+    expect(hub.reserve(userId, 1)).toBe(true);
+  });
+
+  it('should refuse a tenant the user does not reach before counting the connection', async () => {
+    const userId = uuidv7();
+    callerReachesTenant.mockResolvedValue(false);
+    for (let slot = 0; slot < 100; slot += 1) {
+      hub.reserve(userId, 100);
+    }
+
+    const stream = await streamOf(userId, uuidv7());
+
+    await expect(stream.next()).rejects.toMatchObject({ code: 'FORBIDDEN' });
+    expect(hub.watchedTenantAccess()).toEqual([]);
+  });
 });

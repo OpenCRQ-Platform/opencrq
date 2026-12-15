@@ -41,19 +41,6 @@ export const eventsRouter = (
           const reachesTenant = (streamTenantId: string) =>
             services.withOrigin({ type: 'platform', userId }).tenants.callerReachesTenant(streamTenantId);
 
-          if (!hub.reserve(userId, MAX_CONNECTIONS_PER_USER)) {
-            throw new TRPCError({ code: 'TOO_MANY_REQUESTS', message: 'Too many event-stream connections' });
-          }
-
-          // The stream authenticates once at connect, so bind its lifetime to the session two ways:
-          // a single timer that fires at the session's fixed expiry (the backstop: it alone catches
-          // plain expiry), and an immediate push when this session is invalidated (logout) via the
-          // hub's session_revoked LISTEN. A NOTIFY dropped during a LISTEN reconnect is recovered by
-          // the reconcile sweep wired in the events feature's onListening.
-          const sessionRevoked = new AbortController();
-          const { signal: expired, dispose: stopExpiryTimer } = sessionExpirySignal(ctx.session.expiresAt);
-          const unwatch = hub.watchSession(ctx.session.id, () => sessionRevoked.abort());
-
           // A stream bound to a tenant also ends once its user stops reaching it: the
           // tenant_access_changed LISTEN names the user and the stream asks the tenants policy again,
           // and `reconcileTenantAccess` rings the same recheck for a NOTIFY dropped during a LISTEN
@@ -85,25 +72,41 @@ export const eventsRouter = (
               throw new TRPCError({ code: 'FORBIDDEN', message: 'Not a member of this tenant' });
             }
 
-            // A tenant-scoped stream still receives global doorbells; an empty set receives only those.
-            const tenantIds = tenantId ? [tenantId] : [];
+            if (!hub.reserve(userId, MAX_CONNECTIONS_PER_USER)) {
+              throw new TRPCError({ code: 'TOO_MANY_REQUESTS', message: 'Too many event-stream connections' });
+            }
 
-            // Ends when the client disconnects, the server shuts down, the user stops reaching the
-            // tenant, or the session is revoked, whichever comes first.
-            const lifetime = AbortSignal.any(
-              [signal, shutdownSignal, expired, sessionRevoked.signal, accessLost.signal].filter((s): s is AbortSignal => s !== undefined),
-            );
-            for await (const event of hub.subscribe({ tenantIds, signal: lifetime })) {
-              // Built rather than forwarded: the subscription declares no output schema, so
-              // anything left on the event would reach the client.
-              const { procedures, all } = resolveDoorbell(event);
-              yield { tenantId: event.tenantId, procedures, all };
+            // The stream authenticates once at connect, so bind its lifetime to the session two ways:
+            // a single timer that fires at the session's fixed expiry (the backstop: it alone catches
+            // plain expiry), and an immediate push when this session is invalidated (logout) via the
+            // hub's session_revoked LISTEN. A NOTIFY dropped during a LISTEN reconnect is recovered by
+            // the reconcile sweep wired in the events feature's onListening.
+            const sessionRevoked = new AbortController();
+            const { signal: expired, dispose: stopExpiryTimer } = sessionExpirySignal(ctx.session.expiresAt);
+            const unwatch = hub.watchSession(ctx.session.id, () => sessionRevoked.abort());
+
+            try {
+              // A tenant-scoped stream still receives global doorbells; an empty set receives only those.
+              const tenantIds = tenantId ? [tenantId] : [];
+
+              // Ends when the client disconnects, the server shuts down, the user stops reaching the
+              // tenant, or the session is revoked, whichever comes first.
+              const lifetime = AbortSignal.any(
+                [signal, shutdownSignal, expired, sessionRevoked.signal, accessLost.signal].filter((s): s is AbortSignal => s !== undefined),
+              );
+              for await (const event of hub.subscribe({ tenantIds, signal: lifetime })) {
+                // Built rather than forwarded: the subscription declares no output schema, so
+                // anything left on the event would reach the client.
+                const { procedures, all } = resolveDoorbell(event);
+                yield { tenantId: event.tenantId, procedures, all };
+              }
+            } finally {
+              stopExpiryTimer();
+              unwatch();
+              hub.release(userId);
             }
           } finally {
-            stopExpiryTimer();
-            unwatch();
             unwatchAccess();
-            hub.release(userId);
           }
         }),
     }),

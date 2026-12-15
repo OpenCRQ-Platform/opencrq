@@ -13,8 +13,9 @@ export interface TenantAccessListenerOptions {
   reconnectDelayMs?: number,
 }
 
-// LISTEN tenant_access_changed → a user lost a membership or the super administrator flag, so
-// their tenant streams re-check that they still reach the tenant. The payload is the bare user id.
+// LISTEN tenant_access_changed → a user lost a membership or the super administrator flag, or a
+// tenant was deleted under a super administrator, so their tenant streams re-check that they still
+// reach the tenant. The payload is the bare user id.
 export const startTenantAccessListener = (opts: TenantAccessListenerOptions): Promise<void> =>
   startPgListenLoop<string>({
     channel: TENANT_ACCESS_CHANGED_CHANNEL,
