@@ -37,7 +37,7 @@ export const seededTechniqueTestMessages: FindingsSource<ReadonlyArray<{
   securityPlatformType: string,
   failed: boolean,
   scenario: { id: string, name: string },
-  simulationId: string,
+  simulation: { id: string, name: string },
   injectId: string,
 }>> = (tests) => tests.map((test) => {
   const defenceFamily = fitDefenceFamily(test.securityPlatformType);
@@ -53,15 +53,15 @@ export const seededTechniqueTestMessages: FindingsSource<ReadonlyArray<{
     result: test.failed ? 'fail' : 'pass',
     status: 'open',
     scope: test.scenario.id,
-    provenance: { scenario: test.scenario.name, run: test.simulationId, inject: test.injectId },
-    evidence: `${verdict} by ${test.securityPlatformType} on the latest simulation run`,
+    provenance: { scenario: test.scenario.name, run: test.simulation.id, runName: test.simulation.name, inject: test.injectId },
+    evidence: `${verdict} by ${test.securityPlatformType}`,
     effects: defenceFamilyEffects(defenceFamily),
   };
 });
 
 /** One run of the seeded OpenAEV `tls-pqc` test: each check of each port it tested, failed by the line of the defect it reported there. */
 export const seededTlsPqcCheckMessages: FindingsSource<{
-  run: { simulationId: string, injectId: string, finishedAt: Date },
+  run: { simulationId: string, simulationName: string, injectId: string, finishedAt: Date },
   checks: ReadonlyArray<{ openaevAssetId: string, assetId: string, kind: TlsPqcCheckKind, port: number, line: string | null }>,
 }> = ({ run, checks }) => checks.map((check) => ({
   version: OBSERVATION_MESSAGE_VERSION,
@@ -75,7 +75,7 @@ export const seededTlsPqcCheckMessages: FindingsSource<{
   status: 'open',
   scope: `tls-pqc:${check.openaevAssetId}:${check.port}`,
   location: { port: check.port },
-  provenance: { run: run.simulationId, inject: run.injectId, link: check.line === null ? null : `${run.injectId}:${check.kind}:${check.port}` },
+  provenance: { run: run.simulationId, runName: run.simulationName, inject: run.injectId, link: check.line === null ? null : `${run.injectId}:${check.kind}:${check.port}` },
   evidence: check.line,
   effects: tlsPqcCheckEffects(check.kind),
 }));
