@@ -656,8 +656,8 @@ export const assetEvidence = pgTable('asset_evidence', {
   /**
    * The finding's latest test verdict (latest `recorded_at`, then `observed_at`, then `id` of
    * `asset_evidence_verdicts`), re-read by `asset_evidence_verdicts_refresh_latest` after every insert
-   * into that table. Both are null while no test has spoken about the finding, which is what tells a
-   * state a person set apart from a measurement.
+   * into that table. Both are null while no line is logged: a finding a person entered holds the line
+   * their entry logged until a source reports on it.
    */
   latestVerdictExposed: boolean('latest_verdict_exposed'),
   latestVerdictObservedAt: timestamp('latest_verdict_observed_at', { withTimezone: true }),
@@ -816,6 +816,8 @@ export const assetEvidenceSources = pgTable('asset_evidence_sources', {
   unique('asset_evidence_sources_id_tenant_id_uq').on(table.id, table.tenantId),
   // The tenant-wide reads count and join a tenant's findings from this index alone.
   index('asset_evidence_sources_tenant_evidence_idx').on(table.tenantId, table.assetEvidenceId),
+  // A read telling a person's entries apart finds the few it holds here, not by scanning every observation.
+  index('asset_evidence_sources_manual_idx').on(table.tenantId, table.assetEvidenceId).where(sql`${table.origin} = 'manual'`),
   foreignKey({
     name: 'asset_evidence_sources_evidence_tenant_fk',
     columns: [table.assetEvidenceId, table.tenantId],

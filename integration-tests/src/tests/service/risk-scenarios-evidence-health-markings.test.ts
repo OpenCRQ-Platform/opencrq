@@ -1,8 +1,10 @@
 import type { ConnectorAssetInput, EventOrigin } from '@app/module';
 import { riskScenariosRepository } from '@app/module';
+import { sql } from 'drizzle-orm';
 import { uuidv7 } from 'uuidv7';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createTenantUser, createTenantWithAdmin } from '../../helpers/factories';
+import { cveMessage, fileObservations } from '../../helpers/finding-messages';
 import { db } from '../../setup/db';
 import { createTestServices, repositoryContextOf, truncateAllTables } from '../../setup/test-context';
 
@@ -21,17 +23,20 @@ describe('Evidence health carries the markings of the assets it names', () => {
   let scenarioId: string;
   let redId: string;
   let openId: string;
+  let adminUserId: string;
+  let connectorId: string;
 
   beforeEach(async () => {
     await truncateAllTables(db);
     const setup = await createTenantWithAdmin(services);
     adminOrigin = setup.origin;
+    adminUserId = setup.userId;
     memberOrigin = (await createTenantUser(services, db, adminOrigin)).origin;
 
     const serviceAccountId = uuidv7();
     await services.withOrigin(adminOrigin).serviceAccounts.createServiceAccount({ id: serviceAccountId, name: 'Test OpenAEV Bot' });
     await services.withOrigin(adminOrigin).integrationSettings.configureIntegration('openaev', serviceAccountId);
-    const connectorId = (await services.withOrigin(adminOrigin).integrationSettings.getConnectorId('openaev'))!;
+    connectorId = (await services.withOrigin(adminOrigin).integrationSettings.getConnectorId('openaev'))!;
     const connectorOrigin: EventOrigin = { type: 'connector', serviceAccountId, tenantId: setup.tenantId };
     const input = (sourceAssetId: string, name: string, markingRefs?: Array<string>): ConnectorAssetInput => ({
       sourceAssetId,
@@ -88,5 +93,48 @@ describe('Evidence health carries the markings of the assets it names', () => {
 
     expect(inputs.sources.map((source) => source.supportingAssetId)).toEqual([openId]);
     expect(inputs.versions.map((version) => version.supportingAssetId)).toEqual([openId]);
+  });
+
+  describe('the newest verdict a tool logged, never the line a person\'s entry logs', () => {
+    const lastVerdictAt = async (assetId: string) => (await riskScenariosRepository.findEvidenceHealthInputs(repositoryContextOf(db, adminOrigin), [assetId]))
+      .verdicts.find((row) => row.supportingAssetId === assetId)?.lastVerdictAt ?? null;
+    const enter = (assetId: string, cve: string) => services.withOrigin(adminOrigin).supportingAssets.createEvidence({
+      id: uuidv7(), supportingAssetId: assetId, cve: { publishedId: cve }, userId: adminUserId,
+    });
+    const report = (assetId: string, cve: string, observedAt: Date) => fileObservations(services.withOrigin(adminOrigin), connectorId, [
+      cveMessage({ id: `${assetId}:${cve}`, assetId, observedAt, cve }),
+    ]);
+    const reportedAt = new Date(Date.now() - 60_000);
+
+    it('should read an asset whose only verdict comes from a person\'s entry as it read before the entry', async () => {
+      expect(await lastVerdictAt(openId)).toBeNull();
+
+      await enter(openId, 'CVE-2024-38063');
+
+      expect(await lastVerdictAt(openId)).toBeNull();
+    });
+
+    it('should read a tested asset the same with a person\'s entry made before the tool\'s report or after it', async () => {
+      await enter(openId, 'CVE-2024-38063');
+      await report(openId, 'CVE-2024-38063', reportedAt);
+      await report(redId, 'CVE-2024-38063', reportedAt);
+      expect(await lastVerdictAt(redId)).toEqual(reportedAt);
+      expect(await lastVerdictAt(openId)).toEqual(reportedAt);
+
+      await enter(openId, 'CVE-2024-21413');
+
+      expect(await lastVerdictAt(openId)).toEqual(reportedAt);
+    });
+
+    it('should read the same once the author of an entry is removed', async () => {
+      await enter(openId, 'CVE-2024-38063');
+      await enter(openId, 'CVE-2024-21413');
+      await report(openId, 'CVE-2024-38063', reportedAt);
+      expect(await lastVerdictAt(openId)).toEqual(reportedAt);
+
+      await db.execute(sql`update asset_evidence set user_id = null where supporting_asset_id = ${openId}`);
+
+      expect(await lastVerdictAt(openId)).toEqual(reportedAt);
+    });
   });
 });

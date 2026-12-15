@@ -619,8 +619,6 @@ export const supportingAssetsRouter = (procedure: TenantProcedure, securityProce
           id: uuidv7(),
           supportingAssetId: input.supportingAssetId,
           cve: input.cveId,
-          mitreTechniqueId: null,
-          expectationType: null,
           userId: user.id,
           changedByUserId: user.id,
         }))));

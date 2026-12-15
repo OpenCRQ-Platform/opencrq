@@ -264,8 +264,7 @@ const buildVerdictChanges = (params: {
   const observationsBySource = new Map<string, { assetEvidenceId: string, rows: Array<BulkEvidenceRow> }>();
   for (const evidence of params.evidences) {
     const upserted = params.upsertedByKey.get(evidenceUniqueKey(evidence));
-    // A person's entry is no test: a verdict it logged would move the score as a test run does.
-    if (!upserted || evidence.origin === 'manual') {
+    if (!upserted) {
       continue;
     }
     const key = sourceKey(upserted.id, evidence.connectorId, evidence.sourceFindingId);
@@ -2601,9 +2600,7 @@ export const supportingAssetsService = defineService(
   createEvidence: async ({ repo, atomic, eventOrigin }, values: {
     id: string,
     supportingAssetId: string,
-    cve?: { rowId: string } | { publishedId: string } | null,
-    mitreTechniqueId?: string | null,
-    expectationType?: ExpectationType | null,
+    cve: { rowId: string } | { publishedId: string },
     userId?: string | null,
     initialState?: EvidenceState,
     changedByUserId?: string | null,
@@ -2615,14 +2612,7 @@ export const supportingAssetsService = defineService(
     if (!values.userId) {
       throw newError('userId is required to attach a finding by hand');
     }
-    const named = values.cve ?? null;
-    const mitreTechniqueId = values.mitreTechniqueId ?? null;
-    const expectationType = values.expectationType ?? null;
-    assertValidEvidenceFinding({
-      cveId: named === null ? null : 'rowId' in named ? named.rowId : named.publishedId,
-      mitreTechniqueId,
-      expectationType,
-    });
+    const named = values.cve;
     const asset = await repo.findSupportingAssetById(values.supportingAssetId);
     if (!asset) {
       throw new SupportingAssetNotFoundError();
@@ -2631,26 +2621,18 @@ export const supportingAssetsService = defineService(
     await atomic(async (ctx) => {
       const { repo: atomicRepo, deps } = ctx;
       // The row is held until the finding commits: the daily purge deletes a CVE nothing carries.
-      let cveId: string | null = null;
-      if (named !== null && 'rowId' in named) {
-        cveId = await deps.cve.lockCve(named.rowId) ? named.rowId : null;
-      } else if (named !== null) {
-        cveId = await deps.cve.holdCve(named.publishedId);
-      }
-      if (named !== null && cveId === null) {
+      const cveId = 'rowId' in named
+        ? (await deps.cve.lockCve(named.rowId) ? named.rowId : null)
+        : await deps.cve.holdCve(named.publishedId);
+      const cveCode = cveId === null ? undefined : (await atomicRepo.findCveCodes([cveId])).get(cveId);
+      if (cveId === null || cveCode === undefined) {
         throw new CveNotFoundError();
       }
-      const technique = mitreTechniqueId === null ? null : await atomicRepo.findTechniqueById(mitreTechniqueId);
-      if (mitreTechniqueId !== null && technique === null) {
-        throw newError('Technique not found', { mitreTechniqueId });
-      }
-      const cveCode = cveId === null ? null : (await atomicRepo.findCveCodes([cveId])).get(cveId) ?? null;
       const [message] = manualEntryMessages([{
         id: uuidv7(),
         observedAt: now,
         assetId: values.supportingAssetId,
         cveCode,
-        technique: technique === null || expectationType === null ? null : { ...technique, expectationType },
       }]);
       const parsed = parseObservationMessage(message);
       const definition = 'refusal' in parsed ? null : findingDefinitionOfMessage(parsed.message, { id: values.id, cveId });
@@ -2663,8 +2645,8 @@ export const supportingAssetsService = defineService(
       const { applied: [observation] } = await applyObservationBatch(ctx, { kind: 'manual', userId: values.userId! }, [message], () => Promise.resolve(new Map([[message.id, {
         supportingAssetId: values.supportingAssetId,
         cveId,
-        mitreTechniqueId,
-        expectationType,
+        mitreTechniqueId: null,
+        expectationType: null,
         assetEvidenceId: values.id,
       }]])), { replay });
       if (observation?.answer.outcome !== 'accepted') {

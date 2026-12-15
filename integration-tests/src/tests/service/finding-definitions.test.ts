@@ -22,7 +22,7 @@ import { uuidv7 } from 'uuidv7';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { backendPid, untilBlockedOn } from '../../helpers/overlapping-writes';
 import { createTenantWithAdmin } from '../../helpers/factories';
-import { cveMessage, fileObservations, techniqueMessage, tlsPqcMessage, weaknessMessage } from '../../helpers/finding-messages';
+import { cveMessage, fileObservations, fileTechniqueTest, techniqueMessage, tlsPqcMessage, weaknessMessage } from '../../helpers/finding-messages';
 import { withDefinition } from '../../helpers/finding-definitions';
 import { db } from '../../setup/db';
 import { createTestServices, repositoryContextOf, truncateAllTables } from '../../setup/test-context';
@@ -249,17 +249,16 @@ describe('Finding definitions', () => {
   });
 
   it.each([
-    { expectationType: 'detection' as const, testsFunction: 'detect' },
-    { expectationType: 'prevention' as const, testsFunction: 'prevent' },
-  ])('should file a technique entered by hand for $expectationType under its external id, its name and what it tests', async ({ expectationType, testsFunction }) => {
+    { expectationType: 'detection' as const, testsFunction: 'detect' as const },
+    { expectationType: 'prevention' as const, testsFunction: 'prevent' as const },
+  ])('should file a technique test naming no defence family for $expectationType under its external id, its name and what it tests', async ({ expectationType, testsFunction }) => {
     const assetId = await asset();
-    const findingId = uuidv7();
+    const [technique] = await db.select({ name: mitreTechniques.name }).from(mitreTechniques).where(eq(mitreTechniques.id, TECHNIQUE_T1003));
 
-    await services.withOrigin(adminOrigin).supportingAssets.createEvidence({
-      id: findingId, supportingAssetId: assetId, mitreTechniqueId: TECHNIQUE_T1003, expectationType, userId,
+    const findingId = await fileTechniqueTest(services, adminOrigin, {
+      assetId, technique: 'T1003', tested: testsFunction, name: technique.name,
     });
 
-    const [technique] = await db.select({ name: mitreTechniques.name }).from(mitreTechniques).where(eq(mitreTechniques.id, TECHNIQUE_T1003));
     const columns = ['id', 'kind', 'identifier', 'code', 'name', 'tests_techniques', 'tests_function', 'tests_family'];
     const { rows: [filed] } = await db.execute<{ stored: Record<string, unknown>, rule: Record<string, unknown> }>(sql`
       select json_build_object(${sql.raw(columns.map((column) => `'${column}', f.${column}`).join(', '))}) as stored,

@@ -1,0 +1,1 @@
+CREATE INDEX "asset_evidence_sources_manual_idx" ON "asset_evidence_sources" USING btree ("tenant_id","asset_evidence_id") WHERE "asset_evidence_sources"."origin" = 'manual';

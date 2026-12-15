@@ -20,8 +20,7 @@ export const findingsSourceReads = ({ assetId }: { assetId: string }): FindingsS
       heldById: new Map([['xtm_one:tenable:x-1', { supportingAssetId: assetId, cveCode: 'CVE-2024-38063', misconfigurationDetail: null }]]),
     },
     'manual-entry': [
-      { id: 'manual-1', observedAt: new Date(at), assetId, cveCode: 'CVE-2024-38063', technique: null },
-      { id: 'manual-2', observedAt: new Date(at), assetId, cveCode: null, technique: { externalId: 'T1059.001', name: 'PowerShell', expectationType: 'detection' } },
+      { id: 'manual-1', observedAt: new Date(at), assetId, cveCode: 'CVE-2024-38063' },
     ],
     'microsoft-defender-vulnerabilities': {
       findings: [{ DeviceId: 'device-1', CveId: 'CVE-2024-38063', VulnerabilitySeverityLevel: 'High', software: [{ vendor: 'openssl', name: 'openssl', version: '3.0.7' }] }],

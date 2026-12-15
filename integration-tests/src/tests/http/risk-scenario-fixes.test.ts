@@ -1,10 +1,11 @@
 import type { EventOrigin } from '@app/module';
-import { attackOutcomeMixtures, crqCveWhatIfResults, cve, PRICE_RUN_PROFILE, supportToPrimaryLinks, TECHNIQUE_T1003 } from '@app/module';
+import { attackOutcomeMixtures, crqCveWhatIfResults, cve, PRICE_RUN_PROFILE, supportToPrimaryLinks } from '@app/module';
 import { and, eq, inArray } from 'drizzle-orm';
 import { uuidv7 } from 'uuidv7';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { DISMISSED_FLAW, EXPOSED_ESTATE, LATER_LISTED_FLAW, LOG4SHELL, MINOR_FLAW, recomputeFindingScores, runAttackRun, seedAttackRunScenario, seedOutdatedCveRun, UNKNOWN_EXPOSURE_FLAW } from '../../helpers/attack-run-scenario';
 import { createTenant } from '../../helpers/factories';
+import { fileTechniqueTest } from '../../helpers/finding-messages';
 import { createTrpcTestClient } from '../../helpers/trpc-client';
 import { db } from '../../setup/db';
 import { createTestServices, truncateAllTables } from '../../setup/test-context';
@@ -59,13 +60,7 @@ describe('Risk scenario fixes (HTTP/tRPC)', () => {
       riskScenarioId = seeded.riskScenarioId;
       webServerIds = ['Web server 1', 'Web server 2'].map((name) => seeded.assetIdByName.get(name)!);
       ({ runId: fullRunId } = await runAttackRun(services, origin, riskScenarioId, tenantId));
-      await services.withOrigin(origin).supportingAssets.createEvidence({
-        id: uuidv7(),
-        supportingAssetId: webServerIds[0],
-        mitreTechniqueId: TECHNIQUE_T1003,
-        expectationType: 'prevention',
-        userId: adminId,
-      });
+      await fileTechniqueTest(services, origin, { assetId: webServerIds[0], technique: 'T1003', tested: 'prevent' });
       await recomputeFindingScores(services, origin);
       otherTenantId = await createTenant(services, adminId);
     }, 600_000);
