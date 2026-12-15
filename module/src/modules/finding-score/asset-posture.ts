@@ -54,8 +54,10 @@ export type AssetPostureChange =
   | { kind: 'resolved', resolvedName: string };
 
 export interface AssetPostureCause {
-  /** Null once the finding's evidence is gone. */
+  /** Null once the finding's evidence is gone, or when the reader's markings hide it. */
   worstFinding: { evidenceId: string, name: string } | null,
+  /** False once the worst finding is deleted, which a hidden one is not. */
+  worstFindingKept: boolean,
   /** On 0 to 100. */
   worstExploitability: number,
   countsByBand: Record<SeverityBand, number>,

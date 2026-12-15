@@ -9,6 +9,7 @@ const daysAgo = (days: number): string => new Date(NOW.getTime() - days * DAY_MS
 
 const cause = (evidenceId: string, exploitability: number, change: PostureChange | null): PostureCause => ({
   worstFinding: { evidenceId, name: `CVE-${evidenceId}` },
+  worstFindingKept: true,
   worstExploitability: exploitability,
   countsByBand: { critical: 0, high: 0, medium: 1, low: 3 },
   change,

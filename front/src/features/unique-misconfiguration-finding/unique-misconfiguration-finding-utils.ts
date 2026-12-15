@@ -2,7 +2,7 @@ import type { TRPCRouter } from '@app/back/src/types/trpc-router';
 import type { inferRouterOutputs } from '@trpc/server';
 
 type RouterOutputs = inferRouterOutputs<TRPCRouter>;
-export type UniqueMisconfigurationFinding = RouterOutputs['findingScore']['getUniqueMisconfigurationFinding'];
+export type UniqueMisconfigurationFinding = NonNullable<RouterOutputs['findingScore']['getUniqueMisconfigurationFinding']>;
 export type MisconfigurationFixLeverRow = RouterOutputs['crqIndicators']['getMisconfigurationFixLevers'][number];
 export type UniqueMisconfigurationAsset = RouterOutputs['findingScore']['listUniqueMisconfigurationAssets']['items'][number];
 export type UniqueMisconfigurationEvent = RouterOutputs['findingScore']['listUniqueMisconfigurationEvents']['items'][number];

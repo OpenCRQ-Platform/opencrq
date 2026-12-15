@@ -6,6 +6,7 @@ export interface JournaledPostureLine {
   at: Date,
   score: number | null,
   worstEvidenceId: string | null,
+  worstKept: boolean,
   worstName: string | null,
   worstExploitability: number | null,
   critical: number | null,
@@ -21,12 +22,13 @@ export interface EvidenceStateChange {
 }
 
 const causeOf = (line: JournaledPostureLine): Omit<AssetPostureCause, 'change'> | null => {
-  const { score, worstEvidenceId, worstName, worstExploitability, critical, high, medium, low } = line;
+  const { score, worstEvidenceId, worstKept, worstName, worstExploitability, critical, high, medium, low } = line;
   if (score === null || worstExploitability === null || critical === null || high === null || medium === null || low === null) {
     return null;
   }
   return {
     worstFinding: worstEvidenceId === null || worstName === null ? null : { evidenceId: worstEvidenceId, name: worstName },
+    worstFindingKept: worstKept,
     worstExploitability,
     countsByBand: { critical, high, medium, low },
   };
@@ -55,7 +57,8 @@ const changeBetween = (
   }
   const before = previousCause.worstFinding;
   if (before === null) {
-    return { kind: 'newWorst' };
+    // A worst finding no longer kept cannot be compared with: whether it left or stayed is unknown.
+    return previousCause.worstFindingKept ? { kind: 'newWorst' } : { kind: 'worst' };
   }
   if (before.evidenceId === now.evidenceId) {
     if (previousCause.worstExploitability !== cause.worstExploitability) {

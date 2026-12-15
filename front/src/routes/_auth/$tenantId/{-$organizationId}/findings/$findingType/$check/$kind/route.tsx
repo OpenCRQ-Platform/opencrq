@@ -28,10 +28,12 @@ const UniqueMisconfigurationFindingLayout = () => {
   const trpc = useTRPC();
   const { organizationId } = Route.useParams();
   const { finding: initialData } = Route.useLoaderData();
-  const { data: finding } = useQuery(trpc.findingScore.getUniqueMisconfigurationFinding.queryOptions(
+  const { data } = useQuery(trpc.findingScore.getUniqueMisconfigurationFinding.queryOptions(
     { check: initialData.check, kind: initialData.kind, detail: initialData.detail, organizationId: organizationId ?? null },
     { initialData },
   ));
+  // A finding purged while its page is open keeps showing until the page is left.
+  const finding = data ?? initialData;
 
   const tabs = [
     { key: 'overview', label: t`Overview`, linkOption: linkOptions({ from: UNIQUE_MISCONFIGURATION_FINDING_ROUTE, to: 'overview', search: true }) },
