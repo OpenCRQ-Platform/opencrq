@@ -1,3 +1,32 @@
+-- Hand-written, kept above the generated statements: takes at once every lock the migration needs.
+-- A sync writes a finding then its history and a dismissal writes the history then, through its
+-- trigger, the finding, so a lock taken on one table while a writer holds the other can deadlock.
+-- A wait shorter than the deadlock check gives both locks up and retries instead. The share locks
+-- block the writers, whose history trigger would still run the old function and leave the backfill
+-- short of their rows, and let every reader through.
+DO $$
+DECLARE
+  previous_lock_timeout text := current_setting('lock_timeout');
+BEGIN
+  LOOP
+    BEGIN
+      PERFORM set_config(
+        'lock_timeout',
+        greatest(1, (extract(epoch from current_setting('deadlock_timeout')::interval) * 1000 / 5)::int) || 'ms',
+        true
+      );
+      LOCK TABLE tenants IN SHARE ROW EXCLUSIVE MODE;
+      LOCK TABLE asset_evidence IN SHARE ROW EXCLUSIVE MODE;
+      LOCK TABLE asset_evidence_history IN SHARE MODE;
+      EXIT;
+    EXCEPTION WHEN lock_not_available THEN
+      PERFORM pg_sleep(0.05 + random() * 0.2);
+    END;
+  END LOOP;
+  PERFORM set_config('lock_timeout', previous_lock_timeout, true);
+END
+$$;
+--> statement-breakpoint
 CREATE TABLE "asset_evidence_transitions" (
 	"id" uuid PRIMARY KEY NOT NULL,
 	"tenant_id" uuid NOT NULL,
@@ -13,10 +42,6 @@ ALTER TABLE "asset_evidence_transitions" ADD CONSTRAINT "asset_evidence_transiti
 CREATE INDEX "asset_evidence_transitions_tenant_evidence_idx" ON "asset_evidence_transitions" USING btree ("tenant_id","asset_evidence_id");--> statement-breakpoint
 CREATE INDEX "asset_evidence_transitions_tenant_changed_idx" ON "asset_evidence_transitions" USING btree ("tenant_id","state_changed_at","transition","asset_evidence_id","last_reopened_at");--> statement-breakpoint
 -- Hand-written from here on: drizzle-kit generates no function and no trigger.
--- Blocks the writers of the history, whose trigger would still run the old function and leave the
--- backfill short of their rows, and lets every reader through.
-LOCK TABLE asset_evidence_history IN SHARE MODE;
---> statement-breakpoint
 CREATE OR REPLACE FUNCTION public.asset_evidence_history_transitions(history public.asset_evidence_history[])
  RETURNS TABLE(id uuid, state_changed_at timestamp with time zone, transition text, last_reopened_at timestamp with time zone)
  LANGUAGE plpgsql
