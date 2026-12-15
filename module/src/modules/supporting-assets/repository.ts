@@ -21,6 +21,7 @@ import { foldedLike, orderByFolded } from '../../db/fold-text';
 import { updatedAtOnDataChange, valuesChange } from '../../db/write-guards';
 import { isIntegrationSource } from '../integration-settings/schema';
 import { MAPPING_RULES_LOCK_CLASS } from '../control-points/constants';
+import { findingDefinitionMappingCalls } from '../control-points/schema';
 import { openaevTenantOfAsset } from '../openaev-connector/openaev-tenant-of-asset';
 import { defineRepository } from '../../registry';
 import { estateFilter, estateOfMappedScope } from '../organizations/estate-filter';
@@ -58,6 +59,8 @@ import {
   tags,
   tagSources,
 } from './schema';
+
+const MAPPING_CALL_CHUNK = 5000;
 
 /**
  * Criticality and exposure are ordinal vocabularies held in text columns, so ordering on the column
@@ -2533,6 +2536,35 @@ export const supportingAssetsRepository = defineRepository({
     return matched;
   },
   /**
+   * Opens a call of the write path over the observations it is about to write, held or not yet: the
+   * mapping is derived once, by `deriveMappingCall`, which the transaction must reach before it commits.
+   */
+  beginMappingCall: async ({ db }, tenantId: string, observationIds: ReadonlyArray<string>): Promise<void> => {
+    const sorted = observationIds.toSorted();
+    for (let i = 0; i < sorted.length; i += MAPPING_CALL_CHUNK) {
+      // The insert's statement trigger (`mapping_call_begin`) opens the call and snapshots what these observations carry.
+      await db.insert(findingDefinitionMappingCalls).values(sorted.slice(i, i + MAPPING_CALL_CHUNK).map((id) => ({ id, tenantId })));
+    }
+  },
+  observationsCarryEffects: async ({ db, views }, observationIds: ReadonlyArray<string>): Promise<boolean> => {
+    if (observationIds.length === 0) {
+      return false;
+    }
+    const [declared] = await db.select({ id: views.assetEvidenceSourceEffects.id }).from(views.assetEvidenceSourceEffects)
+      .where(inUuids(views.assetEvidenceSourceEffects.assetEvidenceSourceId, observationIds)).limit(1);
+    if (declared !== undefined) {
+      return true;
+    }
+    const [added] = await db.select({ id: views.observationRuleEffects.id }).from(views.observationRuleEffects)
+      .where(inUuids(views.observationRuleEffects.assetEvidenceSourceId, observationIds)).limit(1);
+    return added !== undefined;
+  },
+  /** Derives the mapping of every definition the open call touched, and closes the call. */
+  deriveMappingCall: async ({ db }, tenantId: string): Promise<void> => {
+    // The delete's statement trigger (`mapping_call_derive`) is what derives.
+    await db.delete(findingDefinitionMappingCalls).where(eq(findingDefinitionMappingCalls.tenantId, tenantId));
+  },
+  /**
    * Replaces what the rules added to each observation when its last message entered, as a diff: a
    * value it keeps is not rewritten, and one whose rule changed its name, mode or reach is updated in
    * place. A tenant holding none, sent none, pays one probe.
@@ -2740,6 +2772,7 @@ export const supportingAssetsRepository = defineRepository({
     }
     return db
       .select({
+        id: views.assetEvidenceSources.id,
         assetEvidenceId: views.assetEvidenceSources.assetEvidenceId,
         connectorId: views.assetEvidenceSources.connectorId,
         sourceFindingId: views.assetEvidenceSources.sourceFindingId,

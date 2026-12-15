@@ -4,9 +4,10 @@ import type { EventOrigin } from '@app/module';
 import { assetEvidence, assetEvidenceSourceEffects, assetEvidenceSources, assetEvidenceSourceSoftware, cve, findingDefinitions, findingSourceRegistrations, integrationSettings, users } from '@app/module';
 import { and, asc, eq, sql } from 'drizzle-orm';
 import { uuidv7 } from 'uuidv7';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createTenantWithAdmin } from '../../helpers/factories';
 import { cveMessage, fileObservations, techniqueMessage, tlsPqcMessage, weaknessMessage } from '../../helpers/finding-messages';
+import { expectMappingDerived } from '../../helpers/mapping-derivation';
 import { db } from '../../setup/db';
 import { createTestServices, truncateAllTables } from '../../setup/test-context';
 
@@ -35,6 +36,8 @@ const OPENAEV_ASSET = 'oaev-asset-7';
 const CVE_ID = 'CVE-2026-78201';
 const SCENARIO = 'scenario-hndl-3';
 const TECHNIQUE = 'T1003';
+
+afterEach(expectMappingDerived);
 
 describe('evidence observations', () => {
   let tenantId: string;

@@ -41,6 +41,7 @@ import { uuidv7 } from 'uuidv7';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { db } from '../../setup/db';
 import { createTestServices, truncateAllTables } from '../../setup/test-context';
+import { expectMappingDerived } from '../../helpers/mapping-derivation';
 
 const TEST_ADMIN_EMAIL = 'admin@test.com';
 const TEST_ADMIN_PASSWORD = 'TestPass123!';
@@ -66,6 +67,10 @@ describe('Platform Seed - harvest now, decrypt later profile', { timeout: 120_00
     tenantId = acme.id;
     origin = { type: 'client', userId: admin.id, tenantId };
   }, 600_000);
+
+  it('should derive the mapping of every call its replayed syncs made, several in one transaction', async () => {
+    await expectMappingDerived();
+  });
 
   it('should give the customer data and the research models their sensitivity lifetimes', async () => {
     const rows = await db.select({ name: primaryAssets.name, lifetime: primaryAssets.sensitivityLifetimeYears }).from(primaryAssets)

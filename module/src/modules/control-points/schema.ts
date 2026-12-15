@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm';
-import { boolean, check, doublePrecision, foreignKey, index, pgTable, primaryKey, text, timestamp, unique, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
+import { boolean, check, doublePrecision, foreignKey, index, integer, pgTable, primaryKey, text, timestamp, unique, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 import type { CatalogueEdgeFunction } from '../controls/capability/constants';
 import type { MappingChange, MappingChangeCause, MappingOrigin, MappingRuleMode, MappingRuleTextMatch, MeasurementRuleType } from './constants';
 import type { ExpectationFunction, FindingDefinitionKind, MisconfigurationCheck, MisconfigurationDefectKind, ObservationSource } from '../supporting-assets/constants';
@@ -118,7 +118,8 @@ defineSecurityPolicies(measurementRuleTechniques, tenantIsolationPolicy);
 /**
  * What a definition touches, one row per control or layer, or technique opened through one, and per
  * origin asserting it: a rule, or a source type, whose connections assert as one. Written only by the
- * `apply_mapping_rules` triggers, from what the definition's open observations carry.
+ * `apply_mapping_rules` triggers and by `mapping_call_derive`, from what the definition's open
+ * observations carry.
  */
 export const findingDefinitionMappings = pgTable('finding_definition_mappings', {
   id: uuid('id').primaryKey(),
@@ -157,6 +158,61 @@ export const findingDefinitionMappings = pgTable('finding_definition_mappings', 
 ]);
 
 defineSecurityPolicies(findingDefinitionMappings, tenantIsolationPolicy);
+
+/**
+ * How many open observations of a definition carry each value of its mapping, per name, mode, measure
+ * and reach they carry it with, which lets a call of the write path derive what it changed without
+ * reading the definition's other observations. Written only by `apply_mapping_rules` and
+ * `mapping_call_derive`, with the mapping. `latest_reported_at` never lies below the latest report of
+ * its observations, but can lie above it once they left.
+ */
+export const findingDefinitionMappingCarriers = pgTable('finding_definition_mapping_carriers', {
+  id: uuid('id').primaryKey(),
+  tenantId: uuid('tenant_id').notNull().references(() => tenants.id, { onDelete: 'cascade' }),
+  definitionId: uuid('definition_id').notNull(),
+  capabilityId: uuid('capability_id').notNull().references(() => controlCapabilities.id, { onDelete: 'cascade' }),
+  techniqueExternalId: text('technique_external_id'),
+  function: text('function').$type<CatalogueEdgeFunction>(),
+  ruleId: uuid('rule_id'),
+  ruleName: text('rule_name'),
+  ruleMode: text('rule_mode').$type<MappingRuleMode>(),
+  source: text('source').$type<ObservationSource>(),
+  measures: boolean('measures').notNull(),
+  reach: doublePrecision('reach'),
+  carriers: integer('carriers').notNull(),
+  latestReportedAt: timestamp('latest_reported_at', { withTimezone: true, mode: 'date' }).notNull(),
+}, (table) => [
+  unique('finding_definition_mapping_carriers_uq')
+    .on(table.definitionId, table.capabilityId, table.techniqueExternalId, table.function, table.ruleId, table.source,
+      table.ruleName, table.ruleMode, table.measures, table.reach)
+    .nullsNotDistinct(),
+  index('finding_definition_mapping_carriers_tenant_definition_idx').on(table.tenantId, table.definitionId),
+  index('finding_definition_mapping_carriers_capability_idx').on(table.capabilityId),
+  foreignKey({
+    name: 'finding_definition_mapping_carriers_definition_fk',
+    columns: [table.definitionId, table.tenantId],
+    foreignColumns: [findingDefinitions.id, findingDefinitions.tenantId],
+  }).onDelete('cascade'),
+  check('finding_definition_mapping_carriers_owner_ck', sql`(${table.ruleId} IS NULL) <> (${table.source} IS NULL)`),
+]);
+
+defineSecurityPolicies(findingDefinitionMappingCarriers, tenantIsolationPolicy);
+
+/**
+ * The observations a call of the write path is about to write, held or not yet. Inserting them opens
+ * the call (`mapping_call_begin`): the `apply_mapping_rules` triggers stay silent on them, and a
+ * statement on any other observation fails. Deleting them derives the mapping once
+ * (`mapping_call_derive`) and closes the call. A transaction that commits with a call open fails, so
+ * the table never holds a committed row.
+ */
+export const findingDefinitionMappingCalls = pgTable('finding_definition_mapping_calls', {
+  id: uuid('id').primaryKey(),
+  tenantId: uuid('tenant_id').notNull().references(() => tenants.id, { onDelete: 'cascade' }),
+}, (table) => [
+  index('finding_definition_mapping_calls_tenant_idx').on(table.tenantId),
+]);
+
+defineSecurityPolicies(findingDefinitionMappingCalls, tenantIsolationPolicy);
 
 /**
  * A value the tenant took out of a definition's mapping, whatever origin asserts it: a control or

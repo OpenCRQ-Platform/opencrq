@@ -254,7 +254,7 @@ const dedupeSourcesByMostRecent = (evidences: Array<FiledEvidenceRow>): Array<Fi
 const sourceKey = (assetEvidenceId: string, connectorId: string | null, sourceFindingId: string | null) =>
   JSON.stringify([assetEvidenceId, connectorId, sourceFindingId]);
 
-type SourceStandingRow = { isExposed: boolean, evaluatedAt: Date | null };
+type SourceStandingRow = { id: string, isExposed: boolean, evaluatedAt: Date | null };
 
 const buildVerdictChanges = (params: {
   evidences: Array<FiledEvidenceRow>,
@@ -557,23 +557,36 @@ const upsertEvidenceBatch = async (
   });
   const sourceRows = sourceReports.map(({ row }) => row);
   const observationOf = (row: (typeof sourceRows)[number]) => ({ assetEvidenceId: row.assetEvidenceId, connectorId: row.connectorId, sourceFindingId: row.sourceFindingId });
-  // Each call in one go, since each statement it writes recomputes the mapping of every definition it
-  // touches. The rules' first: a `replace` rule then sets aside what the source declares before it is written.
-  const writeEffects = async (reports: typeof sourceReports) => {
-    await repo.writeObservationRuleEffects(eventOrigin.tenantId, reports.flatMap(({ row, ruleEffects: effects, older }) =>
-      (older || effects === undefined ? [] : [{ ...observationOf(row), effects }])));
-    await repo.writeEvidenceSourceEffects(eventOrigin.tenantId, reports.flatMap(({ row, effects, older }) =>
-      (older || effects === undefined ? [] : [{ ...observationOf(row), effects }])));
+  const effectWrites = (reports: typeof sourceReports) => ({
+    rules: reports.flatMap(({ row, ruleEffects: effects, older }) => (older || effects === undefined ? [] : [{ ...observationOf(row), effects }])),
+    sources: reports.flatMap(({ row, effects, older }) => (older || effects === undefined ? [] : [{ ...observationOf(row), effects }])),
+  });
+  // The rules' first: a `replace` rule then sets aside what the source declares before it is written.
+  const writeEffects = async ({ rules, sources }: ReturnType<typeof effectWrites>) => {
+    await repo.writeObservationRuleEffects(eventOrigin.tenantId, rules);
+    await repo.writeEvidenceSourceEffects(eventOrigin.tenantId, sources);
   };
-  // A held observation carries what its message says before its status moves, which recomputes its
-  // mapping: a reopening would otherwise restore, then drop, what it carried when it closed. A new one
-  // has no row to carry them until it is written.
-  const isHeld = ({ row }: (typeof sourceReports)[number]) => standings.has(sourceKey(row.assetEvidenceId, row.connectorId, row.sourceFindingId));
-  await writeEffects(sourceReports.filter(isHeld));
+  // A held observation carries what its message says before its status moves. A new one has no row to
+  // carry them until it is written. The mapping is derived once, from what the call's observations
+  // carried before and carry after, whatever order its statements wrote them in.
+  const heldOf = ({ row }: (typeof sourceReports)[number]) => standings.get(sourceKey(row.assetEvidenceId, row.connectorId, row.sourceFindingId));
+  const heldWrites = effectWrites(sourceReports.filter((report) => heldOf(report) !== undefined));
+  const freshWrites = effectWrites(sourceReports.filter((report) => heldOf(report) === undefined));
+  const heldIds = [...new Set(sourceReports.flatMap((report) => heldOf(report)?.id ?? []))];
+  // An observation that carries nothing before and after its write moves no count.
+  const derives = [heldWrites, freshWrites].some(({ rules, sources }) => rules.some(({ effects }) => effects.length > 0) || sources.some(({ effects }) => effects.length > 0))
+    || await repo.observationsCarryEffects(heldIds);
+  if (derives) {
+    await repo.beginMappingCall(eventOrigin.tenantId, [...new Set(sourceReports.map((report) => heldOf(report)?.id ?? report.row.id))]);
+  }
+  await writeEffects(heldWrites);
   for (let i = 0; i < sourceRows.length; i += BATCH_CHUNK_SIZE) {
     await repo.upsertAssetEvidenceSourceBatch(sourceRows.slice(i, i + BATCH_CHUNK_SIZE));
   }
-  await writeEffects(sourceReports.filter((report) => !isHeld(report)));
+  await writeEffects(freshWrites);
+  if (derives) {
+    await repo.deriveMappingCall(eventOrigin.tenantId);
+  }
   const softwareReports = sourceReports.flatMap(({ row, software, older }) => (software === undefined || older ? [] : [{ ...observationOf(row), software }]));
   for (let i = 0; i < softwareReports.length; i += BATCH_CHUNK_SIZE) {
     await repo.writeEvidenceSourceSoftware(eventOrigin.tenantId, softwareReports.slice(i, i + BATCH_CHUNK_SIZE));
