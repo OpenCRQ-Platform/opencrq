@@ -1,10 +1,12 @@
 import type { EventOrigin, PushedEvidenceInput } from '@app/module';
-import { assetEvidence, assetEvidenceSources, findingDefinitions, findingSourceRegistrations, supportingAssets } from '@app/module';
+import { assetEvidence, assetEvidenceSources, controlCapabilities, findingDefinitions, findingSourceRegistrations, supportingAssets } from '@app/module';
 import { asc, eq } from 'drizzle-orm';
 import { uuidv7 } from 'uuidv7';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createTenantWithAdmin } from '../../helpers/factories';
 import { cveMessage, fileObservations } from '../../helpers/finding-messages';
+import { definitionMappingState, ruleInput } from '../../helpers/mapping-rules';
+import { expectReplayedSyncSilent } from '../../helpers/replayed-sync';
 import { db } from '../../setup/db';
 import { createTestServices, truncateAllTables } from '../../setup/test-context';
 
@@ -95,6 +97,24 @@ describe('XTM One evidence push', () => {
     const findings = await findingsOf(assetId);
     expect(findings).toHaveLength(1);
     expect(await sourcesOf(findings[0].id)).toEqual([{ origin: 'xtm_one', connectorId: null, subSource: 'tenable' }]);
+  });
+
+  it('rings nothing, moves no updated_at and logs no mapping change when the same push comes again', async () => {
+    await pushedHost('xtm-host-1');
+    const observedAt = new Date();
+    const pushed: Array<PushedEvidenceInput> = [
+      finding('f-1', { observedAt, cwes: ['CWE-79'], installedVersion: '2.4.1', fixedVersion: '2.4.62', severity: 'High', externalReference: 'https://tenable.example/f-1' }),
+      { source: 'tenable', externalId: 'f-2', asset: { sourceAssetId: 'xtm-host-1' }, weakness: 'SMB signing not required', cwes: ['CWE-287'], status: 'open', observedAt },
+    ];
+    await push(pushed);
+    const [{ id: ndr }] = await db.select({ id: controlCapabilities.id }).from(controlCapabilities).where(eq(controlCapabilities.externalId, 'NDR'));
+    await services.withOrigin(adminOrigin).controlPoints.createMappingRule(ruleInput('SMB', ndr, { name: { match: 'regex', value: '^smb' } }));
+    const mapped = await definitionMappingState();
+    expect(mapped.rows).toHaveLength(1);
+
+    await expectReplayedSyncSilent(() => push(pushed), { bookkeepingTables: ['finding_source_calls'] });
+
+    expect(await definitionMappingState()).toEqual(mapped);
   });
 
   it('gives one finding with three sources when XTM One, Defender and OpenAEV report the same CVE', async () => {

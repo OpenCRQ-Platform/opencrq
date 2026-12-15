@@ -23,7 +23,7 @@ import type {
 import type { AffectedAssetsFlaw, AffectedAssetSortKey, AssetCriticalityRule, AssetIdentityProvider, AssetRelationKind, AssetRelationSource, DismissalReasonCode, DismissalType, EvidenceActivityScope, EvidenceSourceOrigin, FindingSourcePushIdentity, MisconfigurationCheck, MisconfigurationKind, ObservationSource, OutsideSourceType } from './constants';
 import type { EvidenceActivityDay } from './evidence-activity';
 import type { ExtractPublicFromDef, InferRepository, ServiceContext } from '../../registry';
-import type { AssetManualValue, AssetObservation, AssetObservationProperties, ConnectorAssetInput, ConnectorAssetProperties, ManualAssetProperties, PushedAssetInput, PushedEvidenceInput } from './types';
+import type { AssetManualValue, AssetObservation, AssetObservationProperties, ConnectorAssetInput, ConnectorAssetProperties, ManualAssetProperties, PushedAssetInput, PushedEvidenceInput, ReportedSoftware } from './types';
 import type { IdentityFamily } from './identity-families';
 import type { FindingStateRow, SourceStanding } from './finding-state';
 import type { DependencyCandidateScope } from './repository';
@@ -183,7 +183,11 @@ type BulkEvidenceRow = FindingColumns & {
   createdBy?: string,
   reason: string | null,
   message: ValidObservationMessage,
-  /** What the message's `effects` writes on its observation; absent when it sends none, which leaves the held ones. */
+  /**
+   * What the message's `software` and `effects` write on its observation, a key it does not send
+   * read as an empty list. Absent for a message older than the one held, which leaves the held ones.
+   */
+  software?: ReadonlyArray<ReportedSoftware>,
   effects?: ReadonlyArray<ObservationEffectRow>,
 };
 
@@ -480,7 +484,7 @@ const upsertEvidenceBatch = async (
     }
     const { origin, message } = e;
     const expectation = findingIsExpectation(e);
-    return [{ software: message.software, effects: e.effects, row: {
+    return [{ software: e.software, effects: e.effects, row: {
       id: uuidv7(),
       tenantId: eventOrigin.tenantId,
       assetEvidenceId: upserted.id,
@@ -1580,19 +1584,15 @@ const rowOfMessage = (
 
 /**
  * The rows each message's `effects` writes and the ids it names that the catalogue does not hold, by
- * message id; a message without `effects` is absent.
+ * message id; a message without `effects` declares none.
  */
 const resolveObservationEffects = async ({ repo }: ObservationWriteContext, messages: ReadonlyArray<ValidObservationMessage>) => {
-  const withEffects = messages.filter((message) => message.effects !== undefined);
-  if (withEffects.length === 0) {
-    return new Map<string, ReturnType<typeof observationEffectsOf>>();
-  }
-  const ids = withEffects.map(effectIdsOf);
+  const ids = messages.map(effectIdsOf);
   const catalogue = {
     capabilityIdByExternalId: await repo.findCapabilityIdsByExternalIds([...new Set(ids.flatMap((id) => id.controls))]),
     knownTechniques: new Set((await repo.findTechniqueIdsByExternalIds([...new Set(ids.flatMap((id) => id.techniques))])).keys()),
   };
-  return new Map(withEffects.map((message) => [message.id, observationEffectsOf(message, catalogue)]));
+  return new Map(messages.map((message) => [message.id, observationEffectsOf(message, catalogue)]));
 };
 
 /**
@@ -1641,7 +1641,7 @@ const applyObservationBatch = async (
     await repo.findObservationsBySourceIds(observationSourceOf(sender), standing.map(({ message }) => storedObservationId(sender, message.id))),
     (held) => held.sourceFindingId ?? '',
   );
-  const reReports: Array<{ entry: (typeof standing)[number], target: ResolvedObservation }> = [];
+  const reReports: Array<{ entry: (typeof standing)[number], target: ResolvedObservation, older: boolean }> = [];
   const movedAway: Array<HeldObservation> = [];
   const closings: Array<{ entry: (typeof standing)[number], bound: HeldObservation }> = [];
   for (const entry of standing) {
@@ -1677,7 +1677,7 @@ const applyObservationBatch = async (
       ? { outcome: 'ignored', reason: 'older' }
       : { outcome: 'accepted', ...(ignoredEffects !== undefined && hasIgnoredEffects(ignoredEffects) ? { ignoredEffects } : {}) });
     if (message.status === 'open' || message.status === 'fixed') {
-      reReports.push({ entry, target });
+      reReports.push({ entry, target, older });
     } else if (bound !== undefined && older) {
       await repo.setEvidenceSourcesReportedAt([bound.id], receivedAt);
     } else if (bound !== undefined) {
@@ -1686,9 +1686,13 @@ const applyObservationBatch = async (
   }
 
   if (reReports.length > 0) {
-    const rows = reReports.map(({ entry, target }) => ({
+    const rows = reReports.map(({ entry, target, older }) => ({
       index: entry.index,
-      row: { ...rowOfMessage(sender, entry, target, options), effects: effectsById.get(entry.message.id)?.rows },
+      row: {
+        ...rowOfMessage(sender, entry, target, options),
+        software: older ? undefined : entry.message.software ?? [],
+        effects: effectsById.get(entry.message.id)?.rows,
+      },
     }));
     const testsDiffer = await upsertEvidenceBatch(ctx, rows.map(({ row }) => row), options.replay);
     for (const { index, row } of rows) {

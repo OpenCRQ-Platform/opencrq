@@ -2916,11 +2916,6 @@ export const supportingAssetsRepository = defineRepository({
     const isNewer = sql`(${reopensSilence} OR excluded.observed_at > asset_evidence_sources.observed_at
       OR (excluded.observed_at = asset_evidence_sources.observed_at AND ${weight('excluded')} >= ${weight('asset_evidence_sources')}))`;
     const newerOr = (column: string) => sql`CASE WHEN ${isNewer} THEN ${sql.raw(`excluded.${column}`)} ELSE ${sql.raw(`asset_evidence_sources.${column}`)} END`;
-    // A message naming no location leaves the one held.
-    const namesLocation = sql`(excluded.location_port IS NOT NULL OR excluded.location_protocol IS NOT NULL
-      OR excluded.location_path IS NOT NULL OR excluded.location_url IS NOT NULL)`;
-    const location = (column: string) =>
-      sql`CASE WHEN ${isNewer} AND ${namesLocation} THEN ${sql.raw(`excluded.${column}`)} ELSE ${sql.raw(`asset_evidence_sources.${column}`)} END`;
     const written = {
       scope: newerOr('scope'),
       isExposed: newerOr('is_exposed'),
@@ -2950,10 +2945,10 @@ export const supportingAssetsRepository = defineRepository({
       withdrawnAt: newerOr('withdrawn_at'),
       readsVersion: newerOr('reads_version'),
       subSource: newerOr('sub_source'),
-      locationPort: location('location_port'),
-      locationProtocol: location('location_protocol'),
-      locationPath: location('location_path'),
-      locationUrl: location('location_url'),
+      locationPort: newerOr('location_port'),
+      locationProtocol: newerOr('location_protocol'),
+      locationPath: newerOr('location_path'),
+      locationUrl: newerOr('location_url'),
     };
     // Dates of sighting, the only columns an older message moves: senders deliver the messages of
     // one id out of order. Neither is something the observation says, so neither moves updated_at.

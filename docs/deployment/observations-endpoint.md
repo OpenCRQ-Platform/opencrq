@@ -58,8 +58,8 @@ any field the schema does not know, is refused.
 | `severity.cvss` | no | A CVSS score, 0 to 10. | On the observation. |
 | `scope` | no | The part of the asset this observation belongs to, for a source that sends closing statements. | On the observation. |
 | `effects` | no | The controls and techniques the finding touches: see [Effects](#effects). | On the observation, which writes them on the definition's mapping. |
-| `location` | no | `port`, `protocol`, `path` and `url` where the source made the observation. | On the observation. A message naming none leaves the one held. |
-| `software` | no | The products, as `vendor`, `name` and `version`, that carry the finding. | On the observation. A message naming none leaves the ones held. |
+| `location` | no | `port`, `protocol`, `path` and `url` where the source made the observation. | On the observation. |
+| `software` | no | The products, as `vendor`, `name` and `version`, that carry the finding. | On the observation. |
 | `versions` | no | `installed`, `fixed`, `fixAvailable`, and `read` when the source reads installed versions. | On the observation. |
 | `evidence` | no | Why the source reports it. | On the observation. |
 | `remediation` | no | How to fix it, in the source's words. | On the observation. |
@@ -67,18 +67,22 @@ any field the schema does not know, is refused.
 | `tests` | for an expectation | `techniques`, `function` and `defenceFamily`: the defence tested. | On the definition, from the first message. |
 | `provenance.product` | no | The source's product that made the observation. | On the observation. |
 | `provenance.link` | no | A link back to the observation at the source. | On the observation. |
-| `provenance.injectorContract` | no | The injector contract that ran the test. | On the observation. A message naming none leaves the one held. |
+| `provenance.injectorContract` | no | The injector contract that ran the test. | On the observation. A message naming none leaves the one held: see below. |
 | `provenance.scenario`, `provenance.inject`, `provenance.run` | no | The scenario, inject and run the test was played in. | On the observation, the finding and its verdict history. |
 | `subSource` | no | The tool behind the source. | On the observation. |
 
 The observation keeps what the latest message sent for it says: a later message without a field
-clears it, except `effects`, `location`, `software` and `provenance.injectorContract`, which a
-message naming none leaves as held. A message older than the one the observation holds is answered
-`ignored` and changes nothing it says: it only moves two dates, the source's last report and, when
-it is earlier, the first sighting. A definition keeps what its first message said: a later message
-naming it otherwise changes nothing on it. An empty `tags` list is kept as no tags, and read back as
-none rather than as an empty list. `severity.level`, `severity.cvss`, `remediation`, `tags` and
-`provenance.product` are kept and shown on no page yet.
+clears it, `effects`, `location` and `software` included, so a message lists everything the source
+knows of the observation each time. An empty list and a missing key both mean none. The one
+exception is `provenance.injectorContract`, which a message naming none leaves as held: a source
+reads it apart from the test itself, and a read that found none says nothing of the one held. A
+message that closes the observation with a status other than `fixed` changes its status and dates
+alone. A message older than the one the observation holds is answered `ignored` and changes nothing it says:
+it only moves two dates, the source's last report and, when it is earlier, the first sighting. A
+definition keeps what its first message said: a later message naming it otherwise changes nothing on
+it. An empty `tags` list is kept as no tags, and read back as none rather than as an empty list.
+`severity.level`, `severity.cvss`, `remediation`, `tags` and `provenance.product` are kept and shown
+on no page yet.
 
 ### Naming the asset
 
@@ -136,8 +140,8 @@ The asset is named as in a message, either way. A closing statement never pairs 
 its hints name the asset for that statement only.
 
 It closes the observations of this source on that asset and in that scope that were not sent again
-since `asOf`, and no others. A source that sends its own closings gets it refused with
-`closing_not_allowed`.
+since `asOf`, and no others. It changes their status and dates alone: each keeps what its last message said.
+A source that sends its own closings gets it refused with `closing_not_allowed`.
 
 ## The answer
 

@@ -321,6 +321,7 @@ describe('Definition mapping', () => {
       expect(older.answer).toEqual({ outcome: 'ignored', reason: 'older' });
       expect(await db.select().from(assetEvidenceSourceEffects)).toHaveLength(2);
       await fileObservations(services.withOrigin(connectorOrigin), connectorId, [weakness('obs-a', first, 2)]);
+      expect(await db.select().from(assetEvidenceSourceEffects)).toHaveLength(1);
       expect(await sourceValues(definitionId)).toEqual(['openaev:OSH:']);
       await fileObservations(services.withOrigin(connectorOrigin), connectorId, [weakness('obs-a', first, 3, effects([{ id: 'NDR' }]))]);
       expect(await sourceValues(definitionId)).toEqual(['openaev:NDR:', 'openaev:OSH:']);
@@ -331,6 +332,25 @@ describe('Definition mapping', () => {
       expect(await sourceValues(definitionId)).toEqual([]);
       expect((await changesOf(definitionId)).map(({ change, cause }) => `${change}:${cause}`)).toEqual([
         'added:source_asserted', 'added:source_asserted', 'fell:source_closed', 'fell:source_changed',
+      ]);
+    });
+
+    it('should keep a rule\'s value on a definition when the source\'s latest message names no effects, the source\'s values falling as changed', async () => {
+      const assetId = await asset();
+      await fileObservations(services.withOrigin(connectorOrigin), connectorId, [
+        weakness('obs-1', assetId, 1, effects([{ id: 'OSH', techniques: [{ id: 'T1021.002', function: 'prevent' }] }])),
+      ]);
+      await scoped().createMappingRule(ruleInput('SMB', await capabilityIdOf('NDR'), { name: { match: 'regex', value: '^smb' } }));
+
+      await fileObservations(services.withOrigin(connectorOrigin), connectorId, [weakness('obs-1', assetId, 2)]);
+
+      const mapping = await scoped().getFindingMapping(smbAddress);
+      expect(mapping.controls.map((control) => [control.externalId, control.origins.map((origin) => [origin.kind, origin.ruleName])])).toEqual([
+        ['NDR', [['rule', 'SMB']]],
+      ]);
+      expect(await sourceValues(await definitionOf('smb signing not required'))).toEqual([]);
+      expect(mapping.changes.filter((change) => change.origin === 'source').map((change) => `${change.change}:${change.cause}`).sort()).toEqual([
+        'added:source_asserted', 'added:source_asserted', 'fell:source_changed', 'fell:source_changed',
       ]);
     });
 
