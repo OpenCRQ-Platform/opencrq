@@ -127,8 +127,9 @@ describe('Evidence health carries the markings of the assets it names', () => {
     });
 
     it('should read the same once the author of an entry is removed', async () => {
-      await report(openId, 'CVE-2024-38063', reportedAt);
+      await enter(openId, 'CVE-2024-38063');
       await enter(openId, 'CVE-2024-21413');
+      await report(openId, 'CVE-2024-38063', reportedAt);
       expect(await lastVerdictAt(openId)).toEqual(reportedAt);
 
       await db.execute(sql`update asset_evidence set user_id = null where supporting_asset_id = ${openId}`);
