@@ -65,7 +65,7 @@ export type XtmLookupKind = typeof XTM_LOOKUP_KINDS[number];
 /** The kinds that carry an exposure here; a pushed finding answers its link only. */
 export type XtmExposureKind = Exclude<XtmLookupKind, 'FINDING'> & CounterpartKind;
 
-const PUSHED_FINDING_KEY = /^xtm_one:[a-z0-9_-]{1,64}:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+const PUSHED_FINDING_KEY = /^xtm_one:[a-z0-9_.-]{1,64}:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 /** The pushed-finding keys that can match, lower-cased (XTM One writes its source and uuid lower case). */
 export const normalisePushedFindingKeys = (keys: ReadonlyArray<string>): Array<string> => {

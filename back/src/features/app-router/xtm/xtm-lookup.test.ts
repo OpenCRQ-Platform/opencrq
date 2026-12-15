@@ -132,6 +132,13 @@ describe('lookupXtmObjects', () => {
     expect(r.pushedFindings).not.toHaveBeenCalled();
   });
 
+  it('keeps a pushed finding key whose source carries a dot, as XTM One names sources ([a-z0-9_.-])', async () => {
+    const r = reader();
+    const dotted = 'xtm_one:aikido.dev:e330d489-026c-4a1b-9c2d-3e4f5a6b7c8d';
+    await lookupXtmObjects({ ...BASE, kind: 'FINDING', keys: [dotted] }, r);
+    expect(r.pushedFindings).toHaveBeenCalledWith([dotted]);
+  });
+
   it('encodes the tenant and the object id in the URL', async () => {
     const out = await lookupXtmObjects({ baseUrl: 'https://crq.example.com', tenantId: 'a/b', withFacts: true, kind: 'ASSET', keys: ['h'] }, reader({
       assetsByHostnames: () => Promise.resolve([{ id: 'x y', name: 'n', hostname: 'h' }]),
