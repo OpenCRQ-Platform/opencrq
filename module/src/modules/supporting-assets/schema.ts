@@ -816,6 +816,8 @@ export const assetEvidenceSources = pgTable('asset_evidence_sources', {
   unique('asset_evidence_sources_id_tenant_id_uq').on(table.id, table.tenantId),
   // The tenant-wide reads count and join a tenant's findings from this index alone.
   index('asset_evidence_sources_tenant_evidence_idx').on(table.tenantId, table.assetEvidenceId),
+  // A read telling a person's entries apart finds the few it holds here, not by scanning every observation.
+  index('asset_evidence_sources_manual_idx').on(table.tenantId, table.assetEvidenceId).where(sql`${table.origin} = 'manual'`),
   foreignKey({
     name: 'asset_evidence_sources_evidence_tenant_fk',
     columns: [table.assetEvidenceId, table.tenantId],
