@@ -4,6 +4,7 @@ import type { FunctionComponent } from 'react';
 import type { Control } from 'react-hook-form';
 import { Controller } from 'react-hook-form';
 import { Text } from '@filigran/design-system';
+import { FINDING_RETENTION_MAX_DAYS } from '@app/module/client';
 import type { CrqIndicatorSettingsFormValues } from './crq-indicator-settings-schema';
 import { NullableNumberInput, SectionCard } from '../../../components/shared';
 
@@ -31,6 +32,7 @@ export const CrqSettingsFindingRetentionSection: FunctionComponent<CrqSettingsFi
             helperText={t`A deletion cannot be undone. Under a year, the remediation pace, the activity of findings, the monthly tests and the history of postures lose the oldest findings they show. Leave empty to keep every finding.`}
             step="1"
             min={1}
+            max={FINDING_RETENTION_MAX_DAYS}
             value={field.value}
             onChange={field.onChange}
             onBlur={field.onBlur}

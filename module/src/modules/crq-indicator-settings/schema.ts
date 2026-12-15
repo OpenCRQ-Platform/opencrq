@@ -5,7 +5,7 @@ import type { UnknownExposureCountsAs } from '../attack-surfaces/entry-applicabi
 import { defineSecurityPolicies, tenantIsolationPolicy } from '../../security';
 import { manageSecurityWritePolicy } from '../../security/policies';
 import { tenants } from '../tenants';
-import { FINDING_RETENTION_DEFAULT_DAYS } from './finding-retention';
+import { FINDING_RETENTION_DEFAULT_DAYS, FINDING_RETENTION_MAX_DAYS } from './finding-retention';
 
 export const crqIndicatorSettings = pgTable('crq_indicator_settings', {
   tenantId: uuid('tenant_id').primaryKey().references(() => tenants.id, { onDelete: 'cascade' }),
@@ -27,7 +27,7 @@ export const crqIndicatorSettings = pgTable('crq_indicator_settings', {
   phishingFailureRate: doublePrecision('phishing_failure_rate'),
   phishingFailureMeasuredOn: date('phishing_failure_measured_on', { mode: 'string' }),
 }, (table) => [
-  check('crq_indicator_settings_finding_retention_days_ck', sql`${table.findingRetentionDays} >= 1`),
+  check('crq_indicator_settings_finding_retention_days_ck', sql`${table.findingRetentionDays} BETWEEN 1 AND ${sql.raw(String(FINDING_RETENTION_MAX_DAYS))}`),
   check('crq_indicator_settings_phishing_failure_rate_ck',sql`${table.phishingFailureRate} BETWEEN 0 AND 1`),
   check(
     'crq_indicator_settings_phishing_failure_pair_ck',

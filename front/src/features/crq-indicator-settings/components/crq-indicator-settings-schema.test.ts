@@ -49,3 +49,11 @@ describe('crqIndicatorSettingsFormSchema phishing declaration', () => {
     ]);
   });
 });
+
+describe('crqIndicatorSettingsFormSchema finding retention delay', () => {
+  it('should take ten years at most, or nothing to keep every finding', () => {
+    expect(issuesOf({ findingRetentionDays: 3650 })).toEqual([]);
+    expect(issuesOf({ findingRetentionDays: null })).toEqual([]);
+    expect(issuesOf({ findingRetentionDays: 3651 }).map(({ path }) => path)).toEqual(['findingRetentionDays']);
+  });
+});

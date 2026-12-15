@@ -70,6 +70,12 @@ describe('CRQ indicator settings (HTTP/tRPC)', () => {
     expect(res.json.result.data.unknownExposureCountsAs).toBe('internet_facing');
   });
 
+  it.each([0, 3651, 999_999_999])('should refuse a finding retention delay of %i days', async (days) => {
+    const res = await client.mutation('crqIndicatorSettings.updateCrqIndicatorSettings', { findingRetentionDays: days }, { tenantId });
+
+    expect(res.status).toBe(400);
+  });
+
   describe('phishing simulation declaration', () => {
     const DECLARED = { phishingFailureRate: 0.12, phishingFailureMeasuredOn: '2026-09-01' };
 
