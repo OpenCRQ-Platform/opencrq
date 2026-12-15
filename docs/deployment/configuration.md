@@ -34,7 +34,7 @@ This guide details the environment variables and configuration options for deplo
 
 **Extensions.** The migrations create the `unaccent` extension. It is trusted, so the database owner can create it without superuser rights, but a managed service that allowlists extensions one by one refuses any it does not list, and the migration then fails at startup. On Azure Database for PostgreSQL Flexible Server, add it to the `azure.extensions` server parameter before the first start.
 
-**Temporary tables.** Applying findings creates temporary tables, so the role OpenCRQ connects with needs the `TEMPORARY` privilege on its database. PostgreSQL grants it to every role by default: a server hardened with `REVOKE TEMPORARY ON DATABASE ... FROM PUBLIC` must grant it back to that role, or every sync fails.
+**Temporary tables.** Applying findings creates temporary tables, so the role OpenCRQ connects with needs the `TEMPORARY` privilege on its database. PostgreSQL grants it to every role by default: a server hardened with `REVOKE TEMPORARY ON DATABASE ... FROM PUBLIC` must grant it back to that role, or every sync fails. They are created inside the transaction that first needs them and emptied when it ends, so nothing relies on a database session outliving a transaction: a session kept open only saves creating them again, and each new session pays that creation once.
 
 ## File Storage (RustFS / S3-compatible)
 
