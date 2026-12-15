@@ -262,6 +262,7 @@ export const xtmRouter = (procedure: TenantProcedure, db: DrizzleDB) => router({
         threatsByStixIds: (stixIds) => scoped.threatAnalyses.getByStixIds(stixIds),
         cvesByCveIds: (cveIds) => scoped.cve.getCvesByCveIds(cveIds),
         assetsByHostnames: (hostnames) => scoped.supportingAssets.getByHostnames(hostnames),
+        pushedFindings: (sourceFindingIds) => scoped.supportingAssets.getPushedFindings(sourceFindingIds),
         exposure: (kind, objectIds) => (factsReader ? factsReader.crqIndicators.getXtmExposure(kind, objectIds) : Promise.resolve(new Map())),
       });
     }),

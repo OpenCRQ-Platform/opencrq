@@ -14208,7 +14208,8 @@
             "enum": [
               "THREAT",
               "VULNERABILITY",
-              "ASSET"
+              "ASSET",
+              "FINDING"
             ]
           },
           "keys": {

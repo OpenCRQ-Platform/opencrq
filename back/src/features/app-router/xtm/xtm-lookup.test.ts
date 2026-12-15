@@ -3,6 +3,7 @@ import type { XtmLookupExposure, XtmLookupReader } from './xtm-lookup';
 import { exposureFacts, lookupXtmObjects, resolveLookupFactsOrigin } from './xtm-lookup';
 
 const STIX = 'intrusion-set--11111111-1111-1111-1111-111111111111';
+const PUSHED = 'xtm_one:defender:e330d489-026c-4a1b-9c2d-3e4f5a6b7c8d';
 const BASE = { baseUrl: 'https://crq.example.com/', tenantId: 'tenant-1', withFacts: true };
 
 const reader = (overrides: Partial<XtmLookupReader> = {}): XtmLookupReader => ({
@@ -12,6 +13,10 @@ const reader = (overrides: Partial<XtmLookupReader> = {}): XtmLookupReader => ({
     { id: 'as-1', name: 'Web 01', hostname: 'web01.corp' },
     { id: 'as-1', name: 'Web 01', hostname: 'web01.corp' },
     { id: 'as-2', name: null, hostname: 'db01.corp' },
+  ])),
+  pushedFindings: vi.fn(() => Promise.resolve([
+    { sourceFindingId: PUSHED, assetEvidenceId: 'ev-1' },
+    { sourceFindingId: PUSHED, assetEvidenceId: 'ev-1' },
   ])),
   exposure: vi.fn(() => Promise.resolve(new Map<string, XtmLookupExposure>())),
   ...overrides,
@@ -104,6 +109,27 @@ describe('lookupXtmObjects', () => {
     expect(exposureFacts(undefined)).toEqual([]);
     expect(exposureFacts({ scenarioCount: 0, aleMean: null, aleReductionMean: null })).toEqual([]);
     expect(exposureFacts({ scenarioCount: 3, aleMean: null, aleReductionMean: null })).toEqual([{ key: 'risk_scenarios', value: '3' }]);
+  });
+
+  it('answers a finding XTM One pushed with its OpenCRQ finding page, links only (opencrq #930)', async () => {
+    const r = reader();
+    const out = await lookupXtmObjects({ ...BASE, kind: 'FINDING', keys: [PUSHED.toUpperCase(), 'xtm_one:defender:not-a-uuid', 'defender-1234'] }, r);
+    expect(r.pushedFindings).toHaveBeenCalledWith([PUSHED]);
+    expect(r.exposure).not.toHaveBeenCalled();
+    expect(out).toEqual([{
+      object_key: PUSHED,
+      object_id: 'ev-1',
+      object_type: 'finding',
+      object_name: null,
+      object_url: 'https://crq.example.com/tenant-1/findings/ev-1/overview',
+      object_facts: [],
+    }]);
+  });
+
+  it('reads no pushed finding when no key is an XTM One finding key', async () => {
+    const r = reader();
+    expect(await lookupXtmObjects({ ...BASE, kind: 'FINDING', keys: ['CVE-2024-1234', 'web01.corp'] }, r)).toEqual([]);
+    expect(r.pushedFindings).not.toHaveBeenCalled();
   });
 
   it('encodes the tenant and the object id in the URL', async () => {
