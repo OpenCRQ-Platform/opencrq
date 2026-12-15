@@ -3415,7 +3415,7 @@ export const supportingAssetsService = defineService(
    * applied under its registration: the later of two messages for an id stands, and an id sent on
    * another asset moves there, closing the observation it left. Returns one answer per message.
    */
-  applyObservations: async ({ atomic }, connectorId: string, messages: ReadonlyArray<ObservationMessage>, dated?: SeedReplay & Pick<ObservationBatchOptions, 'reasonOf'>) => {
+  applyObservations: async ({ atomic }, connectorId: string, messages: ReadonlyArray<ObservationMessage>, dated?: SeedReplay) => {
     const replay = seedReplayOf(dated);
     if (messages.length === 0) {
       return [];
@@ -3431,7 +3431,7 @@ export const supportingAssetsService = defineService(
         connector,
         messages.map(fitObservationMessage),
         (standing) => resolveConnectorObservations(ctx, connector, standing.map(({ message }) => message)),
-        { replay, reasonOf: dated?.reasonOf },
+        { replay },
       );
       return applied;
     });

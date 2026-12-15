@@ -23,7 +23,7 @@
  * ordinary seed leaves it.
  */
 import { eq, sql } from 'drizzle-orm';
-import type { ObservationMessage, ValidObservationMessage } from '../../modules/supporting-assets/observation-message';
+import type { ObservationMessage } from '../../modules/supporting-assets/observation-message';
 import type { AssetCategory, AssetCriticality, SupportingAssetExposure } from '../../modules/supporting-assets/schema';
 import type { SeedContext } from '../platform-seed-registry';
 import {
@@ -232,12 +232,6 @@ const QUIET_TABLES = [
 
 /** What one call to the service carries: a sync run sends a large estate's findings in pages too. */
 const MESSAGES_PER_CALL = 5_000;
-
-const DISMISSAL_REASON = 'No longer reported by the vulnerability scanner.';
-
-/** A closing takes no reason from its evidence, so a dismissal states its own. */
-const reasonOf = (message: ValidObservationMessage): string | null =>
-  message.status === 'not_reported' ? DISMISSAL_REASON : message.evidence ?? null;
 
 const acmeDefenderOrigin = { type: 'job', tenantId: Tenant_Acme, jobKind: 'microsoft-graph-sync', interactive: false } as const;
 
@@ -597,7 +591,7 @@ const seedFindings = async (
       analyzed = true;
     }
     for (let start = 0; start < messages.length; start += MESSAGES_PER_CALL) {
-      await defender.applyObservations(IntegrationSetting_AcmeMicrosoftGraph, messages.slice(start, start + MESSAGES_PER_CALL), { at, reasonOf });
+      await defender.applyObservations(IntegrationSetting_AcmeMicrosoftGraph, messages.slice(start, start + MESSAGES_PER_CALL), { at });
     }
   }
 };
