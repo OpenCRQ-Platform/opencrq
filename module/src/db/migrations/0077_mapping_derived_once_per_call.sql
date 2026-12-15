@@ -52,6 +52,7 @@ FROM (
   WHERE s.status = 'open'
 ) x
 GROUP BY x.tenant_id, x.definition_id, x.capability_id, x.technique_external_id, x.function, x.rule_id, x.source, x.rule_name, x.rule_mode, x.measures, x.reach;--> statement-breakpoint
+ANALYZE "finding_definition_mapping_carriers";--> statement-breakpoint
 -- The one writer of `finding_definition_mappings` besides `mapping_call_derive`: what the open
 -- observations of a definition carry, the values their sources declared and the values the mapping
 -- rules added when their message entered. An observation a `replace` rule entered on counts only for

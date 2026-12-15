@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import type { EventOrigin, ObservationMessage } from '@app/module';
 import {
   assetEvidenceSources,
@@ -179,5 +181,89 @@ describe('The mapping of a definition derived once per call', () => {
     })).rejects.toSatisfy(failedWith(/did not register/));
 
     expect(await mapping()).toEqual(['openaev:OSH']);
+  });
+
+  it('should write the mapping of each definition a call touches once, however many of its statements moved it', async () => {
+    const assetId = await asset();
+    const names = ['SMB signing not required', 'Telnet enabled', 'Guest account enabled'];
+    await send(...names.map((name, index) => ({ ...message(`obs-${index}`, assetId, effects('OSH')), subject: { name } })));
+    const writes = async (tx: Pick<typeof db, 'execute'>) => (await tx.execute<{ writes: number }>(sql`
+      SELECT (n_tup_ins + n_tup_upd + n_tup_del)::int AS writes FROM pg_stat_xact_user_tables WHERE relname = 'finding_definition_mappings'`)).rows[0].writes;
+
+    const logged = await loggedBy(() => db.transaction(async (tx) => {
+      const before = await writes(tx);
+      await fileObservations(createTestServices(tx).withOrigin(connectorOrigin), connectorId,
+        names.map((name, index) => ({ ...message(`obs-${index}`, assetId, { ...effects('SEG'), status: 'fixed' }), subject: { name } })));
+      expect(await writes(tx) - before).toBe(names.length);
+    }));
+
+    expect(logged).toEqual(names.map(() => 'fell:source_changed:OSH'));
+    expect(await mapping()).toEqual([]);
+  });
+
+  it('should commit a call that changes nothing, from messages older than or the same as what is held', async () => {
+    const assetId = await asset();
+    const stale = message('obs-1', assetId, effects('SEG'));
+    const latest = message('obs-1', assetId, effects('OSH'));
+    await send(latest);
+
+    expect(await loggedBy(() => db.transaction(async (tx) => {
+      const scopedTx = createTestServices(tx).withOrigin(connectorOrigin);
+      await fileObservations(scopedTx, connectorId, []);
+      expect((await scopedTx.supportingAssets.applyObservations(connectorId, [stale])).map(({ answer }) => answer))
+        .toEqual([{ outcome: 'ignored', reason: 'older' }]);
+    }))).toEqual([]);
+    expect(await loggedBy(() => send(latest))).toEqual([]);
+    expect(await mapping()).toEqual(['openaev:OSH']);
+    expect(await counted()).toBe(1);
+  });
+
+  it('should refuse a second call in the transaction of a live writer, leaving no call open', async () => {
+    const [first, second] = [await asset(), await asset()];
+
+    await expect(db.transaction(async (tx) => {
+      const scopedTx = createTestServices(tx).withOrigin(connectorOrigin);
+      await fileObservations(scopedTx, connectorId, [message('obs-1', first, effects('OSH'))]);
+      await fileObservations(scopedTx, connectorId, [message('obs-2', second, effects('SEG'))]);
+    })).rejects.toSatisfy(failedWith(/locks findings in one step/));
+    expect(await mapping()).toEqual([]);
+
+    await send(message('obs-2', second, effects('SEG')));
+    expect(await mapping()).toEqual(['openaev:SEG']);
+  });
+
+  it('should leave nothing of a call rolled back to a savepoint while it was open', async () => {
+    const assetId = await asset();
+    await send(message('obs-1', assetId, effects('OSH')));
+    const [held] = await db.select({ id: assetEvidenceSources.id }).from(assetEvidenceSources);
+    const failure = new Error('inside the savepoint');
+
+    await db.transaction(async (tx) => {
+      await expect(tx.transaction(async (savepoint) => {
+        await savepoint.insert(findingDefinitionMappingCalls).values({ id: held.id, tenantId });
+        await savepoint.execute(sql`DELETE FROM asset_evidence_source_effects WHERE asset_evidence_source_id = ${held.id}`);
+        throw failure;
+      })).rejects.toBe(failure);
+      await fileObservations(createTestServices(tx).withOrigin(connectorOrigin), connectorId, [message('obs-1', assetId, effects('OSH', 'SEG'))]);
+    });
+
+    expect(await mapping()).toEqual(['openaev:OSH', 'openaev:SEG']);
+  });
+
+  it('should count at the upgrade what the open observations carry', async () => {
+    const [first, second] = [await asset(), await asset()];
+    await scoped().createMappingRule(ruleInput('SMB is a host matter', await capabilityIdOf('OSH'), { name: { match: 'exact', value: SMB } }));
+    await scoped().createMappingRule({ ...ruleInput('SMB is a network matter', await capabilityIdOf('NDR'), { name: { match: 'exact', value: SMB } }), mode: 'replace' });
+    await send(message('obs-1', first, effects('SEG')), message('obs-2', second, effects('OSH')));
+    await send(message('obs-3', first, effects('SEG')));
+    await send(message('obs-3', first, { ...effects('SEG'), status: 'fixed' }));
+    const backfill = readFileSync(join(import.meta.dirname, '../../../../module/src/db/migrations/0077_mapping_derived_once_per_call.sql'), 'utf8')
+      .split('--> statement-breakpoint')
+      .filter((statement) => statement.includes('INSERT INTO finding_definition_mapping_carriers') && !statement.includes('CREATE'));
+    expect(backfill).toHaveLength(1);
+
+    await db.execute(sql`DELETE FROM finding_definition_mapping_carriers`);
+    await db.execute(sql.raw(backfill[0]));
+    expect(await counted()).toBeGreaterThan(0);
   });
 });
