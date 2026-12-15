@@ -93,8 +93,8 @@ msgid "{0, plural, one {{signed} pt} other {{signed} pts}}"
 msgstr "{0, plural, one {{signed} pt} other {{signed} pts}}"
 
 #. placeholder {0}: replaced.sources.length
-msgid "{0, plural, one {{sources} says something about {count} of these unique findings, such as {control} on {finding}. While this rule is enabled, none of it counts.} other {{sources} say something about {count} of these unique findings, such as {control} on {finding}. While this rule is enabled, none of it counts.}}"
-msgstr "{0, plural, one {{sources} says something about {count} of these unique findings, such as {control} on {finding}. While this rule is enabled, none of it counts.} other {{sources} say something about {count} of these unique findings, such as {control} on {finding}. While this rule is enabled, none of it counts.}}"
+msgid "{0, plural, one {{sources} says something about {count} of these unique findings, such as {control} on {finding}. Once they send these findings again with this rule enabled, none of it counts.} other {{sources} say something about {count} of these unique findings, such as {control} on {finding}. Once they send these findings again with this rule enabled, none of it counts.}}"
+msgstr "{0, plural, one {{sources} says something about {count} of these unique findings, such as {control} on {finding}. Once they send these findings again with this rule enabled, none of it counts.} other {{sources} say something about {count} of these unique findings, such as {control} on {finding}. Once they send these findings again with this rule enabled, none of it counts.}}"
 
 #. placeholder {0}: merged.assetCount
 msgid "{0, plural, one {# asset · merged on {mergedOn}} other {# assets · merged on {mergedOn}}}"
@@ -3547,6 +3547,9 @@ msgstr "At the fiscal year end"
 
 msgid "At the next run"
 msgstr "At the next run"
+
+msgid "At the upgrade"
+msgstr "At the upgrade"
 
 msgid "ATT&CK release of the dataset"
 msgstr "ATT&CK release of the dataset"
@@ -10668,8 +10671,8 @@ msgstr "Open findings"
 msgid "Open findings at month end"
 msgstr "Open findings at month end"
 
-msgid "Open findings filed under a definition it maps"
-msgstr "Open findings filed under a definition it maps"
+msgid "Open findings whose definition its conditions match"
+msgstr "Open findings whose definition its conditions match"
 
 #. js-lingui-explicit-id
 msgid "Open for more than {days} days"
@@ -17067,8 +17070,8 @@ msgstr "What the range covers"
 msgid "What the risk tolerance is"
 msgstr "What the risk tolerance is"
 
-msgid "What the sources of these findings say no longer counts. The rules that target them decide alone."
-msgstr "What the sources of these findings say no longer counts. The rules that target them decide alone."
+msgid "What the sources of these findings say about them from now on no longer counts. The rules that target them decide alone."
+msgstr "What the sources of these findings say about them from now on no longer counts. The rules that target them decide alone."
 
 msgid "What the supporting asset does with the primary asset. A link can carry several roles."
 msgstr "What the supporting asset does with the primary asset. A link can carry several roles."
@@ -17392,9 +17395,6 @@ msgstr "Worth nothing here because this control protects no asset family the sce
 
 msgid "Would your organization pay a ransom?"
 msgstr "Would your organization pay a ransom?"
-
-msgid "Written at the upgrade"
-msgstr "Written at the upgrade"
 
 msgid "x86_64"
 msgstr "x86_64"

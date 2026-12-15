@@ -42,7 +42,7 @@ export const mappingChangeLabel = (change: MappingChange): string => {
 
 export const mappingCauseLabel = (cause: MappingChangeCause): string => {
   switch (cause) {
-    case 'carried_over': return t`Written at the upgrade`;
+    case 'carried_over': return t`At the upgrade`;
     case 'definition_filed': return t`First finding filed`;
     case 'rule_created': return t`Rule created`;
     case 'rule_edited': return t`Rule edited`;

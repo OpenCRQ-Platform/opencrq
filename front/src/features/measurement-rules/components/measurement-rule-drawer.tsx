@@ -1,7 +1,7 @@
 import { MEASUREMENT_RULE_NAME_MAX_LENGTH, MEASUREMENT_RULE_PREVIEW_LIMIT } from '@app/module/client';
 import { Input, Switch } from '@filigran/design-system';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { msg, t } from '@lingui/core/macro';
+import { t } from '@lingui/core/macro';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import type { FunctionComponent } from 'react';
 import { useState } from 'react';
@@ -13,6 +13,7 @@ import { DrawerForm, DrawerFormActions, FormDrawer, useFormDrawerContext } from 
 import { useToast, useTRPC } from '../../../lib';
 import { conditionOfDraft, conditionPatternRefusal, draftOf, targetLabel, targetsExpectations } from '../measurement-rules-utils';
 import { ruleTimeoutMessage } from '../measurement-rule-refusals';
+import { RULE_CREATED_MESSAGE, RULE_SAVED_MESSAGE } from '../measurement-rules-vocabulary';
 import { MeasurementRuleConditions } from './measurement-rule-conditions';
 import { MeasurementRuleControls } from './measurement-rule-controls';
 import { buildRuleFormSchema } from './measurement-rule-form-schema';
@@ -41,8 +42,8 @@ const RuleForm: FunctionComponent<{ rule: MeasurementRule | null, prefill?: Meas
   const preview = useMappingRulePreview({ condition: previewedCondition, mode, limit, enabled: refusal === null });
 
   const meta = rule === null
-    ? { successMessage: msg`Rule created. It applies to what the sources send from now on.` }
-    : { successMessage: msg`Rule saved. It applies to what the sources send from now on.` };
+    ? { successMessage: RULE_CREATED_MESSAGE }
+    : { successMessage: RULE_SAVED_MESSAGE };
   const { toast } = useToast();
   const onError = (error: { message: string, data?: { reason?: string | null } | null }) =>
     toast({ title: t`Error`, description: ruleTimeoutMessage(error.data?.reason) ?? error.message, variant: 'destructive' });

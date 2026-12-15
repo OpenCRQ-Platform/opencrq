@@ -8,8 +8,9 @@ beforeAll(() => {
 });
 
 describe('mappingCauseLabel', () => {
-  it('should not name a rule for what the upgrade wrote, whatever the database held before it', () => {
+  it('should not name a rule for what the upgrade wrote or removed, and read right on an added and on a fallen line', () => {
     expect(mappingCauseLabel('carried_over')).not.toMatch(/\brules?\b/i);
+    expect(mappingCauseLabel('carried_over')).not.toMatch(/\b(written|added|removed|fell)\b/i);
   });
 
   it('should name the rule a value of the mapping came from or fell with', () => {
