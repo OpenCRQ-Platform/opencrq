@@ -12,8 +12,6 @@ interface DataPageToolbarProps {
   viewToggle?: ReactNode,
   headerActions?: ReactNode,
   onCreate?: () => void,
-  /** After the Create label, to flag a create that is not offered as usual (an Enterprise Edition chip). */
-  createEndIcon?: ReactNode,
 }
 
 export const DataPageToolbar: FunctionComponent<DataPageToolbarProps> = ({
@@ -24,7 +22,6 @@ export const DataPageToolbar: FunctionComponent<DataPageToolbarProps> = ({
   viewToggle,
   headerActions,
   onCreate,
-  createEndIcon,
 }) => (
   <div className="flex flex-wrap items-center justify-between gap-2">
     {leftHeaderContent && <div className="flex flex-wrap items-center gap-2">{leftHeaderContent}</div>}
@@ -42,7 +39,7 @@ export const DataPageToolbar: FunctionComponent<DataPageToolbarProps> = ({
       {viewToggle}
       {headerActions}
       {onCreate && (
-        <Button onClick={onCreate} endIcon={createEndIcon}>
+        <Button onClick={onCreate}>
           <Trans>Create</Trans>
         </Button>
       )}

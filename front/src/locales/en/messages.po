@@ -11414,6 +11414,9 @@ msgstr "Requirement {code}"
 msgid "Requirements"
 msgstr "Requirements"
 
+msgid "Requires the Enterprise Edition"
+msgstr "Requires the Enterprise Edition"
+
 msgid "Reset"
 msgstr "Reset"
 

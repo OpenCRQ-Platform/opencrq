@@ -24,47 +24,60 @@ import {
   Icon,
 } from '@filigran/design-system';
 import { t } from '@lingui/core/macro';
-import type { FunctionComponent } from 'react';
+import type { FunctionComponent, RefObject } from 'react';
+import { useCanManagePlatform } from '../../../hooks/utils/use-can-manage-platform';
+// Direct module imports: the xtm-one barrel reaches Ask Ariane, which imports this dialog.
+import { useXtmOneSettings } from '../../xtm-one/hooks/use-xtm-one-settings';
+import { toHttpUrl } from '../../xtm-one/utils/to-http-url';
 import { xtmOneLicenseSettingsUrl } from '../filigran-license-utils';
 
 interface EnterpriseEditionDialogProps {
   open: boolean,
   onOpenChange: (open: boolean) => void,
-  onCloseAutoFocus: (event: Event) => void,
+  /** Radix gives the focus back to a `DialogTrigger` only, and the button that opens this dialog sits outside it. */
+  returnFocusRef: RefObject<HTMLElement | null>,
   title: string,
   adminDescription: string,
   memberDescription: string,
-  canManagePlatform: boolean,
-  xtmOneUrl: string | null,
 }
 
 export const EnterpriseEditionDialog: FunctionComponent<EnterpriseEditionDialogProps> = ({
   open,
   onOpenChange,
-  onCloseAutoFocus,
+  returnFocusRef,
   title,
   adminDescription,
   memberDescription,
-  canManagePlatform,
-  xtmOneUrl,
-}) => (
-  <Dialog open={open} onOpenChange={onOpenChange}>
-    <DialogContent size="sm" onCloseAutoFocus={onCloseAutoFocus}>
-      <DialogTitle>{title}</DialogTitle>
-      <DialogDescription>{canManagePlatform ? adminDescription : memberDescription}</DialogDescription>
-      <DialogFooter>
-        <DialogClose asChild>
-          <Button priority="secondary">{t`Close`}</Button>
-        </DialogClose>
-        {canManagePlatform && xtmOneUrl !== null && (
-          <Button asChild>
-            <a href={xtmOneLicenseSettingsUrl(xtmOneUrl)} target="_blank" rel="noopener noreferrer">
-              {t`Install the license in XTM One`}
-              <Icon name="external-link" size={16} />
-            </a>
-          </Button>
-        )}
-      </DialogFooter>
-    </DialogContent>
-  </Dialog>
-);
+}) => {
+  // Read while the dialog is closed, so it never opens on the wrong audience's text.
+  const canManagePlatform = useCanManagePlatform();
+  const { data: settings } = useXtmOneSettings();
+  const xtmOneUrl = settings?.configured === true ? toHttpUrl(settings.url) : null;
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent
+        size="sm"
+        onCloseAutoFocus={(event) => {
+          event.preventDefault();
+          returnFocusRef.current?.focus();
+        }}
+      >
+        <DialogTitle>{title}</DialogTitle>
+        <DialogDescription>{canManagePlatform ? adminDescription : memberDescription}</DialogDescription>
+        <DialogFooter>
+          <DialogClose asChild>
+            <Button priority="secondary">{t`Close`}</Button>
+          </DialogClose>
+          {canManagePlatform && xtmOneUrl !== null && (
+            <Button asChild>
+              <a href={xtmOneLicenseSettingsUrl(xtmOneUrl)} target="_blank" rel="noopener noreferrer">
+                {t`Install the license in XTM One`}
+                <Icon name="external-link" size={16} />
+              </a>
+            </Button>
+          )}
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+};

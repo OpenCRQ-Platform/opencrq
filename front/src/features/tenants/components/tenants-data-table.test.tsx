@@ -32,7 +32,7 @@ const TENANTS = [
   { id: 'tenant-globex', name: 'Globex', memberCount: 1 },
 ];
 
-const renderTable = (canCreateTenants: boolean, { edition = 'ee', tenants = TENANTS, canManagePlatform = true }: { edition?: 'ce' | 'ee', tenants?: unknown, canManagePlatform?: boolean } = {}) => {
+const renderTable = (canCreateTenants: boolean, { edition = 'ee', tenants = TENANTS, canManagePlatform = true }: { edition?: 'ce' | 'ee', tenants?: typeof TENANTS | typeof NEVER, canManagePlatform?: boolean } = {}) => {
   const answers = {
     authStatus: { edition, featureFlags: [] },
     'xtmOne.getSettings': { configured: true, url: 'https://xtm.example.test' },
@@ -171,8 +171,11 @@ describe('TenantsDataTable, Enterprise Edition gate on creation', () => {
   it('offers no Create on a Community platform until the tenants are known', async () => {
     const rendered = renderTable(true, { edition: 'ce', tenants: NEVER });
 
-    // Only the tenants read is still pending: the capability and the edition have answered.
-    await waitFor(() => expect(rendered.queryClient.isFetching()).toBe(1));
+    await waitFor(() => {
+      const state = (path: string) => rendered.queryClient.getQueryCache().findAll().find(({ queryKey }) => JSON.stringify(queryKey[0]) === JSON.stringify(path.split('.')))?.state.status;
+      expect(state('authStatus')).toBe('success');
+      expect(state('platformCapabilities.hasPlatformCapability')).toBe('success');
+    });
     expect(screen.queryByRole('button', { name: /^Create/ })).toBeNull();
   });
 });

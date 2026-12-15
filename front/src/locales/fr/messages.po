@@ -8373,7 +8373,7 @@ msgid "multiple"
 msgstr "multiple"
 
 msgid "Multiple tenants are an Enterprise Edition feature"
-msgstr "Plusieurs tenants sont une fonctionnalité Enterprise Edition"
+msgstr "Gérer plusieurs tenants est une fonctionnalité Enterprise Edition"
 
 msgid "Multipliers the finding score applies by exposure type, to how reachable a flaw is and to how relevant an asset is for each technique. Internet-facing assets typically carry more weight than internal ones. An asset of unknown exposure takes the weight of the exposure set under “Unknown exposure” below."
 msgstr "Multiplicateurs que le score des findings applique par type d'exposition, à l'accessibilité d'une faille et à la pertinence d'un actif pour chaque technique. Les actifs exposés à Internet ont généralement plus de poids que les actifs internes. Un actif d'exposition inconnue prend le poids de l'exposition choisie sous « Exposition inconnue » ci-dessous."
@@ -11413,6 +11413,9 @@ msgstr "Exigence {code}"
 
 msgid "Requirements"
 msgstr "Exigences"
+
+msgid "Requires the Enterprise Edition"
+msgstr "Nécessite l'Enterprise Edition"
 
 msgid "Reset"
 msgstr "Réinitialiser"
