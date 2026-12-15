@@ -39,6 +39,7 @@ const FINDING_WRITES = [
   'withdrawPushedEvidence',
   'refreshEvidenceSources',
   'dedupeTenantAssets',
+  'purgeUnobservedFindings',
 ];
 
 /** The files that write findings without a registered source, each with its reason: a new one is declared here. */
@@ -51,6 +52,8 @@ const OTHER_WRITERS: Readonly<Record<string, string>> = {
     'types the services a CVE step of the OpenAEV sync is handed, the step sending the OpenAEV vulnerabilities source\'s messages',
   'back/src/features/openaev-sync/openaev-retirement.ts':
     'statements closing what OpenAEV no longer reports: a statement names scopes, never a finding',
+  'back/src/features/jobs-retention/retention-handler.ts':
+    'the nightly purge deletes the findings no source observes any more, and creates none',
 };
 
 /** What a source of findings must not import: a finding table, a database handle, a way around the policies. */

@@ -5,17 +5,23 @@ const mockPurgeExpiredRuns = vi.fn().mockResolvedValue({ runsDeleted: 0 });
 const mockPurgeExpiredCrqRuns = vi.fn().mockResolvedValue({ runsDeleted: 0 });
 const mockPurgeOutOfScope = vi.fn().mockResolvedValue(0);
 const mockPurgeExpiredActivity = vi.fn().mockResolvedValue(0);
+const mockPurgeUnobservedFindings = vi.fn().mockResolvedValue({ findings: 0, definitions: 0 });
+const mockGetCrqIndicatorSettings = vi.fn().mockResolvedValue({ findingRetentionDays: 400 });
+const mockLogWarn = vi.fn();
 
 const mockWithOrigin = vi.fn().mockReturnValue({
   jobs: { purgeExpiredRuns: mockPurgeExpiredRuns },
   crqIndicators: { purgeExpiredRuns: mockPurgeExpiredCrqRuns },
   cve: { purgeOutOfScope: mockPurgeOutOfScope },
   findingSources: { purgeExpiredActivity: mockPurgeExpiredActivity },
+  supportingAssets: { purgeUnobservedFindings: mockPurgeUnobservedFindings },
+  crqIndicatorSettings: { getCrqIndicatorSettings: mockGetCrqIndicatorSettings },
 });
 
 vi.mock('@app/module', () => ({
   allServiceDefinitions: [],
   createServices: vi.fn().mockReturnValue({ withOrigin: mockWithOrigin }),
+  isRetentionShorterThanScreens: (days: number) => days < 365,
 }));
 
 vi.mock('../../engines/db', () => ({
@@ -23,7 +29,7 @@ vi.mock('../../engines/db', () => ({
 }));
 
 vi.mock('../../utils/logger', () => ({
-  createLogger: vi.fn().mockReturnValue({ logTrace: vi.fn(), logFromError: vi.fn() }),
+  createLogger: vi.fn().mockReturnValue({ logTrace: vi.fn(), logWarn: mockLogWarn, logFromError: vi.fn() }),
 }));
 
 const mockConfig = vi.fn();
@@ -59,6 +65,9 @@ describe('jobsRetentionHandler', () => {
     mockPurgeExpiredCrqRuns.mockClear();
     mockPurgeOutOfScope.mockClear();
     mockPurgeExpiredActivity.mockClear();
+    mockPurgeUnobservedFindings.mockClear();
+    mockGetCrqIndicatorSettings.mockClear();
+    mockLogWarn.mockClear();
     mockWithOrigin.mockClear();
   });
 
@@ -114,6 +123,50 @@ describe('jobsRetentionHandler', () => {
     await jobsRetentionHandler(ctx);
 
     expect(mockPurgeOutOfScope).toHaveBeenCalledWith(ctx.signal);
+  });
+
+  it('purges the findings silent for longer than the tenant\'s delay, before the CVEs', async () => {
+    mockConfig.mockReturnValue({ jobs: { enabled: true } });
+    const ctx = makeCtx();
+
+    await jobsRetentionHandler(ctx);
+
+    expect(mockPurgeUnobservedFindings).toHaveBeenCalledWith({ silentSince: new Date(NOW - 400 * DAY_MS), signal: ctx.signal });
+    expect(mockPurgeUnobservedFindings.mock.invocationCallOrder[0]).toBeLessThan(mockPurgeOutOfScope.mock.invocationCallOrder[0]);
+    expect(mockLogWarn).not.toHaveBeenCalled();
+  });
+
+  it('purges no finding when the tenant turned the purge off, and still purges the CVEs', async () => {
+    mockConfig.mockReturnValue({ jobs: { enabled: true } });
+    mockGetCrqIndicatorSettings.mockResolvedValueOnce({ findingRetentionDays: null });
+
+    await jobsRetentionHandler(makeCtx());
+
+    expect(mockPurgeUnobservedFindings).not.toHaveBeenCalled();
+    expect(mockPurgeOutOfScope).toHaveBeenCalled();
+  });
+
+  it('warns when the delay is shorter than the screens look back', async () => {
+    mockConfig.mockReturnValue({ jobs: { enabled: true } });
+    mockGetCrqIndicatorSettings.mockResolvedValueOnce({ findingRetentionDays: 90 });
+
+    await jobsRetentionHandler(makeCtx());
+
+    expect(mockLogWarn).toHaveBeenCalledOnce();
+    expect(mockPurgeUnobservedFindings).toHaveBeenCalledWith(expect.objectContaining({ silentSince: new Date(NOW - 90 * DAY_MS) }));
+  });
+
+  it('stops before the CVEs when the run is aborted during the finding purge', async () => {
+    mockConfig.mockReturnValue({ jobs: { enabled: true } });
+    const ctrl = new AbortController();
+    mockPurgeUnobservedFindings.mockImplementationOnce(() => {
+      ctrl.abort();
+      return Promise.resolve({ findings: 0, definitions: 0 });
+    });
+
+    await jobsRetentionHandler(makeCtx({ signal: ctrl.signal }));
+
+    expect(mockPurgeOutOfScope).not.toHaveBeenCalled();
   });
 
   it('computes the bound from the configured retention days', async () => {
