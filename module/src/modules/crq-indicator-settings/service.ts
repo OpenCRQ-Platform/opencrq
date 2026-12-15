@@ -4,6 +4,7 @@ import type { DeclaredCriticality } from '../supporting-assets/constants';
 import { defineService } from '../../registry';
 import { originTenantId } from '../../security';
 import { FINDING_SCORE_SETTING_DEFAULTS } from '../finding-score/constants';
+import { FINDING_RETENTION_DEFAULT_DAYS } from './finding-retention';
 import { isMeasuredInFuture } from './phishing-declaration';
 import { crqIndicatorSettingsRepository } from './repository';
 
@@ -32,6 +33,7 @@ export const CRQ_INDICATOR_DEFAULTS = {
   unknownExposureCountsAs: 'internal' satisfies UnknownExposureCountsAs,
   phishingFailureRate: null as number | null,
   phishingFailureMeasuredOn: null as string | null,
+  findingRetentionDays: FINDING_RETENTION_DEFAULT_DAYS as number | null,
 } as const;
 
 export const crqIndicatorSettingsService = defineService(
@@ -57,6 +59,7 @@ export const crqIndicatorSettingsService = defineService(
       unknownExposureCountsAs: row.unknownExposureCountsAs,
       phishingFailureRate: row.phishingFailureRate,
       phishingFailureMeasuredOn: row.phishingFailureMeasuredOn,
+      findingRetentionDays: row.findingRetentionDays,
     };
   },
 
@@ -71,6 +74,7 @@ export const crqIndicatorSettingsService = defineService(
     /** Given with `phishingFailureMeasuredOn`, or not at all; both null clears the declaration. */
     phishingFailureRate?: number | null,
     phishingFailureMeasuredOn?: string | null,
+    findingRetentionDays?: number | null,
   }) => {
     if (!('tenantId' in eventOrigin)) {
       throw newError('Tenant context required');
@@ -108,6 +112,10 @@ export const crqIndicatorSettingsService = defineService(
       phishingFailureMeasuredOn: values.phishingFailureMeasuredOn !== undefined
         ? values.phishingFailureMeasuredOn
         : existing?.phishingFailureMeasuredOn ?? CRQ_INDICATOR_DEFAULTS.phishingFailureMeasuredOn,
+      // A stored null turns the purge off, so it is kept rather than read as unset.
+      findingRetentionDays: values.findingRetentionDays !== undefined
+        ? values.findingRetentionDays
+        : existing === undefined ? CRQ_INDICATOR_DEFAULTS.findingRetentionDays : existing.findingRetentionDays,
     });
   },
 });

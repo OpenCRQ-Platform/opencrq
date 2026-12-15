@@ -552,6 +552,13 @@
       "when": 1797341920346,
       "tag": "0078_one_entry_per_finding",
       "breakpoints": true
+    },
+    {
+      "idx": 79,
+      "version": "7",
+      "when": 1797361220488,
+      "tag": "0079_finding_retention",
+      "breakpoints": true
     }
   ],
   "version": "7",

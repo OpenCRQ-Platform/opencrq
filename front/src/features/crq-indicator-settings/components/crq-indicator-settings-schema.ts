@@ -12,6 +12,7 @@ export const crqIndicatorSettingsFormSchema = z.object({
   unknownExposureCountsAs: z.enum(UNKNOWN_EXPOSURE_COUNTS_AS_VALUES),
   phishingFailureRate: z.number().nullable(),
   phishingFailureMeasuredOn: z.string().nullable(),
+  findingRetentionDays: z.number().int().positive().nullable(),
 }).superRefine((values, ctx) => {
   const errors = validatePhishingDeclaration(
     { rate: values.phishingFailureRate, measuredOn: values.phishingFailureMeasuredOn },

@@ -5,6 +5,7 @@ import type { UnknownExposureCountsAs } from '../attack-surfaces/entry-applicabi
 import { defineSecurityPolicies, tenantIsolationPolicy } from '../../security';
 import { manageSecurityWritePolicy } from '../../security/policies';
 import { tenants } from '../tenants';
+import { FINDING_RETENTION_DEFAULT_DAYS } from './finding-retention';
 
 export const crqIndicatorSettings = pgTable('crq_indicator_settings', {
   tenantId: uuid('tenant_id').primaryKey().references(() => tenants.id, { onDelete: 'cascade' }),
@@ -17,6 +18,8 @@ export const crqIndicatorSettings = pgTable('crq_indicator_settings', {
   // Days a test result keeps counting as a measurement in the finding score. Null means the window
   // is off, which is the behaviour of an estate that never set it.
   measuredValidityDays: integer('measured_validity_days'),
+  // Null turns the purge off.
+  findingRetentionDays: integer('finding_retention_days').default(FINDING_RETENTION_DEFAULT_DAYS),
   unknownCriticalityCountsAs: text('unknown_criticality_counts_as').notNull().default('low').$type<DeclaredCriticality>(),
   unknownExposureCountsAs: text('unknown_exposure_counts_as').notNull().default('internal').$type<UnknownExposureCountsAs>(),
   // The share of people who failed the tenant's last phishing simulation, and the day it was measured.
@@ -24,7 +27,8 @@ export const crqIndicatorSettings = pgTable('crq_indicator_settings', {
   phishingFailureRate: doublePrecision('phishing_failure_rate'),
   phishingFailureMeasuredOn: date('phishing_failure_measured_on', { mode: 'string' }),
 }, (table) => [
-  check('crq_indicator_settings_phishing_failure_rate_ck', sql`${table.phishingFailureRate} BETWEEN 0 AND 1`),
+  check('crq_indicator_settings_finding_retention_days_ck', sql`${table.findingRetentionDays} >= 1`),
+  check('crq_indicator_settings_phishing_failure_rate_ck',sql`${table.phishingFailureRate} BETWEEN 0 AND 1`),
   check(
     'crq_indicator_settings_phishing_failure_pair_ck',
     sql`(${table.phishingFailureRate} IS NULL) = (${table.phishingFailureMeasuredOn} IS NULL)`,
