@@ -590,11 +590,13 @@ describe('Microsoft Graph sync + materialization', () => {
       expect((await detailOf()).software).toEqual([chrome('156.0.1.2')]);
     });
 
-    it('should leave the software in place when a report says nothing about it', async () => {
-      await materializePage(connectorOrigin, [{ DeviceId: 'dev-1', CveId: 'CVE-2026-112992', ...host, software: [chrome('155.0.8059.85')] }], new Date());
-      await materializePage(connectorOrigin, [{ DeviceId: 'dev-1', CveId: 'CVE-2026-112992', ...host }], new Date());
+    it('should remove the software a later report no longer names', async () => {
+      await materializePage(connectorOrigin, [{
+        DeviceId: 'dev-1', CveId: 'CVE-2026-112992', ...host, software: [chrome('155.0.8059.85')], lastSeen: new Date('2026-10-20T00:00:00Z'),
+      }], new Date());
+      await materializePage(connectorOrigin, [{ DeviceId: 'dev-1', CveId: 'CVE-2026-112992', ...host, lastSeen: new Date('2026-10-21T00:00:00Z') }], new Date());
 
-      expect((await detailOf()).software).toEqual([chrome('155.0.8059.85')]);
+      expect((await detailOf()).software).toEqual([]);
     });
 
     it('should delete the software of a finding with it', async () => {
