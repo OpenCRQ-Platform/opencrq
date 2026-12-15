@@ -90,6 +90,30 @@ const standingVote = ({ views }: Pick<RepositoryContext, 'views'>, since: Date |
   since === undefined ? undefined : sql`${testRunSeenAt} >= ${since.toISOString()}::timestamptz`,
 )!;
 
+/**
+ * The latest result reported on each given finding's own scenario, the run `viewsByTestRun` reads there:
+ * its inject names the finding's test.
+ */
+const ownScenarioRuns = ({ db, views }: Pick<RepositoryContext, 'db' | 'views'>, evidenceIds: ReadonlyArray<string>) => {
+  const observation = views.assetEvidenceSources;
+  // bounded-by: restricted inside to the given findings, a scenario or two each
+  return db
+    .selectDistinctOn([observation.assetEvidenceId], { assetEvidenceId: observation.assetEvidenceId, injectId: observation.injectId })
+    .from(observation)
+    .innerJoin(views.assetEvidence, eq(views.assetEvidence.id, observation.assetEvidenceId))
+    .where(and(
+      inUuids(observation.assetEvidenceId, evidenceIds),
+      isNotNull(observation.result),
+      sql`${observationScenario({ views })} is not distinct from ${views.assetEvidence.sourceScenarioId}`,
+    ))
+    .orderBy(observation.assetEvidenceId, sql`coalesce(${observation.observedAt}, '-infinity') desc`, desc(observation.id))
+    .as('own_scenario_run');
+};
+
+/** The inject naming a finding's test: its own scenario's latest run's, else the finding's own when no result was reported there. */
+const testInject = ({ views }: Pick<RepositoryContext, 'views'>, run: ReturnType<typeof ownScenarioRuns>) =>
+  sql<string | null>`case when ${run.assetEvidenceId} is not null then ${run.injectId} else ${views.assetEvidence.sourceInjectId} end`;
+
 /** The views a vote is read through: one row per scenario's open observation reporting a result. */
 const standingRuns = (ctx: Pick<RepositoryContext, 'db' | 'views'>) => ({ db: ctx.db, views: viewsByTestRun(ctx, { openOnly: true }) });
 
@@ -813,17 +837,10 @@ export const controlValidationRepository = defineRepository({
       .where(inUuids(views.assetEvidenceSources.assetEvidenceId, evidenceIds));
   },
 
-  /**
-   * A technique expectation finding with what names its test, none for a finding of another kind: its
-   * inject is that of the run `findTestExpectations` reads on its own scenario, the finding's own when
-   * no result was reported there.
-   */
+  /** A technique expectation finding with what names its test, none for a finding of another kind. */
   findExpectationFinding: async ({ db, views }, evidenceId: string) => {
     const observation = views.assetEvidenceSources;
-    const ownScenarioRuns = sql`from ${observation}
-      where ${observation.assetEvidenceId} = ${views.assetEvidence.id}
-        and ${observation.result} is not null
-        and ${observationScenario({ views })} is not distinct from ${views.assetEvidence.sourceScenarioId}`;
+    const run = ownScenarioRuns({ db, views }, [evidenceId]);
     return (await db
       .select({
         evidenceId: views.assetEvidence.id,
@@ -834,9 +851,7 @@ export const controlValidationRepository = defineRepository({
         expectationType: sql<ExpectationType>`${views.assetEvidence.expectationType}`,
         securityPlatformType: views.assetEvidence.securityPlatformType,
         sourceScenarioId: views.assetEvidence.sourceScenarioId,
-        sourceInjectId: sql<string | null>`case when exists (select 1 ${ownScenarioRuns})
-          then (select ${observation.injectId} ${ownScenarioRuns} order by coalesce(${observation.observedAt}, '-infinity') desc, ${observation.id} desc limit 1)
-          else ${views.assetEvidence.sourceInjectId} end`,
+        sourceInjectId: testInject({ views }, run),
         resultsDisagree: sql<boolean>`(
           select count(distinct ${observation.result}) > 1 from ${observation}
           where ${observation.assetEvidenceId} = ${views.assetEvidence.id} and ${observation.status} = 'open'
@@ -844,6 +859,7 @@ export const controlValidationRepository = defineRepository({
       })
       .from(views.assetEvidence)
       .innerJoin(views.mitreTechniques, eq(views.assetEvidence.mitreTechniqueId, views.mitreTechniques.id))
+      .leftJoin(run, eq(run.assetEvidenceId, views.assetEvidence.id))
       .where(and(eq(views.assetEvidence.id, evidenceId), isNotNull(views.assetEvidence.expectationType)))
       .limit(1)).at(0);
   },
@@ -969,41 +985,46 @@ export const controlValidationRepository = defineRepository({
 
   /**
    * Beside each given finding, the expectation results its test left on its asset and technique, as
-   * `findTestExpectations` reads one finding's.
+   * `findExpectationFinding` names one finding's test and `findTestExpectations` reads its results.
    */
-  findTestExpectationsOf: async ({ db, views }, evidenceIds: Array<string>) => {
+  findTestExpectationsOf: async (findings, evidenceIds: Array<string>) => {
     if (evidenceIds.length === 0) {
       return [];
     }
+    const { db, views } = findings;
+    const run = ownScenarioRuns(findings, evidenceIds);
     // A subquery rather than alias(), which only takes a table, not the secured view.
     const own = db
       .select({
         id: views.assetEvidence.id,
         supportingAssetId: views.assetEvidence.supportingAssetId,
         mitreTechniqueId: views.assetEvidence.mitreTechniqueId,
-        sourceInjectId: views.assetEvidence.sourceInjectId,
-        sourceScenarioId: views.assetEvidence.sourceScenarioId,
+        // Named apart from the run's columns, which the join reads unqualified.
+        sourceInjectId: testInject({ views }, run).as('test_inject_id'),
+        sourceScenarioId: sql<string | null>`${views.assetEvidence.sourceScenarioId}`.as('test_scenario_id'),
       })
       .from(views.assetEvidence)
+      .leftJoin(run, eq(run.assetEvidenceId, views.assetEvidence.id))
       .where(and(inUuids(views.assetEvidence.id, evidenceIds), isNotNull(views.assetEvidence.expectationType)))
       .as('own_finding');
-    const latestRun = storedFindingVerdict({ views });
+    const runs = viewsByTestRun(findings);
+    const latestRun = storedFindingVerdict({ views: runs });
     return db
       .select({
         findingId: own.id,
-        evidenceId: views.assetEvidence.id,
-        expectationType: sql<ExpectationType>`${views.assetEvidence.expectationType}`,
-        evaluatedAt: views.assetEvidence.evaluatedAt,
+        evidenceId: runs.assetEvidence.id,
+        expectationType: sql<ExpectationType>`${runs.assetEvidence.expectationType}`,
+        evaluatedAt: runs.assetEvidence.evaluatedAt,
         runVerdict: sql<EvidenceState | null>`${latestRun.state}`,
         runAt: latestRun.observedAt,
       })
       .from(own)
-      .innerJoin(views.assetEvidence, and(
-        eq(views.assetEvidence.supportingAssetId, own.supportingAssetId),
-        eq(views.assetEvidence.mitreTechniqueId, own.mitreTechniqueId),
-        isNotNull(views.assetEvidence.expectationType),
-        sql`${views.assetEvidence.sourceInjectId} is not distinct from ${own.sourceInjectId}`,
-        or(isNotNull(own.sourceInjectId), sql`${views.assetEvidence.sourceScenarioId} is not distinct from ${own.sourceScenarioId}`),
+      .innerJoin(runs.assetEvidence, and(
+        eq(runs.assetEvidence.supportingAssetId, own.supportingAssetId),
+        eq(runs.assetEvidence.mitreTechniqueId, own.mitreTechniqueId),
+        isNotNull(runs.assetEvidence.expectationType),
+        sql`${runs.assetEvidence.sourceInjectId} is not distinct from ${own.sourceInjectId}`,
+        or(isNotNull(own.sourceInjectId), sql`${runs.assetEvidence.sourceScenarioId} is not distinct from ${own.sourceScenarioId}`),
       ));
   },
 
