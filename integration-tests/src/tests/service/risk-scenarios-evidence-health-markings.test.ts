@@ -1,5 +1,6 @@
 import type { ConnectorAssetInput, EventOrigin } from '@app/module';
 import { riskScenariosRepository } from '@app/module';
+import { sql } from 'drizzle-orm';
 import { uuidv7 } from 'uuidv7';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createTenantUser, createTenantWithAdmin } from '../../helpers/factories';
@@ -94,17 +95,45 @@ describe('Evidence health carries the markings of the assets it names', () => {
     expect(inputs.versions.map((version) => version.supportingAssetId)).toEqual([openId]);
   });
 
-  it('should read the verdict a source gives on a vulnerability a person entered, never the line the entry logs', async () => {
-    const lastVerdictAt = async () => (await riskScenariosRepository.findEvidenceHealthInputs(repositoryContextOf(db, adminOrigin), [openId]))
-      .verdicts.map((row) => row.lastVerdictAt);
-    await services.withOrigin(adminOrigin).supportingAssets.createEvidence({
-      id: uuidv7(), supportingAssetId: openId, cve: { publishedId: 'CVE-2024-38063' }, userId: adminUserId,
+  describe('the newest verdict a tool logged, never the line a person\'s entry logs', () => {
+    const lastVerdictAt = async (assetId: string) => (await riskScenariosRepository.findEvidenceHealthInputs(repositoryContextOf(db, adminOrigin), [assetId]))
+      .verdicts.find((row) => row.supportingAssetId === assetId)?.lastVerdictAt ?? null;
+    const enter = (assetId: string, cve: string) => services.withOrigin(adminOrigin).supportingAssets.createEvidence({
+      id: uuidv7(), supportingAssetId: assetId, cve: { publishedId: cve }, userId: adminUserId,
     });
-    expect(await lastVerdictAt()).toEqual([null]);
-
+    const report = (assetId: string, cve: string, observedAt: Date) => fileObservations(services.withOrigin(adminOrigin), connectorId, [
+      cveMessage({ id: `${assetId}:${cve}`, assetId, observedAt, cve }),
+    ]);
     const reportedAt = new Date(Date.now() - 60_000);
-    await fileObservations(services.withOrigin(adminOrigin), connectorId, [cveMessage({ id: 'oaev-open:CVE-2024-38063', assetId: openId, observedAt: reportedAt, cve: 'CVE-2024-38063' })]);
 
-    expect(await lastVerdictAt()).toEqual([reportedAt]);
+    it('should read an asset whose only verdict comes from a person\'s entry as it read before the entry', async () => {
+      expect(await lastVerdictAt(openId)).toBeNull();
+
+      await enter(openId, 'CVE-2024-38063');
+
+      expect(await lastVerdictAt(openId)).toBeNull();
+    });
+
+    it('should read a tested asset the same with a person\'s entry made before the tool\'s report or after it', async () => {
+      await enter(openId, 'CVE-2024-38063');
+      await report(openId, 'CVE-2024-38063', reportedAt);
+      await report(redId, 'CVE-2024-38063', reportedAt);
+      expect(await lastVerdictAt(redId)).toEqual(reportedAt);
+      expect(await lastVerdictAt(openId)).toEqual(reportedAt);
+
+      await enter(openId, 'CVE-2024-21413');
+
+      expect(await lastVerdictAt(openId)).toEqual(reportedAt);
+    });
+
+    it('should read the same once the author of an entry is removed', async () => {
+      await report(openId, 'CVE-2024-38063', reportedAt);
+      await enter(openId, 'CVE-2024-21413');
+      expect(await lastVerdictAt(openId)).toEqual(reportedAt);
+
+      await db.execute(sql`update asset_evidence set user_id = null where supporting_asset_id = ${openId}`);
+
+      expect(await lastVerdictAt(openId)).toEqual(reportedAt);
+    });
   });
 });

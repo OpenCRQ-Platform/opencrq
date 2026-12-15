@@ -1,6 +1,6 @@
 import { newError } from '@app/utils';
 import type { SQL } from 'drizzle-orm';
-import { and, asc, desc, eq, gt, inArray, isNotNull, isNull, notExists, or, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gt, inArray, isNotNull, not, or, sql } from 'drizzle-orm';
 import type { SeverityBand } from '../finding-score/bands';
 import type { RiskTolerance } from '../organizations/constants';
 import type { ReachWaysIn } from './finding-ways-in';
@@ -472,7 +472,8 @@ export const riskScenariosRepository = defineRepository({
   /**
    * What the evidence health of `supportingAssetIds` reads, in four passes the tenant's views bound:
    * each asset's category, its sources (connector, origin, last seen), whether one of its machine
-   * sources reports an operating system version, and the newest test verdict over its findings.
+   * sources reports an operating system version, and the newest verdict a tool logged over its
+   * findings, read from the origin of the observation that logged each line.
    * The source passes join the asset view, so an asset out of the reader's clearance has no row in
    * any of them.
    */
@@ -483,21 +484,32 @@ export const riskScenariosRepository = defineRepository({
     const sources = views.supportingAssetSources;
     const verdict = views.assetEvidenceVerdicts;
     const observation = views.assetEvidenceSources;
-    // The line a person's entry logs is no measurement: on a finding a person entered, the newest
-    // line `latest_verdict_observed_at` would hold without it, in the order its trigger reads.
-    const measuredVerdictAt = db.select({ observedAt: verdict.observedAt })
+    // A finding a person entered stores the line their entry logged as its latest verdict, so its
+    // newest reported line is read from the log; the others keep the stored one.
+    const entered = db.selectDistinct({ assetEvidenceId: observation.assetEvidenceId })
+      .from(observation)
+      .innerJoin(views.assetEvidence, eq(views.assetEvidence.id, observation.assetEvidenceId))
+      .where(and(inUuids(views.assetEvidence.supportingAssetId, supportingAssetIds), not(reportedObservation(views))))
+      .as('entered');
+    const reportedLines = db
+      .select({ assetEvidenceId: verdict.assetEvidenceId, observedAt: verdict.observedAt, recordedAt: verdict.recordedAt, id: verdict.id })
       .from(verdict)
-      .where(and(
-        eq(verdict.assetEvidenceId, views.assetEvidence.id),
-        notExists(db.select({ id: observation.id }).from(observation).where(and(
-          eq(observation.assetEvidenceId, verdict.assetEvidenceId),
-          eq(observation.origin, 'manual'),
-          eq(observation.sourceFindingId, verdict.sourceFindingId),
-          isNull(verdict.connectorId),
-        ))),
+      .innerJoin(observation, and(
+        eq(observation.assetEvidenceId, verdict.assetEvidenceId),
+        sql`${observation.connectorId} is not distinct from ${verdict.connectorId}`,
+        eq(observation.sourceFindingId, verdict.sourceFindingId),
       ))
-      .orderBy(desc(verdict.recordedAt), desc(verdict.observedAt), desc(verdict.id))
-      .limit(1);
+      .where(and(
+        inArray(verdict.assetEvidenceId, db.select({ assetEvidenceId: entered.assetEvidenceId }).from(entered)),
+        reportedObservation(views),
+      ))
+      .as('reported_line');
+    // bounded-by: the findings of the reached assets a person entered
+    const newestReported = db
+      .selectDistinctOn([reportedLines.assetEvidenceId], { assetEvidenceId: reportedLines.assetEvidenceId, observedAt: reportedLines.observedAt })
+      .from(reportedLines)
+      .orderBy(reportedLines.assetEvidenceId, desc(reportedLines.recordedAt), desc(reportedLines.observedAt), desc(reportedLines.id))
+      .as('newest_reported');
     const [assets, sourceRows, versions, verdicts] = await Promise.all([
       db.select({ id: views.supportingAssets.id, categoryId: views.supportingAssets.categoryId, markingRefs: views.supportingAssets.markingRefs })
         .from(views.supportingAssets)
@@ -517,10 +529,12 @@ export const riskScenariosRepository = defineRepository({
         )),
       db.select({
         supportingAssetId: views.assetEvidence.supportingAssetId,
-        lastVerdictAt: sql<Date | null>`max(case when ${views.assetEvidence.userId} is null then ${views.assetEvidence.latestVerdictObservedAt} else (${measuredVerdictAt}) end)`
+        lastVerdictAt: sql<Date | null>`max(case when ${entered.assetEvidenceId} is null then ${views.assetEvidence.latestVerdictObservedAt} else ${newestReported.observedAt} end)`
           .mapWith(views.assetEvidence.latestVerdictObservedAt),
       })
         .from(views.assetEvidence)
+        .leftJoin(entered, eq(entered.assetEvidenceId, views.assetEvidence.id))
+        .leftJoin(newestReported, eq(newestReported.assetEvidenceId, views.assetEvidence.id))
         .where(inUuids(views.assetEvidence.supportingAssetId, supportingAssetIds))
         .groupBy(views.assetEvidence.supportingAssetId),
     ]);
