@@ -14,6 +14,7 @@ import {
   dependencyRules,
   dependencyRuleSuppressions,
   deriveSeedId,
+  findingDefinitionMappings,
   findingScoreHistory,
   findingScoreRepository,
   findingScores,
@@ -452,6 +453,31 @@ describe('Reads of the tables hanging off an asset or a finding follow its marki
         expect(await hiddenOf(admin)).toEqual([]);
         expect((await services.withOrigin(member).findingScore.getAssetTechniqueScores(open, ['detect'])).hidden).toEqual([]);
       });
+    });
+
+    it.each([
+      { finding: 'a tls-pqc check, which carries its misconfiguration kind', row: { misconfigurationCheck: 'tls-pqc', misconfigurationKind: 'legacy_protocol', misconfigurationPort: 443 } },
+      { finding: 'a technique test of no defence family, which carries none', row: { mitreTechniqueId: 'T1003', expectationType: 'prevention', securityPlatformType: null } },
+    ] as const)('should open the same techniques through $finding whether the reader sees it or its markings hide it', async ({ row }) => {
+      const findingId = uuidv7();
+      const [technique] = row.mitreTechniqueId === undefined ? [] : await db.select({ id: mitreTechniques.id }).from(mitreTechniques).where(eq(mitreTechniques.externalId, row.mitreTechniqueId));
+      await db.insert(assetEvidence).values({
+        id: findingId, supportingAssetId: open, tenantId, ...row, ...(technique === undefined ? {} : { mitreTechniqueId: technique.id, evaluatedAt: new Date() }),
+      });
+      const [{ definitionId }] = await db.select({ definitionId: assetEvidence.definitionId }).from(assetEvidence).where(eq(assetEvidence.id, findingId));
+      const [dit] = await db.select({ id: controlCapabilities.id }).from(controlCapabilities).where(eq(controlCapabilities.externalId, 'DIT'));
+      await db.insert(findingDefinitionMappings).values(([['T1557', 'prevent'], ['T1040', 'detect']] as const).map(([techniqueExternalId, fn]) => ({
+        id: uuidv7(), tenantId, definitionId, capabilityId: dit.id, techniqueExternalId, function: fn, origin: 'source' as const, source: 'acme',
+      })));
+      const opened = (rows: Array<{ mitreTechniqueId: string, function: string }>) => [...new Set(rows.map((opening) => `${opening.mitreTechniqueId} ${opening.function}`))].sort();
+
+      const seen = opened(await services.withOrigin(member).controlPoints.getAssetMisconfigurationTechniques(open));
+      await db.update(assetEvidence).set({ markingRefs: [redMarking] }).where(eq(assetEvidence.id, findingId));
+      const hidden = opened(await findingScoreRepository.findAssetHiddenMisconfigurationTechniques(repo(member), tenantId, open));
+
+      expect(seen).toHaveLength(2);
+      expect(hidden).toEqual(seen);
+      expect(await services.withOrigin(member).controlPoints.getAssetMisconfigurationTechniques(open)).toEqual([]);
     });
   });
 

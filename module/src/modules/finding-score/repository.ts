@@ -9,7 +9,7 @@ import type { RepositoryContext } from '../../registry';
 import type { SeverityBand } from './bands';
 import type { EntryOpeningKey, TechniqueScoreCellKey } from './technique-scores';
 import type { VulnerabilityFilter } from './vulnerability-filter';
-import { decidingMappingRow, definitionsDecidingControls, isOneOfDefinitions, misconfigurationDefinitionId } from '../control-points/check-runs';
+import { decidingMappingRow, definitionsDecidingControls, findingsOpeningTechniques, isOneOfDefinitions, misconfigurationDefinitionId } from '../control-points/check-runs';
 import { LATERAL_ON } from '../../db/lateral';
 import { foldedLike, orderByFolded } from '../../db/fold-text';
 import { escapeLikePattern } from '../../db/like-pattern';
@@ -1870,26 +1870,25 @@ export const findingScoreRepository = defineRepository({
     )),
 
   /**
-   * The techniques the asset's applicable misconfigurations the reader's markings hide open, through
-   * the mapping of their definition: a marking hides a finding, never the verdict it moves. Only the
-   * technique and the function leave, never the finding.
+   * The techniques the asset's findings the reader's markings hide open, selected as the reader who sees
+   * them selects them: a marking hides a finding, never the verdict it moves. Only the technique and the
+   * function leave, never the finding.
    */
   findAssetHiddenMisconfigurationTechniques: async ({ db, views, rawDb }, tenantId: string, supportingAssetId: string) => {
     const finding = alias(assetEvidence, 'hidden_finding');
     const mappings = views.findingDefinitionMappings;
+    const opening = findingsOpeningTechniques(views, finding, supportingAssetId);
     // eslint-disable-next-line no-restricted-syntax -- the finding view drops the findings the reader's markings hide, which are the ones read here; the tenant is named on the finding and the asset view still gates the read
     const rows: Array<{ mitreTechniqueId: string, function: CatalogueEdgeFunction }> = await rawDb()
       .selectDistinct({ mitreTechniqueId: views.mitreTechniques.id, function: sql<CatalogueEdgeFunction>`${mappings.function}` })
       .from(finding)
       .leftJoin(views.assetEvidence, eq(views.assetEvidence.id, finding.id))
-      .innerJoin(views.findingDefinitions, eq(views.findingDefinitions.id, finding.definitionId))
-      .innerJoin(mappings, and(eq(mappings.definitionId, finding.definitionId), isNotNull(mappings.function), decidingMappingRow(views)))
+      .innerJoin(views.findingDefinitions, opening.definition)
+      .innerJoin(mappings, opening.mapping)
       .innerJoin(views.mitreTechniques, eq(views.mitreTechniques.externalId, mappings.techniqueExternalId))
       .where(and(
         eq(finding.tenantId, tenantId),
-        eq(finding.supportingAssetId, supportingAssetId),
-        isNotNull(finding.misconfigurationKind),
-        eq(finding.currentState, DEFAULT_EVIDENCE_STATE),
+        opening.finding,
         isNull(views.assetEvidence.id),
         assetReadable({ db, views }, supportingAssetId),
       ));

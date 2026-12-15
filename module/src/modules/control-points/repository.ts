@@ -1,5 +1,5 @@
 import { alias } from 'drizzle-orm/pg-core';
-import { and, asc, count, countDistinct, desc, eq, exists, inArray, isNotNull, isNull, max, min, ne, or, sql } from 'drizzle-orm';
+import { and, asc, count, countDistinct, desc, eq, exists, inArray, isNotNull, isNull, max, min, or, sql } from 'drizzle-orm';
 import type { SQL, SQLWrapper } from 'drizzle-orm';
 import type { MappingChangeCause, MappingRuleMode, MappingRuleTextMatch, MeasurementRuleTechnique, MeasurementRuleType } from './constants';
 import type { ExpectationFunction, FindingDefinitionKind, MisconfigurationCheck, MisconfigurationDefectKind, MisconfigurationKind, ObservationSource } from '../supporting-assets/constants';
@@ -11,7 +11,7 @@ import { isInvalidRegularExpression } from '../../db/pg-errors';
 import { defineRepository } from '../../registry';
 import { controlCapabilities } from '../controls/capability/schema';
 import { findingPort } from '../supporting-assets/finding-port';
-import { decidingMappingRow, misconfigurationDefinitionId } from './check-runs';
+import { decidingMappingRow, findingsOpeningTechniques, misconfigurationDefinitionId } from './check-runs';
 import { MAPPING_RULE_REPLACED_SOURCE_LIMIT, MAPPING_RULE_SOURCE_OPTION_LIMIT } from './constants';
 import { withMappingCause } from './mapping-cause';
 import { findingDefinitionMappingChanges, findingDefinitionMappingRemovals, measurementRules, measurementRuleTechniques } from './schema';
@@ -637,6 +637,7 @@ export const controlPointsRepository = defineRepository({
     const mappings = views.findingDefinitionMappings;
     const techniques = views.mitreTechniques;
     const observations = views.assetEvidenceSources;
+    const opening = findingsOpeningTechniques(views, evidence, supportingAssetId);
     return db
       .selectDistinct({
         evidenceId: evidence.id,
@@ -657,14 +658,10 @@ export const controlPointsRepository = defineRepository({
         function: sql<CatalogueEdgeFunction>`${mappings.function}`,
       })
       .from(evidence)
-      .innerJoin(definitions, eq(definitions.id, evidence.definitionId))
-      .innerJoin(mappings, and(eq(mappings.definitionId, evidence.definitionId), isNotNull(mappings.function), decidingMappingRow(views)))
+      .innerJoin(definitions, opening.definition)
+      .innerJoin(mappings, opening.mapping)
       .innerJoin(techniques, eq(techniques.externalId, mappings.techniqueExternalId))
-      .where(and(
-        eq(evidence.supportingAssetId, supportingAssetId),
-        ne(definitions.kind, 'vulnerability'),
-        eq(evidence.currentState, 'applicable'),
-      ))
+      .where(opening.finding)
       .orderBy(asc(mappings.techniqueExternalId), asc(mappings.function), asc(definitions.name), asc(evidence.id));
   },
 
