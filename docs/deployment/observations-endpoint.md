@@ -76,7 +76,8 @@ clears it, `effects`, `location` and `software` included, so a message lists eve
 knows of the observation each time. An empty list and a missing key both mean none. The one
 exception is `provenance.injectorContract`, which a message naming none leaves as held: a source
 reads it apart from the test itself, and a read that found none says nothing of the one held. A
-message older than the one the observation holds is answered `ignored` and changes nothing it says:
+message that closes the observation with a status other than `fixed` changes its status and dates
+alone. A message older than the one the observation holds is answered `ignored` and changes nothing it says:
 it only moves two dates, the source's last report and, when it is earlier, the first sighting. A
 definition keeps what its first message said: a later message naming it otherwise changes nothing on
 it. An empty `tags` list is kept as no tags, and read back as none rather than as an empty list.
