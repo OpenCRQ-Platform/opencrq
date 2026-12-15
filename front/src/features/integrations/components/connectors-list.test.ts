@@ -8,8 +8,8 @@ beforeAll(() => {
 });
 
 describe('getConnectorIconBySource', () => {
-  it('gives Drata OpenCRQ\'s icon rather than a logo of its own', () => {
-    expect(getConnectorIconBySource('drata')).toBe('/img/icon-opencrq.svg');
+  it('gives Drata its own mark', () => {
+    expect(getConnectorIconBySource('drata')).toBe('/img/icon-drata.svg');
   });
 
   it('knows no icon for an unknown source', () => {
