@@ -14,13 +14,13 @@ WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 */
 
 import { includesFolded } from '@app/utils/text-fold';
-import { Chip, Icon, Text } from '@filigran/design-system';
+import { Button, Chip, Icon, Text } from '@filigran/design-system';
 import { PlatformCapability_CreateTenants } from '@app/module/client';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate, useParams } from '@tanstack/react-router';
 import type { ColumnDefWithOptionsHeader } from '../../../components/ui/data-table-types';
 import type { FunctionComponent, ReactElement } from 'react';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { uuidv7 } from 'uuidv7';
 import { msg, plural, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
@@ -31,6 +31,7 @@ import { DataPageWithCards } from '../../../components/ui/data-page-layout';
 import { useConfirmationDialog, useEditSelection, useUrlListFilters } from '../../../hooks';
 import { useTRPC } from '../../../lib';
 import { isCurrentEntry } from '../../../utils';
+import { EnterpriseEditionDialog, useEnterpriseEdition } from '../../edition';
 import { tenantsListSearchSchema } from '../tenants-list-search';
 import { TenantCard } from './tenant-card';
 import { TenantRenameDrawer } from './tenant-rename-drawer';
@@ -51,6 +52,9 @@ export const TenantsDataTable: FunctionComponent = () => {
   const confirmationDialog = useConfirmationDialog();
   const { confirm, requestConfirmation } = confirmationDialog;
   const [createDrawerOpen, setCreateDrawerOpen] = useState(false);
+  const [eeDialogOpen, setEeDialogOpen] = useState(false);
+  const eeCreateRef = useRef<HTMLButtonElement>(null);
+  const isEnterpriseEdition = useEnterpriseEdition();
   const { editId, openEdit, closeEdit } = useEditSelection();
 
   const { data: tenants, isLoading } = useQuery(trpc.tenants.getTenantsWithMemberCount.queryOptions());
@@ -64,6 +68,10 @@ export const TenantsDataTable: FunctionComponent = () => {
 
   const { data: canCreateTenantsData } = useQuery(trpc.platformCapabilities.hasPlatformCapability.queryOptions({ capabilityId: PlatformCapability_CreateTenants }));
   const canCreateTenants = canCreateTenantsData === true;
+  // The backend refuses a second tenant on Community Edition: the button then explains it instead of opening a drawer that cannot succeed.
+  const createNeedsEnterpriseEdition = canCreateTenants && !isEnterpriseEdition && tenants !== undefined && tenants.length > 0;
+  // On Community Edition the button waits for the list: before it, the drawer could be offered for a create that is refused.
+  const createOffered = canCreateTenants && !createNeedsEnterpriseEdition && (isEnterpriseEdition || tenants !== undefined);
   const createTenant = useMutation(trpc.tenants.createTenantsTransaction.mutationOptions({
     meta: { successMessage: msg`Tenant created successfully.` },
     onSuccess: refreshTenants,
@@ -182,7 +190,19 @@ export const TenantsDataTable: FunctionComponent = () => {
         storageKey="tenants"
         defaultView="grid"
         onClickRow={(row) => handleNavigate(row.original.id)}
-        onCreate={canCreateTenants ? () => setCreateDrawerOpen(true) : undefined}
+        onCreate={createOffered ? () => setCreateDrawerOpen(true) : undefined}
+        headerActions={createNeedsEnterpriseEdition
+          ? (
+            <Button
+              ref={eeCreateRef}
+              endIcon={<span aria-hidden><Chip label={t`EE`} severity="ee" size="sm" /></span>}
+              aria-description={t`Requires the Enterprise Edition`}
+              onClick={() => setEeDialogOpen(true)}
+            >
+              {t`Create`}
+            </Button>
+          )
+          : undefined}
         onDeleteItems={canCreateTenants ? deleteTenants.mutate : undefined}
         leftHeaderContent={(
           <DebouncedSearchField
@@ -215,6 +235,15 @@ export const TenantsDataTable: FunctionComponent = () => {
           }}
         />
       </FormDrawer>
+
+      <EnterpriseEditionDialog
+        open={eeDialogOpen}
+        onOpenChange={setEeDialogOpen}
+        returnFocusRef={eeCreateRef}
+        title={t`Multiple tenants are an Enterprise Edition feature`}
+        adminDescription={t`Install the Filigran license in XTM One to switch this instance to Enterprise Edition and create more than one tenant.`}
+        memberDescription={t`Ask an administrator to install the Filigran license in XTM One to switch this instance to Enterprise Edition and create more than one tenant.`}
+      />
 
       {renamedTenant !== undefined && (
         <TenantRenameDrawer

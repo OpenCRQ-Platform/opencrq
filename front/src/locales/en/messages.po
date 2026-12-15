@@ -2994,6 +2994,9 @@ msgstr "Asc"
 msgid "Ask an administrator to connect {name}."
 msgstr "Ask an administrator to connect {name}."
 
+msgid "Ask an administrator to install the Filigran license in XTM One to switch this instance to Enterprise Edition and create more than one tenant."
+msgstr "Ask an administrator to install the Filigran license in XTM One to switch this instance to Enterprise Edition and create more than one tenant."
+
 msgid "Ask an administrator to install the Filigran license in XTM One to switch this instance to Enterprise Edition."
 msgstr "Ask an administrator to install the Filigran license in XTM One to switch this instance to Enterprise Edition."
 
@@ -7124,6 +7127,9 @@ msgstr "Initial access technique"
 msgid "Initial import from the OpenCTI Live Stream"
 msgstr "Initial import from the OpenCTI Live Stream"
 
+msgid "Install the Filigran license in XTM One to switch this instance to Enterprise Edition and create more than one tenant."
+msgstr "Install the Filigran license in XTM One to switch this instance to Enterprise Edition and create more than one tenant."
+
 msgid "Install the Filigran license in XTM One to switch this instance to Enterprise Edition."
 msgstr "Install the Filigran license in XTM One to switch this instance to Enterprise Edition."
 
@@ -8369,6 +8375,9 @@ msgstr "Multimodal"
 
 msgid "multiple"
 msgstr "multiple"
+
+msgid "Multiple tenants are an Enterprise Edition feature"
+msgstr "Multiple tenants are an Enterprise Edition feature"
 
 msgid "Multipliers the finding score applies by exposure type, to how reachable a flaw is and to how relevant an asset is for each technique. Internet-facing assets typically carry more weight than internal ones. An asset of unknown exposure takes the weight of the exposure set under “Unknown exposure” below."
 msgstr "Multipliers the finding score applies by exposure type, to how reachable a flaw is and to how relevant an asset is for each technique. Internet-facing assets typically carry more weight than internal ones. An asset of unknown exposure takes the weight of the exposure set under “Unknown exposure” below."
@@ -11411,6 +11420,9 @@ msgstr "Requirement {code}"
 
 msgid "Requirements"
 msgstr "Requirements"
+
+msgid "Requires the Enterprise Edition"
+msgstr "Requires the Enterprise Edition"
 
 msgid "Reset"
 msgstr "Reset"

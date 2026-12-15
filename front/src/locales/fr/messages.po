@@ -2994,6 +2994,9 @@ msgstr "Croissant"
 msgid "Ask an administrator to connect {name}."
 msgstr "Demandez à un administrateur de connecter {name}."
 
+msgid "Ask an administrator to install the Filigran license in XTM One to switch this instance to Enterprise Edition and create more than one tenant."
+msgstr "Demandez à un administrateur d'installer la licence Filigran dans XTM One pour passer cette instance en Enterprise Edition et créer plus d'un tenant."
+
 msgid "Ask an administrator to install the Filigran license in XTM One to switch this instance to Enterprise Edition."
 msgstr "Demandez à un administrateur d'installer la licence Filigran dans XTM One pour passer cette instance en Enterprise Edition."
 
@@ -7124,6 +7127,9 @@ msgstr "Technique d'accès initial"
 msgid "Initial import from the OpenCTI Live Stream"
 msgstr "Import initial depuis le flux en direct OpenCTI"
 
+msgid "Install the Filigran license in XTM One to switch this instance to Enterprise Edition and create more than one tenant."
+msgstr "Installez la licence Filigran dans XTM One pour passer cette instance en Enterprise Edition et créer plus d'un tenant."
+
 msgid "Install the Filigran license in XTM One to switch this instance to Enterprise Edition."
 msgstr "Installez la licence Filigran dans XTM One pour passer cette instance en Enterprise Edition."
 
@@ -8369,6 +8375,9 @@ msgstr "Multimodal"
 
 msgid "multiple"
 msgstr "multiple"
+
+msgid "Multiple tenants are an Enterprise Edition feature"
+msgstr "Gérer plusieurs tenants est une fonctionnalité Enterprise Edition"
 
 msgid "Multipliers the finding score applies by exposure type, to how reachable a flaw is and to how relevant an asset is for each technique. Internet-facing assets typically carry more weight than internal ones. An asset of unknown exposure takes the weight of the exposure set under “Unknown exposure” below."
 msgstr "Multiplicateurs que le score des findings applique par type d'exposition, à l'accessibilité d'une faille et à la pertinence d'un actif pour chaque technique. Les actifs exposés à Internet ont généralement plus de poids que les actifs internes. Un actif d'exposition inconnue prend le poids de l'exposition choisie sous « Exposition inconnue » ci-dessous."
@@ -11411,6 +11420,9 @@ msgstr "Exigence {code}"
 
 msgid "Requirements"
 msgstr "Exigences"
+
+msgid "Requires the Enterprise Edition"
+msgstr "Nécessite l'Enterprise Edition"
 
 msgid "Reset"
 msgstr "Réinitialiser"
