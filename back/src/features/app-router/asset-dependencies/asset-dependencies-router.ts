@@ -17,6 +17,7 @@ import {
   PRIMARY_TO_PRIMARY_LINK_STRENGTHS,
   PrimaryAssetNotFoundError,
   PrimaryToPrimaryLinkRefusedError,
+  SECURITY_NEED_LEVELS,
   SUPPORT_TO_PRIMARY_LINK_ROLES,
   SUPPORT_TO_PRIMARY_LINK_SOURCES,
   SupportingAssetNotFoundError,
@@ -24,6 +25,7 @@ import {
 import { z } from 'zod';
 import type { TenantProcedure, TenantSecurityProcedure } from '../app-router-router';
 import { router } from '../../../trpc';
+import { DERIVED_CRITICALITY_SCHEMA } from '../derived-criticality';
 import { DEFAULT_PAGE_LIMIT, MAX_PAGE_LIMIT, pagedOutput } from '../pagination';
 import { withBadRequestOn, withNotFoundOn } from '../structured-error-conflict';
 
@@ -41,6 +43,7 @@ const DEPENDENCY_CANDIDATE_ROW_SCHEMA = z.object({
   categoryId: z.enum(ASSET_CATEGORY_VALUES),
   exposure: z.enum(['internet_facing', 'internal', 'unknown']),
   criticality: z.enum(ASSET_CRITICALITY_VALUES),
+  derivedCriticality: DERIVED_CRITICALITY_SCHEMA,
   /** The reporting connectors' slugs, empty for an asset only a person set. */
   sources: z.array(z.string()),
 });
@@ -118,6 +121,13 @@ const SUPPORT_TO_PRIMARY_LINK_BY_SUPPORTING_ROW_SCHEMA = z.object({
   ...LINK_PROVENANCE_OUTPUT,
   primaryAssetName: z.string().nullable(),
   organizationName: z.string().nullable(),
+  /** Per criterion, the level this direct link passes the supporting asset, null when it passes none. */
+  passes: z.object({
+    availability: z.enum(SECURITY_NEED_LEVELS).nullable(),
+    integrity: z.enum(SECURITY_NEED_LEVELS).nullable(),
+    confidentiality: z.enum(SECURITY_NEED_LEVELS).nullable(),
+    traceability: z.enum(SECURITY_NEED_LEVELS).nullable(),
+  }),
 });
 
 const SUPPORT_TO_PRIMARY_LINK_BY_PRIMARY_ROW_SCHEMA = z.object({
@@ -182,6 +192,7 @@ export const assetDependenciesRouter = (procedure: TenantProcedure, securityProc
           categoryId: asset.categoryId,
           exposure: asset.exposure,
           criticality: asset.criticality,
+          derivedCriticality: asset.derivedCriticality,
           sources: [...new Set(asset.sources.flatMap((source) => (source.source === null ? [] : [source.source])))],
         })),
       };

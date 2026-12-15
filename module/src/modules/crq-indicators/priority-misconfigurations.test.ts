@@ -48,6 +48,16 @@ describe('comparePriorityMisconfigurations', () => {
     expect(ranked.map((row) => row.id)).toEqual(['b', 'c', 'a', 'd', 'e']);
   });
 
+  it('should rank data with no confidentiality set before data rated not applicable', () => {
+    const ranked = [
+      finding('a', { gain: amount(100), dataValue: { confidentiality: 'not_applicable', sensitivityLifetimeYears: null, scenarioCount: 1 } }),
+      finding('b', { gain: amount(100), dataValue: { confidentiality: null, sensitivityLifetimeYears: null, scenarioCount: 1 } }),
+      finding('c', { gain: amount(100), dataValue: { confidentiality: 'low', sensitivityLifetimeYears: null, scenarioCount: 1 } }),
+    ].sort(comparePriorityMisconfigurations);
+
+    expect(ranked.map((row) => row.id)).toEqual(['c', 'b', 'a']);
+  });
+
   it('should order equal gains and data by asset, its derived name standing in, then defect, port and id', () => {
     const ranked = [
       finding('e', { name: 'vpn', port: 8443 }),
@@ -73,5 +83,13 @@ describe('carriedDataValueOf', () => {
   it('should read a primary asset with no lifetime as sensitive forever', () => {
     expect(carriedDataValueOf([{ confidentiality: null, sensitivityLifetimeYears: 12 }, { confidentiality: null, sensitivityLifetimeYears: null }], 1))
       .toEqual({ confidentiality: null, sensitivityLifetimeYears: null, scenarioCount: 1 });
+  });
+
+  it('should read not applicable only when every primary asset carried is rated so', () => {
+    const notApplicable = { confidentiality: 'not_applicable' as const, sensitivityLifetimeYears: 5 };
+    expect(carriedDataValueOf([notApplicable, notApplicable], 1).confidentiality).toBe('not_applicable');
+    expect(carriedDataValueOf([notApplicable, { confidentiality: null, sensitivityLifetimeYears: 5 }], 1).confidentiality).toBeNull();
+    expect(carriedDataValueOf([notApplicable, { confidentiality: 'low', sensitivityLifetimeYears: 5 }], 1).confidentiality).toBe('low');
+    expect(carriedDataValueOf([], 0).confidentiality).toBeNull();
   });
 });

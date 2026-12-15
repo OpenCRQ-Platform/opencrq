@@ -184,6 +184,8 @@ interface ThreatListTableBaseProps {
   initialColumnVisibility?: ColumnVisibilityState,
   /** The marks of the same threat in the connected XTM products, beside its name (catalog columns). */
   renderRowMarks?: (row: ThreatListRow) => ReactNode,
+  /** Fits the table to its parent's height, as `DataPageLayout` does. */
+  fillHeight?: boolean,
 }
 
 type ThreatListTableProps = ThreatListTableBaseProps & DataPageLayoutPaging;
@@ -209,6 +211,7 @@ export const ThreatListTable: FunctionComponent<ThreatListTableProps> = ({
   catalog,
   initialColumnVisibility,
   renderRowMarks,
+  fillHeight,
   ...paging
 }) => {
   const navigate = useNavigate();
@@ -306,6 +309,7 @@ export const ThreatListTable: FunctionComponent<ThreatListTableProps> = ({
       initialPageSize={initialPageSize}
       onServerPageChange={onServerPageChange}
       onDeleteItems={onDeleteItems}
+      fillHeight={fillHeight}
       onClickRow={(row) => {
         void navigate({
           from: '/$tenantId/{-$organizationId}',

@@ -24,6 +24,3 @@ publishes it.
 
 - [**OpenAEV Connector**](openaev-connector.md)  
   What the OpenAEV connector syncs, what the OpenAEV side must provide, how often each phase runs and when what it reported goes stale.
-
-- [**Anonymous Usage Telemetry**](usage-telemetry.md)  
-  What anonymous usage statistics are collected and how to tag deployments.

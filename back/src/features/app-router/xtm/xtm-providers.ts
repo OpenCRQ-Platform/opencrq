@@ -83,9 +83,9 @@ export const openaevProvider = (
   },
 });
 
-// -- XTM One: its CTEM inventory (XTM-One-Platform/xtm-one#1349, POST /api/v1/organization-context/assets/lookup) --
+// -- XTM One: its CTEM inventory (XTM-One-Platform/xtm-one#1349, POST /api/v1/inventory/assets/lookup) --
 
-export const XTM_ONE_LOOKUP_PATH = '/api/v1/organization-context/assets/lookup';
+export const XTM_ONE_LOOKUP_PATH = '/api/v1/inventory/assets/lookup';
 
 /**
  * The headers of one reader's call to XTM One (their short-lived JWT addressed to XTM One's

@@ -8550,6 +8550,7 @@
               {
                 "type": "string",
                 "enum": [
+                  "not_applicable",
                   "low",
                   "medium",
                   "high",
@@ -8566,6 +8567,7 @@
               {
                 "type": "string",
                 "enum": [
+                  "not_applicable",
                   "low",
                   "medium",
                   "high",
@@ -8582,6 +8584,7 @@
               {
                 "type": "string",
                 "enum": [
+                  "not_applicable",
                   "low",
                   "medium",
                   "high",
@@ -8598,6 +8601,7 @@
               {
                 "type": "string",
                 "enum": [
+                  "not_applicable",
                   "low",
                   "medium",
                   "high",
@@ -8787,6 +8791,7 @@
               {
                 "type": "string",
                 "enum": [
+                  "not_applicable",
                   "low",
                   "medium",
                   "high",
@@ -8803,6 +8808,7 @@
               {
                 "type": "string",
                 "enum": [
+                  "not_applicable",
                   "low",
                   "medium",
                   "high",
@@ -8819,6 +8825,7 @@
               {
                 "type": "string",
                 "enum": [
+                  "not_applicable",
                   "low",
                   "medium",
                   "high",
@@ -8835,6 +8842,7 @@
               {
                 "type": "string",
                 "enum": [
+                  "not_applicable",
                   "low",
                   "medium",
                   "high",
@@ -11034,6 +11042,21 @@
       }
     },
     {
+      "path": "supportingAssets.dedupeAssets",
+      "type": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "dryRun": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "dryRun"
+        ]
+      }
+    },
+    {
       "path": "supportingAssets.deleteAssetEvidence",
       "type": "mutation",
       "input": {
@@ -11154,6 +11177,23 @@
         },
         "required": [
           "supportingAssetId"
+        ]
+      }
+    },
+    {
+      "path": "supportingAssets.getCriticalityDetails",
+      "type": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          }
+        },
+        "required": [
+          "id"
         ]
       }
     },
@@ -11723,6 +11763,32 @@
         },
         "required": [
           "evidenceId"
+        ]
+      }
+    },
+    {
+      "path": "supportingAssets.resolvePushedAssets",
+      "type": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "origin": {
+            "type": "string",
+            "const": "xtm_one"
+          },
+          "sourceAssetIds": {
+            "maxItems": 200,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 256
+            }
+          }
+        },
+        "required": [
+          "origin",
+          "sourceAssetIds"
         ]
       }
     },
@@ -12570,6 +12636,30 @@
                     ]
                   }
                 },
+                "sameAs": {
+                  "maxItems": 32,
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "source": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 64,
+                        "pattern": "^[a-z0-9_.-]+$"
+                      },
+                      "sourceAssetId": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 256
+                      }
+                    },
+                    "required": [
+                      "source",
+                      "sourceAssetId"
+                    ]
+                  }
+                },
                 "properties": {
                   "type": "object",
                   "properties": {
@@ -12727,6 +12817,11 @@
                   "type": "string",
                   "pattern": "^CVE-\\d{4}-\\d{4,}$"
                 },
+                "weakness": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 512
+                },
                 "status": {
                   "type": "string",
                   "enum": [
@@ -12768,7 +12863,6 @@
                 "source",
                 "externalId",
                 "asset",
-                "cveId",
                 "status",
                 "observedAt"
               ]

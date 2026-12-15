@@ -23,6 +23,7 @@ import { DataPageToolbar } from './data-page-toolbar';
 import { useDataPageFilters } from './data-page-filters';
 import { HighlightFilterToggle } from './highlight-filter-toggle';
 import { ListNoResults } from './list-no-results';
+import { markRowsPageChange } from './rows-page-change';
 import { SegmentedCounts } from './segmented-counts';
 import { IconButtonGroup } from './icon-button-group';
 import { getDataTableI18nKey } from './data-table-i18n';
@@ -471,6 +472,12 @@ export const DataPageLayout = <T extends { id: string }, G extends string = stri
     }
     setOwnPageIndex(next.pageIndex);
     onServerPageChange?.(next);
+    // The rows scroll inside the table, which would open the next page where the last one was left.
+    const rows = fillHeight === true ? pendingHostRef.current?.querySelector('table')?.parentElement : null;
+    if (rows && (next.pageIndex !== pagination.pageIndex || next.pageSize !== pagination.pageSize)) {
+      rows.scrollTop = 0;
+      markRowsPageChange(rows);
+    }
   };
 
   // A refetch can shrink a server list below the page on screen, which then comes back empty: the
@@ -730,6 +737,8 @@ interface DataPageCardLayoutProps<T extends { id: string }> {
   headerActions?: ReactNode,
   onCreate?: () => void,
   emptyState?: ReactNode,
+  /** Fits the grid to the height its parent gives it: the cards scroll under the toolbar, as a table's rows do. */
+  fillHeight?: boolean,
 }
 
 export const DataPageCardLayout = <T extends { id: string }>({
@@ -741,6 +750,7 @@ export const DataPageCardLayout = <T extends { id: string }>({
   headerActions,
   onCreate,
   emptyState,
+  fillHeight,
 }: DataPageCardLayoutProps<T>): ReactNode => {
   const toolbar = (
     <DataPageToolbar
@@ -765,12 +775,17 @@ export const DataPageCardLayout = <T extends { id: string }>({
     );
   }
 
+  const grid = (
+    <DataPageGrid>
+      {data.map((item) => renderCard(item))}
+    </DataPageGrid>
+  );
+
   return (
-    <div className="flex flex-col gap-4">
+    <div className={cn('flex flex-col gap-4', fillHeight === true && 'min-h-0 flex-1')}>
       {toolbar}
-      <DataPageGrid>
-        {data.map((item) => renderCard(item))}
-      </DataPageGrid>
+      {/* The scroller clips the cards' focus rings at its edges, hence the room around them. */}
+      {fillHeight === true ? <div className="-mx-1 min-h-0 flex-1 overflow-y-auto px-1 pb-1">{grid}</div> : grid}
     </div>
   );
 };
@@ -794,6 +809,8 @@ interface DataPageWithCardsProps<T extends { id: string }> {
   selectionOptions?: DataTableSelectionConfig<T>,
   onDeleteItems?: (ids: Array<string>) => void | Promise<void>,
   emptyState?: ReactNode,
+  /** Fits either view to the height its parent gives it, see `DataPageLayout`. */
+  fillHeight?: boolean,
 }
 
 export const DataPageWithCards = <T extends { id: string }>({
@@ -812,6 +829,7 @@ export const DataPageWithCards = <T extends { id: string }>({
   selectionOptions,
   onDeleteItems,
   emptyState,
+  fillHeight,
 }: DataPageWithCardsProps<T>): ReactNode => {
   const defaultView = defaultViewProp ?? 'table';
   const { view, setView } = usePersistedView(storageKey, defaultView, ['table', 'grid']);
@@ -835,6 +853,7 @@ export const DataPageWithCards = <T extends { id: string }>({
         headerActions={headerActions}
         onCreate={onCreate}
         emptyState={emptyState}
+        fillHeight={fillHeight}
       />
     );
   }
@@ -855,6 +874,7 @@ export const DataPageWithCards = <T extends { id: string }>({
       selectionOptions={selectionOptions}
       onDeleteItems={onDeleteItems}
       emptyState={emptyState}
+      fillHeight={fillHeight}
     />
   );
 };

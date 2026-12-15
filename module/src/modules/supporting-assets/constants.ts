@@ -207,6 +207,8 @@ export const MISCONFIGURATION_CHECK_VALUES = [
   'tls-pqc',
   /** A weakness any OpenAEV injector but tls-pqc reported, read from OpenAEV's vulnerability stream. */
   'openaev-weakness',
+  /** A finding without a CVE XTM One pushed (a code scanner alert, a scanner misconfiguration), read from its push. */
+  'xtm-one-weakness',
 ] as const;
 export type MisconfigurationCheck = (typeof MISCONFIGURATION_CHECK_VALUES)[number];
 
@@ -222,6 +224,8 @@ export const MISCONFIGURATION_KIND_VALUES = [
   'not_checked',
   /** A weakness of an `openaev-weakness` finding, named by its `misconfigurationDetail`: the injector's own words. */
   'openaev_weakness',
+  /** A weakness of an `xtm-one-weakness` finding, named by its `misconfigurationDetail`: the scanner's own words. */
+  'xtm_one_weakness',
 ] as const;
 export type MisconfigurationKind = (typeof MISCONFIGURATION_KIND_VALUES)[number];
 

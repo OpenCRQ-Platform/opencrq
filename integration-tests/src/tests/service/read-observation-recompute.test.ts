@@ -84,6 +84,8 @@ describe('statement observation of the finding-score recompute', () => {
       'mitre_techniques',
       'organization_assets',
       'organizations',
+      // The derived criticality the score retains when it is above the declared one.
+      'primary_asset_reach',
       'supporting_assets',
       'threat_analyses',
       'threat_analysis_cves',
@@ -335,6 +337,7 @@ describe('statement observation of the asset criticality lift recompute', () => 
     expect(unattributed).toEqual([]);
     expect(reads).toEqual([
       'integration_settings',
+      'primary_asset_reach',
       'supporting_asset_ai_target_properties',
       'supporting_asset_criticality_lifts',
       'supporting_asset_identity_properties',
@@ -363,7 +366,7 @@ describe('statement observation of the asset criticality lift recompute', () => 
     const { result, reads, writes, unattributed } = await runRecompute();
     expect(result).toEqual({ lifted: 1, changed: 0 });
     expect(unattributed).toEqual([]);
-    expect(reads).toEqual(['supporting_asset_criticality_lifts', 'supporting_asset_relations', 'supporting_assets']);
+    expect(reads).toEqual(['primary_asset_reach', 'supporting_asset_criticality_lifts', 'supporting_asset_relations', 'supporting_assets']);
     expect(writes).toEqual([]);
   });
 });

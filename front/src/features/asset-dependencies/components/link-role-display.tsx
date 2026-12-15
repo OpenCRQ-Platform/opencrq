@@ -1,6 +1,6 @@
 import { Chip, Text } from '@filigran/design-system';
-import type { CriterionInheritance, InheritedCriteria, SecurityCriterion, SupportToPrimaryLinkRole } from '@app/module/client';
-import { UNKNOWN_LINK_ROLE } from '@app/module/client';
+import type { CriterionInheritance, InheritedCriteria, SecurityCriterion, SecurityNeedLevel, SupportToPrimaryLinkRole } from '@app/module/client';
+import { SECURITY_NEED_LEVELS, UNKNOWN_LINK_ROLE } from '@app/module/client';
 import { i18n } from '@lingui/core';
 import { t } from '@lingui/core/macro';
 import type { FunctionComponent } from 'react';
@@ -14,6 +14,8 @@ import {
   getSecurityCriterionLetter,
 } from '../link-role-labels';
 import { securityCriteriaOrder } from '../link-roles-utils';
+import { SecurityNeedChip } from '../../primary-assets/components/security-need-chip';
+import { securityCriterionLabel } from '../../primary-assets/primary-asset-fields-labels';
 
 export const LinkRoleChips: FunctionComponent<{ roles: ReadonlyArray<SupportToPrimaryLinkRole> }> = ({ roles }) => (
   <span className="flex flex-wrap gap-1.5">
@@ -96,3 +98,26 @@ export const InheritedCriteriaLegend: FunctionComponent = () => (
     <span>{t`Filled: inherited. Dashed: one notch lower. Empty: not inherited. With several roles or several primary assets, the strongest wins.`}</span>
   </InfoTooltip>
 );
+
+/** The level a direct link passes on each criterion, highest first; a criterion it passes nothing on is left out. */
+export const PassedLevels: FunctionComponent<{ passes: Record<SecurityCriterion, SecurityNeedLevel | null> }> = ({ passes }) => {
+  const passed = securityCriteriaOrder(i18n.locale)
+    .flatMap((criterion) => {
+      const level = passes[criterion];
+      return level === null ? [] : [{ criterion, level }];
+    })
+    .sort((a, b) => SECURITY_NEED_LEVELS.indexOf(b.level) - SECURITY_NEED_LEVELS.indexOf(a.level));
+  if (passed.length === 0) {
+    return <Text as="span" variant="content-compact" className="text-default-secondary">{t({ message: 'Nothing', context: 'a dependency that passes no criticality' })}</Text>;
+  }
+  return (
+    <span className="flex flex-wrap gap-1.5">
+      {passed.map(({ criterion, level }) => (
+        <span key={criterion} className="inline-flex items-center gap-1" title={securityCriterionLabel(criterion)}>
+          <Text as="span" variant="content-compact-bold" aria-label={securityCriterionLabel(criterion)}>{getSecurityCriterionLetter(criterion)}</Text>
+          <SecurityNeedChip level={level} />
+        </span>
+      ))}
+    </span>
+  );
+};

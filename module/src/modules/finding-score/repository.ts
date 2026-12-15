@@ -11,6 +11,7 @@ import { LATERAL_ON } from '../../db/lateral';
 import { foldedLike, orderByFolded } from '../../db/fold-text';
 import { escapeLikePattern } from '../../db/like-pattern';
 import { inUuids } from '../../db/uuid-array';
+import { derivedCriticalityRanks } from '../asset-dependencies/derived-criticality-sql';
 import { cisaListedSql } from '../cve/cisa-listing';
 import { cveNvdRecordMissing } from '../cve/nvd-record-sql';
 import { entryOpenings } from '../entry-openings/schema';
@@ -24,6 +25,7 @@ import { enabledIdentitiesOf } from '../supporting-assets/enabled-identities';
 import { findingAsset } from '../supporting-assets/finding-asset';
 import { latestEvidenceState, latestVerdictsOf, storedFindingVerdict } from '../supporting-assets/latest-evidence-state';
 import { SEVERITY_BAND_MINIMUMS } from './bands';
+import { derivedCriticalityOfRank } from './retained-criticality';
 import {
   assetPostureHistory,
   assetPostures,
@@ -487,13 +489,15 @@ const assetPlatforms = ({ views }: Pick<RepositoryContext, 'views'>) => sql<Arra
  * The recompute subscribes to every table its statements touch, so a column joined in here for a
  * surface buys a full-estate recompute on every change of the table it came from.
  */
-const scoringColumns = (views: RepositoryContext['views']) => {
+const scoringColumns = (views: RepositoryContext['views'], derivedRanks: ReturnType<typeof derivedCriticalityRanks>) => {
   const { asset } = findingAsset(views);
   return {
     evidenceId: views.assetEvidence.id,
     supportingAssetId: views.assetEvidence.supportingAssetId,
     assetExposure: asset.exposure,
     assetCriticality: asset.criticality,
+    /** The rank of the highest level the asset's direct links pass, which `retainedCriticality` weighs against the declared one. */
+    assetDerivedCriticalityRank: derivedRanks.rank,
     assetCategoryId: asset.categoryId,
     assetSubcategoryId: asset.subcategoryId,
     evaluatedAt: views.assetEvidence.evaluatedAt,
@@ -509,19 +513,23 @@ const scoringColumns = (views: RepositoryContext['views']) => {
   };
 };
 
-const findScoringInputsQuery = ({ db, views }: Pick<RepositoryContext, 'db' | 'views'>) =>
-  db
-    .select(scoringColumns(views))
+const findScoringInputsQuery = ({ db, views }: Pick<RepositoryContext, 'db' | 'views'>) => {
+  const derivedRanks = derivedCriticalityRanks({ db, views });
+  return db
+    .select(scoringColumns(views, derivedRanks))
     .from(views.assetEvidence)
     .innerJoin(...findingAsset(views).join)
     .leftJoin(views.cve, eq(views.assetEvidence.cveId, views.cve.id))
+    .leftJoin(derivedRanks, eq(derivedRanks.supportingAssetId, views.assetEvidence.supportingAssetId))
     .$dynamic();
+};
 
 const findScoredEvidenceQuery = ({ db, views }: Pick<RepositoryContext, 'db' | 'views'>) => {
   const { asset, join } = findingAsset(views);
+  const derivedRanks = derivedCriticalityRanks({ db, views });
   return db
     .select({
-      ...scoringColumns(views),
+      ...scoringColumns(views, derivedRanks),
       assetName: asset.name,
       assetDerivedName: asset.derivedName,
       assetLastSeenAt: asset.lastSeenAt,
@@ -533,6 +541,7 @@ const findScoredEvidenceQuery = ({ db, views }: Pick<RepositoryContext, 'db' | '
     .innerJoin(...join)
     .leftJoin(views.users, eq(asset.ownerId, views.users.id))
     .leftJoin(views.cve, eq(views.assetEvidence.cveId, views.cve.id))
+    .leftJoin(derivedRanks, eq(derivedRanks.supportingAssetId, views.assetEvidence.supportingAssetId))
     .$dynamic();
 };
 
@@ -1518,8 +1527,9 @@ export const findingScoreRepository = defineRepository({
     }
     // The stored state carries neither the origin nor the kind of dismissal behind it.
     const latest = latestEvidenceState({ db, views }, views.assetEvidence.id);
+    const derivedRanks = derivedCriticalityRanks({ db, views });
 
-    return db
+    const rows = await db
       .select({
         evidenceId: views.assetEvidence.id,
         supportingAssetId: views.assetEvidence.supportingAssetId,
@@ -1543,6 +1553,7 @@ export const findingScoreRepository = defineRepository({
         assetDerivedName: asset.derivedName,
         assetCategoryId: asset.categoryId,
         assetCriticality: asset.criticality,
+        assetDerivedCriticalityRank: derivedRanks.rank,
         assetPlatforms: assetPlatforms({ views }),
         assetExposure: asset.exposure,
         sources: reportingSources({ views }),
@@ -1561,9 +1572,11 @@ export const findingScoreRepository = defineRepository({
       .innerJoin(...join)
       .leftJoin(views.cve, eq(views.cve.id, views.assetEvidence.cveId))
       .leftJoin(views.mitreTechniques, eq(views.mitreTechniques.id, views.assetEvidence.mitreTechniqueId))
+      .leftJoin(derivedRanks, eq(derivedRanks.supportingAssetId, views.assetEvidence.supportingAssetId))
       .leftJoinLateral(latest, LATERAL_ON)
       .where(inArray(views.assetEvidence.id, pageIds))
       .orderBy(...ordering);
+    return rows.map(({ assetDerivedCriticalityRank, ...row }) => ({ ...row, assetDerivedCriticality: derivedCriticalityOfRank(assetDerivedCriticalityRank) }));
   },
 
   findStoredScoreFigures: async ({ db, views }, scope: EvidenceScope) => db

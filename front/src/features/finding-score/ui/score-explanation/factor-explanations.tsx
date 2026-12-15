@@ -3,10 +3,11 @@ import { Trans } from '@lingui/react/macro';
 import { i18n } from '@lingui/core';
 import type { AttackGroup } from '@app/module/client';
 import { resolveSeverityBand, UNCLASSIFIED_ASSET_CATEGORY } from '@app/module/client';
-import type { FunctionComponent } from 'react';
+import type { FunctionComponent, ReactNode } from 'react';
 import type { FindingScoreBreakdown } from '../finding-score-section';
 import { getAssetCategoryLabel, getAssetCriticalityLabel } from '../../../../utils';
 import { CrqIndicatorsSettingsLink } from '../../../crq-indicator-settings';
+import { CriticalityInfoButton } from '../../../supporting-assets/components/criticality-details';
 import { coverageLabel } from '../../../controls/capability/ui/coverage-label';
 import { strengthLabel } from '../../../controls/capability/ui/strength-label';
 import { criticalityLabel, cvssMetricLabel, cvssValueLabel, exposureLabel } from '../column-vocabulary';
@@ -555,7 +556,14 @@ export const ImpactControlsExplanation: FunctionComponent<ExplanationProps> = ({
   />
 );
 
-export const PotentialImpactSource: FunctionComponent<ExplanationProps> = ({ finding }) => {
+const WithCriticalityInfo: FunctionComponent<ExplanationProps & { children: ReactNode }> = ({ finding, children }) => (
+  <span className="inline-flex flex-wrap items-center gap-1.5">
+    {children}
+    <CriticalityInfoButton asset={{ id: finding.supportingAssetId, name: finding.assetName, derivedName: finding.assetDerivedName }} />
+  </span>
+);
+
+const PotentialImpactSentence: FunctionComponent<ExplanationProps> = ({ finding }) => {
   const { terms } = finding.factors.potentialImpact;
   const criticality = criticalityLabel(finding.columns.potentialImpact.criticality);
   const countedAs = getAssetCriticalityLabel(terms.criticalityCountedAs);
@@ -577,11 +585,15 @@ export const PotentialImpactSource: FunctionComponent<ExplanationProps> = ({ fin
     );
   }
   return terms.cvssImpact === null
-    ? <Trans>Criticality {criticality}, as declared on the asset; no vector was published.</Trans>
-    : <Trans>Criticality {criticality}, as declared on the asset, times the vector impact.</Trans>;
+    ? <Trans>Criticality {criticality}; no vector was published.</Trans>
+    : <Trans>Criticality {criticality}, times the vector impact.</Trans>;
 };
 
-const CriticalitySource: FunctionComponent<ExplanationProps> = ({ finding }) => {
+export const PotentialImpactSource: FunctionComponent<ExplanationProps> = ({ finding }) => (
+  <WithCriticalityInfo finding={finding}><PotentialImpactSentence finding={finding} /></WithCriticalityInfo>
+);
+
+const CriticalitySentence: FunctionComponent<ExplanationProps> = ({ finding }) => {
   const criticality = criticalityLabel(finding.columns.potentialImpact.criticality);
   const countedAs = getAssetCriticalityLabel(finding.factors.potentialImpact.terms.criticalityCountedAs);
   return finding.columns.potentialImpact.criticality === 'unknown'
@@ -593,8 +605,12 @@ const CriticalitySource: FunctionComponent<ExplanationProps> = ({ finding }) => 
         </CrqIndicatorsSettingsLink>.
       </Trans>
     )
-    : <Trans>Criticality {criticality}, as declared on the asset.</Trans>;
+    : <Trans>Criticality {criticality}.</Trans>;
 };
+
+const CriticalitySource: FunctionComponent<ExplanationProps> = ({ finding }) => (
+  <WithCriticalityInfo finding={finding}><CriticalitySentence finding={finding} /></WithCriticalityInfo>
+);
 
 const VectorImpact: FunctionComponent<ExplanationProps> = ({ finding }) => {
   const at = locale();

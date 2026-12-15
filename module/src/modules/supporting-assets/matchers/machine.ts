@@ -130,11 +130,39 @@ const hostnamesDisagree = (a: AssetObservation, b: AssetObservation): boolean =>
   return aHost !== null && bHost !== null && aHost !== bHost;
 };
 
+/** A hostname as two reports of one machine compare it: trimmed, lower-cased, no trailing root dot. */
+export const hostKey = (hostname: string | null): string | null => {
+  const key = hostname?.trim().toLowerCase().replace(/\.+$/, '');
+  return key && !isIpLiteral(key) ? key : null;
+};
+
+/** XTM One or a person reported it: no connector observes the machine through this observation. */
+const isNonConnector = (observation: AssetObservation): boolean => observation.origin !== 'connector';
+
+/**
+ * True when both observations list MAC addresses and none is shared: two NICs that never overlap
+ * name two machines, the one weaker signal strong enough to keep a same-name pair apart.
+ */
+const macsDisagree = (a: AssetObservation, b: AssetObservation): boolean => {
+  const aMacs = machineProperties(a).macAddresses;
+  const bMacs = machineProperties(b).macAddresses;
+  return aMacs.length > 0 && bMacs.length > 0 && !aMacs.some((mac) => bMacs.includes(mac));
+};
+
+/** Both sides name an OS family and those differ: a name shared by a Windows and a Linux box is a coincidence. */
+const platformsDisagree = (a: AssetObservation, b: AssetObservation): boolean => {
+  const aPlatform = machineProperties(a).platform;
+  const bPlatform = machineProperties(b).platform;
+  return aPlatform !== null && bPlatform !== null && aPlatform !== bPlatform;
+};
+
 export const buildMachineIdentityIndex = (): MachineIdentityIndex => {
   const assetIdByTier0Key = new Map<string, string>();
   const assetIdByTier1Key = new Map<Tier1Kind, Map<string, string>>(TIER1_KINDS.map((kind) => [kind, new Map()]));
   const assetIdsByMac = new Map<string, Array<string>>();
   const assetIdsByHostname = new Map<string, Array<string>>();
+  // Every hostname, short ones included, by its comparison key: what the name tier reads.
+  const assetIdsByHostKey = new Map<string, Array<string>>();
   // The observations registered per asset: what a veto or a corroborating overlap is checked against.
   const observationsByAssetId = new Map<string, Array<AssetObservation>>();
 
@@ -164,6 +192,14 @@ export const buildMachineIdentityIndex = (): MachineIdentityIndex => {
         assetIds.push(assetId);
       }
       assetIdsByHostname.set(props.hostname, assetIds);
+    }
+    const key = hostKey(props.hostname);
+    if (key !== null) {
+      const assetIds = assetIdsByHostKey.get(key) ?? [];
+      if (!assetIds.includes(assetId)) {
+        assetIds.push(assetId);
+      }
+      assetIdsByHostKey.set(key, assetIds);
     }
     const observations = observationsByAssetId.get(assetId) ?? [];
     observations.push(observation);
@@ -227,6 +263,42 @@ export const buildMachineIdentityIndex = (): MachineIdentityIndex => {
     return undefined;
   };
 
+  /**
+   * The name tier (opencrq #769): one machine reported by two sources under the same hostname, in
+   * the same category, with nothing strong saying otherwise. An FQDN is enough between two
+   * connectors; a short name only when one side is XTM One's or a person's report, which carries no
+   * agent of its own and names the host its author saw (an XTM One push holds the hostname the
+   * OpenAEV agent reported): two connectors' machines sharing a short name stay apart, as tier 3
+   * already rules. Vetoed by a disagreeing Defender id or tier-1 id, by two MAC lists with
+   * no address in common, and by two different OS families. A connector-observed candidate is preferred, then the first
+   * registered: in the dedupe job that is the survivor order, oldest connector-observed asset first.
+   */
+  const resolveByHostnameEquality = (observation: AssetObservation): string | undefined => {
+    const key = hostKey(machineProperties(observation).hostname);
+    if (key === null) {
+      return undefined;
+    }
+    const assetIds = assetIdsByHostKey.get(key) ?? [];
+    const connectorObserved = (assetId: string) =>
+      (observationsByAssetId.get(assetId) ?? []).some((candidate) => !isNonConnector(candidate));
+    const ordered = [...assetIds.filter(connectorObserved), ...assetIds.filter((assetId) => !connectorObserved(assetId))];
+    for (const assetId of ordered) {
+      const candidates = observationsByAssetId.get(assetId) ?? [];
+      const named = candidates.filter((candidate) => hostKey(machineProperties(candidate).hostname) === key);
+      const sameCategory = named.some((candidate) => candidate.reportedCategoryId === observation.reportedCategoryId);
+      const nonConnectorSide = isNonConnector(observation) || candidates.every(isNonConnector);
+      if (!sameCategory || (!nonConnectorSide && !isFqdn(key))) {
+        continue;
+      }
+      const contradicted = candidates.some((candidate) =>
+        strongIdentifiersDisagree(observation, candidate) || macsDisagree(observation, candidate) || platformsDisagree(observation, candidate));
+      if (!contradicted) {
+        return assetId;
+      }
+    }
+    return undefined;
+  };
+
   const resolve: MachineIdentityIndex['resolve'] = (observation) => {
     const tier0 = tier0Key(observation);
     if (tier0 !== null) {
@@ -246,7 +318,7 @@ export const buildMachineIdentityIndex = (): MachineIdentityIndex => {
       }
     }
 
-    return resolveByMacOverlap(observation) ?? resolveByHostname(observation);
+    return resolveByMacOverlap(observation) ?? resolveByHostname(observation) ?? resolveByHostnameEquality(observation);
   };
 
   return { resolve, register, disagreesWith: vetoedAgainst };

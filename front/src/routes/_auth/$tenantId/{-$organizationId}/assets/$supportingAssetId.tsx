@@ -121,6 +121,7 @@ export const Route = createFileRoute('/_auth/$tenantId/{-$organizationId}/assets
             categoryId={supportingAsset.categoryId}
             subcategoryId={supportingAsset.subcategoryId}
             criticality={supportingAsset.criticality}
+            derivedCriticality={supportingAsset.derivedCriticality}
             exposure={supportingAsset.exposure}
             applicableEvidenceCount={supportingAsset.applicableEvidenceCount}
             ttpCount={ttpCount}

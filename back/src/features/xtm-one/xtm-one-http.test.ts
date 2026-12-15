@@ -12,6 +12,7 @@ import multipart from '@fastify/multipart';
 import type { DrizzleDB } from '@app/module';
 import { buildXtmOneHeaders } from './xtm-one-headers';
 import { getXtmOneSettings } from './xtm-one-config';
+import { parseApprovalRequest } from './xtm-one-approvals';
 
 const { logFromError, SETTINGS } = vi.hoisted(() => ({
   logFromError: vi.fn(),
@@ -770,6 +771,168 @@ describe('the composer routes', () => {
 
     expect(reply.code).toHaveBeenCalledWith(401);
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+});
+
+describe('the conversation events stream', () => {
+  const CONVERSATION_ID = '33333333-3333-4333-8333-333333333333';
+  const EVENTS_PATH = `/api/xtm-one/chat/conversations/${CONVERSATION_ID}/events`;
+  let xtmOne: Server;
+  let app: FastifyInstance;
+  let baseUrl: string;
+  let xtmOneAnswers: (req: IncomingMessage, res: ServerResponse) => void;
+
+  const follow = (query: string, headers: Record<string, string> = {}) => {
+    const browser = request(`${baseUrl}${EVENTS_PATH}${query}`, { headers });
+    const response = new Promise<IncomingMessage>((resolve) => browser.once('response', resolve));
+    browser.on('error', () => undefined);
+    browser.end();
+    return { browser, response };
+  };
+
+  beforeEach(async () => {
+    xtmOne = createServer((req, res) => xtmOneAnswers(req, res));
+    xtmOne.listen(0, '127.0.0.1');
+    await once(xtmOne, 'listening');
+    // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion -- a listening TCP server's address is an AddressInfo
+    const { port } = xtmOne.address() as AddressInfo;
+    vi.mocked(getXtmOneSettings).mockReturnValue({ ...SETTINGS, url: `http://127.0.0.1:${port}` });
+    app = fastify();
+    app.addHook('onRequest', (req, _reply, done) => {
+      Object.assign(req, { authUser: { id: 'user-1', email: 'user@example.com', name: 'User' }, authSession: { id: 'session-1' } });
+      done();
+    });
+    // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion -- the routes under test never reach the database
+    registerXtmOneRoutes(app, {} as unknown as DrizzleDB);
+    baseUrl = await app.listen({ host: '127.0.0.1', port: 0 });
+  });
+
+  afterEach(async () => {
+    await app.close();
+    xtmOne.closeAllConnections();
+    await new Promise((resolve) => xtmOne.close(resolve));
+    vi.mocked(getXtmOneSettings).mockReturnValue(SETTINGS);
+  });
+
+  it('hands each frame to the browser as XTM One writes it, with the user token and the panel id', async () => {
+    let upstreamRequest: IncomingMessage | undefined;
+    let finish: (() => void) | undefined;
+    xtmOneAnswers = (req, res) => {
+      upstreamRequest = req;
+      res.writeHead(200, { 'content-type': 'text/event-stream' });
+      res.write(': keepalive\n\n');
+      finish = () => res.end('data: {"type":"done","turn_id":"t1"}\n\n');
+    };
+
+    const { response } = follow('?client_id=panel-1');
+    const browser = await response;
+    expect(browser.statusCode).toBe(200);
+    expect(browser.headers['content-type']).toBe('text/event-stream');
+    // The first frame arrives while XTM One still holds the stream open.
+    const [first] = await once(browser, 'data');
+    expect(String(first)).toBe(': keepalive\n\n');
+    expect(upstreamRequest?.url).toBe(`/api/v1/platform/chat/conversations/${CONVERSATION_ID}/events?client_id=panel-1`);
+    expect(upstreamRequest?.headers.authorization).toBe('Bearer user-jwt');
+    expect(upstreamRequest?.headers['x-chat-client-id']).toBe('panel-1');
+
+    finish?.();
+    const rest = await buffer(browser);
+    expect(rest.toString()).toBe('data: {"type":"done","turn_id":"t1"}\n\n');
+  });
+
+  it.each([404, 401, 503])('answers the %i XTM One answers, so the panel knows whether to retry', async (status) => {
+    xtmOneAnswers = (req, res) => {
+      req.resume();
+      res.writeHead(status, { 'content-type': 'application/json' });
+      res.end('{"detail":"Not Found"}');
+    };
+
+    const browser = await follow('?client_id=panel-1').response;
+
+    expect(browser.statusCode).toBe(status);
+    expect(browser.headers['content-type']).toContain('application/json');
+    browser.resume();
+  });
+
+  it.each(['', '?client_id=', '?client_id=a%20b', `?client_id=${'x'.repeat(129)}`])(
+    'refuses a request whose panel id is %s without calling XTM One',
+    async (query) => {
+      const upstream = vi.fn();
+      xtmOneAnswers = upstream;
+
+      const browser = await follow(query).response;
+
+      expect(browser.statusCode).toBe(400);
+      expect(upstream).not.toHaveBeenCalled();
+      browser.resume();
+    },
+  );
+
+  it('stops reading XTM One when the browser leaves', async () => {
+    const upstreamClosed = new Promise<void>((resolve) => {
+      xtmOneAnswers = (_req, res) => {
+        res.writeHead(200, { 'content-type': 'text/event-stream' });
+        res.write(': keepalive\n\n');
+        res.on('close', () => resolve());
+      };
+    });
+
+    const { browser, response } = follow('?client_id=panel-1');
+    const answer = await response;
+    await once(answer, 'data');
+    browser.destroy();
+
+    await upstreamClosed;
+  });
+});
+
+describe('the panel id on the routes that start or steer a turn', () => {
+  const fetchMock = vi.fn<typeof fetch>();
+  let app: FastifyInstance;
+
+  const sentClientId = (): string | null => new Headers(fetchMock.mock.calls[0]?.[1]?.headers).get('X-Chat-Client-Id');
+
+  beforeEach(async () => {
+    fetchMock.mockReset();
+    fetchMock.mockResolvedValue(new Response('{}', { status: 200, headers: { 'content-type': 'application/json' } }));
+    vi.stubGlobal('fetch', fetchMock);
+    app = fastify();
+    app.addHook('onRequest', (req, _reply, done) => {
+      Object.assign(req, { authUser: { id: 'user-1', email: 'user@example.com', name: 'User' }, authSession: { id: 'session-1' } });
+      done();
+    });
+    // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion -- the routes under test never reach the database
+    registerXtmOneRoutes(app, {} as unknown as DrizzleDB);
+    await app.ready();
+  });
+
+  afterEach(async () => {
+    await app.close();
+    vi.unstubAllGlobals();
+  });
+
+  it.each(['/api/xtm-one/chat/messages', '/api/xtm-one/chat/messages/steer'])('passes it on from %s', async (url) => {
+    await app.inject({ method: 'POST', url, payload: { content: 'hello' }, headers: { 'x-chat-client-id': 'panel-1' } });
+
+    expect(sentClientId()).toBe('panel-1');
+  });
+
+  it('passes it on with a tool approval', async () => {
+    vi.mocked(parseApprovalRequest).mockReturnValue({ conversation_id: '33333333-3333-4333-8333-333333333333', decisions: [] });
+
+    await app.inject({ method: 'POST', url: '/api/xtm-one/chat/messages/approve', payload: {}, headers: { 'x-chat-client-id': 'panel-1' } });
+
+    expect(sentClientId()).toBe('panel-1');
+  });
+
+  it('sends none when the panel names none, or a malformed one', async () => {
+    await app.inject({ method: 'POST', url: '/api/xtm-one/chat/messages/steer', payload: {} });
+    await app.inject({ method: 'POST', url: '/api/xtm-one/chat/messages/steer', payload: {}, headers: { 'x-chat-client-id': 'a\tb' } });
+
+    for (const [, init] of fetchMock.mock.calls) {
+      expect(new Headers(init?.headers).has('X-Chat-Client-Id')).toBe(false);
+    }
+    expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 });
 

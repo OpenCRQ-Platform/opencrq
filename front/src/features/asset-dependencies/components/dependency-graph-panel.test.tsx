@@ -56,6 +56,7 @@ const asset = (overrides: Partial<DependencyGraphPayloadAsset> = {}): Dependency
   postureScore: null,
   criticalFindingCount: 0,
   highFindingCount: 0,
+  derivedCriticality: null,
   ...overrides,
 });
 
@@ -175,6 +176,15 @@ describe('DependencyGraphPanel', () => {
     expect(screen.getByText('High')).toBeTruthy();
     expect(screen.getByText('Internal')).toBeTruthy();
     expect(screen.getByText('Claire Fontaine')).toBeTruthy();
+  });
+
+  it('states the derived level an asset reads as when it outranks the declared criticality, with the button opening where it comes from', () => {
+    renderPanel(assetNode(SELECTED_ID, 'esx-cluster-02', { criticality: 'low', derivedCriticality: 'very_high' }));
+
+    expect(screen.getByText('Very High')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Where the criticality of esx-cluster-02 comes from' })).toBeTruthy();
+    expect(screen.queryByText('Derived')).toBeNull();
+    expect(screen.queryByText('Low')).toBeNull();
   });
 
   it('renders both observation dates through the shared formatter, which follows the app locale', () => {

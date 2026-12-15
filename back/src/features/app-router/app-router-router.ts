@@ -220,7 +220,7 @@ export const appRouter = (
     controlCapabilities: controlCapabilitiesRouter(authProcedure),
     controlValidation: controlValidationRouter(authProcedure),
     primaryAssets: primaryAssetsRouter(authProcedure),
-    supportingAssets: supportingAssetsRouter(authProcedure),
+    supportingAssets: supportingAssetsRouter(authProcedure, tenantSecurityProcedure),
     assetDependencies: assetDependenciesRouter(authProcedure, tenantSecurityProcedure),
     threatRelevanceSettings: threatRelevanceSettingsRouter(tenantSecurityProcedure),
     crqIndicatorSettings: crqIndicatorSettingsRouter(tenantSecurityProcedure),

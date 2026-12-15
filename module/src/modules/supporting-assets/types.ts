@@ -196,19 +196,25 @@ export interface ConnectorAssetInput {
 }
 
 /**
- * One finding of an XTM One push (`upsertPushedEvidence`, opencrq #713): a CVE on an asset, as one
- * scanner, EDR or code scanner XTM One reads reported it. Keyed by (`source`, `externalId`), so a
- * second push refreshes it; the asset is the one XTM One pushed (`sourceAssetId`) or an OpenCRQ id.
+ * One finding of an XTM One push (`upsertPushedEvidence`, opencrq #713): a CVE on an asset, or a
+ * weakness that names no CVE (opencrq #762), as one scanner, EDR or code scanner XTM One reads
+ * reported it. Keyed by (`source`, `externalId`), so a second push refreshes it; the asset is the
+ * one XTM One pushed (`sourceAssetId`) or an OpenCRQ id. Exactly one of `cveId` and `weakness` is set.
  */
 export interface PushedEvidenceInput {
+  /** The published CVE id, e.g. `CVE-2026-1234`. */
+  cveId?: string,
+  /**
+   * The scanner's name of a defect no CVE names (`codeql: js/sql-injection`), filed as an
+   * `xtm-one-weakness` misconfiguration finding on its asset, one per asset and weakness.
+   */
+  weakness?: string,
   /** The tool XTM One read it from (`tenable`, `defender_tvm`, `dependabot`). */
   source: string,
   /** The finding's id in XTM One, stable across pushes. */
   externalId: string,
   /** The asset as XTM One pushed it (`upsertPushedAssets`), or the OpenCRQ asset id it answered. */
   asset: { sourceAssetId: string } | { supportingAssetId: string },
-  /** The published CVE id, e.g. `CVE-2026-1234`. */
-  cveId: string,
   /** `fixed` when the source reports it fixed: the source then stands behind a not-exposed verdict. */
   status: 'open' | 'fixed',
   observedAt: Date,
@@ -240,6 +246,13 @@ export interface PushedAssetInput {
   ownerName?: string | null,
   tags?: Array<string>,
   groups?: Array<{ name: string, externalReference?: string | null }>,
+  /**
+   * The connector records behind the XTM One asset (opencrq #767): XTM One reads the same OpenAEV or
+   * Microsoft Graph assets the tenant's connectors read, so `source` is the connector family
+   * (`integration_settings.source`) and `sourceAssetId` that connector's own id. The asset holding a
+   * connector observation under one of them is joined before any matcher tier runs.
+   */
+  sameAs?: Array<{ source: string, sourceAssetId: string }>,
   properties?: {
     hostname?: string | null,
     fqdn?: string | null,

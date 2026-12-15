@@ -426,6 +426,87 @@ describe('buildAssetIdentityIndex', () => {
     expect(index.resolve(second)).toBeUndefined();
   });
 
+  describe('name tier (opencrq #769)', () => {
+    const pushed = (hostname: string, overrides: Partial<Omit<FlatObservation, 'source'>> = {}) => observation({
+      source: 'xtm_one', sourceAssetId: `xtm_one:${hostname}`, origin: 'xtm_one', connectorId: null, hostname, ...overrides,
+    });
+
+    it.each([
+      ['worker-020.apac-au.filigran.io', { ipAddresses: ['51.161.218.88'], seenIp: '51.161.218.88' }],
+      ['air-dmz.dev.filigran.io', {}],
+      ['air-secure.dev.filigran.io', {}],
+    ])('folds the pushed copy of %s into the OpenAEV host of the same name', (hostname, extra) => {
+      const openaev = observation({ source: 'openaev', sourceAssetId: `ep-${hostname}`, hostname, platform: 'linux', ...extra });
+      const index = buildAssetIdentityIndex([{ assetId: 'openaev-host', observation: openaev }]);
+
+      expect(index.resolve(pushed(hostname))).toBe('openaev-host');
+      expect(index.resolve(pushed(hostname.toUpperCase().concat('.')))).toBe('openaev-host');
+    });
+
+    it('folds a short-named pushed workstation into the connector host, ahead of an older pushed copy', () => {
+      const index = buildAssetIdentityIndex([
+        { assetId: 'pushed-old', observation: pushed('arslans-macbook-air', { reportedCategoryId: 'host', sourceAssetId: 'xtm_one:old' }) },
+        { assetId: 'openaev-host', observation: observation({ source: 'openaev', sourceAssetId: 'ep-1', hostname: 'Arslans-MacBook-Air', platform: 'macos' }) },
+      ]);
+
+      expect(index.resolve(pushed('arslans-macbook-air'))).toBe('openaev-host');
+    });
+
+    it('keeps two connector records of one short name apart: the name tier needs an FQDN between connectors', () => {
+      const index = buildAssetIdentityIndex([
+        { assetId: 'openaev-host', observation: observation({ source: 'openaev', sourceAssetId: 'ep-1', hostname: 'Arslans-MacBook-Air', platform: 'macos' }) },
+      ]);
+
+      expect(index.resolve(observation({ source: 'openaev', sourceAssetId: 'ep-2', hostname: 'Arslans-MacBook-Air', platform: 'macos' }))).toBeUndefined();
+    });
+
+    it('folds two connector records of one FQDN in the same category', () => {
+      const index = buildAssetIdentityIndex([
+        { assetId: 'openaev-host', observation: observation({ source: 'openaev', sourceAssetId: 'ep-1', hostname: 'srv01.corp.local' }) },
+      ]);
+
+      expect(index.resolve(observation({ source: 'microsoft_graph', sourceAssetId: 'device-1', hostname: 'srv01.corp.local' }))).toBe('openaev-host');
+    });
+
+    it.each([
+      ['hardwareUuid' as const, 'uuid-a', 'uuid-b'],
+      ['directoryDeviceId' as const, 'aad-a', 'aad-b'],
+      ['cloudVmId' as const, 'vm-a', 'vm-b'],
+    ])('keeps two machines of one name apart when their %s values differ', (kind, mine, theirs) => {
+      const index = buildAssetIdentityIndex([
+        { assetId: 'openaev-host', observation: observation({ source: 'openaev', sourceAssetId: 'ep-1', hostname: 'srv01.corp.local', [kind]: mine }) },
+      ]);
+
+      expect(index.resolve(pushed('srv01.corp.local', { [kind]: theirs }))).toBeUndefined();
+    });
+
+    it('keeps two machines of one name apart when their MAC lists share no address', () => {
+      const index = buildAssetIdentityIndex([
+        { assetId: 'openaev-host', observation: observation({ source: 'openaev', sourceAssetId: 'ep-1', hostname: 'srv01.corp.local', macAddresses: ['aabbccddee01'] }) },
+      ]);
+
+      expect(index.resolve(pushed('srv01.corp.local', { macAddresses: ['aabbccddee02'] }))).toBeUndefined();
+    });
+
+    it('keeps a name shared across two OS families apart', () => {
+      const index = buildAssetIdentityIndex([
+        { assetId: 'openaev-host', observation: observation({ source: 'openaev', sourceAssetId: 'ep-1', hostname: 'srv01.corp.local', platform: 'windows' }) },
+      ]);
+
+      expect(index.resolve(pushed('srv01.corp.local', { platform: 'linux' }))).toBeUndefined();
+    });
+
+    it('never folds across categories, nor on an address written as a hostname', () => {
+      const index = buildAssetIdentityIndex([
+        { assetId: 'openaev-host', observation: observation({ source: 'openaev', sourceAssetId: 'ep-1', hostname: 'srv01.corp.local' }) },
+        { assetId: 'by-ip', observation: observation({ source: 'openaev', sourceAssetId: 'ep-2', hostname: '10.0.0.5' }) },
+      ]);
+
+      expect(index.resolve(pushed('srv01.corp.local', { reportedCategoryId: 'network_device' }))).toBeUndefined();
+      expect(index.resolve(pushed('10.0.0.5'))).toBeUndefined();
+    });
+  });
+
   it('registers additively so a later observation in the same batch resolves against an earlier one', () => {
     const index = buildAssetIdentityIndex([]);
     const first = observation({ source: 'microsoft_graph', sourceAssetId: 'device-1', macAddresses: ['aabbccddee01'] });

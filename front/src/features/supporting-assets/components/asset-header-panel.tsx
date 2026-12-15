@@ -2,8 +2,8 @@ import type { IconName } from '@filigran/design-system';
 import { HeroStat } from '@filigran/design-system';
 import { i18n } from '@lingui/core';
 import { plural, t } from '@lingui/core/macro';
-import type { AssetCategory, AssetCriticality, AssetSubcategory, PostureBand } from '@app/module/client';
-import { postureSeverityBand } from '@app/module/client';
+import type { AssetCategory, AssetCriticality, AssetSubcategory, DerivedCriticality, PostureBand } from '@app/module/client';
+import { postureSeverityBand, retainedCriticalityOfLevel } from '@app/module/client';
 import { Link } from '@tanstack/react-router';
 import type { FunctionComponent, ReactNode } from 'react';
 import type { CrqPosture } from './crq-posture-tile';
@@ -17,7 +17,8 @@ import { getAssetCategoryLabel } from '../../../utils';
 import { ScoreGaugeMark } from '../../finding-score';
 import { identityGlanceOf } from '../identity-glance-utils';
 import { formatNumber } from '../../../utils/format-number';
-import { AssetCriticalityChip, AssetExposureChip } from './asset-chips';
+import { AssetExposureChip } from './asset-chips';
+import { AssetPageCriticality } from './criticality-details';
 import { CrqPostureTile } from './crq-posture-tile';
 import { postureBandWord } from './posture-band-word';
 
@@ -28,6 +29,7 @@ interface AssetHeaderPanelProps {
   categoryId: AssetCategory,
   subcategoryId: AssetSubcategory | null,
   criticality: AssetCriticality,
+  derivedCriticality: DerivedCriticality,
   exposure: 'internet_facing' | 'internal' | 'unknown',
   applicableEvidenceCount: number,
   ttpCount: number,
@@ -85,6 +87,7 @@ export const AssetHeaderPanel: FunctionComponent<AssetHeaderPanelProps> = ({
   categoryId,
   subcategoryId,
   criticality,
+  derivedCriticality,
   exposure,
   applicableEvidenceCount,
   ttpCount,
@@ -125,7 +128,12 @@ export const AssetHeaderPanel: FunctionComponent<AssetHeaderPanelProps> = ({
         />
       )}
       <CrqPostureTile tenantId={tenantId} posture={crqPosture} />
-      <KpiTile icon="shield" tone={CRITICALITY_TONE[criticality]} caption={t`Criticality`} value={<AssetCriticalityChip criticality={criticality} />} />
+      <KpiTile
+        icon="shield"
+        tone={CRITICALITY_TONE[retainedCriticalityOfLevel(criticality, derivedCriticality.level).criticality]}
+        caption={t`Criticality`}
+        value={<AssetPageCriticality asset={{ id: supportingAssetId, ...assetName }} criticality={criticality} derived={derivedCriticality} />}
+      />
       <KpiTile icon="custom/globe-line" tone={EXPOSURE_TONE[exposure]} caption={t`Exposure`} value={<AssetExposureChip exposure={exposure} categoryId={categoryId} />} />
       {isOpenableCount(applicableEvidenceCount)
         ? (

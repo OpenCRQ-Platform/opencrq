@@ -100,7 +100,7 @@ As with OpenCTI's `APP__ADMIN__TOKEN`, a sibling product of a single-token deplo
 
 ## Telemetry
 
-Every `TELEMETRY__*` variable sits under one of two groups: `TELEMETRY__USAGE__*`, the [anonymous usage telemetry](usage-telemetry.md) sent to Filigran, and `TELEMETRY__OBSERVABILITY__*`, the monitoring data sent to your own tools. A `TELEMETRY__*` variable the platform does not know, a superseded one included, fails the startup rather than being ignored. The error names the configuration key under its path, e.g. `Unrecognized key: "traces"` under `telemetry` for `TELEMETRY__TRACES__ENABLED`.
+Every `TELEMETRY__*` variable sits under one of two groups: `TELEMETRY__USAGE__*`, the [anonymous usage telemetry](https://filigran.io/docs/opencrq/administer/telemetry/) sent to Filigran, and `TELEMETRY__OBSERVABILITY__*`, the monitoring data sent to your own tools. A `TELEMETRY__*` variable the platform does not know, a superseded one included, fails the startup rather than being ignored. The error names the configuration key under its path, e.g. `Unrecognized key: "traces"` under `telemetry` for `TELEMETRY__TRACES__ENABLED`.
 
 The *OpenCTI equivalent* column maps each variable to its OpenCTI counterpart, for operators who already run OpenCTI. The two differ by design in three places:
 
@@ -112,7 +112,7 @@ The *OpenCTI equivalent* column maps each variable to its OpenCTI counterpart, f
 
 | Variable                    | Required | Default Value | Architectural/Functional Impact | OpenCTI equivalent |
 |:----------------------------|:--------:|:--------------|:--------------------------------|:-------------------|
-| `TELEMETRY__USAGE__ENABLED` |    No    | `true`        | Turns the [anonymous usage telemetry](usage-telemetry.md) sent to Filigran on or off. `false`: the platform never contacts the Filigran collector and counts none of the daily figures. Global only: a process of `process_manager` cannot set it. | `TELEMETRY_MANAGER__ENABLED` |
+| `TELEMETRY__USAGE__ENABLED` |    No    | `true`        | Turns the [anonymous usage telemetry](https://filigran.io/docs/opencrq/administer/telemetry/) sent to Filigran on or off. `false`: the platform never contacts the Filigran collector and counts none of the daily figures. Global only: a process of `process_manager` cannot set it. | `TELEMETRY_MANAGER__ENABLED` |
 | `TELEMETRY__USAGE__TAGS`    |    No    | (empty)       | Comma-separated deployment tags (e.g. `saas,eu-west`) attached to the usage telemetry as the `filigran.telemetry.tags` resource attribute. Normalized (trimmed, lowercased, deduplicated, sorted) before export. Empty by default: no tags attribute is exported. | `TELEMETRY_MANAGER__TAGS` |
 
 ### Observability

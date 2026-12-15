@@ -6,6 +6,7 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { StrictMode } from 'react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DataPageLayout } from './data-page-layout';
+import { isRowsPageChange } from './rows-page-change';
 
 beforeAll(() => {
   i18n.load('en', {});
@@ -157,6 +158,22 @@ describe('DataPageLayout fillHeight', () => {
     expect(wrapper?.className).toContain('flex-1');
     expect(wrapper?.className).toContain('min-h-0');
     expect(container.querySelector('th')?.className).toContain('sticky');
+  });
+
+  it('should open the next page at its first row, and say the rows are another page', () => {
+    const { container } = render(
+      <DataPageLayout data={ROWS} total={200} pageIndex={0} isFetching={false} columns={COLUMNS} storageKey="data-page-layout-test" initialPageSize={2} fillHeight onServerPageChange={() => {}} />,
+    );
+    const rows = container.querySelector('table')?.parentElement;
+    if (!rows) {
+      throw new Error('no rows scroller');
+    }
+    rows.scrollTop = 300;
+
+    fireEvent.click(screen.getByRole('button', { name: 'Go to next page' }));
+
+    expect(rows.scrollTop).toBe(0);
+    expect(isRowsPageChange(rows)).toBe(true);
   });
 
   it('should leave the table to the page scroll by default', () => {

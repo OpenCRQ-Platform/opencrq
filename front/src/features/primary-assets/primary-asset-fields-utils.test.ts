@@ -24,11 +24,20 @@ describe('overallSecurityNeed', () => {
   it('should count traceability like the three others', () => {
     expect(overallSecurityNeed({ availability: 'low', integrity: null, confidentiality: 'low', traceability: 'very_high' })).toBe('very_high');
   });
+
+  it('should be not applicable when it is the only answer given', () => {
+    expect(overallSecurityNeed({ availability: null, integrity: null, confidentiality: 'not_applicable', traceability: null })).toBe('not_applicable');
+  });
+
+  it('should take any rating over not applicable', () => {
+    expect(overallSecurityNeed({ availability: 'high', integrity: null, confidentiality: 'not_applicable', traceability: 'not_applicable' })).toBe('high');
+  });
 });
 
 describe('securityNeedRank', () => {
-  it('should rank an unset level below low', () => {
-    expect(securityNeedRank(null)).toBeLessThan(securityNeedRank('low'));
+  it('should rank an unset level below not applicable, and not applicable below low', () => {
+    expect(securityNeedRank(null)).toBeLessThan(securityNeedRank('not_applicable'));
+    expect(securityNeedRank('not_applicable')).toBeLessThan(securityNeedRank('low'));
     expect(securityNeedRank('high')).toBeLessThan(securityNeedRank('very_high'));
   });
 });
@@ -133,11 +142,12 @@ describe('filterByNativeFields', () => {
     { id: 'payroll', businessFunction: 'finance ', ...unset, confidentiality: 'medium' as const },
     { id: 'deploy', businessFunction: 'Engineering', ...unset },
     { id: 'blank', businessFunction: null, ...unset },
+    { id: 'pricelist', businessFunction: 'Sales', ...unset, confidentiality: 'not_applicable' as const },
   ];
   const ids = (filtered: Array<{ id: string }>) => filtered.map((row) => row.id);
 
   it('should keep every row with no filter', () => {
-    expect(ids(filterByNativeFields(rows, { businessFunction: '', level: 'all' }))).toEqual(['billing', 'payroll', 'deploy', 'blank']);
+    expect(ids(filterByNativeFields(rows, { businessFunction: '', level: 'all' }))).toEqual(['billing', 'payroll', 'deploy', 'blank', 'pricelist']);
   });
 
   it('should match a business function whatever its case and spaces', () => {
@@ -146,6 +156,10 @@ describe('filterByNativeFields', () => {
 
   it('should match the overall level', () => {
     expect(ids(filterByNativeFields(rows, { businessFunction: '', level: 'high' }))).toEqual(['billing']);
+  });
+
+  it('should keep the rows rated not applicable overall, apart from the unset ones', () => {
+    expect(ids(filterByNativeFields(rows, { businessFunction: '', level: 'not_applicable' }))).toEqual(['pricelist']);
   });
 
   it('should keep the rows with no level set for not_set', () => {

@@ -23,6 +23,7 @@ import {
   nodePins,
   presentDomains,
   ringAlpha,
+  shownNodeCriticality,
 } from './dependency-graph-utils';
 
 const PRIMARY = { id: 'primary', name: 'Customer billing' };
@@ -42,6 +43,7 @@ const asset = (id: string, over: Partial<DependencyGraphPayloadAsset> = {}): Dep
   postureScore: null,
   criticalFindingCount: 0,
   highFindingCount: 0,
+  derivedCriticality: null,
   ...over,
 });
 
@@ -402,6 +404,15 @@ describe('dependencyHighlights', () => {
     expect(dependencyHighlights(topBand).critical.map((entry) => entry.id)).toEqual(['vault']);
   });
 
+  it('counts an asset whose derived level outranks a low declared one as critical', () => {
+    const derived = buildDependencyGraph([PRIMARY], payload({
+      assets: [asset('payroll-db', { criticality: 'low', derivedCriticality: 'very_high', ownerName: 'Dana' })],
+      links: [{ id: 'l1', dependentId: 'primary', providerId: 'payroll-db', kind: 'depends_on' }],
+    }), LABELS);
+
+    expect(dependencyHighlights(derived).critical).toEqual([{ id: 'payroll-db', label: 'payroll-db', criticality: 'very_high' }]);
+  });
+
   it('counts neither the primary asset nor the internet node', () => {
     const exposedModel = buildDependencyGraph([PRIMARY], payload({
       assets: [asset('app', { exposure: 'internet_facing', ownerName: null })],
@@ -740,6 +751,18 @@ describe('the access relation graph', () => {
     expect(edgeLift(nodesById, { source: 'marc', target: 'laptop' })).toBeNull();
   });
 
+  it('names no band on the lift edge of an asset that reads as its derived level', () => {
+    const model = relations(
+      [relation('r1', 'claire', 'laptop')],
+      [
+        asset('claire', { categoryId: 'identity', criticality: 'high' }),
+        asset('laptop', { criticality: 'high', derivedCriticality: 'very_high', criticalityLift: { criticality: 'high', fromAssetId: 'claire' } }),
+      ],
+    );
+
+    expect(edgeLift(new Map(model.nodes.map((node) => [node.id, node])), { source: 'claire', target: 'laptop' })).toBeNull();
+  });
+
   it('heads no truncation link, whose hidden neighbours sit at either end of a relation', () => {
     const model = buildDependencyGraph(
       [],
@@ -752,5 +775,18 @@ describe('the access relation graph', () => {
     expect(isDirectedEdge(truncation, 'access_relations')).toBe(false);
     expect(isDirectedEdge(drawnEdges(model).find((edge) => edge.kind === 'primary_user_of')!, 'access_relations')).toBe(true);
     expect(isDirectedEdge(truncation, 'dependencies')).toBe(true);
+  });
+});
+
+describe('shownNodeCriticality', () => {
+  it('reads a node as its derived level when it outranks the declared band, which no lift then marks', () => {
+    expect(shownNodeCriticality(asset('db', { criticality: 'low', derivedCriticality: 'high', criticalityLift: { criticality: 'low', fromAssetId: 'claire' } })))
+      .toEqual({ criticality: 'high', derived: true, lifted: false });
+  });
+
+  it('keeps the declared band on a tie and without a derived level, marked lifted when a lift gave it', () => {
+    expect(shownNodeCriticality(asset('db', { criticality: 'high', derivedCriticality: 'high' }))).toEqual({ criticality: 'high', derived: false, lifted: false });
+    expect(shownNodeCriticality(asset('db', { criticality: 'high', criticalityLift: { criticality: 'high', fromAssetId: 'claire' } })))
+      .toEqual({ criticality: 'high', derived: false, lifted: true });
   });
 });

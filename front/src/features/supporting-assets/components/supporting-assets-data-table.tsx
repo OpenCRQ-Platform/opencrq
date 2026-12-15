@@ -7,7 +7,7 @@ import { useState } from 'react';
 import { i18n } from '@lingui/core';
 import { msg, plural, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
-import type { AssetCategory, AssetCriticality, AssetSortKey, AssetSubcategory } from '@app/module/client';
+import type { AssetCategory, AssetCriticality, AssetSortKey, AssetSubcategory, DerivedCriticality } from '@app/module/client';
 import type { XtmCounterpart, XtmProduct } from '../../xtm/xtm-counterparts';
 import { ASSET_CATEGORY_VALUES, postureBandForScore, postureSeverityBand } from '@app/module/client';
 import { AssetName } from '../../../components/shared/asset-name';
@@ -22,13 +22,14 @@ import { EmptyValue } from '../../../components/ui/empty-value';
 import { FilterClearAll, FilterPill, FilterPillItem, FilterPillLabel, FilterPillSeparator } from '../../../components/ui/filter-pill';
 import { ListEmptyCard } from '../../../components/ui/list-empty-card';
 import { ListNoResults } from '../../../components/ui/list-no-results';
+import { ScrollAwayHeaderLayout } from '../../../components/ui/scroll-away-header-layout';
 import { useConfirmationDialog, usePersistedPageSize, usePersistedSorting, useUrlListFilters } from '../../../hooks';
 import { DeclaredEstateComparisonCard, declaredEstateComparisonChartOf } from '../../declared-estate';
 import { ScoreGaugeMark } from '../../finding-score';
 import { getConnectorIconBySource, getConnectorNameBySource } from '../../integrations';
 import { ManageScopeAssetsButton, useOpenScopeDrawer } from '../../organizations';
 import { useTRPC } from '../../../lib';
-import { formatDate, getAssetCategoryLabel, getAssetCriticalityLabel, getAssetSubcategoryLabel, resolveOptionFilter } from '../../../utils';
+import { formatDate, getAssetCategoryLabel, getAssetSubcategoryLabel, resolveOptionFilter } from '../../../utils';
 import { resolveAssetsEmptyState } from '../assets-empty-state-utils';
 import { exposureIsNotApplicable } from '../exposure-utils';
 import { identityGlanceOf } from '../identity-glance-utils';
@@ -37,6 +38,7 @@ import { GapIcon } from '../../../components/ui/gap-icon';
 import { assetCounterpartKeys } from '../../xtm/asset-counterpart-keys';
 import { rowCounterparts, useCounterparts, XtmRowMarks } from '../../xtm/xtm-counterparts';
 import { assetSourcedCounterparts } from '../asset-sourced-counterparts';
+import { ShownCriticality } from './criticality-details';
 import { postureBandWord } from './posture-band-word';
 import { SupportingAssetCreateSheet } from './supporting-asset-create-sheet';
 
@@ -51,6 +53,7 @@ interface SupportingAsset {
   categoryId: AssetCategory,
   subcategoryId: AssetSubcategory | null,
   criticality: AssetCriticality,
+  derivedCriticality: DerivedCriticality,
   lastSeenAt: Date | string | null,
   applicableEvidenceCount: number,
   posture: number | null,
@@ -280,8 +283,8 @@ export const SupportingAssetsDataTable: FunctionComponent = () => {
       id: 'criticality',
       accessorKey: 'criticality',
       header: t`Criticality`,
-      size: 120,
-      cell: ({ row }): ReactElement => <Chip label={getAssetCriticalityLabel(row.original.criticality)} />,
+      size: 170,
+      cell: ({ row }): ReactElement => <ShownCriticality asset={row.original} criticality={row.original.criticality} derived={row.original.derivedCriticality} />,
     },
     {
       id: 'lastSeenAt',
@@ -430,17 +433,12 @@ export const SupportingAssetsDataTable: FunctionComponent = () => {
     'estate-empty': estateEmptyCard,
   }[emptyState];
 
-  // The page itself never scrolls: the chart keeps its height and the table takes the rest, with its
-  // rows scrolling inside it (Design standards s.3, one scroller). On a short viewport (a 720 px
-  // laptop) the chart gives way: it shows its first rows whole behind "Show all categories", never a
-  // scroller of its own, so the table keeps several rows.
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-5">
-      {chart !== null && chart.rows.length > 0 && (
-        <div className="shrink-0">
-          <DeclaredEstateComparisonCard chart={chart} declaredAt={declaredAt} onEstimate={estimateEstate} shortViewportRows={SHORT_VIEWPORT_CHART_ROWS} />
-        </div>
+    <ScrollAwayHeaderLayout
+      header={chart !== null && chart.rows.length > 0 && (
+        <DeclaredEstateComparisonCard chart={chart} declaredAt={declaredAt} onEstimate={estimateEstate} shortViewportRows={SHORT_VIEWPORT_CHART_ROWS} />
       )}
+    >
       <DataPageLayout
         data={enrichedData}
         total={total}
@@ -591,6 +589,6 @@ export const SupportingAssetsDataTable: FunctionComponent = () => {
           submitButtonText={<Trans>Go to the risk scope</Trans>}
         />
       )}
-    </div>
+    </ScrollAwayHeaderLayout>
   );
 };

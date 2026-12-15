@@ -30,15 +30,22 @@ import type { DependencyCandidateScope } from './repository';
 import type { DisplayedTag, TagMergeRefusal } from './tag-merge';
 import type { AssetOwnerSource, OwnerDecision } from './owner-resolution';
 import type { PushedAssetGroup } from './asset-group-resolution';
+import type { DedupeAsset } from './dedupe-plan';
 import type { EventOrigin } from '../../security';
+import type { DerivedCriticality } from '../asset-dependencies/derived-criticality';
 import { isUniqueViolationOf } from '../../db/pg-errors';
 import { defineService } from '../../registry';
 import { originUserId, requireTenantId } from '../../security';
+import { summarizeDerivedCriticality } from '../asset-dependencies/derived-criticality';
+import { retainedCriticality } from '../finding-score/retained-criticality';
 import { cveService } from '../cve/service';
 import { organizationsService } from '../organizations/service';
 import { techniqueMappingService } from '../technique-mapping/service';
 import { identityFamilyOf } from './identity-families';
-import { DISMISSAL_REASON_CODES_BY_TYPE, EVIDENCE_ACTIVITY_DAYS, SUBCATEGORY_TO_CATEGORY } from './constants';
+import { planAssetDedupe } from './dedupe-plan';
+import { normalizeApplicationName, normalizeApplicationUrl } from './matchers/application';
+import { ASSET_CRITICALITY_VALUES, DISMISSAL_REASON_CODES_BY_TYPE, EVIDENCE_ACTIVITY_DAYS, SUBCATEGORY_TO_CATEGORY } from './constants';
+import { criticalityDetailsOf, XTM_ONE_REPORTING_SOURCE } from './criticality-details';
 import { calendarDayIn, countSpansByDay, daysEndingOn } from './evidence-activity';
 import { supportingAssetsRepository } from './repository';
 import { ASSET_EVIDENCE_KEY, ASSET_EVIDENCE_UNIQUE, TAG_NAME_UNIQUE } from './schema';
@@ -838,6 +845,23 @@ const groupBy = <T, K>(rows: Array<T>, keyOf: (row: T) => K): Map<K, Array<T>> =
   return map;
 };
 
+/** The identity a lift comes from, read at its retained criticality; null once it is gone or hidden from the reader. */
+const liftIdentityOf = (lift: { fromAssetId: string | null, fromAssetName: string | null, fromAssetDerivedName: string | null, fromAssetCriticality: AssetCriticality | null, fromAssetDerivedRank: number | null }) =>
+  (lift.fromAssetId === null || lift.fromAssetCriticality === null
+    ? null
+    : { id: lift.fromAssetId, name: lift.fromAssetName, derivedName: lift.fromAssetDerivedName, criticality: retainedCriticality(lift.fromAssetCriticality, lift.fromAssetDerivedRank).criticality });
+
+/** Each asset's derived criticality, an asset no direct link reaches carrying no level. */
+const derivedCriticalityOf = async (repo: SupportingAssetsRepo, assetIds: Array<string>): Promise<(assetId: string) => DerivedCriticality> => {
+  const rowsByAsset = groupBy(await repo.findDerivedLevelsByAssetIds(assetIds), (row) => row.supportingAssetId);
+  return (assetId) => summarizeDerivedCriticality((rowsByAsset.get(assetId) ?? []).map((row) => ({
+    primaryAssetId: row.primaryAssetId,
+    primaryAssetName: row.primaryAssetName,
+    roles: row.roles,
+    levels: { availability: row.availability, integrity: row.integrity, confidentiality: row.confidentiality, traceability: row.traceability },
+  })));
+};
+
 /** What a generic asset's overview call carries beyond its identity, as a connector's source reports it. */
 interface ReportedOverviewFields {
   description: string | null,
@@ -1134,10 +1158,21 @@ const writeManualAssetTags = async (repo: SupportingAssetsRepo, eventOrigin: Eve
  * One observation to write: a connector's input, or an XTM One push (no connector, `connectorId`
  * null). `supersededSourceAssetId` is set on a Defender self-merge remapped onto its survivor.
  */
-type ObservationInput = Omit<ConnectorAssetInput, 'connectorId'> & { connectorId: string | null, supersededSourceAssetId?: string };
+type ObservationInput = Omit<ConnectorAssetInput, 'connectorId'> & {
+  connectorId: string | null,
+  supersededSourceAssetId?: string,
+  /** The connector records an XTM One push names as the same asset (opencrq #767): joined first. */
+  sameAs?: ReadonlyArray<{ source: string, sourceAssetId: string }>,
+};
+
+/** The key a connector observation is found under by a push's `sameAs`: the connector family and its own id. */
+const sameAsKey = (source: string, sourceAssetId: string) => `${source}::${sourceAssetId}`;
 
 /** What a push did with one asset: its own observation was on file, it joined an asset the tenant held, or it created one. */
 export type PushOutcome = 'updated' | 'matched' | 'created';
+
+/** Assets the dedupe job reads per page: their observations come with them. */
+const DEDUPE_PAGE_ASSETS = 500;
 
 /** The `source` slug an XTM One observation carries: it names no connector of the tenant. */
 const XTM_ONE_SOURCE = 'xtm_one';
@@ -1212,12 +1247,22 @@ const writeAssetObservations = async (
   const machineAssets = deduped.filter((a) => identityFamilyOf(a.categoryId) === 'machine');
   const aiTargetAssets = deduped.filter((a) => identityFamilyOf(a.categoryId) === 'ai_target');
   const identityAssets = deduped.filter((a) => identityFamilyOf(a.categoryId) === 'identity');
+  const applicationAssets = deduped.filter((a) => identityFamilyOf(a.categoryId) === 'application');
+  const applicationUrlHosts = applicationAssets.flatMap((a) => {
+    const url = normalizeApplicationUrl(a.url);
+    return url === null ? [] : [url.split('/', 1)[0]?.replace(/:\d+$/, '') ?? url];
+  });
+  const sameAsSourceAssetIds = [...new Set(deduped.flatMap((a) => (a.sameAs ?? []).map((s) => s.sourceAssetId)))];
   const identityProps = (a: Pick<ConnectorAssetInput, 'properties'>) => (a.properties?.family === 'identity' ? a.properties : undefined);
   const identities = {
     sourceAssetIds: [...new Set(deduped.map((a) => a.sourceAssetId))],
     externalReferences: [...new Set(deduped.flatMap((a) => (a.externalReference ? [a.externalReference] : [])))],
     machine: machineAssets.length === 0 ? undefined : {
-      hostnames: [...new Set(machineAssets.flatMap((a) => normalizeHostname(machineProps(a)?.hostname) ?? []))],
+      // Both spellings of a root-dotted name: the name tier compares them as one host (opencrq #769).
+      hostnames: [...new Set(machineAssets.flatMap((a) => {
+        const hostname = normalizeHostname(machineProps(a)?.hostname);
+        return hostname === null ? [] : [hostname, hostname.replace(/\.+$/, '')].filter(Boolean);
+      }))],
       hardwareUuids: [...new Set(machineAssets.flatMap((a) => machinePropValue(a, 'hardwareUuid')))],
       directoryDeviceIds: [...new Set(machineAssets.flatMap((a) => machinePropValue(a, 'directoryDeviceId')))],
       cloudVmIds: [...new Set(machineAssets.flatMap((a) => machinePropValue(a, 'cloudVmId')))],
@@ -1239,9 +1284,19 @@ const writeAssetObservations = async (
         normalizeSid(identityProps(a)?.onPremSid) ?? [],
       ].flat()))],
     },
+    application: applicationAssets.length === 0 ? undefined : {
+      names: [...new Set(applicationAssets.flatMap((a) => normalizeApplicationName(a.name) ?? []))],
+      urlHosts: [...new Set(applicationUrlHosts)],
+    },
+    sameAsSourceAssetIds,
   };
   const candidates = await atomicRepo.findCandidateAssetObservationsForIdentities(tenantId, identities);
   const existingAssetIdByKey = new Map(candidates.map((c) => [observationKey(c), c.supportingAssetId]));
+  // A connector's own observation, found by the record a push names in `sameAs`: the one join that
+  // needs no ladder, since XTM One read that very record from the same source (opencrq #767).
+  const connectorAssetIdBySameAsKey = new Map(candidates.flatMap((c) => (
+    c.origin === 'connector' && c.source !== null ? [[sameAsKey(c.source, c.sourceAssetId), c.supportingAssetId] as const] : []
+  )));
   // Only a source whose category belongs to the asset's current family is matched on. An asset
   // a person moved to another family keeps the old family's properties on file, so moving it
   // back restores them, but those must not pull the old family's observations onto it.
@@ -1310,7 +1365,10 @@ const writeAssetObservations = async (
     };
 
     const existingAssetId = existingAssetIdByKey.get(key);
-    const resolvedAssetId = existingAssetId ?? index.resolve(observation) ?? uuidv7();
+    const sameAsAssetId = (a.sameAs ?? [])
+      .map((s) => connectorAssetIdBySameAsKey.get(sameAsKey(s.source, s.sourceAssetId)))
+      .find((id) => id !== undefined);
+    const resolvedAssetId = existingAssetId ?? sameAsAssetId ?? index.resolve(observation) ?? uuidv7();
 
     if (!existingAssetId) {
       index.register(resolvedAssetId, observation);
@@ -1508,6 +1566,69 @@ export const supportingAssetsService = defineService(
   'supportingAssets',
   supportingAssetsRepository,
 ).dependsOn(() => [cveService, organizationsService, techniqueMappingService]).implement({
+  /**
+   * Folds the tenant's duplicate assets (opencrq #767): re-runs the identity resolution over every
+   * observation on file, and merges each group the resolution now joins into its survivor (the
+   * oldest connector-observed asset). Idempotent: a second run finds nothing. `dryRun` answers the
+   * plan and writes nothing. One transaction per group, so a large tenant never holds one lock for
+   * the whole estate.
+   */
+  dedupeTenantAssets: async ({ atomic, eventOrigin }, params: { dryRun: boolean }) => {
+    const tenantId = requireTenantId(eventOrigin);
+    const assets: Array<DedupeAsset> = [];
+    const heads = new Map<string, { name: string | null, categoryId: AssetCategory }>();
+    let after: string | null = null;
+    for (;;) {
+      const cursor: string | null = after;
+      const page = await atomic(async ({ repo }) => {
+        const read = await repo.findTenantAssetObservationsPage(cursor, DEDUPE_PAGE_ASSETS);
+        const assetHeads = await repo.findAssetHeadsByIds([...new Set(read.rows.map((r) => r.supportingAssetId))]);
+        return { ...read, assetHeads };
+      });
+      const createdAtById = new Map(page.assetHeads.map((h) => [h.id, h.createdAt]));
+      for (const h of page.assetHeads) {
+        heads.set(h.id, { name: h.name, categoryId: h.categoryId });
+      }
+      for (const [assetId, rows] of groupBy(page.rows, (r) => r.supportingAssetId)) {
+        assets.push({
+          id: assetId,
+          createdAt: createdAtById.get(assetId) ?? new Date(0),
+          connectorObserved: rows.some((r) => r.origin === 'connector'),
+          // Only the observations of the asset's current family are matched on, as a sync does.
+          observations: rows
+            .filter((r) => identityFamilyOf(r.reportedCategoryId) === identityFamilyOf(r.assetCategoryId))
+            .map(toAssetObservation),
+        });
+      }
+      if (page.lastAssetId === null) {
+        break;
+      }
+      after = page.lastAssetId;
+    }
+    const groups = planAssetDedupe(assets);
+    const describe = (id: string) => ({ id, name: heads.get(id)?.name ?? null, categoryId: heads.get(id)?.categoryId ?? null });
+    const report = groups.map((g) => ({ survivor: describe(g.survivorId), duplicates: g.duplicateIds.map(describe) }));
+    if (!params.dryRun) {
+      for (const group of groups) {
+        await atomic(async ({ repo, deps }) => {
+          const ids = [group.survivorId, ...group.duplicateIds];
+          await repo.lockSupportingAssetsForDeletion(ids);
+          await claimFindingLocks(repo);
+          await repo.lockFindingsOnAssets(ids);
+          await deps.organizations.markEstateChangedByAssets(group.duplicateIds);
+          await repo.mergeSupportingAssetsInto(tenantId, group.survivorId, group.duplicateIds);
+          await reprojectAssets(repo, [group.survivorId]);
+        });
+      }
+    }
+    return {
+      dryRun: params.dryRun,
+      assetsRead: assets.length,
+      groups: report.length,
+      assetsMerged: groups.reduce((n, g) => n + g.duplicateIds.length, 0),
+      report,
+    };
+  },
   /**
    * `mapIntoOrganizationId` is the closed risk scope the asset is created inside, resolved by the
    * caller: an asset created by hand there is mapped into it, or it would not appear in the very
@@ -1754,7 +1875,7 @@ export const supportingAssetsService = defineService(
     if (!asset) {
       return null;
     }
-    const [sources, manualValues, linkedTags, manualTagLinks, pointers, relations, lift] = await Promise.all([
+    const [sources, manualValues, linkedTags, manualTagLinks, pointers, relations, lift, derived] = await Promise.all([
       repo.findSourcesByAssetIds([id]),
       repo.findManualValuesByAssetIds([id]),
       repo.findTagsByAssetIds([id]),
@@ -1762,7 +1883,9 @@ export const supportingAssetsService = defineService(
       repo.findMergedTagPointers(),
       repo.findRelationsByAssetId(id),
       repo.findCriticalityLiftByAssetId(id),
+      derivedCriticalityOf(repo, [id]),
     ]);
+    const relatedDerived = await derivedCriticalityOf(repo, relations.map((relation) => relation.otherAsset.id));
     const manualSource = sources.find((s) => s.origin === 'user');
     const manualTagIds = new Set(manualTagLinks.map((link) => link.tagId));
     const rootsById = new Map<string, DisplayedTag>(linkedTags.filter((tag) => !pointers.has(tag.id)).map((tag) => [tag.id, tag]));
@@ -1792,13 +1915,40 @@ export const supportingAssetsService = defineService(
       // `isManual` marks the asset's own link to that tag, not the tag's own name origin: a tag a
       // connector also asserts here still reads manual, since the two links are separate rows.
       tags: displayAssetTags(linkedTags, manualTagIds, pointers, rootsById),
-      relations,
+      relations: relations.map((relation) => ({ ...relation, otherAsset: { ...relation.otherAsset, derivedCriticality: relatedDerived(relation.otherAsset.id) } })),
       criticalityLift: lift === null ? null : {
         criticality: lift.criticality,
-        fromAsset: lift.fromAssetId === null || lift.fromAssetCriticality === null
-          ? null
-          : { id: lift.fromAssetId, name: lift.fromAssetName, derivedName: lift.fromAssetDerivedName, criticality: lift.fromAssetCriticality },
+        fromAsset: liftIdentityOf(lift),
       },
+      derivedCriticality: derived(id),
+    };
+  },
+  /** What the criticality details of one asset show: its declared, business context and technical relations criticalities, and which one it retains. */
+  getCriticalityDetails: async ({ repo }, id: string) => {
+    const asset = await repo.findSupportingAssetById(id);
+    if (!asset) {
+      return null;
+    }
+    const [sources, manualValues, lift, derived] = await Promise.all([
+      repo.findSourcesByAssetIds([id]),
+      repo.findManualValuesByAssetIds([id]),
+      repo.findCriticalityLiftByAssetId(id),
+      derivedCriticalityOf(repo, [id]),
+    ]);
+    const manual = manualValues.find((value) => value.attribute === 'criticality');
+    const manualCriticality = ASSET_CRITICALITY_VALUES.find((value) => value === manual?.value);
+    return {
+      id: asset.id,
+      name: asset.name,
+      derivedName: asset.derivedName,
+      categoryId: asset.categoryId,
+      ...criticalityDetailsOf({
+        stored: asset.criticality,
+        manual: manual === undefined || manualCriticality === undefined ? null : { criticality: manualCriticality, setByUserName: manual.setByUserName, setAt: manual.setAt },
+        reports: sources.filter((source) => source.origin !== 'user').map((source) => ({ source: source.origin === 'xtm_one' ? XTM_ONE_REPORTING_SOURCE : source.source, reportedCriticality: source.reportedCriticality })),
+        lift: lift === null ? null : { criticality: lift.criticality, identity: liftIdentityOf(lift) },
+        businessContext: derived(id),
+      }),
     };
   },
   /**
@@ -1844,9 +1994,10 @@ export const supportingAssetsService = defineService(
     ]);
     const estateTotal = narrowedEstateTotal ?? total;
     const pageIds = items.map((a) => a.id);
-    const [sources, groupRows] = await Promise.all([
+    const [sources, groupRows, derived] = await Promise.all([
       repo.findSourceSummariesByAssetIds(pageIds),
       repo.findGroupsByAssetIds(pageIds),
+      derivedCriticalityOf(repo, pageIds),
     ]);
     const sourcesByAssetId = groupBy(sources, (s) => s.supportingAssetId);
     const groupsByAssetId = groupBy(groupRows, (g) => g.supportingAssetId);
@@ -1858,6 +2009,7 @@ export const supportingAssetsService = defineService(
         ...asset,
         sources: sourcesByAssetId.get(asset.id) ?? [],
         groups: (groupsByAssetId.get(asset.id) ?? []).map(({ id, name }) => ({ id, name })),
+        derivedCriticality: derived(asset.id),
       })),
       total,
       estateTotal,
@@ -1898,10 +2050,13 @@ export const supportingAssetsService = defineService(
       }),
       repo.countSupportingAssets(filters),
     ]);
-    const sources = await repo.findSourceSummariesByAssetIds(items.map((a) => a.id));
+    const [sources, derived] = await Promise.all([
+      repo.findSourceSummariesByAssetIds(items.map((a) => a.id)),
+      derivedCriticalityOf(repo, items.map((a) => a.id)),
+    ]);
     const sourcesByAssetId = groupBy(sources, (s) => s.supportingAssetId);
     return {
-      items: items.map((asset) => ({ ...asset, sources: sourcesByAssetId.get(asset.id) ?? [] })),
+      items: items.map((asset) => ({ ...asset, sources: sourcesByAssetId.get(asset.id) ?? [], derivedCriticality: derived(asset.id) })),
       total,
       page: params.page,
       limit: params.limit,
@@ -2233,6 +2388,7 @@ export const supportingAssetsService = defineService(
       url: a.url ?? null,
       linkedPerson: a.ownerName ?? null,
       properties: pushedProperties(a),
+      sameAs: a.sameAs ?? [],
     }));
     return atomic(async ({ repo: atomicRepo }) => {
       const { sourceAssetIdToAssetId, outcomes } = await writeAssetObservations(atomicRepo, tenantId, deduped, new Map(), 'xtm_one');
@@ -2253,6 +2409,21 @@ export const supportingAssetsService = defineService(
         items.push({ sourceAssetId: a.sourceAssetId, supportingAssetId, outcome });
       }
       return items;
+    });
+  },
+
+  /**
+   * Where each XTM One asset now lives (opencrq #769): the asset holding XTM One's observation of it.
+   * A merge (`dedupeTenantAssets`) moves that observation onto the survivor, so this is the redirect a
+   * push reads before it updates an id it stored: a merged-away id answers its survivor, and an asset
+   * XTM One never pushed, or withdrew, is absent from the answer.
+   */
+  resolvePushedAssets: async ({ repo }, sourceAssetIds: Array<string>) => {
+    const rows = await repo.findSourcesByConnectorAndSourceAssetIds(null, sourceAssetIds.map(xtmOneObservationId), 'xtm_one');
+    const byKey = new Map(rows.map((row) => [row.sourceAssetId, row.supportingAssetId]));
+    return sourceAssetIds.flatMap((sourceAssetId) => {
+      const supportingAssetId = byKey.get(xtmOneObservationId(sourceAssetId));
+      return supportingAssetId === undefined ? [] : [{ sourceAssetId, supportingAssetId }];
     });
   },
 
@@ -2309,6 +2480,9 @@ export const supportingAssetsService = defineService(
 
       const cveIds = new Map<string, string | null>();
       for (const f of byKey.values()) {
+        if (f.cveId === undefined) {
+          continue;
+        }
         const published = f.cveId.trim().toUpperCase();
         if (!cveIds.has(published)) {
           // Held until the finding commits: the daily purge deletes a CVE nothing carries.
@@ -2316,12 +2490,13 @@ export const supportingAssetsService = defineService(
         }
       }
 
-      const rows: Array<BulkEvidenceRow & { cveId: string }> = [];
+      const rows: Array<BulkEvidenceRow> = [];
       const items: Array<{ source: string, externalId: string, supportingAssetId: string | null, outcome: PushedEvidenceOutcome }> = [];
       for (const [key, f] of byKey) {
         const supportingAssetId = assetOf(f);
-        const cveId = cveIds.get(f.cveId.trim().toUpperCase()) ?? null;
-        if (supportingAssetId === undefined || cveId === null) {
+        const weakness = f.weakness?.trim() || null;
+        const cveId = f.cveId === undefined ? null : cveIds.get(f.cveId.trim().toUpperCase()) ?? null;
+        if (supportingAssetId === undefined || (cveId === null && weakness === null)) {
           items.push({ source: f.source, externalId: f.externalId, supportingAssetId: null, outcome: 'asset_unknown' });
           continue;
         }
@@ -2331,6 +2506,8 @@ export const supportingAssetsService = defineService(
           cveId,
           mitreTechniqueId: null,
           expectationType: null,
+          // A weakness no CVE names is filed as the OpenAEV weakness is: a misconfiguration named by its detail.
+          ...(cveId === null ? { misconfigurationCheck: 'xtm-one-weakness' as const, misconfigurationKind: 'xtm_one_weakness' as const, misconfigurationDetail: weakness } : {}),
           isExposed: f.status === 'open',
           evaluatedAt: f.observedAt,
           connectorId: null,
@@ -2345,7 +2522,12 @@ export const supportingAssetsService = defineService(
         items.push({ source: f.source, externalId: f.externalId, supportingAssetId, outcome: 'updated' });
       }
       const known = new Set((await atomicRepo.findPushedEvidenceSources(rows.map((r) => r.sourceFindingId))).map((r) => r.sourceFindingId));
-      const heldBefore = new Set(await atomicRepo.findCveFindingKeys(rows.map((r) => ({ supportingAssetId: r.supportingAssetId, cveId: r.cveId }))));
+      const cveRows = rows.flatMap((r) => (r.cveId === null ? [] : [{ supportingAssetId: r.supportingAssetId, cveId: r.cveId }]));
+      const weaknessRows = rows.flatMap((r) => (r.misconfigurationDetail ? [{ supportingAssetId: r.supportingAssetId, weakness: r.misconfigurationDetail }] : []));
+      const heldBefore = new Set([
+        ...(await atomicRepo.findCveFindingKeys(cveRows)),
+        ...(await atomicRepo.findWeaknessFindingKeys(weaknessRows)),
+      ]);
       await upsertEvidenceBatch(ctx, rows);
       const rowByKey = new Map(rows.map((r) => [r.sourceFindingId, r]));
       return items.map((item) => {
@@ -2356,7 +2538,7 @@ export const supportingAssetsService = defineService(
         let outcome: PushedEvidenceOutcome = 'created';
         if (known.has(row.sourceFindingId)) {
           outcome = 'updated';
-        } else if (heldBefore.has(`${row.supportingAssetId}:${row.cveId}`)) {
+        } else if (heldBefore.has(`${row.supportingAssetId}:${row.cveId ?? row.misconfigurationDetail}`)) {
           outcome = 'matched';
         }
         return { ...item, outcome };
@@ -2492,7 +2674,7 @@ export const supportingAssetsService = defineService(
     }),
 
   /**
-   * Brings every device's lift to the band its assigned identities give it, then reprojects the
+   * Brings every device's lift to the band its assigned identities give it, from their retained criticality, then reprojects the
    * devices whose lift changed and those alone: a reprojection is a write on the asset, so a run
    * with nothing to change has to write nothing.
    */
@@ -2502,7 +2684,10 @@ export const supportingAssetsService = defineService(
     }
     const { tenantId } = eventOrigin;
     return await atomic(async ({ repo: atomicRepo }) => {
-      const assignments = await atomicRepo.findCriticalityLiftAssignments();
+      const assignments = (await atomicRepo.findCriticalityLiftAssignments()).map(({ identityDerivedRank, ...assignment }) => ({
+        ...assignment,
+        identityCriticality: retainedCriticality(assignment.identityCriticality, identityDerivedRank).criticality,
+      }));
       const stored = await atomicRepo.findAllCriticalityLifts();
       const computed = computeCriticalityLifts(assignments);
       const { upserts, deletedAssetIds, changedAssetIds } = diffCriticalityLifts(stored, computed);

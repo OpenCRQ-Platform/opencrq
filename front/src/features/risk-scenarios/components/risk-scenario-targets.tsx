@@ -316,7 +316,7 @@ const NoDependencyDeclared: FunctionComponent<{ primaryAssets: Array<PrimaryAsse
       </p>
       <Button asChild priority="secondary">
         <Link
-          to="/$tenantId/{-$organizationId}/primary-assets/$primaryAssetId/dependencies"
+          to="/$tenantId/{-$organizationId}/primary-assets/$primaryAssetId"
           params={{ tenantId, organizationId, primaryAssetId }}
         >
           <Trans>Open {primaryAssetName}</Trans>

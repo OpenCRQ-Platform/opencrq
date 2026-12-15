@@ -1,4 +1,4 @@
-import { Chip, Text } from '@filigran/design-system';
+import { Text } from '@filigran/design-system';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import { useNavigate } from '@tanstack/react-router';
@@ -8,7 +8,7 @@ import type { RankedRow } from '../components/slick-primitives';
 import { MetricInfo } from '../../../components/shared';
 import { AssetName } from '../../../components/shared/asset-name';
 import { useTRPC } from '../../../lib';
-import { getAssetCriticalityLabel } from '../../../utils';
+import { ShownCriticality } from '../../supporting-assets/components/criticality-details';
 import { Panel, RankedList } from '../components/slick-primitives';
 
 interface SlickExposedAssetsWidgetProps {
@@ -41,7 +41,7 @@ export const SlickExposedAssetsWidget: FunctionComponent<SlickExposedAssetsWidge
       ratio: peak > 0 ? asset.score / peak : null,
       meta: (
         <span className="flex shrink-0 items-center gap-1">
-          <Chip label={getAssetCriticalityLabel(asset.criticality)} />
+          <ShownCriticality asset={asset} criticality={asset.criticality} derived={{ level: asset.derivedCriticality }} />
           <Text variant="content-caption" className="text-default-secondary">
             <Trans>critical / high</Trans>
           </Text>
@@ -67,8 +67,9 @@ export const SlickExposedAssetsWidget: FunctionComponent<SlickExposedAssetsWidge
             <Trans>
               Ranked by a triage score, which the bar shows: each finding on the asset scores by
               severity (critical 10, high 5, medium 2, low 1, unscored 1), doubled if the CVE is
-              known to be exploited, summed, then multiplied by the asset's criticality, 3 for
-              high down to 1 for low or unknown. The figure on the row is the plain count of critical
+              known to be exploited, summed, then multiplied by the asset's criticality, the higher
+              of the declared one and the one derived from its primary assets, 4 for very high, 3
+              for high down to 1 for low or unknown. The figure on the row is the plain count of critical
               and high findings, out of the asset's total. Select a row to open its findings.
             </Trans>
           }

@@ -82,6 +82,7 @@ const PAYLOAD: DependencyGraphPayload = {
     postureScore: null,
     criticalFindingCount: 0,
     highFindingCount: 0,
+    derivedCriticality: null,
   }],
   links: [{ id: 'l1', dependentId: 'primary', providerId: 'database', kind: 'depends_on', roles: ['stores'] }],
   truncated: [],

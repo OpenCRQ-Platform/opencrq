@@ -150,6 +150,34 @@ describe('XTM One evidence push', () => {
     expect(await db.select({ id: assetEvidence.id }).from(assetEvidence)).toHaveLength(0);
   });
 
+  it('files a finding without a CVE as one weakness finding on its asset, refreshed and withdrawn by its key (opencrq #762)', async () => {
+    const repositoryId = await pushedHost('xtm-repo-1', 'source_code');
+    const weaknessFinding = (externalId: string): PushedEvidenceInput => ({
+      source: 'github_code_scanning',
+      externalId,
+      asset: { sourceAssetId: 'xtm-repo-1' },
+      weakness: 'codeql: js/sql-injection',
+      status: 'open',
+      observedAt: new Date(),
+    });
+
+    expect((await push([weaknessFinding('cs-1')])).map((item) => item.outcome)).toEqual(['created']);
+    expect((await push([weaknessFinding('cs-1')])).map((item) => item.outcome)).toEqual(['updated']);
+    expect((await push([weaknessFinding('cs-2')])).map((item) => item.outcome)).toEqual(['matched']);
+
+    const rows = await db.select({
+      cveId: assetEvidence.cveId,
+      check: assetEvidence.misconfigurationCheck,
+      kind: assetEvidence.misconfigurationKind,
+      detail: assetEvidence.misconfigurationDetail,
+    }).from(assetEvidence).where(eq(assetEvidence.supportingAssetId, repositoryId));
+    expect(rows).toEqual([{ cveId: null, check: 'xtm-one-weakness', kind: 'xtm_one_weakness', detail: 'codeql: js/sql-injection' }]);
+
+    expect(await withdraw([{ source: 'github_code_scanning', externalId: 'cs-1' }])).toEqual({ withdrawn: 1, closed: 0 });
+    expect(await withdraw([{ source: 'github_code_scanning', externalId: 'cs-2' }])).toEqual({ withdrawn: 1, closed: 1 });
+    expect((await findingsOf(repositoryId))[0].state).toBe('dismissed');
+  });
+
   it('dates a measurement on a repository asset from a pushed Dependabot finding', async () => {
     const repositoryId = await pushedHost('xtm-repo-1', 'source_code');
     const observedAt = new Date('2026-12-01T10:00:00Z');

@@ -12,6 +12,7 @@ export const misconfigurationKindLabel = (kind: MisconfigurationKind): string =>
     case 'weak_certificate': return t`Weak certificate`;
     case 'not_checked': return t`Not checked`;
     case 'openaev_weakness': return t`Weakness reported by OpenAEV`;
+    case 'xtm_one_weakness': return t`Weakness reported through XTM One`;
     default: return kind satisfies never;
   }
 };
@@ -20,13 +21,14 @@ export const misconfigurationCheckLabel = (check: MisconfigurationCheck): string
   switch (check) {
     case 'tls-pqc': return t`TLS and post-quantum readiness (tls-pqc)`;
     case 'openaev-weakness': return t`OpenAEV injector weakness (openaev-weakness)`;
+    case 'xtm-one-weakness': return t`Scanner weakness through XTM One (xtm-one-weakness)`;
     default: return check satisfies never;
   }
 };
 
 /**
  * The defect and where it was found, as one line: a port is part of what to fix. A defect its kind
- * alone does not name (an OpenAEV weakness) is named by its detail, the injector's own words.
+ * alone does not name (an OpenAEV or XTM One weakness) is named by its detail, the injector's own words.
  */
 export const misconfigurationLabel = (kind: MisconfigurationKind, port: number | null, detail: string | null = null): string => {
   const label = detail ?? misconfigurationKindLabel(kind);

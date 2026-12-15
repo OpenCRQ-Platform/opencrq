@@ -1,13 +1,13 @@
-import type { AssetCategory, SupportToPrimaryLinkRole, SupportToPrimaryLinkSource } from '@app/module/client';
+import type { AssetCategory, SecurityCriterion, SecurityNeedLevel, SupportToPrimaryLinkRole, SupportToPrimaryLinkSource } from '@app/module/client';
 import { inheritedCriteriaOfRoles } from '@app/module/client';
-import { Chip, Icon, Text } from '@filigran/design-system';
+import { Chip, Icon, Paper, Text } from '@filigran/design-system';
 import type { ColumnDefWithOptionsHeader } from '../../../components/ui/data-table-types';
 import { msg, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { getSortedRowModel } from '@tanstack/react-table/legacy';
-import type { FunctionComponent, ReactElement } from 'react';
+import type { FunctionComponent, ReactElement, ReactNode } from 'react';
 import { useState } from 'react';
 import type { EditedSupportToPrimaryLink } from './support-to-primary-link-edit-sheet';
 import type { AssetNameParts } from '../../../utils/asset-name-utils';
@@ -24,7 +24,8 @@ import { assetNameText } from '../../../utils/asset-name-utils';
 import { withTextAwareSorting } from '../../../utils/table-sorting-utils';
 import { useTenant } from '../../../providers/tenant-provider';
 import { getDataTableI18nKey } from '../../../components/ui/data-table-i18n';
-import { InheritedCriteriaLegend, InheritedCriteriaTiles, LinkRoleChips } from './link-role-display';
+import { AssetCriticalityChip } from '../../supporting-assets/components/asset-chips';
+import { InheritedCriteriaLegend, InheritedCriteriaTiles, LinkRoleChips, PassedLevels } from './link-role-display';
 import { SupportToPrimaryLinkEditSheet } from './support-to-primary-link-edit-sheet';
 
 interface LinkRow {
@@ -39,18 +40,22 @@ interface LinkRow {
   primaryAssetId?: string,
   primaryAssetName?: string | null,
   organizationName?: string | null,
+  passes?: Record<SecurityCriterion, SecurityNeedLevel | null>,
 }
 
 interface SupportToPrimaryLinksCardProps {
   primaryAssetId?: string,
   supportingAssetId?: string,
   assetName: string,
+  /** Controls set above the table, in a card of its own with no caption, for a page whose own card titles it. */
+  toolbar?: ReactNode,
 }
 
 export const SupportToPrimaryLinksCard: FunctionComponent<SupportToPrimaryLinksCardProps> = ({
   primaryAssetId,
   supportingAssetId,
   assetName,
+  toolbar,
 }) => {
   const trpc = useTRPC();
   const queryClient = useQueryClient();
@@ -67,6 +72,12 @@ export const SupportToPrimaryLinksCard: FunctionComponent<SupportToPrimaryLinksC
     { supportingAssetId: supportingAssetId! },
     { enabled: !!supportingAssetId },
   ));
+
+  const { data: criticalityDetails } = useQuery(trpc.supportingAssets.getCriticalityDetails.queryOptions(
+    { id: supportingAssetId! },
+    { enabled: !!supportingAssetId },
+  ));
+  const derivedLevel = criticalityDetails?.businessContext.level ?? null;
 
   const deleteLinks = useMutation(trpc.assetDependencies.deleteSupportToPrimaryLinks.mutationOptions({
     meta: { successMessage: msg`Dependency deleted successfully.` },
@@ -151,6 +162,12 @@ export const SupportToPrimaryLinksCard: FunctionComponent<SupportToPrimaryLinksC
     },
     ...(supportingAssetId
       ? [{
+        id: 'passes',
+        header: t`Passes`,
+        size: 220,
+        enableSorting: false,
+        cell: ({ row }: { row: { original: LinkRow } }): ReactElement => (row.original.passes ? <PassedLevels passes={row.original.passes} /> : <EmptyValue />),
+      }, {
         id: 'organization',
         header: t`Risk scope`,
         cell: ({ row }: { row: { original: LinkRow } }): ReactElement => (
@@ -201,24 +218,45 @@ export const SupportToPrimaryLinksCard: FunctionComponent<SupportToPrimaryLinksC
     }
   };
 
+  const table = (
+    <DataTable
+      i18nKey={getDataTableI18nKey()}
+      data={links ?? []}
+      columns={withTextAwareSorting(columns)}
+      toolbar={(
+        <div className="flex items-center justify-end gap-2">
+          <DataTableHeadBarOptions />
+        </div>
+      )}
+      tableOptions={{
+        getSortedRowModel: getSortedRowModel(),
+      }}
+      onClickRow={handleClickRow}
+    />
+  );
+
   return (
     <>
-      <SectionCard title={t`Support-to-Primary Dependencies`}>
-        <DataTable
-          i18nKey={getDataTableI18nKey()}
-          data={links ?? []}
-          columns={withTextAwareSorting(columns)}
-          toolbar={(
-            <div className="flex items-center justify-end gap-2">
-              <DataTableHeadBarOptions />
-            </div>
-          )}
-          tableOptions={{
-            getSortedRowModel: getSortedRowModel(),
-          }}
-          onClickRow={handleClickRow}
-        />
-      </SectionCard>
+      {toolbar === undefined
+        ? (
+          <SectionCard
+            title={t`Support-to-Primary Dependencies`}
+            headerAction={derivedLevel === null ? undefined : (
+              <span className="flex items-center gap-1.5">
+                <Text as="span" variant="content-compact" className="text-default-secondary"><Trans>Derived criticality</Trans></Text>
+                <AssetCriticalityChip criticality={derivedLevel} />
+              </span>
+            )}
+          >
+            {table}
+          </SectionCard>
+        )
+        : (
+          <Paper className="flex flex-col gap-4">
+            <div className="flex flex-wrap items-center gap-3">{toolbar}</div>
+            {table}
+          </Paper>
+        )}
       <SupportToPrimaryLinkEditSheet link={editedLink} onClose={() => setEditedLink(null)} />
 
       <DeleteConfirmDialog

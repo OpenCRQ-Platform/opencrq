@@ -14,6 +14,7 @@ import {
   CVE_ID_MAX_LENGTH,
   CVE_ID_PATTERN,
   CveNotFoundError,
+  DECLARED_CRITICALITY_VALUES,
   DEPENDENCY_GRAPH_MAX_DEPTH,
   DISMISSAL_REASON_CODE_VALUES,
   DISMISSAL_TYPE_VALUES,
@@ -35,8 +36,9 @@ import {
 import { TRPCError } from '@trpc/server';
 import { uuidv7 } from 'uuidv7';
 import { z } from 'zod';
-import type { TenantProcedure } from '../app-router-router';
+import type { TenantProcedure, TenantSecurityProcedure } from '../app-router-router';
 import { requestFindingScoreRecompute } from '../../finding-score/finding-score-recompute-queue';
+import { DERIVED_CRITICALITY_SCHEMA } from '../derived-criticality';
 import { estateInput, resolveMappedOrganizationId } from '../estate';
 import { pagedInput, pagedOutput } from '../pagination';
 import { TIME_ZONE_INPUT } from '../time-zone';
@@ -154,6 +156,7 @@ const SUPPORTING_ASSET_LIST_ROW_SCHEMA = z.object({
   /** Whether the row is mapped into the scope named by `membershipOrganizationId`, `false` without one. */
   mapped: z.boolean(),
   posture: z.number().int().nullable(),
+  derivedCriticality: DERIVED_CRITICALITY_SCHEMA,
 });
 
 /** One finding of a CVE or a technique, on the asset it is found on. */
@@ -164,6 +167,7 @@ const AFFECTED_ASSET_ROW_SCHEMA = z.object({
   assetDerivedName: z.string().nullable(),
   assetCategoryId: z.enum(ASSET_CATEGORY_VALUES),
   assetCriticality: z.enum(ASSET_CRITICALITY_VALUES),
+  assetDerivedCriticality: z.enum(DECLARED_CRITICALITY_VALUES).nullable(),
   /** Null when no history row was ever written, which reads as applicable. */
   currentState: z.enum(EVIDENCE_STATES).nullable(),
   stateChangedAt: z.date().nullable(),
@@ -196,6 +200,14 @@ const PUSHED_ASSET_SCHEMA = z.object({
   url: z.string().nullable().optional(),
   tags: z.array(z.string()).optional(),
   groups: z.array(ASSET_GROUP_REF_SCHEMA).optional(),
+  /**
+   * The connector records behind the XTM One asset (opencrq #767): the asset a connector observes
+   * under one of them is joined first, so a pushed asset OpenAEV already reports is never duplicated.
+   */
+  sameAs: z.array(z.object({
+    source: z.string().min(1).max(64).regex(/^[a-z0-9_.-]+$/),
+    sourceAssetId: z.string().min(1).max(256),
+  })).max(32).optional(),
   properties: z.object({
     hostname: z.string().nullable().optional(),
     fqdn: z.string().nullable().optional(),
@@ -220,21 +232,52 @@ const PUSHED_FINDING_KEY_SCHEMA = z.object({
   externalId: z.string().min(1).max(256),
 });
 
+/** A CVE on the asset, or a weakness no CVE names (opencrq #762): exactly one of the two. */
 const PUSHED_EVIDENCE_SCHEMA = PUSHED_FINDING_KEY_SCHEMA.extend({
   /** The asset as XTM One pushed it (`upsertPushedAssets`), or the OpenCRQ id a push answered. */
   asset: z.union([
     z.object({ sourceAssetId: z.string().min(1).max(256) }),
     z.object({ supportingAssetId: z.uuid() }),
   ]),
-  cveId: z.string().regex(/^CVE-\d{4}-\d{4,}$/i),
+  cveId: z.string().regex(/^CVE-\d{4}-\d{4,}$/i).optional(),
+  weakness: z.string().trim().min(1).max(512).optional(),
   status: z.enum(['open', 'fixed']),
   observedAt: z.coerce.date(),
   severity: z.string().max(32).nullable().optional(),
   readsVersion: z.boolean().optional(),
   externalReference: z.string().max(2048).nullable().optional(),
+}).refine((finding) => (finding.cveId === undefined) !== (finding.weakness === undefined), {
+  error: 'A pushed finding names exactly one of cveId and weakness',
 });
 
-export const supportingAssetsRouter = (procedure: TenantProcedure) => router({
+export const supportingAssetsRouter = (procedure: TenantProcedure, securityProcedure: TenantSecurityProcedure) => router({
+  /**
+   * Folds the tenant's duplicate assets (opencrq #767): the identity resolution re-run over every
+   * observation, each group it joins merged into its oldest connector-observed asset. `dryRun`
+   * answers the plan alone. Idempotent; MANAGE_SECURITY, since it deletes assets.
+   */
+  // eslint-disable-next-line app/no-unused-router-endpoint -- an operator and XTM One call it by name; no screen calls it
+  dedupeAssets: securityProcedure
+    .input(z.object({ dryRun: z.boolean() }))
+    .output(z.object({
+      dryRun: z.boolean(),
+      assetsRead: z.number().int(),
+      groups: z.number().int(),
+      assetsMerged: z.number().int(),
+      report: z.array(z.object({
+        survivor: z.object({ id: z.uuid(), name: z.string().nullable(), categoryId: z.string().nullable() }),
+        duplicates: z.array(z.object({ id: z.uuid(), name: z.string().nullable(), categoryId: z.string().nullable() })),
+      })),
+    }))
+    .mutation(async ({ input, ctx: { services, origin } }) => {
+      const svc = services.withOrigin(origin);
+      const result = await svc.supportingAssets.dedupeTenantAssets(input);
+      if (!input.dryRun && result.assetsMerged > 0) {
+        // A merged asset's findings and posture are scored on the survivor now.
+        await requestFindingScoreRecompute(svc, origin, origin.tenantId);
+      }
+      return result;
+    }),
   /**
    * XTM One's findings (opencrq #713): one finding per asset and CVE, XTM One one more source on it
    * beside the connectors, so a CVE several tools report is counted once. Idempotent on the key.
@@ -289,6 +332,23 @@ export const supportingAssetsRouter = (procedure: TenantProcedure) => router({
         services.withOrigin(origin).supportingAssets.upsertPushedAssets(assets));
       return { items };
     }),
+  /**
+   * Where each XTM One asset now lives (opencrq #769): a merge moves XTM One's observation onto the
+   * survivor, so XTM One reads this before it updates a stored id and re-points a merged-away one.
+   * An asset XTM One never pushed, or withdrew, is absent from `items`.
+   */
+  // eslint-disable-next-line app/no-unused-router-endpoint -- XTM One re-points its stored ids through it, by name; no screen calls it
+  resolvePushedAssets: procedure
+    .input(z.object({
+      origin: z.literal('xtm_one'),
+      sourceAssetIds: z.array(z.string().min(1).max(256)).max(PUSHED_ASSETS_MAX),
+    }))
+    .output(z.object({
+      items: z.array(z.object({ sourceAssetId: z.string(), supportingAssetId: z.uuid() })),
+    }))
+    .query(async ({ input, ctx: { services, origin } }) => ({
+      items: await services.withOrigin(origin).supportingAssets.resolvePushedAssets(input.sourceAssetIds),
+    })),
   /** Withdraws XTM One's observation of these assets; an asset another source reports stays. */
   // eslint-disable-next-line app/no-unused-router-endpoint -- XTM One withdraws its assets through it, by name; no screen calls it
   withdrawPushedAssets: procedure
@@ -359,6 +419,10 @@ export const supportingAssetsRouter = (procedure: TenantProcedure) => router({
     .input(z.object({ id: z.uuid() }))
     .query(({ input, ctx: { services, origin } }) => services.withOrigin(origin)
       .supportingAssets.getSupportingAsset(input.id)),
+  getCriticalityDetails: procedure
+    .input(z.object({ id: z.uuid() }))
+    .query(({ input, ctx: { services, origin } }) => services.withOrigin(origin)
+      .supportingAssets.getCriticalityDetails(input.id)),
   /**
    * The asset's OpenAEV test results as the OpenAEV sync stored them: the OpenAEV findings whose
    * latest test held (`success`) and whose latest test found the asset exposed (`failed`); `null`
