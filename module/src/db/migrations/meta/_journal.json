@@ -545,6 +545,13 @@
       "when": 1797336597550,
       "tag": "0077_person_entries_index",
       "breakpoints": true
+    },
+    {
+      "idx": 78,
+      "version": "7",
+      "when": 1797337557915,
+      "tag": "0078_mapping_derived_once_per_call",
+      "breakpoints": true
     }
   ],
   "version": "7",

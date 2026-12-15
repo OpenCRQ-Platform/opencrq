@@ -252,7 +252,7 @@ const dedupeSourcesByMostRecent = (evidences: Array<FiledEvidenceRow>): Array<Fi
 const sourceKey = (assetEvidenceId: string, connectorId: string | null, sourceFindingId: string | null) =>
   JSON.stringify([assetEvidenceId, connectorId, sourceFindingId]);
 
-type SourceStandingRow = { isExposed: boolean, evaluatedAt: Date | null };
+type SourceStandingRow = { id: string, isExposed: boolean, evaluatedAt: Date | null };
 
 const buildVerdictChanges = (params: {
   evidences: Array<FiledEvidenceRow>,
@@ -544,23 +544,24 @@ const upsertEvidenceBatch = async (
   });
   const sourceRows = sourceReports.map(({ row }) => row);
   const observationOf = (row: (typeof sourceRows)[number]) => ({ assetEvidenceId: row.assetEvidenceId, connectorId: row.connectorId, sourceFindingId: row.sourceFindingId });
-  // Each call in one go, since each statement it writes recomputes the mapping of every definition it
-  // touches. The rules' first: a `replace` rule then sets aside what the source declares before it is written.
+  // The rules' first: a `replace` rule then sets aside what the source declares before it is written.
   const writeEffects = async (reports: typeof sourceReports) => {
     await repo.writeObservationRuleEffects(eventOrigin.tenantId, reports.flatMap(({ row, ruleEffects: effects, older }) =>
       (older || effects === undefined ? [] : [{ ...observationOf(row), effects }])));
     await repo.writeEvidenceSourceEffects(eventOrigin.tenantId, reports.flatMap(({ row, effects, older }) =>
       (older || effects === undefined ? [] : [{ ...observationOf(row), effects }])));
   };
-  // A held observation carries what its message says before its status moves, which recomputes its
-  // mapping: a reopening would otherwise restore, then drop, what it carried when it closed. A new one
-  // has no row to carry them until it is written.
-  const isHeld = ({ row }: (typeof sourceReports)[number]) => standings.has(sourceKey(row.assetEvidenceId, row.connectorId, row.sourceFindingId));
-  await writeEffects(sourceReports.filter(isHeld));
+  // A held observation carries what its message says before its status moves. A new one has no row to
+  // carry them until it is written. The mapping is derived once, from what the call's observations
+  // carried before and carry after, whatever order its statements wrote them in.
+  const heldOf = ({ row }: (typeof sourceReports)[number]) => standings.get(sourceKey(row.assetEvidenceId, row.connectorId, row.sourceFindingId));
+  await repo.beginMappingCall(eventOrigin.tenantId, [...new Set(sourceReports.map((report) => heldOf(report)?.id ?? report.row.id))]);
+  await writeEffects(sourceReports.filter((report) => heldOf(report) !== undefined));
   for (let i = 0; i < sourceRows.length; i += BATCH_CHUNK_SIZE) {
     await repo.upsertAssetEvidenceSourceBatch(sourceRows.slice(i, i + BATCH_CHUNK_SIZE));
   }
-  await writeEffects(sourceReports.filter((report) => !isHeld(report)));
+  await writeEffects(sourceReports.filter((report) => heldOf(report) === undefined));
+  await repo.deriveMappingCall(eventOrigin.tenantId);
   const softwareReports = sourceReports.flatMap(({ row, software, older }) => (software === undefined || older ? [] : [{ ...observationOf(row), software }]));
   for (let i = 0; i < softwareReports.length; i += BATCH_CHUNK_SIZE) {
     await repo.writeEvidenceSourceSoftware(eventOrigin.tenantId, softwareReports.slice(i, i + BATCH_CHUNK_SIZE));
