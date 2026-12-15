@@ -109,7 +109,8 @@ export const authRepository = defineGlobalRepository({
   },
   /**
    * The pairs whose user still reaches the tenant, as `tenants.callerReachesTenant` answers it: the
-   * tenant exists, and the user is the super administrator or a member of it.
+   * tenant exists, and the user is the super administrator or a member of it. It restates the read
+   * rule of `tenants` (`tenantMembershipRule`), so a change to one is made to the other.
    */
   getTenantReachingPairs: async ({ db }, pairs: ReadonlyArray<UserTenantPair>): Promise<Array<UserTenantPair>> => {
     if (pairs.length === 0) {

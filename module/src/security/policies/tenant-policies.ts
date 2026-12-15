@@ -189,6 +189,8 @@ export type TableWithIdUUID = PgTableWithColumns<any> & {
   id: PgUUID<any>,
 };
 
+// `authRepository.getTenantReachingPairs` restates the client and platform arm in SQL, for many users
+// at once: change both together, or a stream's reconnect sweep answers otherwise than its connect check.
 const tenantMembershipRule: (origin: EventOrigin, table: TableWithIdUUID) => GatekeeperResult = (origin, table) => {
   switch (origin.type) {
     case 'auth':
