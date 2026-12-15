@@ -3403,7 +3403,8 @@ export const supportingAssetsService = defineService(
    * `silentSince` is asked before each page, so a delay raised or turned off (null) while the purge
    * runs holds from the next page on; `signal` is read between two pages, and the next run walks again
    * from the start. A page waits on no message and no rule write: one the tenant's mapping-rules lock
-   * is not free for is left to the next run. Runs as a job, whose origin no marking narrows: a finding
+   * is not free for is left to the next run, and so is a finding a sync holds, or whose definition it
+   * holds. Runs as a job, whose origin no marking narrows: a finding
    * out of a member's clearance would otherwise read as absent.
    */
   purgeUnobservedFindings: async ({ atomic, eventOrigin }, params: {
@@ -3434,7 +3435,9 @@ export const supportingAssetsService = defineService(
           return { last: ids.at(-1) ?? null, read: ids.length, deleted: null };
         }
         const locked = await atomicRepo.lockUnobservedFindings(ids, since);
-        return { last: ids.at(-1) ?? null, read: ids.length, deleted: await atomicRepo.deleteUnobservedFindings(locked, since) };
+        const held = new Set(await atomicRepo.holdFreeDefinitions(locked.map((row) => row.definitionId)));
+        const deletable = locked.filter((row) => held.has(row.definitionId)).map((row) => row.id);
+        return { last: ids.at(-1) ?? null, read: ids.length, deleted: await atomicRepo.deleteUnobservedFindings(deletable, since) };
       });
       if (page.deleted === null) {
         result.findingPagesHeld += 1;

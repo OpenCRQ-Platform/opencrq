@@ -19,13 +19,16 @@ import {
 } from '@app/module';
 import { and, eq, inArray, isNotNull, sql } from 'drizzle-orm';
 import { uuidv7 } from 'uuidv7';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { createTenantWithAdmin } from '../../helpers/factories';
 import { cveMessage, fileObservations, techniqueMessage, tlsPqcMessage, weaknessMessage } from '../../helpers/finding-messages';
+import { expectMappingDerived } from '../../helpers/mapping-derivation';
 import { db, pool } from '../../setup/db';
 import { createTestServices, repositoryContextOf, truncateAllTables } from '../../setup/test-context';
 
 const services = createTestServices(db);
+
+afterEach(expectMappingDerived);
 
 const DAY_MS = 86_400_000;
 const daysAgo = (days: number): Date => new Date(Date.now() - days * DAY_MS);
@@ -484,7 +487,7 @@ describe('the walk of the purge', () => {
     await tenant.silence(500);
     const [{ id }] = await db.select({ id: assetEvidence.id }).from(assetEvidence).where(eq(assetEvidence.tenantId, tenant.tenantId));
     const repo = repositoryContextOf(db, tenant.jobOrigin);
-    expect(await supportingAssetsRepository.lockUnobservedFindings(repo, [id], daysAgo(400))).toEqual([id]);
+    expect((await supportingAssetsRepository.lockUnobservedFindings(repo, [id], daysAgo(400))).map((row) => row.id)).toEqual([id]);
 
     await db.update(assetEvidenceSources).set({ status: 'open' }).where(eq(assetEvidenceSources.assetEvidenceId, id));
 
@@ -513,6 +516,38 @@ describe('the walk of the purge', () => {
     }
 
     expect(await tenant.purge({ silentSince: silentFor(200) })).toMatchObject({ findings: 1, definitions: 3, findingPagesHeld: 0, definitionsHeld: false });
+  });
+
+  it('should leave a finding to the next run while a sync holds its definition, and keep the counts of what it carries', async () => {
+    const tenant = await newTenant();
+    const second = (await services.withOrigin(tenant.defender.origin).supportingAssets.bulkUpsertAssets([{
+      name: 'app-02', exposure: 'internal', categoryId: 'host', connectorId: tenant.defender.id, source: 'microsoft_graph',
+      sourceAssetId: 'app-02', criticality: 'medium', firstSeenAt: new Date(), lastSeenAt: new Date(),
+      properties: { family: 'machine', hostname: 'app-02.corp.example' },
+    }])).get('app-02')!;
+    await fileObservations(services.withOrigin(tenant.openaev.origin), tenant.openaev.id, [tenant.assetId, second].map((assetId) => ({
+      ...weaknessMessage({ id: `${assetId}:smb`, assetId, observedAt: new Date(), name: 'SMB signing not required' }), effects: { controls: [{ id: 'OSH' }] },
+    })));
+    await tenant.walk(tenant.openaev);
+    await db.update(assetEvidenceSources).set({ lastReportedAt: daysAgo(500), observedAt: daysAgo(500) })
+      .where(and(eq(assetEvidenceSources.tenantId, tenant.tenantId), eq(assetEvidenceSources.sourceFindingId, `${tenant.assetId}:smb`)));
+    const [{ definitionId }] = await db.select({ definitionId: assetEvidence.definitionId }).from(assetEvidence).where(eq(assetEvidence.tenantId, tenant.tenantId)).limit(1);
+    const carriers = async () => (await db.execute<{ n: number }>(sql`select coalesce(sum(carriers), 0)::int as n from finding_definition_mapping_carriers where definition_id = ${definitionId}`)).rows[0].n;
+    expect(await carriers()).toBe(1);
+
+    const sync = await pool.connect();
+    try {
+      await sync.query('begin');
+      await sync.query('select 1 from finding_definitions where id = $1 for no key update', [definitionId]);
+      expect(await tenant.purge({ silentSince: silentFor(400) })).toMatchObject({ findings: 0, definitions: 0 });
+      await sync.query('rollback');
+    } finally {
+      sync.release();
+    }
+
+    expect(await tenant.purge({ silentSince: silentFor(400) })).toMatchObject({ findings: 1, definitions: 0 });
+    expect(await tenant.findings()).toBe(1);
+    expect(await carriers()).toBe(1);
   });
 });
 

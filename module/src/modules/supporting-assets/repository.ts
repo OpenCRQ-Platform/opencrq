@@ -3287,11 +3287,22 @@ export const supportingAssetsRepository = defineRepository({
    * findings in. One a sync holds is skipped: it is being reported.
    */
   lockUnobservedFindings: async ({ db, views }, ids: ReadonlyArray<string>, silentSince: Date) =>
-    (ids.length === 0 ? [] : await db.select({ id: views.assetEvidence.id })
+    (ids.length === 0 ? [] : await db.select({ id: views.assetEvidence.id, definitionId: views.assetEvidence.definitionId })
       .from(views.assetEvidence)
       .where(and(inUuids(views.assetEvidence.id, [...ids]), unobservedSince({ db, views }, views.assetEvidence, silentSince)))
       .orderBy(...findingLockOrder(views.assetEvidence))
-      .for('update', { skipLocked: true }))
+      .for('update', { skipLocked: true })),
+  /**
+   * Holds those of these definitions no sync holds, in the order the mapping triggers lock them in, and
+   * returns them. Deleting a finding recomputes its definition's mapping under that lock, which a sync
+   * keeps until it commits.
+   */
+  holdFreeDefinitions: async ({ db, views }, ids: ReadonlyArray<string>) =>
+    (ids.length === 0 ? [] : await db.select({ id: views.findingDefinitions.id })
+      .from(views.findingDefinitions)
+      .where(inUuids(views.findingDefinitions.id, [...new Set(ids)]))
+      .orderBy(asc(views.findingDefinitions.id))
+      .for('no key update', { skipLocked: true }))
       .map((row) => row.id),
   /**
    * Deletes these findings whole, asking again in this statement whether the purge takes them: a sync
