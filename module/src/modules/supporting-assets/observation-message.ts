@@ -121,6 +121,7 @@ export const observationMessageSchema = z.strictObject({
     inject: text(),
     injectorContract: text(),
     run: text(),
+    runName: text(),
     product: text(),
     link: text(),
   }).optional(),

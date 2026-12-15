@@ -710,7 +710,8 @@ export const mergeFindings = async (
             (array_agg(s.reason order by s.observed_at desc, s.id desc) filter (where s.reporting))[1] as closing_reason,
             max(s.observed_at) as silent_at
           from (
-            select src.id, src.observed_at, src.reason,
+            select src.id, src.observed_at,
+              case when src.reason is null or src.run_name is null then src.reason else src.reason || ' in simulation ' || src.run_name end as reason,
               src.status in ('open', 'fixed') as reporting,
               case when src.status in ('open', 'fixed') then src.status = 'open' and src.result is distinct from 'pass' else src.is_exposed end as exposed
             from asset_evidence_sources src
@@ -2603,6 +2604,7 @@ export const supportingAssetsRepository = defineRepository({
         isExposed: views.assetEvidenceSources.isExposed,
         observedAt: views.assetEvidenceSources.observedAt,
         reason: views.assetEvidenceSources.reason,
+        runName: views.assetEvidenceSources.runName,
       })
       .from(views.assetEvidenceSources)
       .innerJoin(views.assetEvidence, eq(views.assetEvidence.id, views.assetEvidenceSources.assetEvidenceId))
@@ -3081,6 +3083,7 @@ export const supportingAssetsRepository = defineRepository({
         THEN excluded.source_injector_contract_id ELSE asset_evidence_sources.source_injector_contract_id END`,
       scenarioName: newerOr('scenario_name'),
       runId: newerOr('run_id'),
+      runName: newerOr('run_name'),
       injectId: newerOr('inject_id'),
       reportedSeverity: newerOr('reported_severity'),
       severityLevel: newerOr('severity_level'),

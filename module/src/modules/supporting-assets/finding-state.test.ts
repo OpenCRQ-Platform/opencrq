@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { DerivedFindingState, FindingStateRow, SourceStanding } from './finding-state';
-import { closingOfUnobservedFinding, deriveFindingState, standingOfObservation } from './finding-state';
+import { closingOfUnobservedFinding, deriveFindingState, historyReasonOf, standingOfObservation } from './finding-state';
 
 const day = (n: number) => new Date(Date.UTC(2026, 0, n));
 
@@ -125,7 +125,7 @@ describe('deriveFindingState', () => {
 });
 
 describe('standingOfObservation', () => {
-  const observation = { id: 'o', isExposed: true, observedAt: day(4), reason: 'r' };
+  const observation = { id: 'o', isExposed: true, observedAt: day(4), reason: 'r', runName: null };
 
   it.each<[string, Parameters<typeof standingOfObservation>[0]['status'], 'pass' | 'fail' | null, boolean, boolean, boolean]>([
     ['an open defect reports exposed', 'open', null, true, true, true],
@@ -137,6 +137,19 @@ describe('standingOfObservation', () => {
     ['a retired expectation no longer reports, keeping its last verdict', 'retired', 'pass', false, false, false],
   ])('reads %s', (_, status, result, isExposed, reporting, standsExposed) => {
     expect(standingOfObservation({ ...observation, status, result, isExposed })).toEqual({ id: 'o', verdictAt: day(4), reporting, exposed: standsExposed, reason: 'r' });
+  });
+
+  it('words its verdict with the run it names, for the history line it causes', () => {
+    expect(standingOfObservation({ ...observation, status: 'open', result: 'fail', reason: 'Not detected by EDR', runName: 'Weekly run' }).reason)
+      .toBe('Not detected by EDR in simulation Weekly run');
+  });
+});
+
+describe('historyReasonOf', () => {
+  it('names the run after the verdict, and leaves a verdict naming no run, or no verdict, as it is', () => {
+    expect(historyReasonOf('Reported by OpenAEV', 'Weekly run')).toBe('Reported by OpenAEV in simulation Weekly run');
+    expect(historyReasonOf('Reported by OpenAEV', null)).toBe('Reported by OpenAEV');
+    expect(historyReasonOf(null, 'Weekly run')).toBeNull();
   });
 });
 
