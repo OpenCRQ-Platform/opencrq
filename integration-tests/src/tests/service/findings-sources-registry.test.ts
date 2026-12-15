@@ -115,7 +115,6 @@ describe('the registry of sources of findings', () => {
     let adminOrigin: EventOrigin;
     let adminUserId: string;
     let assetId: string;
-    let techniqueRowId: string;
     let connectors: Record<'microsoft_graph' | 'openaev', { origin: EventOrigin, id: string }>;
 
     beforeEach(async () => {
@@ -137,7 +136,6 @@ describe('the registry of sources of findings', () => {
       }]);
       assetId = assetIds.get('oaev-asset-7')!;
       await services.withOrigin(connectors.microsoft_graph.origin).cve.upsertDefenderReports([{ cveId: 'CVE-2024-38063', cvss: null, isExploitAvailable: null }]);
-      [{ id: techniqueRowId }] = await db.select({ id: mitreTechniques.id }).from(mitreTechniques).where(eq(mitreTechniques.externalId, 'T1059.001'));
     });
 
     const observationsOf = (ids: ReadonlyArray<string>) => db.select({
@@ -161,17 +159,18 @@ describe('the registry of sources of findings', () => {
     const APPLY: { [Name in SourceName]: (read: Parameters<(typeof FINDINGS_SOURCES)[Name]>[0]) => Promise<unknown> } = {
       'xtm-one-push': (read) => services.withOrigin(adminOrigin).supportingAssets.upsertPushedEvidence([...read]),
       'xtm-one-withdrawal': async (read) => {
-        await APPLY['xtm-one-push'](findingsSourceReads({ assetId, techniqueRowId })['xtm-one-push']);
+        await APPLY['xtm-one-push'](findingsSourceReads({ assetId })['xtm-one-push']);
         return services.withOrigin(adminOrigin).supportingAssets.withdrawPushedEvidence([...read.findings]);
       },
       'manual-entry': async (read) => {
         for (const entry of read) {
+          const [technique] = entry.technique === null ? [] : await db.select({ id: mitreTechniques.id }).from(mitreTechniques).where(eq(mitreTechniques.externalId, entry.technique.externalId));
           await services.withOrigin(adminOrigin).supportingAssets.createEvidence({
             id: uuidv7(),
             supportingAssetId: entry.assetId,
             cve: entry.cveCode === null ? null : { publishedId: entry.cveCode },
-            mitreTechniqueId: entry.mitreTechniqueId,
-            expectationType: entry.expectationType,
+            mitreTechniqueId: technique?.id ?? null,
+            expectationType: entry.technique?.expectationType ?? null,
             userId: adminUserId,
           });
         }
@@ -205,7 +204,7 @@ describe('the registry of sources of findings', () => {
     });
 
     it.each(SOURCE_NAMES)('%s files through the service the observations its messages describe', async (name) => {
-      const read = findingsSourceReads({ assetId, techniqueRowId })[name];
+      const read = findingsSourceReads({ assetId })[name];
       const source: (read: never) => ReadonlyArray<ObservationMessage> = FINDINGS_SOURCES[name];
       const apply: (read: never) => Promise<unknown> = APPLY[name];
       // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion -- each read is typed against its own source by `findingsSourceReads`
@@ -216,9 +215,10 @@ describe('the registry of sources of findings', () => {
 
       if (name === 'manual-entry') {
         // A person's finding is keyed by the id the service gives its observation, not by the read.
-        const manual = await db.select({ status: assetEvidenceSources.status }).from(assetEvidenceSources)
+        const manual = await db.select({ status: assetEvidenceSources.status, result: assetEvidenceSources.result, source: assetEvidenceSources.source }).from(assetEvidenceSources)
           .where(and(eq(assetEvidenceSources.tenantId, tenantId), eq(assetEvidenceSources.origin, 'manual')));
-        expect(manual).toEqual(messages.map(() => ({ status: 'open' })));
+        const byResult = (a: { result: string | null }, b: { result: string | null }) => (a.result ?? '').localeCompare(b.result ?? '');
+        expect(manual.toSorted(byResult)).toEqual(described(messages).map(({ status, result }) => ({ status, result, source: 'manual' })).toSorted(byResult));
         return;
       }
       const stored = await observationsOf(messages.map((message) => message.id));

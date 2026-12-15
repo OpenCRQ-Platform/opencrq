@@ -251,6 +251,35 @@ describe('Finding definitions', () => {
     ]);
   });
 
+  it.each([
+    { expectationType: 'detection' as const, testsFunction: 'detect' },
+    { expectationType: 'prevention' as const, testsFunction: 'prevent' },
+  ])('should file a technique entered by hand for $expectationType under its external id, its name and what it tests', async ({ expectationType, testsFunction }) => {
+    const assetId = await asset();
+    const findingId = uuidv7();
+
+    await services.withOrigin(adminOrigin).supportingAssets.createEvidence({
+      id: findingId, supportingAssetId: assetId, mitreTechniqueId: TECHNIQUE_T1003, expectationType, userId,
+    });
+
+    const [technique] = await db.select({ name: mitreTechniques.name }).from(mitreTechniques).where(eq(mitreTechniques.id, TECHNIQUE_T1003));
+    const columns = ['id', 'kind', 'identifier', 'code', 'name', 'tests_techniques', 'tests_function', 'tests_family'];
+    const { rows: [filed] } = await db.execute<{ stored: Record<string, unknown>, trigger: Record<string, unknown> }>(sql`
+      select json_build_object(${sql.raw(columns.map((column) => `'${column}', f.${column}`).join(', '))}) as stored,
+        json_build_object(${sql.raw(columns.map((column) => `'${column}', d.${column}`).join(', '))}) as trigger
+      from asset_evidence e
+      join finding_definitions f on f.id = e.definition_id
+      join mitre_techniques t on t.id = e.mitre_technique_id
+      cross join lateral finding_definition_of(e.id, e.cve_id, null, t.external_id, t.name, e.expectation_type, e.security_platform_type,
+        e.misconfiguration_check, e.misconfiguration_kind, e.misconfiguration_detail) d
+      where e.id = ${findingId}`);
+    expect(filed.stored).toEqual(filed.trigger);
+    expect(filed.stored).toEqual({
+      id: findingId, kind: 'expectation', identifier: `T1003:${expectationType}:`, code: `T1003:${expectationType}:`, name: technique.name,
+      tests_techniques: ['T1003'], tests_function: testsFunction, tests_family: null,
+    });
+  });
+
   it('should file every finding a message brings under the definition the database trigger files it under', async () => {
     const assetId = await asset();
     await insertCve('CVE-2026-0004');

@@ -4,10 +4,10 @@ type FindingsSourceReads = { [Name in keyof typeof FINDINGS_SOURCES]: Parameters
 
 /**
  * What each registered source of findings reads, one or two items each, every item on `assetId` and
- * a technique test on T1059.001, whose row `techniqueRowId` names: a source added to the registry
- * does not compile until it has its read here.
+ * a technique test on T1059.001: a source added to the registry does not compile until it has its
+ * read here.
  */
-export const findingsSourceReads = ({ assetId, techniqueRowId }: { assetId: string, techniqueRowId: string }): FindingsSourceReads => {
+export const findingsSourceReads = ({ assetId }: { assetId: string }): FindingsSourceReads => {
   const assetIdMap = new Map([['oaev-asset-7', assetId]]);
   const at = '2026-12-10T21:44:00.000Z';
   return {
@@ -20,8 +20,8 @@ export const findingsSourceReads = ({ assetId, techniqueRowId }: { assetId: stri
       heldById: new Map([['xtm_one:tenable:x-1', { supportingAssetId: assetId, cveCode: 'CVE-2024-38063', misconfigurationDetail: null }]]),
     },
     'manual-entry': [
-      { id: 'manual-1', observedAt: new Date(at), assetId, cveCode: 'CVE-2024-38063', mitreTechniqueId: null, expectationType: null },
-      { id: 'manual-2', observedAt: new Date(at), assetId, cveCode: null, mitreTechniqueId: techniqueRowId, expectationType: 'detection' },
+      { id: 'manual-1', observedAt: new Date(at), assetId, cveCode: 'CVE-2024-38063', technique: null },
+      { id: 'manual-2', observedAt: new Date(at), assetId, cveCode: null, technique: { externalId: 'T1059.001', name: 'PowerShell', expectationType: 'detection' } },
     ],
     'microsoft-defender-vulnerabilities': {
       findings: [{ DeviceId: 'device-1', CveId: 'CVE-2024-38063', VulnerabilitySeverityLevel: 'High', software: [{ vendor: 'openssl', name: 'openssl', version: '3.0.7' }] }],
