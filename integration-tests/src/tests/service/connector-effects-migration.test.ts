@@ -99,10 +99,12 @@ describe('the migration to the effects the connectors declare', () => {
     }
   };
 
-  const observed: Record<keyof typeof TENANTS, { checks: Map<string, string>, families: Map<string, string>, closed: string, outside: string }> = {
-    withRules: { checks: new Map(), families: new Map(), closed: '', outside: '' },
-    noRules: { checks: new Map(), families: new Map(), closed: '', outside: '' },
+  const observed: Record<keyof typeof TENANTS, { checks: Map<string, string>, families: Map<string, string>, closed: string, outside: string, unknownFamily: string }> = {
+    withRules: { checks: new Map(), families: new Map(), closed: '', outside: '', unknownFamily: '' },
+    noRules: { checks: new Map(), families: new Map(), closed: '', outside: '', unknownFamily: '' },
   };
+  const UNKNOWN_FAMILY = 'MAINFRAME_MONITOR';
+  const FAMILIES_MAPPING_NOTHING = [...DEFENCE_FAMILY_VALUES.filter((family) => defenceFamilyEffects(family).controls?.length === 0), UNKNOWN_FAMILY];
   let effects: Map<string, Array<string>>;
   let mappingBefore: Array<string>;
   let changesBefore: Array<string>;
@@ -166,6 +168,7 @@ describe('the migration to the effects the connectors declare', () => {
       }
       observed[key].closed = await observation(tenantId, { identifier: 'certificate_not_weak_closed', kind: 'weak_certificate', subSource: 'tls-pqc', status: 'fixed' });
       observed[key].outside = await observation(tenantId, { identifier: 'T1003:prevention:EDR', testsFamily: 'EDR', source: 'acme' });
+      observed[key].unknownFamily = await observation(tenantId, { identifier: `T1003:prevention:${UNKNOWN_FAMILY}`, testsFamily: UNKNOWN_FAMILY });
       await query(
         'INSERT INTO finding_definition_mapping_removals (id, tenant_id, definition_id, capability_id) VALUES ($1, $2, $3, $4)',
         [uuidv7(), tenantId, await definitionOf(tenantId, TLS_PQC_CHECK_CODES.legacy_protocol, null), capabilityId('DIT-PQC')],
@@ -209,6 +212,20 @@ describe('the migration to the effects the connectors declare', () => {
     for (const key of TENANT_KEYS) {
       expect(effects.get(observed[key].closed)).toBeUndefined();
       expect(effects.get(observed[key].outside)).toBeUndefined();
+    }
+  });
+
+  it('should write and map nothing for a technique test whose family maps no control, known or not', () => {
+    expect(FAMILIES_MAPPING_NOTHING).toEqual(expect.arrayContaining(['SOAR', UNKNOWN_FAMILY]));
+    expect(defenceFamilyEffects(UNKNOWN_FAMILY)).toEqual(defenceFamilyEffects('SOAR'));
+    for (const key of TENANT_KEYS) {
+      for (const family of FAMILIES_MAPPING_NOTHING) {
+        const sourceId = family === UNKNOWN_FAMILY ? observed[key].unknownFamily : observed[key].families.get(family)!;
+        expect({ key, family, effects: effects.get(sourceId) }).toEqual({ key, family, effects: undefined });
+      }
+    }
+    for (const family of FAMILIES_MAPPING_NOTHING) {
+      expect(mappingBefore.filter((line) => line.includes(` T1003:prevention:${family} `))).toEqual([]);
     }
   });
 
