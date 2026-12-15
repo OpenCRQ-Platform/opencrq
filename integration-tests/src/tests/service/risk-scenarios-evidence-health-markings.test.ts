@@ -3,6 +3,7 @@ import { riskScenariosRepository } from '@app/module';
 import { uuidv7 } from 'uuidv7';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createTenantUser, createTenantWithAdmin } from '../../helpers/factories';
+import { cveMessage, fileObservations } from '../../helpers/finding-messages';
 import { db } from '../../setup/db';
 import { createTestServices, repositoryContextOf, truncateAllTables } from '../../setup/test-context';
 
@@ -21,17 +22,20 @@ describe('Evidence health carries the markings of the assets it names', () => {
   let scenarioId: string;
   let redId: string;
   let openId: string;
+  let adminUserId: string;
+  let connectorId: string;
 
   beforeEach(async () => {
     await truncateAllTables(db);
     const setup = await createTenantWithAdmin(services);
     adminOrigin = setup.origin;
+    adminUserId = setup.userId;
     memberOrigin = (await createTenantUser(services, db, adminOrigin)).origin;
 
     const serviceAccountId = uuidv7();
     await services.withOrigin(adminOrigin).serviceAccounts.createServiceAccount({ id: serviceAccountId, name: 'Test OpenAEV Bot' });
     await services.withOrigin(adminOrigin).integrationSettings.configureIntegration('openaev', serviceAccountId);
-    const connectorId = (await services.withOrigin(adminOrigin).integrationSettings.getConnectorId('openaev'))!;
+    connectorId = (await services.withOrigin(adminOrigin).integrationSettings.getConnectorId('openaev'))!;
     const connectorOrigin: EventOrigin = { type: 'connector', serviceAccountId, tenantId: setup.tenantId };
     const input = (sourceAssetId: string, name: string, markingRefs?: Array<string>): ConnectorAssetInput => ({
       sourceAssetId,
@@ -88,5 +92,19 @@ describe('Evidence health carries the markings of the assets it names', () => {
 
     expect(inputs.sources.map((source) => source.supportingAssetId)).toEqual([openId]);
     expect(inputs.versions.map((version) => version.supportingAssetId)).toEqual([openId]);
+  });
+
+  it('should read the verdict a source gives on a vulnerability a person entered, never the line the entry logs', async () => {
+    const lastVerdictAt = async () => (await riskScenariosRepository.findEvidenceHealthInputs(repositoryContextOf(db, adminOrigin), [openId]))
+      .verdicts.map((row) => row.lastVerdictAt);
+    await services.withOrigin(adminOrigin).supportingAssets.createEvidence({
+      id: uuidv7(), supportingAssetId: openId, cve: { publishedId: 'CVE-2024-38063' }, userId: adminUserId,
+    });
+    expect(await lastVerdictAt()).toEqual([null]);
+
+    const reportedAt = new Date(Date.now() - 60_000);
+    await fileObservations(services.withOrigin(adminOrigin), connectorId, [cveMessage({ id: 'oaev-open:CVE-2024-38063', assetId: openId, observedAt: reportedAt, cve: 'CVE-2024-38063' })]);
+
+    expect(await lastVerdictAt()).toEqual([reportedAt]);
   });
 });
