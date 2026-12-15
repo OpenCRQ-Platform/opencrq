@@ -362,7 +362,7 @@ describe('evidence observations', () => {
       expect(await services.withOrigin(adminOrigin).connectors.countIngestedRecords(tenantId)).toBe(ingested);
     });
 
-    it('takes the state its source reports and the person decides, as the same finding a source alone reports does', async () => {
+    it('holds the person\'s entry as their decision whatever a source then reports on it, until they decide again', async () => {
       const aloneId = uuidv7();
       await services.withOrigin(adminOrigin).supportingAssets.createSupportingAsset({
         id: aloneId, name: 'web-02', description: null, ownerId: null, exposure: 'internet_facing', categoryId: 'host',
@@ -390,7 +390,15 @@ describe('evidence observations', () => {
       await report(false, 4);
       await step();
 
-      expect(steps).toEqual(steps.map(({ alone }) => ({ entered: alone, alone })));
+      const applicable = (origin: string) => ({ state: 'applicable', origin });
+      const dismissed = (origin: string) => ({ state: 'dismissed', origin });
+      expect(steps).toEqual([
+        { entered: applicable('user'), alone: applicable('exposed') },
+        { entered: applicable('user'), alone: dismissed('not_exposed') },
+        { entered: applicable('user'), alone: applicable('exposed') },
+        { entered: dismissed('user'), alone: dismissed('user') },
+        { entered: dismissed('user'), alone: dismissed('user') },
+      ]);
     });
 
     it('keeps its state when its asset is walked', async () => {
