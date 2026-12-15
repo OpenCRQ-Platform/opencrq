@@ -133,6 +133,20 @@ const effectOf = (definition: MappingDefinition | undefined, measures: boolean):
   return definition?.kind === 'expectation' && definition.testsFamily !== null ? 'votes' : 'fails';
 };
 
+/**
+ * One entry per rule: a live rule by its group id, whatever control rows it entered under. A row
+ * deleted since, its rule's or one an edit dropped, is known by its name only and folds into a live
+ * rule of that name.
+ */
+const replacingRulesOf = (replacing: ReadonlyArray<{ ruleId: string | null, ruleName: string }>): Array<{ ruleId: string | null, ruleName: string }> => {
+  const live = new Map(replacing.flatMap(({ ruleId, ruleName }) => (ruleId === null ? [] : [[ruleId, { ruleId, ruleName }] as const])));
+  const liveNames = new Set([...live.values()].map((rule) => rule.ruleName));
+  const gone = new Map(replacing
+    .filter(({ ruleId, ruleName }) => ruleId === null && !liveNames.has(ruleName))
+    .map(({ ruleName }) => [ruleName, { ruleId: null, ruleName }] as const));
+  return [...live.values(), ...gone.values()].sort((a, b) => a.ruleName.localeCompare(b.ruleName));
+};
+
 export const findingMappingOf = (input: {
   definitions: ReadonlyArray<MappingDefinition>,
   /** One row per definition and `replace` rule an open observation of it entered under. */
@@ -148,7 +162,7 @@ export const findingMappingOf = (input: {
   const removed = new Set(input.removals.map(refKey));
   const tacticsOf = Map.groupBy(input.tactics, (row) => row.techniqueExternalId);
   const replacingDefinitions = new Set(input.replacing.map((row) => row.definitionId));
-  const replacedBy = [...new Map(input.replacing.map(({ ruleId, ruleName }) => [ruleId ?? `name:${ruleName}`, { ruleId, ruleName }])).values()];
+  const replacedBy = replacingRulesOf(input.replacing);
   const replacedRows = input.sourceValues
     .filter((value) => replacingDefinitions.has(value.definitionId))
     .map((value): ValueRow & { replaced: boolean } => ({

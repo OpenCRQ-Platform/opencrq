@@ -133,6 +133,7 @@ export const findingDefinitionMappings = pgTable('finding_definition_mappings', 
   /** It outlives its rule, whose name it keeps as an observation carrying it last entered. */
   ruleId: uuid('rule_id'),
   ruleName: text('rule_name'),
+  ruleMode: text('rule_mode').$type<MappingRuleMode>(),
   source: text('source').$type<ObservationSource>(),
   lastAssertedAt: timestamp('last_asserted_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
 }, (table) => [
@@ -140,7 +141,6 @@ export const findingDefinitionMappings = pgTable('finding_definition_mappings', 
     .on(table.definitionId, table.capabilityId, table.techniqueExternalId, table.function, table.origin, table.ruleId, table.source)
     .nullsNotDistinct(),
   index('finding_definition_mappings_tenant_definition_idx').on(table.tenantId, table.definitionId),
-  index('finding_definition_mappings_rule_idx').on(table.ruleId).where(sql`${table.ruleId} IS NOT NULL`),
   index('finding_definition_mappings_capability_idx').on(table.capabilityId),
   foreignKey({
     name: 'finding_definition_mappings_definition_fk',
@@ -151,6 +151,8 @@ export const findingDefinitionMappings = pgTable('finding_definition_mappings', 
   check('finding_definition_mappings_function_ck', sql`${table.function} IN (${literals(CATALOGUE_EDGE_FUNCTIONS)})`),
   check('finding_definition_mappings_rule_ck', sql`(${table.origin} = 'rule') = (${table.ruleId} IS NOT NULL)`),
   check('finding_definition_mappings_rule_name_ck', sql`(${table.origin} = 'rule') = (${table.ruleName} IS NOT NULL)`),
+  check('finding_definition_mappings_rule_mode_ck', sql`(${table.origin} = 'rule') = (${table.ruleMode} IS NOT NULL)`),
+  check('finding_definition_mappings_mode_ck', sql`${table.ruleMode} IN (${literals(MAPPING_RULE_MODES)})`),
   check('finding_definition_mappings_source_ck', sql`(${table.origin} = 'source') = (${table.source} IS NOT NULL)`),
 ]);
 

@@ -358,7 +358,7 @@ export const controlPointsRepository = defineRepository({
 
   /**
    * The `replace` rules an open observation of one of the definitions entered under, once per rule
-   * and definition: the rule's id while it exists, and the name it had then.
+   * and definition: the rule's group id while the row it entered under exists, and the name it had then.
    */
   findReplacingRules: async ({ db, views }, definitionIds: ReadonlyArray<string>): Promise<Array<{ definitionId: string, ruleId: string | null, ruleName: string }>> => {
     if (definitionIds.length === 0) {
@@ -368,13 +368,13 @@ export const controlPointsRepository = defineRepository({
     const sources = views.assetEvidenceSources;
     const evidence = views.assetEvidence;
     return db
-      .selectDistinct({ definitionId: evidence.definitionId, ruleId: views.measurementRules.id, ruleName: ruleEffects.ruleName })
+      .selectDistinct({ definitionId: evidence.definitionId, ruleId: views.measurementRules.ruleGroupId, ruleName: ruleEffects.ruleName })
       .from(ruleEffects)
       .innerJoin(sources, eq(sources.id, ruleEffects.assetEvidenceSourceId))
       .innerJoin(evidence, eq(evidence.id, sources.assetEvidenceId))
       .leftJoin(views.measurementRules, eq(views.measurementRules.id, ruleEffects.ruleId))
       .where(and(inArray(evidence.definitionId, [...definitionIds]), eq(sources.status, 'open'), eq(ruleEffects.ruleMode, 'replace')))
-      .orderBy(asc(ruleEffects.ruleName), asc(views.measurementRules.id), asc(evidence.definitionId));
+      .orderBy(asc(ruleEffects.ruleName), asc(views.measurementRules.ruleGroupId), asc(evidence.definitionId));
   },
 
   /**
@@ -490,7 +490,7 @@ export const controlPointsRepository = defineRepository({
         origin: mappings.origin,
         ruleId: views.measurementRules.id,
         ruleName: mappings.ruleName,
-        ruleMode: views.measurementRules.mode,
+        ruleMode: mappings.ruleMode,
         source: mappings.source,
         lastAssertedAt: mappings.lastAssertedAt,
       })
@@ -699,7 +699,7 @@ export const controlPointsRepository = defineRepository({
         kind: mappings.origin,
         ruleId: views.measurementRules.id,
         ruleName: mappings.ruleName,
-        ruleMode: views.measurementRules.mode,
+        ruleMode: mappings.ruleMode,
         source: mappings.source,
       })
       .from(mappings)

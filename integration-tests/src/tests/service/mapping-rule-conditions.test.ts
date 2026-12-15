@@ -9,12 +9,13 @@ import {
   MappingRulesBusyError,
   MappingRuleTooSlowError,
   MeasurementRuleRefusedError,
+  TLS_PQC_CHECK_KINDS,
 } from '@app/module';
 import { and, asc, eq, sql } from 'drizzle-orm';
 import { uuidv7 } from 'uuidv7';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createTenantWithAdmin } from '../../helpers/factories';
-import { cveMessage, fileObservations, weaknessMessage } from '../../helpers/finding-messages';
+import { cveMessage, fileObservations, techniqueMessage, tlsPqcMessage, weaknessMessage } from '../../helpers/finding-messages';
 import { condition, ruleInput } from '../../helpers/mapping-rules';
 import { db } from '../../setup/db';
 import { createTestServices, truncateAllTables } from '../../setup/test-context';
@@ -86,6 +87,18 @@ describe('Mapping rules on what a source says', () => {
     .where(eq(findingDefinitionMappingChanges.definitionId, definitionId))
     .orderBy(asc(findingDefinitionMappingChanges.createdAt), asc(findingDefinitionMappingChanges.id)))
     .map(({ change, cause, source }) => `${change}:${cause}${source === null ? '' : `:${source}`}`);
+
+  /** Each line the log of the definition's controls gains through `step`, as `change:cause:control`, sorted. */
+  const loggedBy = async (definitionId: string, step: () => Promise<unknown>): Promise<Array<string>> => {
+    const logged = async () => (await db
+      .select({ id: findingDefinitionMappingChanges.id, change: findingDefinitionMappingChanges.change, cause: findingDefinitionMappingChanges.cause, control: controlCapabilities.externalId })
+      .from(findingDefinitionMappingChanges)
+      .innerJoin(controlCapabilities, eq(controlCapabilities.id, findingDefinitionMappingChanges.capabilityId))
+      .where(and(eq(findingDefinitionMappingChanges.definitionId, definitionId), sql`${findingDefinitionMappingChanges.techniqueExternalId} IS NULL`)));
+    const before = new Set((await logged()).map((line) => line.id));
+    await step();
+    return (await logged()).filter((line) => !before.has(line.id)).map(({ change, cause, control }) => `${change}:${cause}:${control}`).sort();
+  };
 
   beforeEach(async () => {
     await truncateAllTables(db);
@@ -194,7 +207,7 @@ describe('Mapping rules on what a source says', () => {
     const deleted = await scoped().getFindingMapping(address);
     expect(deleted.replacedBy).toEqual([{ ruleId: null, ruleName: 'SMB is a network matter' }]);
     expect(deleted.controls.find((control) => control.externalId === 'NDR')?.origins).toEqual([
-      { kind: 'rule', ruleId: null, ruleName: 'SMB is a network matter', ruleMode: null, source: null },
+      { kind: 'rule', ruleId: null, ruleName: 'SMB is a network matter', ruleMode: 'replace', source: null },
     ]);
     await openaev('obs-1', assetId, SMB, effects('OSH', 'SEG'));
     expect(await valuesOf(definitionId)).toEqual(['openaev:OSH', 'openaev:SEG']);
@@ -205,6 +218,159 @@ describe('Mapping rules on what a source says', () => {
       'fell:rule_replaces_sources:openaev', 'fell:rule_replaces_sources:openaev',
       'added:rule_no_longer_applies:openaev', 'added:rule_no_longer_applies:openaev',
     ]);
+  });
+
+  it('should name a replace rule with two controls once on the finding it replaces, before and after its deletion and through an edit dropping a control', async () => {
+    const assetId = await asset();
+    const [ndr, seg] = [await capabilityIdOf('NDR'), await capabilityIdOf('SEG')];
+    const input = {
+      ...ruleInput('SMB is a network matter', ndr, { name: { match: 'exact', value: SMB } }, { mode: 'replace' }),
+      controls: [{ capabilityId: ndr, measures: false, reach: null }, { capabilityId: seg, measures: false, reach: null }],
+    };
+    const { id } = await scoped().createMappingRule(input);
+    await openaev('obs-1', assetId, SMB, effects('OSH'));
+    const address = { type: 'misconfiguration' as const, check: 'openaev-weakness' as const, kind: 'openaev_weakness' as const, detail: SMB };
+    const ruleOrigins = async () => (await scoped().getFindingMapping(address)).controls
+      .map((control) => `${control.externalId}:${control.origins.filter((origin) => origin.kind === 'rule').map((origin) => origin.ruleName).join()}`).sort();
+
+    expect((await scoped().getFindingMapping(address)).replacedBy).toEqual([{ ruleId: id, ruleName: 'SMB is a network matter' }]);
+    expect(await ruleOrigins()).toEqual(['NDR:SMB is a network matter', 'OSH:', 'SEG:SMB is a network matter']);
+
+    await scoped().updateMappingRule(id, { ...input, controls: [input.controls[1]] });
+    expect((await scoped().getFindingMapping(address)).replacedBy).toEqual([{ ruleId: id, ruleName: 'SMB is a network matter' }]);
+
+    await scoped().deleteMeasurementRules([id]);
+    expect((await scoped().getFindingMapping(address)).replacedBy).toEqual([{ ruleId: null, ruleName: 'SMB is a network matter' }]);
+    expect(await ruleOrigins()).toEqual(['NDR:SMB is a network matter', 'OSH:', 'SEG:SMB is a network matter']);
+  });
+
+  it('should show and count a value in the mode its rule had when the message entered, until a later message reads the edited rule', async () => {
+    const assetId = await asset();
+    const ndr = await capabilityIdOf('NDR');
+    const input = ruleInput('SMB is a network matter', ndr, { name: { match: 'exact', value: SMB } });
+    const { id } = await scoped().createMappingRule(input);
+    await openaev('obs-1', assetId, SMB, effects('OSH'));
+    const definitionId = await definitionOf('smb signing not required');
+    const address = { type: 'misconfiguration' as const, check: 'openaev-weakness' as const, kind: 'openaev_weakness' as const, detail: SMB };
+    const shown = async () => {
+      const mapping = await scoped().getFindingMapping(address);
+      return {
+        replacedBy: mapping.replacedBy,
+        controls: mapping.controls.map((control) => `${control.externalId}:${control.replaced}:${control.origins.map((origin) => origin.ruleMode ?? origin.source).join()}`).sort(),
+      };
+    };
+    const asApplied = { replacedBy: [], controls: ['NDR:false:add', 'OSH:false:openaev'] };
+    expect(await shown()).toEqual(asApplied);
+
+    await scoped().updateMappingRule(id, { ...input, mode: 'replace' });
+    expect(await shown()).toEqual(asApplied);
+    expect(await valuesOf(definitionId)).toEqual(['openaev:OSH', 'rule:NDR']);
+    expect((await scoped().listMeasurementRules()).find((rule) => rule.id === id)?.mode).toBe('replace');
+
+    await openaev('obs-1', assetId, SMB, effects('OSH'));
+    expect(await shown()).toEqual({ replacedBy: [{ ruleId: id, ruleName: 'SMB is a network matter' }], controls: ['NDR:false:replace', 'OSH:true:openaev'] });
+    expect(await valuesOf(definitionId)).toEqual(['rule:NDR']);
+
+    await scoped().updateMappingRule(id, { ...input, mode: 'add' });
+    expect(await valuesOf(definitionId)).toEqual(['rule:NDR']);
+    await openaev('obs-1', assetId, SMB, effects('OSH'));
+    expect(await shown()).toEqual(asApplied);
+    expect((await changesOf(definitionId)).toSorted()).toEqual([
+      'added:rule_applied', 'added:rule_no_longer_applies:openaev', 'added:source_asserted:openaev', 'fell:rule_replaces_sources:openaev',
+    ]);
+  });
+
+  it.each(['deleted', 'disabled', 'edited'] as const)('should log only what a reopening moves once the rule its observation entered under was %s', async (change) => {
+    const assetId = await asset();
+    const [osh, ndr] = [await capabilityIdOf('OSH'), await capabilityIdOf('NDR')];
+    const target = { name: { match: 'exact' as const, value: SMB } };
+    const { id } = await scoped().createMappingRule(ruleInput('SMB is a host matter', osh, target));
+    await openaev('obs-1', assetId, SMB);
+    const definitionId = await definitionOf('smb signing not required');
+    expect(await valuesOf(definitionId)).toEqual(['rule:OSH']);
+    expect(await loggedBy(definitionId, () => openaev('obs-1', assetId, SMB, { status: 'fixed' }))).toEqual(['fell:source_closed:OSH']);
+
+    if (change === 'deleted') {
+      await scoped().deleteMeasurementRules([id]);
+    } else if (change === 'disabled') {
+      await scoped().setMeasurementRuleEnabled(id, false);
+    } else {
+      await scoped().updateMappingRule(id, ruleInput('SMB is a network matter', ndr, target));
+    }
+    expect(await loggedBy(definitionId, () => openaev('obs-1', assetId, SMB))).toEqual(change === 'edited' ? ['added:rule_applied:NDR'] : []);
+    expect(await valuesOf(definitionId)).toEqual(change === 'edited' ? ['rule:NDR'] : []);
+  });
+
+  it('should log only what a reopening moves when the source declares something else on it', async () => {
+    const assetId = await asset();
+    await openaev('obs-1', assetId, SMB, effects('SEG'));
+    const definitionId = await definitionOf('smb signing not required');
+    expect(await loggedBy(definitionId, () => openaev('obs-1', assetId, SMB, { ...effects('SEG'), status: 'fixed' }))).toEqual(['fell:source_closed:SEG']);
+
+    expect(await loggedBy(definitionId, () => openaev('obs-1', assetId, SMB, effects('OSH')))).toEqual(['added:source_asserted:OSH']);
+    expect(await valuesOf(definitionId)).toEqual(['openaev:OSH']);
+  });
+
+  it('should log one fall when a message closes the observation in the call a rule stops matching it', async () => {
+    const assetId = await asset();
+    const { id } = await scoped().createMappingRule(ruleInput('SMB is a host matter', await capabilityIdOf('OSH'), { name: { match: 'exact', value: SMB } }));
+    await openaev('obs-1', assetId, SMB);
+    const definitionId = await definitionOf('smb signing not required');
+    await scoped().setMeasurementRuleEnabled(id, false);
+
+    expect(await loggedBy(definitionId, () => openaev('obs-1', assetId, SMB, { status: 'fixed' }))).toEqual(['fell:rule_no_longer_applies:OSH']);
+    expect(await valuesOf(definitionId)).toEqual([]);
+  });
+
+  it('should move no rule value and log nothing on a message older than the one its observation holds, after a rule is created or disabled', async () => {
+    const assetId = await asset();
+    await openaev('obs-1', assetId, SMB, effects('OSH'));
+    const definitionId = await definitionOf('smb signing not required');
+    const older = () => services.withOrigin(connectorOrigin).supportingAssets.applyObservations(connectorId, [
+      { ...weaknessMessage({ id: 'obs-1', assetId, observedAt: new Date(Date.UTC(2026, 10, 1)), name: SMB }), ...effects('OSH') },
+    ]);
+    const { id } = await scoped().createMappingRule(ruleInput('SMB is a network matter', await capabilityIdOf('NDR'), { name: { match: 'exact', value: SMB } }));
+
+    expect(await loggedBy(definitionId, older)).toEqual([]);
+    expect(await valuesOf(definitionId)).toEqual(['openaev:OSH']);
+    await openaev('obs-1', assetId, SMB, effects('OSH'));
+    expect(await valuesOf(definitionId)).toEqual(['openaev:OSH', 'rule:NDR']);
+
+    await scoped().setMeasurementRuleEnabled(id, false);
+    expect(await loggedBy(definitionId, older)).toEqual([]);
+    expect(await valuesOf(definitionId)).toEqual(['openaev:OSH', 'rule:NDR']);
+  });
+
+  it('should make no control measured and none votable on an enabled rule alone, while no open observation carries its value', async () => {
+    const assetId = await asset();
+    const [ndr, idp] = [await capabilityIdOf('NDR'), await capabilityIdOf('IDP')];
+    const check = () => {
+      minute += 1;
+      return fileObservations(services.withOrigin(connectorOrigin), connectorId, [{
+        ...tlsPqcMessage({ id: 'check-1', assetId, observedAt: new Date(Date.UTC(2026, 11, 1, 0, minute)), kind: TLS_PQC_CHECK_KINDS[0], port: 443, failed: false }),
+        ...effects(),
+      }]);
+    };
+    const technique = () => {
+      minute += 1;
+      return fileObservations(services.withOrigin(connectorOrigin), connectorId, [{
+        ...techniqueMessage({ id: 'test-1', assetId, observedAt: new Date(Date.UTC(2026, 11, 1, 0, minute)), technique: 'T1027', tested: 'prevent', family: 'EDR' }),
+        ...effects(),
+      }]);
+    };
+    const state = async () => ({
+      measured: (await services.withOrigin(adminOrigin).crqIndicators.getMeasuredControlTests('NDR')) !== null,
+      votable: (await services.withOrigin(adminOrigin).controlValidation.getAssetProtectingControls(assetId)).controls.find((control) => control.externalId === 'IDP')?.testable,
+    });
+    await check();
+    await technique();
+    await scoped().createMappingRule(ruleInput('The tls-pqc checks measure the network', ndr, { kind: 'expectation', subSource: 'tls-pqc' }, { measures: 0.8 }));
+    await scoped().createMappingRule(ruleInput('EDR tests vote on identity', idp, { kind: 'expectation', testsFamily: 'EDR' }));
+
+    expect(await state()).toEqual({ measured: false, votable: false });
+    await check();
+    await technique();
+    expect(await state()).toEqual({ measured: true, votable: true });
   });
 
   it('should save one rule naming several controls as one row, map each, and switch and delete them together without moving what they mapped', async () => {
