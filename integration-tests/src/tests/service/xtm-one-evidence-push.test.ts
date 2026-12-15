@@ -112,7 +112,7 @@ describe('XTM One evidence push', () => {
     const mapped = await definitionMappingState();
     expect(mapped.rows).toHaveLength(1);
 
-    await expectReplayedSyncSilent(() => push(pushed));
+    await expectReplayedSyncSilent(() => push(pushed), { bookkeepingTables: ['finding_source_calls'] });
 
     expect(await definitionMappingState()).toEqual(mapped);
   });
