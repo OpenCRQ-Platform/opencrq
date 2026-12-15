@@ -1,6 +1,9 @@
-import type { MisconfigurationKind, ObservationMessage } from '@app/module';
-import { defenceFamilyEffects, fitDefenceFamily, isTlsPqcCheckKind, OBSERVATION_MESSAGE_VERSION, TLS_PQC_CHECK_CODES, TLS_PQC_CHECK_NAMES, tlsPqcCheckEffects, UNRECOGNISED_LINE_KIND, UNRECOGNISED_LINE_NAME } from '@app/module';
+import type { EventOrigin, MisconfigurationKind, ObservationMessage } from '@app/module';
+import { assetEvidenceSources, defenceFamilyEffects, fitDefenceFamily, isTlsPqcCheckKind, OBSERVATION_MESSAGE_VERSION, TLS_PQC_CHECK_CODES, TLS_PQC_CHECK_NAMES, tlsPqcCheckEffects, UNRECOGNISED_LINE_KIND, UNRECOGNISED_LINE_NAME } from '@app/module';
+import { and, eq } from 'drizzle-orm';
+import { uuidv7 } from 'uuidv7';
 import type { TestServices } from '../setup/test-context';
+import { db } from '../setup/db';
 
 /** What every fixture message names: its id at the source, the OpenCRQ asset it is on and when the source saw it. */
 interface Observed {
@@ -42,24 +45,28 @@ export const cveMessage = (fixture: Observed & {
 
 /**
  * A defence tested on a technique within a scenario, failed unless it passed, with the controls OpenAEV
- * declares for its family: the finding is keyed by all four and the defence family.
+ * declares for its family: the finding is keyed by all four and the defence family. Without a family
+ * the test names no defence and declares no control.
  */
 export const techniqueMessage = (fixture: Observed & {
   technique: string,
   tested: 'detect' | 'prevent',
-  family: string,
+  family?: string,
   scenario?: string,
   passed?: boolean,
   name?: string,
-}): ObservationMessage => ({
-  ...observed({ ...fixture, scope: fixture.scenario ?? fixture.scope }),
-  kind: 'expectation',
-  subject: { code: `${fixture.technique}:${fixture.tested === 'detect' ? 'detection' : 'prevention'}:${fitDefenceFamily(fixture.family)}`, name: fixture.name },
-  tests: { techniques: [fixture.technique], function: fixture.tested, defenceFamily: fitDefenceFamily(fixture.family) },
-  result: fixture.passed ? 'pass' : 'fail',
-  status: 'open',
-  effects: defenceFamilyEffects(fitDefenceFamily(fixture.family)),
-});
+}): ObservationMessage => {
+  const family = fixture.family === undefined ? undefined : fitDefenceFamily(fixture.family);
+  return {
+    ...observed({ ...fixture, scope: fixture.scenario ?? fixture.scope }),
+    kind: 'expectation',
+    subject: { code: `${fixture.technique}:${fixture.tested === 'detect' ? 'detection' : 'prevention'}:${family ?? ''}`, name: fixture.name },
+    tests: { techniques: [fixture.technique], function: fixture.tested, ...(family === undefined ? {} : { defenceFamily: family }) },
+    result: fixture.passed ? 'pass' : 'fail',
+    status: 'open',
+    ...(family === undefined ? {} : { effects: defenceFamilyEffects(family) }),
+  };
+};
 
 /**
  * A `tls-pqc` check on a port, failed or passed, with what OpenAEV declares it touches; the line the
@@ -82,6 +89,36 @@ export const weaknessMessage = (fixture: Observed & { name: string, fixed?: bool
   subject: { name: fixture.name },
   status: fixture.fixed ? 'fixed' : 'open',
 });
+
+/** The tenant's OpenAEV connector, the one that reports technique tests, configured on first use. */
+export const testingConnectorOf = async (services: TestServices, origin: EventOrigin): Promise<string> => {
+  const settings = services.withOrigin(origin).integrationSettings;
+  const held = await settings.getConnectorId('openaev');
+  if (held) {
+    return held;
+  }
+  const serviceAccountId = uuidv7();
+  await services.withOrigin(origin).serviceAccounts.createServiceAccount({ id: serviceAccountId, name: 'OpenAEV bot' });
+  await settings.configureIntegration('openaev', serviceAccountId);
+  return (await settings.getConnectorId('openaev'))!;
+};
+
+/**
+ * A technique test the testing connector reports on an asset (`techniqueMessage`), failed unless it
+ * passed, filed through the service: returns the finding it is filed under.
+ */
+export const fileTechniqueTest = async (
+  services: TestServices,
+  origin: EventOrigin,
+  fixture: Omit<Parameters<typeof techniqueMessage>[0], 'id' | 'observedAt'> & { id?: string, observedAt?: Date },
+): Promise<string> => {
+  const connectorId = await testingConnectorOf(services, origin);
+  const message = techniqueMessage({ ...fixture, id: fixture.id ?? uuidv7(), observedAt: fixture.observedAt ?? new Date() });
+  await fileObservations(services.withOrigin(origin), connectorId, [message]);
+  const [observation] = await db.select({ findingId: assetEvidenceSources.assetEvidenceId }).from(assetEvidenceSources)
+    .where(and(eq(assetEvidenceSources.connectorId, connectorId), eq(assetEvidenceSources.sourceFindingId, message.id)));
+  return observation.findingId;
+};
 
 /** Applies a connector's messages and fails unless every one of them was accepted, so a fixture never goes missing unnoticed. */
 export const fileObservations = async (

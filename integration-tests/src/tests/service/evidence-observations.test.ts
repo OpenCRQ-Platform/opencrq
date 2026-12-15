@@ -362,6 +362,37 @@ describe('evidence observations', () => {
       expect(await services.withOrigin(adminOrigin).connectors.countIngestedRecords(tenantId)).toBe(ingested);
     });
 
+    it('takes the state its source reports and the person decides, as the same finding a source alone reports does', async () => {
+      const aloneId = uuidv7();
+      await services.withOrigin(adminOrigin).supportingAssets.createSupportingAsset({
+        id: aloneId, name: 'web-02', description: null, ownerId: null, exposure: 'internet_facing', categoryId: 'host',
+      });
+      const stateOn = async (supportingAssetId: string) => (await db
+        .select({ state: assetEvidence.currentState, origin: assetEvidence.currentStateOrigin })
+        .from(assetEvidence)
+        .where(eq(assetEvidence.supportingAssetId, supportingAssetId)))[0];
+      const report = (fixed: boolean, minutes: number) => fileObservations(services.withOrigin(defender.origin), defender.id, [assetId, aloneId].map((onAsset) => cveMessage({
+        id: `${onAsset}:${CVE_ID}`, assetId: onAsset, observedAt: new Date(Date.now() + minutes * 60_000), cve: CVE_ID, fixed,
+      })));
+      const steps: Array<{ entered: unknown, alone: unknown }> = [];
+      const step = async () => steps.push({ entered: await stateOn(assetId), alone: await stateOn(aloneId) });
+
+      await report(false, 1);
+      await step();
+      await report(true, 2);
+      await step();
+      await report(false, 3);
+      await step();
+      for (const { id } of await db.select({ id: assetEvidence.id }).from(assetEvidence).where(eq(assetEvidence.tenantId, tenantId))) {
+        await services.withOrigin(adminOrigin).supportingAssets.dismissEvidence({ evidenceId: id, dismissalType: 'false_positive', reasonCode: 'not_applicable', reason: 'Decommissioned.' });
+      }
+      await step();
+      await report(false, 4);
+      await step();
+
+      expect(steps).toEqual(steps.map(({ alone }) => ({ entered: alone, alone })));
+    });
+
     it('keeps its state when its asset is walked', async () => {
       const before = await findingStates();
       await walk(defender, '');

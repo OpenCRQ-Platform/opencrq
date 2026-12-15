@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { FakeOpenaev } from '../../helpers/fake-openaev';
 import { insertSyncedVerdict } from '../../helpers/evidence-rows';
 import { createUser } from '../../helpers/factories';
+import { cveMessage, fileObservations } from '../../helpers/finding-messages';
 import { findingScoreFixtures } from '../../helpers/finding-score-fixtures';
 import { startFakeOpenaev } from '../../helpers/fake-openaev';
 import { createTrpcTestClient } from '../../helpers/trpc-client';
@@ -102,6 +103,26 @@ describe('supportingAssets.getOpenaevPosture (HTTP/tRPC)', () => {
     const res = await posture(assetId);
 
     expect(res.json.result.data).toEqual({ success: 1, failed: 0 });
+  });
+
+  it('counts a CVE a person entered and OpenAEV reports as it counts the same CVE OpenAEV alone reports', async () => {
+    const cveId = 'CVE-2024-38063';
+    const [entered, reported] = [await fixtures.createAsset('srv-entered'), await fixtures.createAsset('srv-reported')];
+    await services.withOrigin(adminOrigin).supportingAssets.createEvidence({ id: uuidv7(), supportingAssetId: entered, cve: { publishedId: cveId }, userId: adminId });
+    expect((await posture(entered)).json.result.data).toBeNull();
+
+    const counts: Array<Array<unknown>> = [];
+    for (const fixed of [false, true]) {
+      await fileObservations(services.withOrigin(adminOrigin), openaevConnectorId, [entered, reported].map((assetId) => cveMessage({
+        id: `${assetId}:${cveId}`, assetId, observedAt: new Date(), cve: cveId, fixed,
+      })));
+      counts.push([(await posture(entered)).json.result.data, (await posture(reported)).json.result.data]);
+    }
+
+    expect(counts).toEqual([
+      [{ success: 0, failed: 1 }, { success: 0, failed: 1 }],
+      [{ success: 1, failed: 0 }, { success: 1, failed: 0 }],
+    ]);
   });
 
   it('is null while no OpenAEV test spoke about the asset', async () => {

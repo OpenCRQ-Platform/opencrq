@@ -3,7 +3,7 @@ import { join, relative } from 'node:path';
 import { FINDINGS_SOURCES } from '@app/back/src/features/findings-sources';
 import { findingsSourceReads } from '@app/back/src/features/findings-sources-fixtures';
 import type { EventOrigin, ObservationMessage } from '@app/module';
-import { assetEvidenceSources, mitreTechniques } from '@app/module';
+import { assetEvidenceSources } from '@app/module';
 import { and, eq } from 'drizzle-orm';
 import { uuidv7 } from 'uuidv7';
 import { beforeEach, describe, expect, it } from 'vitest';
@@ -164,13 +164,10 @@ describe('the registry of sources of findings', () => {
       },
       'manual-entry': async (read) => {
         for (const entry of read) {
-          const [technique] = entry.technique === null ? [] : await db.select({ id: mitreTechniques.id }).from(mitreTechniques).where(eq(mitreTechniques.externalId, entry.technique.externalId));
           await services.withOrigin(adminOrigin).supportingAssets.createEvidence({
             id: uuidv7(),
             supportingAssetId: entry.assetId,
-            cve: entry.cveCode === null ? null : { publishedId: entry.cveCode },
-            mitreTechniqueId: technique?.id ?? null,
-            expectationType: entry.technique?.expectationType ?? null,
+            cve: { publishedId: entry.cveCode },
             userId: adminUserId,
           });
         }
@@ -217,8 +214,7 @@ describe('the registry of sources of findings', () => {
         // A person's finding is keyed by the id the service gives its observation, not by the read.
         const manual = await db.select({ status: assetEvidenceSources.status, result: assetEvidenceSources.result, source: assetEvidenceSources.source }).from(assetEvidenceSources)
           .where(and(eq(assetEvidenceSources.tenantId, tenantId), eq(assetEvidenceSources.origin, 'manual')));
-        const byResult = (a: { result: string | null }, b: { result: string | null }) => (a.result ?? '').localeCompare(b.result ?? '');
-        expect(manual.toSorted(byResult)).toEqual(described(messages).map(({ status, result }) => ({ status, result, source: 'manual' })).toSorted(byResult));
+        expect(manual).toEqual(described(messages).map(({ status, result }) => ({ status, result, source: 'manual' })));
         return;
       }
       const stored = await observationsOf(messages.map((message) => message.id));
