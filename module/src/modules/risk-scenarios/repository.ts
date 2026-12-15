@@ -1,6 +1,6 @@
 import { newError } from '@app/utils';
 import type { SQL } from 'drizzle-orm';
-import { and, asc, desc, eq, gt, inArray, isNotNull, or, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gt, inArray, isNotNull, isNull, notExists, or, sql } from 'drizzle-orm';
 import type { SeverityBand } from '../finding-score/bands';
 import type { RiskTolerance } from '../organizations/constants';
 import type { ReachWaysIn } from './finding-ways-in';
@@ -481,6 +481,23 @@ export const riskScenariosRepository = defineRepository({
       return { assets: [], sources: [], versions: [], verdicts: [] };
     }
     const sources = views.supportingAssetSources;
+    const verdict = views.assetEvidenceVerdicts;
+    const observation = views.assetEvidenceSources;
+    // The line a person's entry logs is no measurement: on a finding a person entered, the newest
+    // line `latest_verdict_observed_at` would hold without it, in the order its trigger reads.
+    const measuredVerdictAt = db.select({ observedAt: verdict.observedAt })
+      .from(verdict)
+      .where(and(
+        eq(verdict.assetEvidenceId, views.assetEvidence.id),
+        notExists(db.select({ id: observation.id }).from(observation).where(and(
+          eq(observation.assetEvidenceId, verdict.assetEvidenceId),
+          eq(observation.origin, 'manual'),
+          eq(observation.sourceFindingId, verdict.sourceFindingId),
+          isNull(verdict.connectorId),
+        ))),
+      ))
+      .orderBy(desc(verdict.recordedAt), desc(verdict.observedAt), desc(verdict.id))
+      .limit(1);
     const [assets, sourceRows, versions, verdicts] = await Promise.all([
       db.select({ id: views.supportingAssets.id, categoryId: views.supportingAssets.categoryId, markingRefs: views.supportingAssets.markingRefs })
         .from(views.supportingAssets)
@@ -500,7 +517,8 @@ export const riskScenariosRepository = defineRepository({
         )),
       db.select({
         supportingAssetId: views.assetEvidence.supportingAssetId,
-        lastVerdictAt: sql<Date | null>`max(${views.assetEvidence.latestVerdictObservedAt})`.mapWith(views.assetEvidence.latestVerdictObservedAt),
+        lastVerdictAt: sql<Date | null>`max(case when ${views.assetEvidence.userId} is null then ${views.assetEvidence.latestVerdictObservedAt} else (${measuredVerdictAt}) end)`
+          .mapWith(views.assetEvidence.latestVerdictObservedAt),
       })
         .from(views.assetEvidence)
         .where(inUuids(views.assetEvidence.supportingAssetId, supportingAssetIds))
