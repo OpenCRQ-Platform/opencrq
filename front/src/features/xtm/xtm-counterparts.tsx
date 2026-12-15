@@ -451,7 +451,7 @@ const SectionLinks: FunctionComponent<{ links?: ReadonlyArray<XtmSectionLink> }>
         {safe.map((link) => (
           <li key={link.id} className="flex min-w-0 items-center gap-2">
             <Icon name="briefcase" size={16} aria-hidden />
-            <a href={link.url} target="_blank" rel="noreferrer noopener" className="min-w-0 truncate font-semibold hover:underline">{link.label}</a>
+            <CutLink href={link.url} label={link.label} />
           </li>
         ))}
       </ul>
@@ -472,6 +472,25 @@ const CutName: FunctionComponent<{ value: string }> = ({ value }) => {
   }, [value]);
   const name = <span ref={ref} className="min-w-0 truncate" data-testid="xtm-object-name" data-cut={cut}>{value}</span>;
   return cut ? <TooltipHint hint={value}>{name}</TooltipHint> : name;
+};
+
+/**
+ * A further object's link on one line, cut with an ellipsis when wider than the surface; only a cut
+ * label carries the shared tooltip with the label in full, as CutName.
+ */
+const CutLink: FunctionComponent<{ href: string, label: string }> = ({ href, label }) => {
+  const ref = useRef<HTMLAnchorElement>(null);
+  const [cut, setCut] = useState(false);
+  useLayoutEffect(() => {
+    const element = ref.current;
+    setCut(element !== null && element.scrollWidth > element.clientWidth);
+  }, [label]);
+  const link = (
+    <a ref={ref} href={href} target="_blank" rel="noreferrer noopener" className="min-w-0 truncate font-semibold hover:underline" data-testid="xtm-section-link" data-cut={cut}>
+      {label}
+    </a>
+  );
+  return cut ? <TooltipHint hint={label}>{link}</TooltipHint> : link;
 };
 
 /** A counterpart link is followed only when it is an http(s) address. */

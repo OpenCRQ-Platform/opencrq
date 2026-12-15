@@ -67,4 +67,27 @@ describe('FindingCounterparts', () => {
     const surface = await openSurface();
     expect(within(surface).queryByTestId('xtm-section-xtmone')).toBeNull();
   });
+
+  it('shows a cut case title whole in a tooltip, and a title that fits without one', async () => {
+    const longTitle = 'Patch the externally reachable AML screening gateway before the quarterly review';
+    const scrollWidth = vi.spyOn(HTMLElement.prototype, 'scrollWidth', 'get').mockReturnValue(618);
+    const clientWidth = vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(296);
+    try {
+      renderCounterparts({ findingUrl: FINDING_URL, cases: [caseOf('c-1', longTitle)] });
+      const surface = await openSurface();
+      const link = within(surface).getByTestId('xtm-section-link');
+      await vi.waitFor(() => expect(link.getAttribute('data-cut')).toBe('true'));
+      expect(link.closest('[data-state]')).toBeTruthy();
+      expect(link.textContent).toBe(longTitle);
+    } finally {
+      scrollWidth.mockRestore();
+      clientWidth.mockRestore();
+    }
+    cleanup();
+    renderCounterparts({ findingUrl: FINDING_URL, cases: [caseOf('c-2', 'Rotate keys')] });
+    const surface = await openSurface();
+    const link = within(surface).getByTestId('xtm-section-link');
+    expect(link.getAttribute('data-cut')).toBe('false');
+    expect(link.hasAttribute('data-state')).toBe(false);
+  });
 });
