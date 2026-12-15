@@ -2546,7 +2546,6 @@ export const supportingAssetsRepository = defineRepository({
       await db.insert(findingDefinitionMappingCalls).values(sorted.slice(i, i + MAPPING_CALL_CHUNK).map((id) => ({ id, tenantId })));
     }
   },
-  /** Whether any of these observations carries what its source declares or what a rule added to it. */
   observationsCarryEffects: async ({ db, views }, observationIds: ReadonlyArray<string>): Promise<boolean> => {
     if (observationIds.length === 0) {
       return false;

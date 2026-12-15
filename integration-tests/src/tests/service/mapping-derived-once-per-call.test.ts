@@ -12,6 +12,7 @@ import {
 import { eq, sql } from 'drizzle-orm';
 import { uuidv7 } from 'uuidv7';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import type { HeldTx } from '../../helpers/held-transaction';
 import { createTenantWithAdmin } from '../../helpers/factories';
 import { fileObservations, weaknessMessage } from '../../helpers/finding-messages';
 import { expectMappingDerived } from '../../helpers/mapping-derivation';
@@ -269,14 +270,16 @@ describe('The mapping of a definition derived once per call', () => {
   });
 
   describe('a batch whose observations carry nothing', () => {
-    /** The observations `messages` register for a call of the mapping, filed in a transaction of their own. */
-    const registeredBy = (...messages: Array<ObservationMessage>): Promise<number> => db.transaction(async (tx) => {
+    /** The observations filing `messages` in `tx` registers for a call of the mapping. */
+    const registeredIn = async (tx: HeldTx, messages: Array<ObservationMessage>): Promise<number> => {
       const inserted = async () => (await tx.execute<{ n: number }>(sql`
         SELECT n_tup_ins::int AS n FROM pg_stat_xact_user_tables WHERE relname = 'finding_definition_mapping_calls'`)).rows[0].n;
       const before = await inserted();
       await fileObservations(createTestServices(tx).withOrigin(connectorOrigin), connectorId, messages);
       return (await inserted()) - before;
-    });
+    };
+
+    const registeredBy = (...messages: Array<ObservationMessage>): Promise<number> => db.transaction((tx) => registeredIn(tx, messages));
 
     const changes = async () => (await db.select({ id: findingDefinitionMappingChanges.id }).from(findingDefinitionMappingChanges)).length;
 
@@ -316,6 +319,18 @@ describe('The mapping of a definition derived once per call', () => {
       expect(await mapping()).toEqual([]);
     });
 
+    it('should drop what a rule added to an observation when its message no longer matches the rule', async () => {
+      const assetId = await asset();
+      const input = ruleInput('SMB is a network matter', await capabilityIdOf('NDR'), { name: { match: 'exact', value: SMB } });
+      const { id } = await scoped().createMappingRule(input);
+      await send(message('obs-1', assetId));
+      await scoped().updateMappingRule(id, { ...input, enabled: false });
+
+      expect(await registeredBy(message('obs-1', assetId))).toBe(1);
+
+      expect(await mapping()).toEqual([]);
+    });
+
     it.each([
       ['what it carried follows it', effects('OSH'), ['openaev:OSH'], 1],
       ['it carries nothing on its new asset', {}, [], 0],
@@ -334,7 +349,7 @@ describe('The mapping of a definition derived once per call', () => {
       const osh = await capabilityIdOf('OSH');
 
       await db.transaction(async (tx) => {
-        await fileObservations(createTestServices(tx).withOrigin(connectorOrigin), connectorId, [message('obs-1', assetId)]);
+        expect(await registeredIn(tx, [message('obs-1', assetId)])).toBe(0);
         const [held] = await tx.select({ id: assetEvidenceSources.id }).from(assetEvidenceSources);
         await tx.insert(assetEvidenceSourceEffects).values({ id: uuidv7(), tenantId, assetEvidenceSourceId: held.id, capabilityId: osh });
       });

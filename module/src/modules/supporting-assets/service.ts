@@ -573,8 +573,7 @@ const upsertEvidenceBatch = async (
   const heldWrites = effectWrites(sourceReports.filter((report) => heldOf(report) !== undefined));
   const freshWrites = effectWrites(sourceReports.filter((report) => heldOf(report) === undefined));
   const heldIds = [...new Set(sourceReports.flatMap((report) => heldOf(report)?.id ?? []))];
-  // An observation that carries nothing before and after its write moves no count: a call is opened only
-  // when one does, and the triggers outside a call find nothing to derive in the others.
+  // An observation that carries nothing before and after its write moves no count.
   const derives = [heldWrites, freshWrites].some(({ rules, sources }) => rules.some(({ effects }) => effects.length > 0) || sources.some(({ effects }) => effects.length > 0))
     || await repo.observationsCarryEffects(heldIds);
   if (derives) {
