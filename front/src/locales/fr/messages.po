@@ -2115,6 +2115,9 @@ msgstr "Un tiret signifie que le scénario ne porte aucun chiffre courant, non q
 msgid "a deleted user"
 msgstr "un utilisateur supprimé"
 
+msgid "A deletion cannot be undone. Under a year, the remediation pace, the activity of findings, the monthly tests and the history of postures lose the oldest findings they show. Leave empty to keep every finding."
+msgstr "Une suppression est définitive. En dessous d'un an, le rythme de remédiation, l'activité des findings, les tests mensuels et l'historique des postures perdent les findings les plus anciens qu'ils montrent. Laissez vide pour garder tous les findings."
+
 msgid "A desire to assert superiority over someone or something else."
 msgstr "Un désir d'affirmer sa supériorité sur quelqu'un ou quelque chose."
 
@@ -5435,6 +5438,9 @@ msgstr "Supprimer le bilan budgétaire"
 msgid "Delete dependency"
 msgstr "Supprimer la dépendance"
 
+msgid "Delete findings unobserved for (days)"
+msgstr "Supprimer les findings non observés depuis (jours)"
+
 msgid "Delete group"
 msgstr "Supprimer le groupe"
 
@@ -5835,6 +5841,9 @@ msgstr "Chaque mesure est chiffrée seule, sur les mondes de la simulation. Le r
 
 msgid "Each named risk scenario is simulated on its own, and its ALE mean is added to the total."
 msgstr "Chaque scénario de risque nommé est simulé isolément, et sa perte annuelle attendue (ALE) moyenne est ajoutée au total."
+
+msgid "Each night, a vulnerability or a misconfiguration that no source has reported for this many days is deleted, with its observations, its history, its scores and the decisions people took on it. A finding a source still reports, an applicable finding and a test result are kept. A deleted finding a source reports again comes back as a new finding."
+msgstr "Chaque nuit, une vulnérabilité ou une mauvaise configuration qu'aucune source n'a signalée depuis ce nombre de jours est supprimée, avec ses observations, son historique, ses scores et les décisions prises sur elle. Un finding qu'une source signale encore, un finding applicable et un résultat de test sont conservés. Un finding supprimé qu'une source signale à nouveau revient comme un nouveau finding."
 
 msgid "Each of them will get an email to sign in."
 msgstr "Chacun recevra un e-mail pour se connecter."
@@ -12466,6 +12475,9 @@ msgstr "Estimation retenue"
 msgid "Retained threats"
 msgstr "Menaces retenues"
 
+msgid "Retention of findings"
+msgstr "Conservation des findings"
+
 msgctxt "observation status"
 msgid "Retired"
 msgstr "Retirée"
@@ -17364,6 +17376,9 @@ msgstr "Pire finding"
 
 msgid "Worst finding hidden by your clearance"
 msgstr "Pire finding masqué par votre habilitation"
+
+msgid "Worst finding no longer kept, exploitability {exploitability}."
+msgstr "Pire finding plus conservé, exploitabilité {exploitability}."
 
 msgid "Worst finding: {from} → {to}."
 msgstr "Pire finding : {from} → {to}."

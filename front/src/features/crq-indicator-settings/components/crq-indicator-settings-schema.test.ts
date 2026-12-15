@@ -11,6 +11,7 @@ const baseValues = {
   unknownExposureCountsAs: 'internal',
   phishingFailureRate: null,
   phishingFailureMeasuredOn: null,
+  findingRetentionDays: 400,
 };
 
 const issuesOf = (overrides: Record<string, unknown>) => {

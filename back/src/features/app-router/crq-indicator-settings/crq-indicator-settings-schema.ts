@@ -16,6 +16,7 @@ export const CrqIndicatorSettingsSchema = z.object({
   unknownExposureCountsAs: z.enum(UNKNOWN_EXPOSURE_COUNTS_AS_VALUES),
   phishingFailureRate: phishingFailureRate.nullable(),
   phishingFailureMeasuredOn: calendarDay.nullable(),
+  findingRetentionDays: z.number().int().positive().nullable(),
 });
 
 export const UpdateCrqIndicatorSettingsSchema = z.object({
@@ -34,6 +35,8 @@ export const UpdateCrqIndicatorSettingsSchema = z.object({
     .refine((day) => !isMeasuredInFuture(day, new Date()), 'A campaign cannot be measured in the future')
     .nullable()
     .optional(),
+  // Null turns the purge off, so only an omitted key keeps what is stored.
+  findingRetentionDays: z.number().int().positive().nullable().optional(),
 }).refine(
   (input) => (input.phishingFailureRate === undefined) === (input.phishingFailureMeasuredOn === undefined)
     && (input.phishingFailureRate === null) === (input.phishingFailureMeasuredOn === null),

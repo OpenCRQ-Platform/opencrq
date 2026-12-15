@@ -180,6 +180,16 @@ The job runtime claims and executes background work: connector syncs, score proj
 | `JOBS__LOG_RETENTION_LINES`       |    No    | `500`         | Captured lines kept for the OpenCTI stream session, which never ends and so is bounded by count rather than by run. |
 | `JOBS__RUN_RETENTION_DAYS`        |    No    | `30`          | Days a finished run (`succeeded`, `cancelled`, `dlq`) is kept before the daily `jobs-retention` job purges its `jobs` row, taking its errors and captured log lines with it by cascade. The last finished run of each job kind is kept whatever its age, so a kind that runs rarely does not read as never ran. |
 
+### The findings a tenant keeps
+
+The daily `jobs-retention` job deletes the findings nobody observes any more, before it purges the CVEs, so a CVE whose last finding goes can leave in the same run. The delay is a setting of each tenant, not a variable: an administrator of the tenant sets it in days under Settings, Engine, CRQ Indicators, in the "Retention of findings" section. It is 400 days by default, from the first run, and an empty field turns the purge off. A deletion cannot be undone.
+
+A finding is deleted when it is a vulnerability or a misconfiguration, none of its observations is open, it is not applicable, and its sources last said anything of it longer ago than the delay. What a source last said is the later of the last message received for an observation and the date the observation carries, which its closing moves. A finding with no observation at all is dated by its last write. It goes whole: its observations with their software and effects, its history, its verdicts, its scores and their history, and the decisions people took on it. A line of an asset's posture history that named it as worst finding is kept and names none. A definition no finding carries any more goes too, with its mapping, the log of its mapping and the values removed by hand on its Mapping tab. A test result, and a definition of one, is never deleted this way.
+
+A source that reports a deleted finding again files a new one: a new first seen date, no reappearance counted, a history that starts again, and no decision. A very short delay has one effect beyond the screens: a finding a source drops at one walk and lists again at the next comes back as a new finding when the delay is shorter than the gap between the two walks.
+
+Below a year, the screens that look back over findings no source reports any more lose the oldest ones: the remediation pace, the activity of findings, the monthly tests of a misconfiguration and the history of an asset's posture. The job logs a warning when it runs with such a delay.
+
 ## Events (live refresh)
 
 A write to a tenant's data rings a doorbell that tells every connected client of that tenant which of its queries to refetch, or all of them when the change cannot be traced to some. Bursts of writes are folded into one ring per window.
