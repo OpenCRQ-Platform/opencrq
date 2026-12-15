@@ -4,9 +4,8 @@ import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useCopyToClipboard } from './use-copy-to-clipboard';
 
-// Defined rather than assigned: a file run earlier in the same worker may leave `clipboard` as a getter (user-event's stub).
 const stubClipboard = (writeText: () => Promise<void>) => {
-  Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true, writable: true });
+  vi.stubGlobal('navigator', { clipboard: { writeText } });
 };
 
 describe('useCopyToClipboard', () => {
@@ -17,6 +16,7 @@ describe('useCopyToClipboard', () => {
 
   afterEach(() => {
     vi.useRealTimers();
+    vi.unstubAllGlobals();
   });
 
   it('should start with copied = false', () => {

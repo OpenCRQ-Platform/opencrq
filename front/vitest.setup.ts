@@ -22,9 +22,11 @@ const readSnapshot = (prototypes: Array<object>): PrototypeSnapshot => {
 
 // jsdom is shared by the files of a worker too. A test that redefines `clientWidth` or assigns
 // `scrollIntoView` on the DOM prototypes without putting them back would hand its fake to every file
-// run after it, so what a file added, changed or deleted on them is undone once it ends.
+// run after it, so what a file added, changed or deleted on them is undone once it ends. `navigator`
+// is among them because `userEvent.setup()` installs a getter-only `clipboard` there and removes it
+// only from global hooks, which `globals: false` never registers.
 if (typeof Element !== 'undefined' && typeof HTMLElement !== 'undefined') {
-  const snapshot = readSnapshot([Element.prototype, HTMLElement.prototype]);
+  const snapshot = readSnapshot([Element.prototype, HTMLElement.prototype, navigator]);
 
   afterAll(() => {
     restorePrototypes(snapshot);
