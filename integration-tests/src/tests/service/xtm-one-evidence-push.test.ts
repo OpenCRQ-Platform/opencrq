@@ -2,19 +2,22 @@ import type { EventOrigin, PushedEvidenceInput } from '@app/module';
 import { assetEvidence, assetEvidenceSources, controlCapabilities, findingDefinitions, findingSourceRegistrations, supportingAssets } from '@app/module';
 import { asc, eq } from 'drizzle-orm';
 import { uuidv7 } from 'uuidv7';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createTenantWithAdmin } from '../../helpers/factories';
 import { cveMessage, fileObservations } from '../../helpers/finding-messages';
 import { definitionMappingState, ruleInput } from '../../helpers/mapping-rules';
 import { expectReplayedSyncSilent } from '../../helpers/replayed-sync';
 import { db } from '../../setup/db';
 import { createTestServices, truncateAllTables } from '../../setup/test-context';
+import { expectMappingDerived } from '../../helpers/mapping-derivation';
 
 const services = createTestServices(db);
 
 const CVE_ID = 'CVE-2026-71301';
 
 /** opencrq #713: XTM One's findings land on the one finding per asset and CVE, as one more source. */
+afterEach(expectMappingDerived);
+
 describe('XTM One evidence push', () => {
   let tenantId: string;
   let adminOrigin: EventOrigin;
