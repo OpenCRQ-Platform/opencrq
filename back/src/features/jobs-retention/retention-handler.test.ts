@@ -5,9 +5,11 @@ const mockPurgeExpiredRuns = vi.fn().mockResolvedValue({ runsDeleted: 0 });
 const mockPurgeExpiredCrqRuns = vi.fn().mockResolvedValue({ runsDeleted: 0 });
 const mockPurgeOutOfScope = vi.fn().mockResolvedValue(0);
 const mockPurgeExpiredActivity = vi.fn().mockResolvedValue(0);
-const mockPurgeUnobservedFindings = vi.fn().mockResolvedValue({ findings: 0, definitions: 0 });
+const mockPurgeUnobservedFindings = vi.fn<(params: { silentSince: () => Promise<Date | null>, signal: AbortSignal }) => Promise<unknown>>()
+  .mockResolvedValue({ findings: 0, definitions: 0 });
 const mockGetCrqIndicatorSettings = vi.fn().mockResolvedValue({ findingRetentionDays: 400 });
 const mockLogWarn = vi.fn();
+const mockLogErrorFromError = vi.fn();
 
 const mockWithOrigin = vi.fn().mockReturnValue({
   jobs: { purgeExpiredRuns: mockPurgeExpiredRuns },
@@ -21,7 +23,7 @@ const mockWithOrigin = vi.fn().mockReturnValue({
 vi.mock('@app/module', () => ({
   allServiceDefinitions: [],
   createServices: vi.fn().mockReturnValue({ withOrigin: mockWithOrigin }),
-  isRetentionShorterThanScreens: (days: number) => days < 365,
+  isRetentionShorterThanScreens: (days: number) => days < 367,
 }));
 
 vi.mock('../../engines/db', () => ({
@@ -29,7 +31,7 @@ vi.mock('../../engines/db', () => ({
 }));
 
 vi.mock('../../utils/logger', () => ({
-  createLogger: vi.fn().mockReturnValue({ logTrace: vi.fn(), logWarn: mockLogWarn, logFromError: vi.fn() }),
+  createLogger: vi.fn().mockReturnValue({ logTrace: vi.fn(), logWarn: mockLogWarn, logErrorFromError: mockLogErrorFromError }),
 }));
 
 const mockConfig = vi.fn();
@@ -38,6 +40,12 @@ vi.mock('../../config', () => ({
 }));
 
 const { jobsRetentionHandler } = await import('./retention-handler');
+
+/** The delay getter the handler gave the finding purge, asked once. */
+const silentSinceGiven = (): Promise<Date | null> => {
+  const [[{ silentSince }]] = mockPurgeUnobservedFindings.mock.calls;
+  return silentSince();
+};
 
 const TENANT_ID = 'tenant-abc';
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -68,6 +76,7 @@ describe('jobsRetentionHandler', () => {
     mockPurgeUnobservedFindings.mockClear();
     mockGetCrqIndicatorSettings.mockClear();
     mockLogWarn.mockClear();
+    mockLogErrorFromError.mockClear();
     mockWithOrigin.mockClear();
   });
 
@@ -131,29 +140,32 @@ describe('jobsRetentionHandler', () => {
 
     await jobsRetentionHandler(ctx);
 
-    expect(mockPurgeUnobservedFindings).toHaveBeenCalledWith({ silentSince: new Date(NOW - 400 * DAY_MS), signal: ctx.signal });
+    expect(mockPurgeUnobservedFindings).toHaveBeenCalledWith({ silentSince: expect.any(Function), signal: ctx.signal });
+    expect(await silentSinceGiven()).toEqual(new Date(NOW - 400 * DAY_MS));
     expect(mockPurgeUnobservedFindings.mock.invocationCallOrder[0]).toBeLessThan(mockPurgeOutOfScope.mock.invocationCallOrder[0]);
     expect(mockLogWarn).not.toHaveBeenCalled();
   });
 
-  it('purges no finding when the tenant turned the purge off, and still purges the CVEs', async () => {
+  it('reads the delay again each time the purge asks, and answers null once it is turned off', async () => {
     mockConfig.mockReturnValue({ jobs: { enabled: true } });
-    mockGetCrqIndicatorSettings.mockResolvedValueOnce({ findingRetentionDays: null });
-
     await jobsRetentionHandler(makeCtx());
 
-    expect(mockPurgeUnobservedFindings).not.toHaveBeenCalled();
+    mockGetCrqIndicatorSettings.mockResolvedValueOnce({ findingRetentionDays: 500 });
+    expect(await silentSinceGiven()).toEqual(new Date(NOW - 500 * DAY_MS));
+    mockGetCrqIndicatorSettings.mockResolvedValueOnce({ findingRetentionDays: null });
+    expect(await silentSinceGiven()).toBeNull();
     expect(mockPurgeOutOfScope).toHaveBeenCalled();
   });
 
-  it('warns when the delay is shorter than the screens look back', async () => {
+  it.each([[90, true], [366, true], [367, false]])('warns for a delay of %i days: %s', async (days, warned) => {
     mockConfig.mockReturnValue({ jobs: { enabled: true } });
-    mockGetCrqIndicatorSettings.mockResolvedValueOnce({ findingRetentionDays: 90 });
+    mockGetCrqIndicatorSettings.mockResolvedValue({ findingRetentionDays: days });
 
     await jobsRetentionHandler(makeCtx());
 
-    expect(mockLogWarn).toHaveBeenCalledOnce();
-    expect(mockPurgeUnobservedFindings).toHaveBeenCalledWith(expect.objectContaining({ silentSince: new Date(NOW - 90 * DAY_MS) }));
+    expect(mockLogWarn).toHaveBeenCalledTimes(warned ? 1 : 0);
+    expect(await silentSinceGiven()).toEqual(new Date(NOW - days * DAY_MS));
+    mockGetCrqIndicatorSettings.mockResolvedValue({ findingRetentionDays: 400 });
   });
 
   it('stops before the CVEs when the run is aborted during the finding purge', async () => {
@@ -167,6 +179,17 @@ describe('jobsRetentionHandler', () => {
     await jobsRetentionHandler(makeCtx({ signal: ctrl.signal }));
 
     expect(mockPurgeOutOfScope).not.toHaveBeenCalled();
+  });
+
+  it('still purges the CVEs when the finding purge fails, then fails the run with its error', async () => {
+    mockConfig.mockReturnValue({ jobs: { enabled: true } });
+    const failure = new Error('purge failed');
+    mockPurgeUnobservedFindings.mockRejectedValueOnce(failure);
+
+    await expect(jobsRetentionHandler(makeCtx())).rejects.toBe(failure);
+
+    expect(mockPurgeOutOfScope).toHaveBeenCalledOnce();
+    expect(mockLogErrorFromError).toHaveBeenCalledWith(failure, expect.any(String), { tenantId: TENANT_ID });
   });
 
   it('computes the bound from the configured retention days', async () => {

@@ -410,13 +410,10 @@ const uuidArray = (ids: ReadonlyArray<string>): SQL => sql`${sql.param(ids)}::uu
 /** An expectation is never purged here: a test outlives its sources by another rule than a defect. */
 const PURGEABLE_DEFINITION_KINDS = ['vulnerability', 'misconfiguration'] as const satisfies ReadonlyArray<FindingDefinitionKind>;
 
-const FILING_HOLD_TIMEOUT = '10s';
-
 /**
  * Whether the purge takes a finding: a vulnerability or a misconfiguration no observation holds open,
- * whose sources last said anything of it before `silentSince`. Said is the later of the last message
- * received (`last_reported_at`) and the observation's own date, which a closing moves; a finding with
- * no observation at all is dated by its own last write.
+ * whose sources last sent a message on it before `silentSince`. The observation's own date is the
+ * source's clock, which may run ahead; a finding with no observation at all is dated by its own last write.
  */
 const unobservedSince = (
   { db, views }: Pick<RepositoryContext, 'db' | 'views'>,
@@ -424,7 +421,7 @@ const unobservedSince = (
   silentSince: Date,
 ): SQL | undefined => {
   const observations = views.assetEvidenceSources;
-  const lastSaid = db.select({ at: sql`max(greatest(${observations.lastReportedAt}, ${observations.observedAt}))` })
+  const lastSaid = db.select({ at: sql`max(${observations.lastReportedAt})` })
     .from(observations)
     .where(eq(observations.assetEvidenceId, finding.id));
   return and(
@@ -2494,7 +2491,7 @@ export const supportingAssetsRepository = defineRepository({
    * condition is read on the message and its sender's source alone, never on what is on file. The
    * shared lock, held to the end of the transaction, lets no rule write land between this read and the
    * mapping the message's writes recompute, and no purge of definitions between the filing of a
-   * definition and of its finding (`holdTenantFilings`), so it is taken with no subject too.
+   * definition and of its finding (`tryHoldTenantFilings`), so it is taken with no subject too.
    */
   matchMappingRules: async (
     { db, views, rawDb },
@@ -3301,15 +3298,15 @@ export const supportingAssetsRepository = defineRepository({
       .where(and(inUuids(assetEvidence.id, [...ids]), unobservedSince({ db, views }, assetEvidence, silentSince)))
       .returning()).length),
   /**
-   * Waits for every message of the tenant in flight and holds the next ones until the caller's
-   * transaction ends: a message files its definition, then its finding, so a definition with no
-   * finding is deleted only between two messages. Fails with `lock_timeout` rather than wait on a long sync.
+   * Takes the tenant's mapping-rules lock for the caller's transaction, only if it is free now: a
+   * message files its definition, then its finding, under the lock shared, and a rule write takes it
+   * exclusively. Never queues, so no message or rule write ever waits on the purge.
    */
-  holdTenantFilings: async ({ rawDb }, tenantId: string): Promise<void> => {
-    // eslint-disable-next-line no-restricted-syntax -- settings of the caller's own transaction, no table data
-    await rawDb().execute(sql`select set_config('lock_timeout', ${FILING_HOLD_TIMEOUT}, true)`);
+  tryHoldTenantFilings: async ({ rawDb }, tenantId: string, mode: 'shared' | 'exclusive'): Promise<boolean> => {
+    const take = mode === 'shared' ? sql`pg_try_advisory_xact_lock_shared` : sql`pg_try_advisory_xact_lock`;
     // eslint-disable-next-line no-restricted-syntax -- an advisory lock of the caller's own transaction, no table data
-    await rawDb().execute(sql`select pg_advisory_xact_lock(${MAPPING_RULES_LOCK_CLASS}, hashtext(${tenantId}))`);
+    const { rows: [row] } = await rawDb().execute<{ held: boolean }>(sql`select ${take}(${MAPPING_RULES_LOCK_CLASS}, hashtext(${tenantId})) as held`);
+    return row?.held === true;
   },
   findPurgeableDefinitionsPage: async ({ db, views }, after: { kind: string, identifier: string } | null, limit: number) =>
     db.select({

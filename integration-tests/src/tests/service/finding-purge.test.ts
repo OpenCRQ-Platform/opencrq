@@ -5,23 +5,31 @@ import {
   assetEvidenceSources,
   assetEvidenceVerdicts,
   assetPostureHistory,
+  assetTechniqueScores,
+  controlCapabilities,
+  cve,
+  entryOpenings,
   findingDefinitions,
   findingScoreHistory,
   findingScores,
+  mitreTechniques,
+  observationRuleEffects,
   supportingAssets,
+  supportingAssetsRepository,
 } from '@app/module';
-import { and, eq, inArray, sql } from 'drizzle-orm';
+import { and, eq, inArray, isNotNull, sql } from 'drizzle-orm';
 import { uuidv7 } from 'uuidv7';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createTenantWithAdmin } from '../../helpers/factories';
-import { cveMessage, fileObservations, techniqueMessage, weaknessMessage } from '../../helpers/finding-messages';
-import { db } from '../../setup/db';
-import { createTestServices, truncateAllTables } from '../../setup/test-context';
+import { cveMessage, fileObservations, techniqueMessage, tlsPqcMessage, weaknessMessage } from '../../helpers/finding-messages';
+import { db, pool } from '../../setup/db';
+import { createTestServices, repositoryContextOf, truncateAllTables } from '../../setup/test-context';
 
 const services = createTestServices(db);
 
 const DAY_MS = 86_400_000;
 const daysAgo = (days: number): Date => new Date(Date.now() - days * DAY_MS);
+const silentFor = (days: number) => () => Promise.resolve(daysAgo(days));
 const DELAY_DAYS = 400;
 
 const SILENT = 'silent-device';
@@ -202,7 +210,7 @@ describe('the purge of the findings nobody observes', () => {
       await db.execute(sql.raw(`CREATE TRIGGER ${table}_purge_count AFTER DELETE ON ${table} REFERENCING OLD TABLE AS old_rows FOR EACH STATEMENT EXECUTE FUNCTION purge_count_firing()`));
     }
 
-    purged = await services.withOrigin(jobOrigin).supportingAssets.purgeUnobservedFindings({ silentSince: daysAgo(DELAY_DAYS) });
+    purged = await services.withOrigin(jobOrigin).supportingAssets.purgeUnobservedFindings({ silentSince: silentFor(DELAY_DAYS) });
     firings = (await db.execute<{ table_name: string, row_count: number }>(sql`SELECT table_name, row_count FROM purge_trigger_firings`))
       .rows.map((row) => ({ table: row.table_name, rows: row.row_count }));
   });
@@ -254,7 +262,7 @@ describe('the purge of the findings nobody observes', () => {
     expect(await definitionExists(definitionOf.get(finding.get('CVE-2026-90001')!)!)).toBe(false);
     expect(await definitionExists(definitionOf.get(finding.get('smb-silent')!)!)).toBe(true);
     expect(await definitionExists(definitionOf.get(finding.get('technique')!)!)).toBe(true);
-    expect(purged).toMatchObject({ findings: 8, definitions: 7, definitionsHeld: false, aborted: false });
+    expect(purged).toEqual({ findings: 8, definitions: 7, findingPagesHeld: 0, definitionsHeld: false, turnedOff: false, aborted: false });
   });
 
   it('should fire each statement trigger once for a page, its cascades included', () => {
@@ -303,21 +311,21 @@ describe('the purge of the findings nobody observes', () => {
     const aborted = new AbortController();
     aborted.abort();
 
-    expect(await services.withOrigin(jobOrigin).supportingAssets.purgeUnobservedFindings({ silentSince: daysAgo(DELAY_DAYS), signal: aborted.signal }))
+    expect(await services.withOrigin(jobOrigin).supportingAssets.purgeUnobservedFindings({ silentSince: silentFor(DELAY_DAYS), signal: aborted.signal }))
       .toMatchObject({ findings: 0, definitions: 0, aborted: true });
     await db.transaction(async (tx) => {
       await tx.execute(sql`SELECT 1 FROM asset_evidence WHERE id = ${held} FOR NO KEY UPDATE`);
       await tx.update(assetEvidenceSources).set({ status: 'open', lastReportedAt: new Date() }).where(eq(assetEvidenceSources.assetEvidenceId, held));
-      expect((await services.withOrigin(jobOrigin).supportingAssets.purgeUnobservedFindings({ silentSince: daysAgo(DELAY_DAYS) })).findings).toBe(0);
+      expect((await services.withOrigin(jobOrigin).supportingAssets.purgeUnobservedFindings({ silentSince: silentFor(DELAY_DAYS) })).findings).toBe(0);
     });
     expect(await exists(held)).toBe(true);
   });
 });
 
 describe('the delay of each tenant', () => {
-  it('should purge each tenant by its own delay, and nothing where it is turned off', async () => {
+  it('should purge each tenant by its own delay, one day included, and nothing where it is turned off', async () => {
     const tenants: Array<string> = [];
-    for (const days of [30, null, undefined]) {
+    for (const days of [1, null, undefined]) {
       const setup = await createTenantWithAdmin(services);
       if (days !== undefined) {
         await services.withOrigin(setup.origin).crqIndicatorSettings.updateCrqIndicatorSettings({ findingRetentionDays: days });
@@ -336,19 +344,256 @@ describe('the delay of each tenant', () => {
       await services.withOrigin(origin).cve.upsertDefenderReports([{ cveId: 'CVE-2026-91001', cvss: 5, isExploitAvailable: null }]);
       await fileObservations(services.withOrigin(origin), connectorId, [cveMessage({ id: 'db-01:CVE-2026-91001', assetId, observedAt: new Date(), cve: 'CVE-2026-91001' })]);
       await services.withOrigin(origin).supportingAssets.applyStatement({ connectorId, pairs: [{ supportingAssetId: assetId, scope: '' }], asOf: new Date(), reason: 'No longer reported' });
-      await db.update(assetEvidenceSources).set({ lastReportedAt: daysAgo(100), observedAt: daysAgo(100) }).where(eq(assetEvidenceSources.tenantId, setup.tenantId));
+      await db.update(assetEvidenceSources).set({ lastReportedAt: daysAgo(2), observedAt: daysAgo(2) }).where(eq(assetEvidenceSources.tenantId, setup.tenantId));
       tenants.push(setup.tenantId);
     }
 
     const remaining = await Promise.all(tenants.map(async (tenantId) => {
       const origin: EventOrigin = { type: 'job', tenantId, jobKind: 'jobs-retention', interactive: false };
-      const { findingRetentionDays } = await services.withOrigin(origin).crqIndicatorSettings.getCrqIndicatorSettings();
-      if (findingRetentionDays !== null) {
-        await services.withOrigin(origin).supportingAssets.purgeUnobservedFindings({ silentSince: daysAgo(findingRetentionDays) });
-      }
+      await services.withOrigin(origin).supportingAssets.purgeUnobservedFindings({ silentSince: async () => {
+        const { findingRetentionDays } = await services.withOrigin(origin).crqIndicatorSettings.getCrqIndicatorSettings();
+        return findingRetentionDays === null ? null : daysAgo(findingRetentionDays);
+      } });
       return (await db.select({ id: assetEvidence.id }).from(assetEvidence).where(eq(assetEvidence.tenantId, tenantId))).length;
     }));
 
     expect(remaining).toEqual([0, 1, 1]);
+  });
+});
+
+/** A tenant with an asset both a Defender and an OpenAEV connector report on. */
+const newTenant = async () => {
+  const setup = await createTenantWithAdmin(services);
+  const connectorOf = async (integration: 'microsoft_graph' | 'openaev') => {
+    const serviceAccountId = uuidv7();
+    await services.withOrigin(setup.origin).serviceAccounts.createServiceAccount({ id: serviceAccountId, name: `${integration} bot` });
+    await services.withOrigin(setup.origin).integrationSettings.configureIntegration(integration, serviceAccountId);
+    const origin: EventOrigin = { type: 'connector', serviceAccountId, tenantId: setup.tenantId };
+    return { origin, id: (await services.withOrigin(origin).integrationSettings.getConnectorId(integration))! };
+  };
+  const defender = await connectorOf('microsoft_graph');
+  const openaev = await connectorOf('openaev');
+  const held = await services.withOrigin(defender.origin).supportingAssets.bulkUpsertAssets([{
+    name: 'app-01', exposure: 'internal', categoryId: 'host', connectorId: defender.id, source: 'microsoft_graph',
+    sourceAssetId: 'app-01', criticality: 'medium', firstSeenAt: new Date(), lastSeenAt: new Date(),
+    properties: { family: 'machine', hostname: 'app-01.corp.example' },
+  }]);
+  const assetId = held.get('app-01')!;
+  const jobOrigin: EventOrigin = { type: 'job', tenantId: setup.tenantId, jobKind: 'jobs-retention', interactive: false };
+  const purge = (params: { silentSince: () => Promise<Date | null>, signal?: AbortSignal, pageSize?: number }) =>
+    services.withOrigin(jobOrigin).supportingAssets.purgeUnobservedFindings(params);
+  const cves = async (codes: Array<string>) => {
+    await services.withOrigin(defender.origin).cve.upsertDefenderReports(codes.map((cveId) => ({ cveId, cvss: 7.5, isExploitAvailable: null })));
+    await fileObservations(services.withOrigin(defender.origin), defender.id, codes.map((code) => cveMessage({ id: `app-01:${code}`, assetId, observedAt: new Date(), cve: code })));
+  };
+  const walk = (connector: { origin: EventOrigin, id: string } = defender, scope = '') => services.withOrigin(connector.origin).supportingAssets.applyStatement({
+    connectorId: connector.id, pairs: [{ supportingAssetId: assetId, scope }], asOf: new Date(), reason: 'No longer reported',
+  });
+  const silence = (days: number) => db.update(assetEvidenceSources).set({ lastReportedAt: daysAgo(days), observedAt: daysAgo(days) })
+    .where(eq(assetEvidenceSources.tenantId, setup.tenantId));
+  const findings = async () => (await db.select({ id: assetEvidence.id }).from(assetEvidence).where(eq(assetEvidence.tenantId, setup.tenantId))).length;
+  return { ...setup, defender, openaev, assetId, jobOrigin, purge, cves, walk, silence, findings };
+};
+
+describe('the walk of the purge', () => {
+  it('should cross page boundaries, stop when aborted or turned off between two pages, and finish at the next run', async () => {
+    const tenant = await newTenant();
+    await tenant.cves(['CVE-2026-92001', 'CVE-2026-92002', 'CVE-2026-92003', 'CVE-2026-92004', 'CVE-2026-92005']);
+    await tenant.walk();
+    await tenant.silence(500);
+
+    const aborted = new AbortController();
+    let asked = 0;
+    const abortedRun = await tenant.purge({ pageSize: 2, signal: aborted.signal, silentSince: () => {
+      asked += 1;
+      if (asked === 2) {
+        aborted.abort();
+      }
+      return Promise.resolve(daysAgo(400));
+    } });
+    expect(abortedRun).toMatchObject({ findings: 2, aborted: true });
+    expect(await tenant.findings()).toBe(3);
+
+    let turnedOffAfter = 0;
+    const turnedOffRun = await tenant.purge({ pageSize: 2, silentSince: () => {
+      turnedOffAfter += 1;
+      return Promise.resolve(turnedOffAfter === 1 ? daysAgo(400) : null);
+    } });
+    expect(turnedOffRun).toMatchObject({ findings: 2, definitions: 0, turnedOff: true });
+    expect(await tenant.findings()).toBe(1);
+
+    expect(await tenant.purge({ pageSize: 2, silentSince: silentFor(400) })).toMatchObject({ findings: 1, definitions: 5, aborted: false, turnedOff: false });
+    expect(await tenant.findings()).toBe(0);
+  });
+
+  it('should keep a finding last reported exactly at the bound, and take it a millisecond later', async () => {
+    const tenant = await newTenant();
+    await tenant.cves(['CVE-2026-92011']);
+    await tenant.walk();
+    const bound = daysAgo(400);
+    await db.update(assetEvidenceSources).set({ lastReportedAt: bound, observedAt: bound }).where(eq(assetEvidenceSources.tenantId, tenant.tenantId));
+
+    expect((await tenant.purge({ silentSince: () => Promise.resolve(bound) })).findings).toBe(0);
+    expect((await tenant.purge({ silentSince: () => Promise.resolve(new Date(bound.getTime() + 1)) })).findings).toBe(1);
+  });
+
+  it('should date a finding by the last message received, not by a date of its source ahead of the clock', async () => {
+    const tenant = await newTenant();
+    await tenant.cves(['CVE-2026-92021']);
+    await tenant.walk();
+    await db.update(assetEvidenceSources).set({ lastReportedAt: daysAgo(500), observedAt: new Date(Date.now() + 365 * DAY_MS) })
+      .where(eq(assetEvidenceSources.tenantId, tenant.tenantId));
+
+    expect((await tenant.purge({ silentSince: silentFor(400) })).findings).toBe(1);
+  });
+
+  it('should keep a check filed as an expectation, passed, closed and silent for longer than the delay', async () => {
+    const tenant = await newTenant();
+    const scope = 'tls-pqc:app-01:443';
+    await fileObservations(services.withOrigin(tenant.openaev.origin), tenant.openaev.id, [
+      tlsPqcMessage({ id: 'app-01:tls-pqc:no_hybrid_key_exchange:443', assetId: tenant.assetId, observedAt: new Date(), scope, kind: 'no_hybrid_key_exchange', port: 443, failed: false }),
+    ]);
+    await tenant.walk(tenant.openaev, scope);
+    await tenant.silence(500);
+    const [check] = await db.select({ state: assetEvidence.currentState, status: assetEvidenceSources.status }).from(assetEvidence)
+      .innerJoin(assetEvidenceSources, eq(assetEvidenceSources.assetEvidenceId, assetEvidence.id))
+      .where(eq(assetEvidence.tenantId, tenant.tenantId));
+    expect(check.state).not.toBe('applicable');
+    expect(check.status).not.toBe('open');
+
+    expect(await tenant.purge({ silentSince: silentFor(400) })).toMatchObject({ findings: 0, definitions: 0 });
+    expect(await tenant.findings()).toBe(1);
+  });
+
+  it('should keep a finding reopened after it was selected: the delete asks again on its own', async () => {
+    const tenant = await newTenant();
+    await tenant.cves(['CVE-2026-92031']);
+    await tenant.walk();
+    await tenant.silence(500);
+    const [{ id }] = await db.select({ id: assetEvidence.id }).from(assetEvidence).where(eq(assetEvidence.tenantId, tenant.tenantId));
+    const repo = repositoryContextOf(db, tenant.jobOrigin);
+    expect(await supportingAssetsRepository.lockUnobservedFindings(repo, [id], daysAgo(400))).toEqual([id]);
+
+    await db.update(assetEvidenceSources).set({ status: 'open' }).where(eq(assetEvidenceSources.assetEvidenceId, id));
+
+    expect(await supportingAssetsRepository.deleteUnobservedFindings(repo, [id], daysAgo(400))).toBe(0);
+    expect(await tenant.findings()).toBe(1);
+  });
+
+  it('should leave a page to the next run while a message or a rule write holds the tenant\'s lock', async () => {
+    const tenant = await newTenant();
+    await tenant.cves(['CVE-2026-92041', 'CVE-2026-92042', 'CVE-2026-92043']);
+    await tenant.walk();
+    await tenant.silence(500);
+    await db.update(assetEvidenceSources).set({ lastReportedAt: daysAgo(300), observedAt: daysAgo(300) })
+      .where(and(eq(assetEvidenceSources.tenantId, tenant.tenantId), eq(assetEvidenceSources.sourceFindingId, 'app-01:CVE-2026-92043')));
+    const other = await pool.connect();
+    try {
+      await other.query('select pg_advisory_lock_shared(1568, hashtext($1))', [tenant.tenantId]);
+      expect(await tenant.purge({ silentSince: silentFor(400) })).toMatchObject({ findings: 2, definitions: 0, findingPagesHeld: 0, definitionsHeld: true });
+      await other.query('select pg_advisory_unlock_shared(1568, hashtext($1))', [tenant.tenantId]);
+
+      await other.query('select pg_advisory_lock(1568, hashtext($1))', [tenant.tenantId]);
+      expect(await tenant.purge({ silentSince: silentFor(200) })).toMatchObject({ findings: 0, definitions: 0, findingPagesHeld: 1, definitionsHeld: true });
+      await other.query('select pg_advisory_unlock(1568, hashtext($1))', [tenant.tenantId]);
+    } finally {
+      other.release();
+    }
+
+    expect(await tenant.purge({ silentSince: silentFor(200) })).toMatchObject({ findings: 1, definitions: 3, findingPagesHeld: 0, definitionsHeld: false });
+  });
+});
+
+describe('the dates a closing gives', () => {
+  it('should keep a finding a source closed today with a date of its own long past', async () => {
+    const tenant = await newTenant();
+    await services.withOrigin(tenant.defender.origin).cve.upsertDefenderReports([{ cveId: 'CVE-2026-93001', cvss: 7.5, isExploitAvailable: null }]);
+    const registered = await services.withOrigin(tenant.origin).findingSources.registerOutsideSource({ sourceType: 'acme', closesItself: true });
+    const acme = services.withOrigin({ type: 'connector', serviceAccountId: registered.serviceAccountId, tenantId: tenant.tenantId });
+    const source = { id: registered.id, sourceType: 'acme', closesItself: true };
+    const message = (status: 'open' | 'withdrawn', observedAt: Date) => ({ ...cveMessage({ id: 'f-1', assetId: tenant.assetId, observedAt, cve: 'CVE-2026-93001' }), status });
+    expect((await acme.supportingAssets.applyOutsideMessages(source, [message('open', daysAgo(600))]))[0]).toMatchObject({ answer: { outcome: 'accepted' } });
+    await db.update(assetEvidenceSources).set({ lastReportedAt: daysAgo(500) }).where(eq(assetEvidenceSources.tenantId, tenant.tenantId));
+
+    expect((await acme.supportingAssets.applyOutsideMessages(source, [message('withdrawn', daysAgo(450))]))[0]).toMatchObject({ answer: { outcome: 'accepted' } });
+
+    expect((await tenant.purge({ silentSince: silentFor(400) })).findings).toBe(0);
+    expect(await tenant.findings()).toBe(1);
+  });
+
+  it('should leave the CVE retirement of a connector as it was: its own closing widens no pair it walks', async () => {
+    const tenant = await newTenant();
+    const scope = 'oaev-asset-1';
+    await services.withOrigin(tenant.defender.origin).cve.upsertDefenderReports(['CVE-2026-93011', 'CVE-2026-93012'].map((cveId) => ({ cveId, cvss: 7.5, isExploitAvailable: null })));
+    const openaev = (status: 'open' | 'withdrawn', code: string) => ({ ...cveMessage({ id: `${scope}:${code}`, assetId: tenant.assetId, observedAt: new Date(), scope, cve: code }), status });
+    await fileObservations(services.withOrigin(tenant.openaev.origin), tenant.openaev.id, [openaev('open', 'CVE-2026-93011'), openaev('open', 'CVE-2026-93012')]);
+    await db.update(assetEvidenceSources).set({ lastReportedAt: daysAgo(2), observedAt: daysAgo(2) }).where(eq(assetEvidenceSources.tenantId, tenant.tenantId));
+    const since = daysAgo(1);
+
+    await fileObservations(services.withOrigin(tenant.openaev.origin), tenant.openaev.id, [openaev('withdrawn', 'CVE-2026-93011')]);
+    const pairs = await services.withOrigin(tenant.openaev.origin).supportingAssets.findCveScopePairsSince(tenant.openaev.id, since);
+    if (pairs.length > 0) {
+      await services.withOrigin(tenant.openaev.origin).supportingAssets.applyStatement({ connectorId: tenant.openaev.id, pairs, asOf: since, reason: 'No longer reported by OpenAEV' });
+    }
+
+    expect(pairs).toEqual([]);
+    expect((await db.select({ id: assetEvidenceSources.sourceFindingId, status: assetEvidenceSources.status }).from(assetEvidenceSources)
+      .where(eq(assetEvidenceSources.tenantId, tenant.tenantId)).orderBy(assetEvidenceSources.sourceFindingId))).toEqual([
+      { id: `${scope}:CVE-2026-93011`, status: 'withdrawn' },
+      { id: `${scope}:CVE-2026-93012`, status: 'open' },
+    ]);
+  });
+});
+
+describe('what goes with a purged finding', () => {
+  it('should empty every table hanging on it, and keep each posture line, naming no worst finding where it named it', async () => {
+    const tenant = await newTenant();
+    await services.withOrigin(tenant.defender.origin).cve.upsertDefenderReports(['CVE-2026-94001', 'CVE-2026-94002'].map((cveId) => ({ cveId, cvss: 7.5, isExploitAvailable: null })));
+    await fileObservations(services.withOrigin(tenant.defender.origin), tenant.defender.id, [
+      cveMessage({ id: 'app-01:CVE-2026-94001', assetId: tenant.assetId, observedAt: new Date(), cve: 'CVE-2026-94001', software: [{ vendor: 'acme', name: 'gateway', version: '2.1.0' }] }),
+      cveMessage({ id: 'app-01:CVE-2026-94002', assetId: tenant.assetId, observedAt: new Date(), cve: 'CVE-2026-94002' }),
+    ]);
+    await fileObservations(services.withOrigin(tenant.openaev.origin), tenant.openaev.id, [
+      { ...weaknessMessage({ id: 'app-01:smb', assetId: tenant.assetId, observedAt: new Date(), name: 'SMB signing not required' }), effects: { controls: [{ id: 'OSH' }] } },
+    ]);
+    const idOf = async (code: string) => (await db.select({ id: assetEvidence.id }).from(assetEvidence)
+      .innerJoin(findingDefinitions, eq(findingDefinitions.id, assetEvidence.definitionId))
+      .where(and(eq(assetEvidence.tenantId, tenant.tenantId), eq(findingDefinitions.identifier, code))))[0].id;
+    const purged = await idOf('CVE-2026-94001');
+    const weakness = await idOf('smb signing not required');
+    const kept = await idOf('CVE-2026-94002');
+    const [observation] = await db.select({ id: assetEvidenceSources.id }).from(assetEvidenceSources).where(eq(assetEvidenceSources.assetEvidenceId, purged));
+    const [capability] = await db.select({ id: controlCapabilities.id }).from(controlCapabilities).limit(1);
+    const [technique] = await db.select({ id: mitreTechniques.id }).from(mitreTechniques).limit(1);
+    const [cveRow] = await db.select({ id: cve.id }).from(cve).where(and(eq(cve.tenantId, tenant.tenantId), eq(cve.cveId, 'CVE-2026-94001')));
+    await db.insert(observationRuleEffects).values({ id: uuidv7(), tenantId: tenant.tenantId, assetEvidenceSourceId: observation.id, ruleId: uuidv7(), ruleName: 'Gateways', ruleMode: 'add', capabilityId: capability.id });
+    await db.insert(assetTechniqueScores).values({ tenantId: tenant.tenantId, supportingAssetId: tenant.assetId, mitreTechniqueId: technique.id, score: 70, assetEvidenceId: purged });
+    await db.insert(entryOpenings).values({ tenantId: tenant.tenantId, assetEvidenceId: purged, supportingAssetId: tenant.assetId, mitreTechniqueId: technique.id, cveId: cveRow.id, opening: 0.4, threat: 0.5 });
+    const posture = (changedAt: Date, worst: string) => ({
+      id: uuidv7(), supportingAssetId: tenant.assetId, tenantId: tenant.tenantId, score: 60, changedAt,
+      worstAssetEvidenceId: worst, worstExploitability: 40, criticalCount: 0, highCount: 1, mediumCount: 0, lowCount: 0,
+    });
+    await db.insert(assetPostureHistory).values([posture(daysAgo(450), purged), posture(daysAgo(300), kept)]);
+    await tenant.walk();
+    await tenant.walk(tenant.openaev);
+    await db.update(assetEvidenceSources).set({ lastReportedAt: daysAgo(500), observedAt: daysAgo(500) }).where(inArray(assetEvidenceSources.assetEvidenceId, [purged, weakness]));
+    await fileObservations(services.withOrigin(tenant.defender.origin), tenant.defender.id, [cveMessage({ id: 'app-01:CVE-2026-94002', assetId: tenant.assetId, observedAt: new Date(), cve: 'CVE-2026-94002' })]);
+    const count = async (table: string) =>
+      (await db.execute<{ n: number }>(sql`select count(*)::int as n from ${sql.identifier(table)} where tenant_id = ${tenant.tenantId}`)).rows[0].n;
+    const namingWorst = async () => (await db.select({ n: sql<number>`count(*)::int` }).from(assetPostureHistory)
+      .where(and(eq(assetPostureHistory.tenantId, tenant.tenantId), isNotNull(assetPostureHistory.worstAssetEvidenceId))))[0].n;
+    const before = {
+      software: await count('asset_evidence_source_software'), effects: await count('asset_evidence_source_effects'), ruleEffects: await count('observation_rule_effects'),
+      techniqueScores: await count('asset_technique_scores'), entryOpenings: await count('entry_openings'), postureLines: await count('asset_posture_history'), namingWorst: await namingWorst(),
+    };
+
+    expect(await tenant.purge({ silentSince: silentFor(400) })).toMatchObject({ findings: 2 });
+
+    expect(before).toEqual({ software: 1, effects: 1, ruleEffects: 1, techniqueScores: 1, entryOpenings: 1, postureLines: 2, namingWorst: 2 });
+    expect({
+      software: await count('asset_evidence_source_software'), effects: await count('asset_evidence_source_effects'), ruleEffects: await count('observation_rule_effects'),
+      techniqueScores: await count('asset_technique_scores'), entryOpenings: await count('entry_openings'), postureLines: await count('asset_posture_history'), namingWorst: await namingWorst(),
+    }).toEqual({ software: 0, effects: 0, ruleEffects: 0, techniqueScores: 0, entryOpenings: 0, postureLines: 2, namingWorst: 1 });
+    expect((await db.select({ id: assetEvidence.id }).from(assetEvidence).where(eq(assetEvidence.tenantId, tenant.tenantId))).map(({ id }) => id)).toEqual([kept]);
   });
 });

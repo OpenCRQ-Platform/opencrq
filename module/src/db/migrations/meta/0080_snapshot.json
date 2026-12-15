@@ -1,5 +1,5 @@
 {
-  "id": "d62f59df-6b7d-462f-9c63-2ee3579ba73f",
+  "id": "0a424ee3-0302-4db0-94f9-3e23db528e4f",
   "prevId": "52b8be80-e1bb-439a-9347-6e5fad05582b",
   "version": "7",
   "dialect": "postgresql",
@@ -12456,7 +12456,7 @@
       "checkConstraints": {
         "crq_indicator_settings_finding_retention_days_ck": {
           "name": "crq_indicator_settings_finding_retention_days_ck",
-          "value": "\"crq_indicator_settings\".\"finding_retention_days\" >= 1"
+          "value": "\"crq_indicator_settings\".\"finding_retention_days\" BETWEEN 1 AND 3650"
         },
         "crq_indicator_settings_phishing_failure_rate_ck": {
           "name": "crq_indicator_settings_phishing_failure_rate_ck",

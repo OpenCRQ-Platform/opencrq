@@ -92,11 +92,12 @@ describe('CrqIndicatorSettingsSchema phishing declaration', () => {
 describe('the finding retention delay', () => {
   it('should take a number of days, or null for no purge, and keep what is stored when omitted', () => {
     expect(UpdateCrqIndicatorSettingsSchema.safeParse({ findingRetentionDays: 1 }).success).toBe(true);
+    expect(UpdateCrqIndicatorSettingsSchema.safeParse({ findingRetentionDays: 3650 }).success).toBe(true);
     expect(UpdateCrqIndicatorSettingsSchema.parse({ findingRetentionDays: null })).toEqual({ findingRetentionDays: null });
     expect(UpdateCrqIndicatorSettingsSchema.parse({})).not.toHaveProperty('findingRetentionDays');
   });
 
-  it.each([0, -3, 1.5])('should refuse %s days', (days) => {
+  it.each([0, -3, 1.5, 3651, 999_999_999])('should refuse %s days', (days) => {
     expect(UpdateCrqIndicatorSettingsSchema.safeParse({ findingRetentionDays: days }).success).toBe(false);
   });
 });

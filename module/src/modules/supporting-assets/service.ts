@@ -35,7 +35,7 @@ import type { AssetHintMatch, NormalizedAssetHints } from './asset-hints';
 import type { FindingColumns } from './observation-finding';
 import type { ObservationEffectRow, ObservationRuleEffectRow } from './observation-effects';
 import type { EventOrigin } from '../../security';
-import { isLockTimeout, isUniqueViolationOf } from '../../db/pg-errors';
+import { isUniqueViolationOf } from '../../db/pg-errors';
 import { defineService } from '../../registry';
 import { originServiceAccountId, originUserId, requireTenantId } from '../../security';
 import { cveService } from '../cve/service';
@@ -1757,8 +1757,11 @@ const applyObservationBatch = async (
         closedIds.add(id);
       }
     }
-    // A closing is a message received, whatever date its source gives it.
-    await repo.setEvidenceSourcesReportedAt(closings.map(({ bound }) => bound.id), receivedAt);
+    // A closing is a message received, whatever date its source gives it. A connector's is left out:
+    // its retirement reads that date as what its last read listed.
+    if (sender.kind !== 'connector') {
+      await repo.setEvidenceSourcesReportedAt(closings.map(({ bound }) => bound.id), receivedAt);
+    }
     for (const { entry, bound } of closings) {
       if (!closedIds.has(bound.id)) {
         // The observation already says it, or an open of the same instant outweighs it.
@@ -3397,65 +3400,82 @@ export const supportingAssetsService = defineService(
   /**
    * Deletes, whole, the tenant's findings no source observes any more (`unobservedSince`), then the
    * definitions of a vulnerability or a misconfiguration no finding carries, a page per transaction.
-   * `signal` is read between two pages, and the next run walks again from the start. A page of
-   * definitions waits for the messages in flight, and is left to the next run when one holds it too
-   * long. Runs as a job, whose origin no marking narrows: a finding out of a member's clearance would
-   * otherwise read as absent.
+   * `silentSince` is asked before each page, so a delay raised or turned off (null) while the purge
+   * runs holds from the next page on; `signal` is read between two pages, and the next run walks again
+   * from the start. A page waits on no message and no rule write: one the tenant's mapping-rules lock
+   * is not free for is left to the next run. Runs as a job, whose origin no marking narrows: a finding
+   * out of a member's clearance would otherwise read as absent.
    */
-  purgeUnobservedFindings: async ({ atomic, eventOrigin }, params: { silentSince: Date, signal?: AbortSignal }) => {
+  purgeUnobservedFindings: async ({ atomic, eventOrigin }, params: {
+    silentSince: () => Promise<Date | null>,
+    signal?: AbortSignal,
+    pageSize?: number,
+  }) => {
     if (eventOrigin.type !== 'job') {
       throw newError('The finding purge runs as a job, whose origin no marking narrows');
     }
     const tenantId = requireTenantId(eventOrigin);
-    const { silentSince, signal } = params;
-    let findings = 0;
+    const { signal, pageSize = PURGE_PAGE_SIZE } = params;
+    const result = { findings: 0, definitions: 0, findingPagesHeld: 0, definitionsHeld: false, turnedOff: false, aborted: false };
+    const nextSilentSince = async (): Promise<Date | null> => {
+      const silentSince = await params.silentSince();
+      result.turnedOff = silentSince === null;
+      result.aborted = signal?.aborted === true;
+      return result.aborted ? null : silentSince;
+    };
     let after: string | null = null;
-    while (signal?.aborted !== true) {
+    for (let silentSince = await nextSilentSince(); silentSince !== null; silentSince = await nextSilentSince()) {
       const cursor = after;
+      const since = silentSince;
+      // The delete recomputes the mapping under the lock shared: taken before the findings, as a message does.
       const page = await atomic(async ({ repo: atomicRepo }) => {
-        const ids = await atomicRepo.findFindingIdsPage(cursor, PURGE_PAGE_SIZE);
-        const locked = await atomicRepo.lockUnobservedFindings(ids, silentSince);
-        return { last: ids.at(-1) ?? null, read: ids.length, deleted: await atomicRepo.deleteUnobservedFindings(locked, silentSince) };
+        const ids = await atomicRepo.findFindingIdsPage(cursor, pageSize);
+        if (ids.length > 0 && !await atomicRepo.tryHoldTenantFilings(tenantId, 'shared')) {
+          return { last: ids.at(-1) ?? null, read: ids.length, deleted: null };
+        }
+        const locked = await atomicRepo.lockUnobservedFindings(ids, since);
+        return { last: ids.at(-1) ?? null, read: ids.length, deleted: await atomicRepo.deleteUnobservedFindings(locked, since) };
       });
-      findings += page.deleted;
+      if (page.deleted === null) {
+        result.findingPagesHeld += 1;
+      } else {
+        result.findings += page.deleted;
+      }
       after = page.last;
-      if (page.read < PURGE_PAGE_SIZE) {
+      if (page.read < pageSize) {
         break;
       }
     }
-    let definitions = 0;
+    if (result.aborted || result.turnedOff) {
+      return result;
+    }
     let afterDefinition: { kind: string, identifier: string } | null = null;
-    let definitionsHeld = false;
-    while (signal?.aborted !== true) {
+    while (await nextSilentSince() !== null) {
       const cursor = afterDefinition;
-      try {
-        const page = await atomic(async ({ repo: atomicRepo }) => {
-          const rows = await atomicRepo.findPurgeableDefinitionsPage(cursor, PURGE_PAGE_SIZE);
-          const candidates = rows.filter((row) => !row.carried).map((row) => row.id);
-          if (candidates.length > 0) {
-            await atomicRepo.holdTenantFilings(tenantId);
-          }
-          const last = rows.at(-1);
-          return {
-            last: last === undefined ? null : { kind: last.kind, identifier: last.identifier },
-            read: rows.length,
-            deleted: await atomicRepo.deleteDefinitionsWithoutFinding(candidates),
-          };
-        });
-        definitions += page.deleted;
-        afterDefinition = page.last;
-        if (page.read < PURGE_PAGE_SIZE) {
-          break;
+      const page = await atomic(async ({ repo: atomicRepo }) => {
+        const rows = await atomicRepo.findPurgeableDefinitionsPage(cursor, pageSize);
+        const candidates = rows.filter((row) => !row.carried).map((row) => row.id);
+        if (candidates.length > 0 && !await atomicRepo.tryHoldTenantFilings(tenantId, 'exclusive')) {
+          return null;
         }
-      } catch (error) {
-        if (!isLockTimeout(error)) {
-          throw error;
-        }
-        definitionsHeld = true;
+        const last = rows.at(-1);
+        return {
+          last: last === undefined ? null : { kind: last.kind, identifier: last.identifier },
+          read: rows.length,
+          deleted: await atomicRepo.deleteDefinitionsWithoutFinding(candidates),
+        };
+      });
+      if (page === null) {
+        result.definitionsHeld = true;
+        break;
+      }
+      result.definitions += page.deleted;
+      afterDefinition = page.last;
+      if (page.read < pageSize) {
         break;
       }
     }
-    return { findings, definitions, definitionsHeld, aborted: signal?.aborted === true };
+    return result;
   },
 
   /**
