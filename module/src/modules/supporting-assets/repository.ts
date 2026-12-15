@@ -1,9 +1,9 @@
 import { newError } from '@app/utils';
-import { and, asc, count, countDistinct, desc, eq, getTableName, gte, inArray, isNotNull, isNull, max, ne, notExists, notInArray, or, sql } from 'drizzle-orm';
+import { and, asc, count, countDistinct, desc, eq, exists, getTableName, gt, gte, inArray, isNotNull, isNull, max, ne, notExists, notInArray, or, sql } from 'drizzle-orm';
 import { uuidv7 } from 'uuidv7';
 import type { PgColumn } from 'drizzle-orm/pg-core';
 import { union, unionAll } from 'drizzle-orm/pg-core';
-import type { SQL } from 'drizzle-orm';
+import type { SQL, SQLWrapper } from 'drizzle-orm';
 import type { DependencyCandidateRelation } from '../asset-dependencies/constants';
 import type { AffectedAssetsFlaw, AffectedAssetSortKey, AssetCategory, AssetManualAttribute, AssetRelationKind, AssetSourceOrigin, EvidenceActivityScope, FindingDefinitionKind, FindingSourcePushIdentity, ObservationSource, ObservationStatus } from './constants';
 import type { ApplicableSpan } from './evidence-activity';
@@ -406,6 +406,39 @@ type Executor = Pick<DrizzleDB, 'execute'>;
 export interface FoldCount { folded: number, differing: number }
 
 const uuidArray = (ids: ReadonlyArray<string>): SQL => sql`${sql.param(ids)}::uuid[]`;
+
+/** An expectation is never purged here: a test outlives its sources by another rule than a defect. */
+const PURGEABLE_DEFINITION_KINDS = ['vulnerability', 'misconfiguration'] as const satisfies ReadonlyArray<FindingDefinitionKind>;
+
+/**
+ * Whether the purge takes a finding: a vulnerability or a misconfiguration no observation holds open,
+ * whose sources last said anything of it before `silentSince`. Said is the later of the last message
+ * received and the observation's own date, which a connector's walk moves when it closes it; that date
+ * is the source's clock, ignored once ahead of ours. A finding with no observation at all is dated by
+ * its own last write.
+ */
+const unobservedSince = (
+  { db, views }: Pick<RepositoryContext, 'db' | 'views'>,
+  finding: { id: SQLWrapper, definitionId: SQLWrapper, currentState: SQLWrapper, updatedAt: SQLWrapper },
+  silentSince: Date,
+): SQL | undefined => {
+  const observations = views.assetEvidenceSources;
+  const lastSaid = db.select({
+    at: sql`max(case when ${observations.observedAt} <= now() then greatest(${observations.lastReportedAt}, ${observations.observedAt}) else ${observations.lastReportedAt} end)`,
+  })
+    .from(observations)
+    .where(eq(observations.assetEvidenceId, finding.id));
+  return and(
+    exists(db.select({ one: sql`1` }).from(views.findingDefinitions).where(and(
+      eq(views.findingDefinitions.id, finding.definitionId),
+      inArray(views.findingDefinitions.kind, [...PURGEABLE_DEFINITION_KINDS]),
+    ))),
+    // An applicable finding is kept, whatever made it so: a person can say it is there with no source behind it.
+    ne(finding.currentState, DEFAULT_EVIDENCE_STATE),
+    notExists(db.select({ one: sql`1` }).from(observations).where(and(eq(observations.assetEvidenceId, finding.id), eq(observations.status, 'open')))),
+    sql`coalesce((${lastSaid}), ${finding.updatedAt}) < ${silentSince.toISOString()}::timestamptz`,
+  );
+};
 
 const idsOf = async (raw: Executor, query: SQL): Promise<Array<string>> =>
   (await raw.execute<{ id: string }>(query)).rows.map(({ id }) => id);
@@ -2461,7 +2494,8 @@ export const supportingAssetsRepository = defineRepository({
    * What the tenant's enabled mapping rules add to each message, by its index in `subjects`: a rule's
    * condition is read on the message and its sender's source alone, never on what is on file. The
    * shared lock, held to the end of the transaction, lets no rule write land between this read and the
-   * mapping the message's writes recompute.
+   * mapping the message's writes recompute, and no purge of definitions between the filing of a
+   * definition and of its finding (`tryHoldTenantFilings`), so it is taken with no subject too.
    */
   matchMappingRules: async (
     { db, views, rawDb },
@@ -2469,11 +2503,11 @@ export const supportingAssetsRepository = defineRepository({
     subjects: ReadonlyArray<MappingSubject & { source: ObservationSource }>,
   ): Promise<Map<number, Array<ObservationRuleEffectRow>>> => {
     const matched = new Map<number, Array<ObservationRuleEffectRow>>();
+    // eslint-disable-next-line no-restricted-syntax -- an advisory lock of the caller's own transaction, no table data
+    await rawDb().execute(sql`select pg_advisory_xact_lock_shared(${MAPPING_RULES_LOCK_CLASS}, hashtext(${tenantId}))`);
     if (subjects.length === 0) {
       return matched;
     }
-    // eslint-disable-next-line no-restricted-syntax -- an advisory lock of the caller's own transaction, no table data
-    await rawDb().execute(sql`select pg_advisory_xact_lock_shared(${MAPPING_RULES_LOCK_CLASS}, hashtext(${tenantId}))`);
     const rules = views.measurementRules;
     const [anyEnabled] = await db.select({ id: rules.id }).from(rules).where(eq(rules.enabled, true)).limit(1);
     if (anyEnabled === undefined) {
@@ -3241,6 +3275,76 @@ export const supportingAssetsRepository = defineRepository({
       .returning();
     return closed.map((row) => row.id);
   },
+  findFindingIdsPage: async ({ db, views }, after: string | null, limit: number) =>
+    (await db.select({ id: views.assetEvidence.id })
+      .from(views.assetEvidence)
+      .where(after === null ? undefined : gt(views.assetEvidence.id, after))
+      .orderBy(asc(views.assetEvidence.id))
+      .limit(limit))
+      .map((row) => row.id),
+  /**
+   * Holds those of these findings the purge takes (`unobservedSince`), in the order every writer locks
+   * findings in. One a sync holds is skipped: it is being reported.
+   */
+  lockUnobservedFindings: async ({ db, views }, ids: ReadonlyArray<string>, silentSince: Date) =>
+    (ids.length === 0 ? [] : await db.select({ id: views.assetEvidence.id, definitionId: views.assetEvidence.definitionId })
+      .from(views.assetEvidence)
+      .where(and(inUuids(views.assetEvidence.id, [...ids]), unobservedSince({ db, views }, views.assetEvidence, silentSince)))
+      .orderBy(...findingLockOrder(views.assetEvidence))
+      .for('update', { skipLocked: true })),
+  /**
+   * Holds those of these definitions no sync holds, in the order the mapping triggers lock them in, and
+   * returns them. Deleting a finding recomputes its definition's mapping under that lock, which a sync
+   * keeps until it commits.
+   */
+  holdFreeDefinitions: async ({ db, views }, ids: ReadonlyArray<string>) =>
+    (ids.length === 0 ? [] : await db.select({ id: views.findingDefinitions.id })
+      .from(views.findingDefinitions)
+      .where(inUuids(views.findingDefinitions.id, [...new Set(ids)]))
+      .orderBy(asc(views.findingDefinitions.id))
+      .for('no key update', { skipLocked: true }))
+      .map((row) => row.id),
+  /**
+   * Deletes these findings whole, asking again in this statement whether the purge takes them: a sync
+   * that reopened one before the lock is seen here, and its finding stays.
+   */
+  deleteUnobservedFindings: async ({ db, views }, ids: ReadonlyArray<string>, silentSince: Date) =>
+    (ids.length === 0 ? 0 : (await db.delete(assetEvidence)
+      .where(and(inUuids(assetEvidence.id, [...ids]), unobservedSince({ db, views }, assetEvidence, silentSince)))
+      .returning()).length),
+  /**
+   * Takes the tenant's mapping-rules lock for the caller's transaction, only if it is free now: a
+   * message files its definition, then its finding, under the lock shared, and a rule write takes it
+   * exclusively. Never queues, so no message or rule write ever waits on the purge.
+   */
+  tryHoldTenantFilings: async ({ rawDb }, tenantId: string, mode: 'shared' | 'exclusive'): Promise<boolean> => {
+    const take = mode === 'shared' ? sql`pg_try_advisory_xact_lock_shared` : sql`pg_try_advisory_xact_lock`;
+    // eslint-disable-next-line no-restricted-syntax -- an advisory lock of the caller's own transaction, no table data
+    const { rows: [row] } = await rawDb().execute<{ held: boolean }>(sql`select ${take}(${MAPPING_RULES_LOCK_CLASS}, hashtext(${tenantId})) as held`);
+    return row?.held === true;
+  },
+  findPurgeableDefinitionsPage: async ({ db, views }, after: { kind: string, identifier: string } | null, limit: number) =>
+    db.select({
+      id: views.findingDefinitions.id,
+      kind: views.findingDefinitions.kind,
+      identifier: views.findingDefinitions.identifier,
+      carried: sql<boolean>`${exists(db.select({ one: sql`1` }).from(views.assetEvidence).where(eq(views.assetEvidence.definitionId, views.findingDefinitions.id)))}`,
+    })
+      .from(views.findingDefinitions)
+      .where(and(
+        inArray(views.findingDefinitions.kind, [...PURGEABLE_DEFINITION_KINDS]),
+        after === null ? undefined : sql`(${views.findingDefinitions.kind}, ${views.findingDefinitions.identifier}) > (${after.kind}, ${after.identifier})`,
+      ))
+      .orderBy(asc(views.findingDefinitions.kind), asc(views.findingDefinitions.identifier))
+      .limit(limit),
+  deleteDefinitionsWithoutFinding: async ({ db, views }, ids: ReadonlyArray<string>) =>
+    (ids.length === 0 ? 0 : (await db.delete(findingDefinitions)
+      .where(and(
+        inUuids(findingDefinitions.id, [...ids]),
+        inArray(findingDefinitions.kind, [...PURGEABLE_DEFINITION_KINDS]),
+        notExists(db.select({ one: sql`1` }).from(views.assetEvidence).where(eq(views.assetEvidence.definitionId, findingDefinitions.id))),
+      ))
+      .returning()).length),
   registerPushIdentity: async ({ db }, row: typeof findingSourceRegistrations.$inferInsert & { pushIdentity: FindingSourcePushIdentity }): Promise<void> => {
     await db.insert(findingSourceRegistrations).values(row).onConflictDoNothing({
       target: [findingSourceRegistrations.tenantId, findingSourceRegistrations.pushIdentity],

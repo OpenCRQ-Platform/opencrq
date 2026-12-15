@@ -28,6 +28,7 @@ const daysAgo = (days: number): string => new Date(Date.now() - days * DAY_MS).t
 
 const cause = (evidenceId: string, exploitability: number, change: NonNullable<PostureHistoryLine['cause']>['change']): PostureHistoryLine['cause'] => ({
   worstFinding: { evidenceId, name: `CVE-2026-000${evidenceId}` },
+  worstFindingKept: true,
   worstExploitability: exploitability,
   countsByBand: { critical: 0, high: 0, medium: 1, low: 1 },
   change,
@@ -76,6 +77,18 @@ describe('AssetEvents', () => {
     expect(within(drawer).getByRole('link', { name: 'CVE-2026-0003' }).getAttribute('href')).toBe('/findings/3');
     expect(within(drawer).getByText('Resolved')).toBeTruthy();
     expect(within(drawer).getByText('New worst')).toBeTruthy();
+  });
+
+  it('should say a deleted worst finding is no longer kept, and not call the next one new', async () => {
+    renderWith([
+      { at: daysAgo(20), score: 55, cause: { ...cause('2', 44, null)!, worstFinding: null, worstFindingKept: false } },
+      { at: daysAgo(10), score: 58, cause: cause('3', 41, { kind: 'worst' }) },
+    ]);
+
+    const rows = (await screen.findAllByRole('row')).map((row) => row.textContent).filter((text) => text !== '');
+    expect(rows[0]).toContain('Worst finding: CVE-2026-0003, exploitability 41.');
+    expect(rows[0]).not.toContain('New worst');
+    expect(rows[1]).toContain('Worst finding no longer kept, exploitability 44.');
   });
 
   it('should open a first posture with no before', async () => {

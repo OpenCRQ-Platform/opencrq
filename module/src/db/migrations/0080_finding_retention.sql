@@ -1,0 +1,2 @@
+ALTER TABLE "crq_indicator_settings" ADD COLUMN "finding_retention_days" integer DEFAULT 400;--> statement-breakpoint
+ALTER TABLE "crq_indicator_settings" ADD CONSTRAINT "crq_indicator_settings_finding_retention_days_ck" CHECK ("crq_indicator_settings"."finding_retention_days" BETWEEN 1 AND 3650);

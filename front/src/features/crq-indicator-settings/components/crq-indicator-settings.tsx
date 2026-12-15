@@ -10,6 +10,7 @@ import { DetailPageLayout } from '../../../components/shared';
 import { useTRPC } from '../../../lib';
 import { crqIndicatorSettingsFormSchema } from './crq-indicator-settings-schema';
 import { CrqSettingsExposureWeightsSection } from './crq-settings-exposure-weights-section';
+import { CrqSettingsFindingRetentionSection } from './crq-settings-finding-retention-section';
 import { CrqSettingsMeasuredValiditySection } from './crq-settings-measured-validity-section';
 import { CrqSettingsMonteCarloSection } from './crq-settings-monte-carlo-section';
 import { CrqSettingsPhishingSimulationsSection } from './crq-settings-phishing-simulations-section';
@@ -37,6 +38,7 @@ export const CrqIndicatorSettings: FunctionComponent = () => {
       unknownExposureCountsAs: 'internal',
       phishingFailureRate: null,
       phishingFailureMeasuredOn: null,
+      findingRetentionDays: 400,
     },
     values: data,
     resetOptions: { keepDirtyValues: true },
@@ -68,6 +70,7 @@ export const CrqIndicatorSettings: FunctionComponent = () => {
         <CrqSettingsSusceptibilitySection control={form.control} />
         <CrqSettingsPhishingSimulationsSection control={form.control} onClear={clearPhishingDeclaration} />
         <CrqSettingsMeasuredValiditySection control={form.control} />
+        <CrqSettingsFindingRetentionSection control={form.control} />
         <CrqSettingsUnknownCriticalitySection control={form.control} />
         <div>
           <Button type="submit" disabled={updateSettings.isPending}>

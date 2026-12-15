@@ -8,6 +8,7 @@ const line = (hour: number, score: number | null, worst?: { id: string, exploita
   at: at(hour),
   score,
   worstEvidenceId: worst?.id ?? null,
+  worstKept: true,
   worstName: worst === undefined ? null : `CVE-${worst.id}`,
   worstExploitability: worst?.exploitability ?? null,
   critical: worst === undefined ? null : 0,
@@ -90,12 +91,23 @@ describe('explainPostureHistory', () => {
   });
 
   it('should keep the figures but no change once the worst finding is gone', () => {
-    const [explained] = explainPostureHistory([{ ...line(1, 55, { id: 'a', exploitability: 44 }), worstEvidenceId: null, worstName: null }], [], false);
+    const [explained] = explainPostureHistory([{ ...line(1, 55, { id: 'a', exploitability: 44 }), worstEvidenceId: null, worstKept: false, worstName: null }], [], false);
     expect(explained.cause).toEqual({
       worstFinding: null,
+      worstFindingKept: false,
       worstExploitability: 44,
       countsByBand: { critical: 0, high: 0, medium: 1, low: 0 },
       change: null,
     });
+  });
+
+  it('should not call the next worst finding new when the one before it is no longer kept', () => {
+    const purged = { ...line(1, 58, { id: 'a', exploitability: 41 }), worstEvidenceId: null, worstKept: false, worstName: null };
+    expect(changes([purged, line(2, 54, { id: 'b', exploitability: 45 })])[1]).toEqual({ kind: 'worst' });
+  });
+
+  it('should still call the next worst finding new when the one before it is only hidden from the reader', () => {
+    const hidden = { ...line(1, 58, { id: 'a', exploitability: 41 }), worstEvidenceId: null, worstName: null };
+    expect(changes([hidden, line(2, 54, { id: 'b', exploitability: 45 })])[1]).toEqual({ kind: 'newWorst' });
   });
 });

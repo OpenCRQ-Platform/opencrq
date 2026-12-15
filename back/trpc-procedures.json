@@ -3358,6 +3358,18 @@
                 "type": "null"
               }
             ]
+          },
+          "findingRetentionDays": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "exclusiveMinimum": 0,
+                "maximum": 3650
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         }
       }

@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { DECLARED_CRITICALITY_VALUES, isMeasuredInFuture, MAX_CRQ_ITERATIONS, PHISHING_FAILURE_RATE_BOUNDS, UNKNOWN_EXPOSURE_COUNTS_AS_VALUES } from '@app/module';
+import { DECLARED_CRITICALITY_VALUES, FINDING_RETENTION_MAX_DAYS, isMeasuredInFuture, MAX_CRQ_ITERATIONS, PHISHING_FAILURE_RATE_BOUNDS, UNKNOWN_EXPOSURE_COUNTS_AS_VALUES } from '@app/module';
 
 const phishingFailureRate = z.number().min(PHISHING_FAILURE_RATE_BOUNDS.min).max(PHISHING_FAILURE_RATE_BOUNDS.max);
 
@@ -16,6 +16,7 @@ export const CrqIndicatorSettingsSchema = z.object({
   unknownExposureCountsAs: z.enum(UNKNOWN_EXPOSURE_COUNTS_AS_VALUES),
   phishingFailureRate: phishingFailureRate.nullable(),
   phishingFailureMeasuredOn: calendarDay.nullable(),
+  findingRetentionDays: z.number().int().positive().max(FINDING_RETENTION_MAX_DAYS).nullable(),
 });
 
 export const UpdateCrqIndicatorSettingsSchema = z.object({
@@ -34,6 +35,8 @@ export const UpdateCrqIndicatorSettingsSchema = z.object({
     .refine((day) => !isMeasuredInFuture(day, new Date()), 'A campaign cannot be measured in the future')
     .nullable()
     .optional(),
+  // Null turns the purge off, so only an omitted key keeps what is stored.
+  findingRetentionDays: z.number().int().positive().max(FINDING_RETENTION_MAX_DAYS).nullable().optional(),
 }).refine(
   (input) => (input.phishingFailureRate === undefined) === (input.phishingFailureMeasuredOn === undefined)
     && (input.phishingFailureRate === null) === (input.phishingFailureMeasuredOn === null),

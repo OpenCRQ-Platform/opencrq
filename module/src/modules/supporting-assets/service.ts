@@ -77,6 +77,9 @@ import { diffMemberships, matchPushedGroup, normalizePushedGroups } from './asse
 // PostgreSQL limit: 65535 params per query. With ~10 cols per row, 1000 rows stays safe.
 const BATCH_CHUNK_SIZE = 1000;
 
+/** Findings or definitions the purge reads, locks and deletes in one transaction. */
+const PURGE_PAGE_SIZE = 1000;
+
 /**
  * Takes what failed when a push's call was recorded, after its observations committed: the push
  * stands, since an error would have XTM One retry what already applied.
@@ -1754,6 +1757,11 @@ const applyObservationBatch = async (
         closedIds.add(id);
       }
     }
+    // A closing is a message received, whatever date its source gives it. A connector's is left out:
+    // its retirement reads that date as what its last read listed.
+    if (sender.kind !== 'connector') {
+      await repo.setEvidenceSourcesReportedAt(closings.map(({ bound }) => bound.id), receivedAt);
+    }
     for (const { entry, bound } of closings) {
       if (!closedIds.has(bound.id)) {
         // The observation already says it, or an open of the same instant outweighs it.
@@ -3247,24 +3255,25 @@ export const supportingAssetsService = defineService(
    * devices whose lift changed and those alone: a reprojection is a write on the asset, so a run
    * with nothing to change has to write nothing.
    */
-  recomputeCriticalityLifts: async ({ atomic, eventOrigin }) => {
+  recomputeCriticalityLifts: async ({ atomic, eventOrigin }, params: { batchSize?: number } = {}) => {
     if (eventOrigin.type !== 'job') {
       throw newError('Criticality lifts are recomputed by their job alone', { origin: eventOrigin.type });
     }
     const { tenantId } = eventOrigin;
+    const { batchSize = BATCH_CHUNK_SIZE } = params;
     return await atomic(async ({ repo: atomicRepo }) => {
       const assignments = await atomicRepo.findCriticalityLiftAssignments();
       const stored = await atomicRepo.findAllCriticalityLifts();
       const computed = computeCriticalityLifts(assignments);
       const { upserts, deletedAssetIds, changedAssetIds } = diffCriticalityLifts(stored, computed);
-      for (let i = 0; i < upserts.length; i += BATCH_CHUNK_SIZE) {
-        await atomicRepo.upsertCriticalityLifts(upserts.slice(i, i + BATCH_CHUNK_SIZE).map((lift) => ({ ...lift, tenantId })));
+      for (let i = 0; i < upserts.length; i += batchSize) {
+        await atomicRepo.upsertCriticalityLifts(upserts.slice(i, i + batchSize).map((lift) => ({ ...lift, tenantId })));
       }
-      for (let i = 0; i < deletedAssetIds.length; i += BATCH_CHUNK_SIZE) {
-        await atomicRepo.deleteCriticalityLiftsByAssetIds(deletedAssetIds.slice(i, i + BATCH_CHUNK_SIZE));
+      for (let i = 0; i < deletedAssetIds.length; i += batchSize) {
+        await atomicRepo.deleteCriticalityLiftsByAssetIds(deletedAssetIds.slice(i, i + batchSize));
       }
       // A first run after a large sync can change more devices than a statement takes parameters.
-      for (const batch of toReprojectionBatches(changedAssetIds, BATCH_CHUNK_SIZE)) {
+      for (const batch of toReprojectionBatches(changedAssetIds, batchSize)) {
         await reprojectAssets(atomicRepo, batch);
       }
       return { lifted: computed.length, changed: changedAssetIds.length };
@@ -3387,6 +3396,90 @@ export const supportingAssetsService = defineService(
       await repo.reopenRetiredObservations(sourceIds);
     }
     return refreshed;
+  },
+
+  /**
+   * Deletes, whole, the tenant's findings no source observes any more (`unobservedSince`), then the
+   * definitions of a vulnerability or a misconfiguration no finding carries, a page per transaction.
+   * `silentSince` is asked before each page, so a delay raised or turned off (null) while the purge
+   * runs holds from the next page on; `signal` is read between two pages, and the next run walks again
+   * from the start. A page waits on no message and no rule write: one the tenant's mapping-rules lock
+   * is not free for is left to the next run, and so is a finding a sync holds, or whose definition it
+   * holds. Runs as a job, whose origin no marking narrows: a finding out of a member's clearance would
+   * otherwise read as absent.
+   */
+  purgeUnobservedFindings: async ({ atomic, eventOrigin }, params: {
+    silentSince: () => Promise<Date | null>,
+    signal?: AbortSignal,
+    pageSize?: number,
+  }) => {
+    if (eventOrigin.type !== 'job') {
+      throw newError('The finding purge runs as a job, whose origin no marking narrows');
+    }
+    const tenantId = requireTenantId(eventOrigin);
+    const { signal, pageSize = PURGE_PAGE_SIZE } = params;
+    const result = { findings: 0, definitions: 0, findingPagesHeld: 0, definitionsHeld: false, turnedOff: false, aborted: false };
+    const nextSilentSince = async (): Promise<Date | null> => {
+      const silentSince = await params.silentSince();
+      result.turnedOff = silentSince === null;
+      result.aborted = signal?.aborted === true;
+      return result.aborted ? null : silentSince;
+    };
+    let after: string | null = null;
+    for (let silentSince = await nextSilentSince(); silentSince !== null; silentSince = await nextSilentSince()) {
+      const cursor = after;
+      const since = silentSince;
+      // The delete recomputes the mapping under the lock shared: taken before the findings, as a message does.
+      const page = await atomic(async ({ repo: atomicRepo }) => {
+        const ids = await atomicRepo.findFindingIdsPage(cursor, pageSize);
+        if (ids.length > 0 && !await atomicRepo.tryHoldTenantFilings(tenantId, 'shared')) {
+          return { last: ids.at(-1) ?? null, read: ids.length, deleted: null };
+        }
+        const locked = await atomicRepo.lockUnobservedFindings(ids, since);
+        const held = new Set(await atomicRepo.holdFreeDefinitions(locked.map((row) => row.definitionId)));
+        const deletable = locked.filter((row) => held.has(row.definitionId)).map((row) => row.id);
+        return { last: ids.at(-1) ?? null, read: ids.length, deleted: await atomicRepo.deleteUnobservedFindings(deletable, since) };
+      });
+      if (page.deleted === null) {
+        result.findingPagesHeld += 1;
+      } else {
+        result.findings += page.deleted;
+      }
+      after = page.last;
+      if (page.read < pageSize) {
+        break;
+      }
+    }
+    if (result.aborted || result.turnedOff) {
+      return result;
+    }
+    let afterDefinition: { kind: string, identifier: string } | null = null;
+    while (await nextSilentSince() !== null) {
+      const cursor = afterDefinition;
+      const page = await atomic(async ({ repo: atomicRepo }) => {
+        const rows = await atomicRepo.findPurgeableDefinitionsPage(cursor, pageSize);
+        const candidates = rows.filter((row) => !row.carried).map((row) => row.id);
+        if (candidates.length > 0 && !await atomicRepo.tryHoldTenantFilings(tenantId, 'exclusive')) {
+          return null;
+        }
+        const last = rows.at(-1);
+        return {
+          last: last === undefined ? null : { kind: last.kind, identifier: last.identifier },
+          read: rows.length,
+          deleted: await atomicRepo.deleteDefinitionsWithoutFinding(candidates),
+        };
+      });
+      if (page === null) {
+        result.definitionsHeld = true;
+        break;
+      }
+      result.definitions += page.deleted;
+      afterDefinition = page.last;
+      if (page.read < pageSize) {
+        break;
+      }
+    }
+    return result;
   },
 
   /**

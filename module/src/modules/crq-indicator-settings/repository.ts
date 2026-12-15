@@ -19,6 +19,7 @@ export const crqIndicatorSettingsRepository = defineRepository({
         unknownExposureCountsAs: values.unknownExposureCountsAs,
         phishingFailureRate: values.phishingFailureRate,
         phishingFailureMeasuredOn: values.phishingFailureMeasuredOn,
+        findingRetentionDays: values.findingRetentionDays,
       },
     }),
 });

@@ -1705,6 +1705,7 @@ export const findingScoreRepository = defineRepository({
         at: history.changedAt,
         score: history.score,
         worstEvidenceId: views.assetEvidence.id,
+        worstKept: sql<boolean>`${history.worstAssetEvidenceId} is not null`,
         worstName: views.cve.cveId,
         worstExploitability: history.worstExploitability,
         critical: history.criticalCount,
@@ -2663,13 +2664,17 @@ export const findingScoreRepository = defineRepository({
 
   /**
    * Read live under the predicate the run stores the list's rows by, so the figures match the list once
-   * the run has settled. A kind with no applicable finding comes back with its figures at zero.
+   * the run has settled. A kind with no applicable finding comes back with its figures at zero, and one
+   * no definition stands for, never filed or purged with its last finding, as null.
    */
   findUniqueMisconfigurationFinding: async (
     { db, views },
     ref: UniqueMisconfigurationRef,
   ) => {
     const params = await resolveMisconfiguration({ db, views }, ref);
+    if (params.definitionId === null) {
+      return null;
+    }
     const memberWhere = uniqueMisconfigurationMemberWhere({ db, views }, params);
     const operated = exists(db.select({ one: sql`1` })
       .from(views.thirdPartyAssets)

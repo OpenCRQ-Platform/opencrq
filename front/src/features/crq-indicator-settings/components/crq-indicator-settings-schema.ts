@@ -1,4 +1,4 @@
-import { DECLARED_CRITICALITY_VALUES, UNKNOWN_EXPOSURE_COUNTS_AS_VALUES } from '@app/module/client';
+import { DECLARED_CRITICALITY_VALUES, FINDING_RETENTION_MAX_DAYS, UNKNOWN_EXPOSURE_COUNTS_AS_VALUES } from '@app/module/client';
 import { z } from 'zod';
 import { validatePhishingDeclaration } from '../crq-indicator-settings-utils';
 
@@ -12,6 +12,7 @@ export const crqIndicatorSettingsFormSchema = z.object({
   unknownExposureCountsAs: z.enum(UNKNOWN_EXPOSURE_COUNTS_AS_VALUES),
   phishingFailureRate: z.number().nullable(),
   phishingFailureMeasuredOn: z.string().nullable(),
+  findingRetentionDays: z.number().int().positive().max(FINDING_RETENTION_MAX_DAYS).nullable(),
 }).superRefine((values, ctx) => {
   const errors = validatePhishingDeclaration(
     { rate: values.phishingFailureRate, measuredOn: values.phishingFailureMeasuredOn },

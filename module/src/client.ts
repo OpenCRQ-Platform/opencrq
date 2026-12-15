@@ -208,6 +208,7 @@ export type {
 export { UNKNOWN_EXPOSURE_COUNTS_AS_VALUES } from './modules/attack-surfaces/entry-applicability';
 export { DEFAULT_PHISHING_SUSCEPTIBILITY } from './modules/attack-surfaces/phishing';
 export { PHISHING_FAILURE_RATE_BOUNDS, isMeasuredInFuture, utcCalendarDay } from './modules/crq-indicator-settings/phishing-declaration';
+export { FINDING_RETENTION_MAX_DAYS } from './modules/crq-indicator-settings/finding-retention';
 export type { UnknownExposureCountsAs } from './modules/attack-surfaces/entry-applicability';
 export type { EvidenceHistoryOrigin, EvidenceState, SupportingAssetExposure } from './modules/supporting-assets/schema';
 export {

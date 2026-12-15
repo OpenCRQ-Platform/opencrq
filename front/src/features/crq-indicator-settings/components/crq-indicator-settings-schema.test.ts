@@ -11,6 +11,7 @@ const baseValues = {
   unknownExposureCountsAs: 'internal',
   phishingFailureRate: null,
   phishingFailureMeasuredOn: null,
+  findingRetentionDays: 400,
 };
 
 const issuesOf = (overrides: Record<string, unknown>) => {
@@ -46,5 +47,13 @@ describe('crqIndicatorSettingsFormSchema phishing declaration', () => {
       { path: 'phishingFailureRate', message: 'RATE_OUT_OF_RANGE' },
       { path: 'phishingFailureMeasuredOn', message: 'DATE_IN_FUTURE' },
     ]);
+  });
+});
+
+describe('crqIndicatorSettingsFormSchema finding retention delay', () => {
+  it('should take ten years at most, or nothing to keep every finding', () => {
+    expect(issuesOf({ findingRetentionDays: 3650 })).toEqual([]);
+    expect(issuesOf({ findingRetentionDays: null })).toEqual([]);
+    expect(issuesOf({ findingRetentionDays: 3651 }).map(({ path }) => path)).toEqual(['findingRetentionDays']);
   });
 });

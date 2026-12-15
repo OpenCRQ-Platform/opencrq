@@ -68,8 +68,9 @@ export interface DispatcherDeps {
 export const RUNTIME_TABLES = new Set(['jobs', 'job_errors', 'job_dependencies', 'job_logs']);
 
 /**
- * Writers whose changes no recompute reads: the retention purge deletes only rows past every reader's
- * window, so routing its deletes would wake a full pass over inputs that did not move.
+ * Writers whose changes no recompute reads: the retention purge deletes rows past every reader's
+ * window, and findings no applicable figure counts, so routing its deletes would wake a full pass
+ * over inputs that did not move.
  */
 export const UNROUTED_ORIGINS = new Set(['jobs-retention']);
 

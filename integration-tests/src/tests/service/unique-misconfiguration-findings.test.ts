@@ -251,11 +251,11 @@ describe('Misconfigurations as unique findings', () => {
       expect(assets.total).toBe(2);
     });
 
-    it.each([null, '', ' ', '\t\n '])('should answer a weakness with no wording (%j) as one with no finding, never as an error', async (detail) => {
+    it.each([null, '', ' ', '\t\n '])('should answer a weakness with no wording (%j) as one no definition stands for, never as an error', async (detail) => {
       const unworded = { check: 'openaev-weakness', kind: 'openaev_weakness', detail, mappedToOrganizationId: null } as const;
       const service = scoped().findingScore;
 
-      expect(await service.getUniqueMisconfigurationFinding(unworded)).toMatchObject({ affectedAssetCount: 0, passedAssetCount: 0 });
+      expect(await service.getUniqueMisconfigurationFinding(unworded)).toBeNull();
       expect(await service.getUniqueMisconfigurationAssetIds(unworded)).toEqual([]);
       expect((await service.listUniqueMisconfigurationAssets({ ...unworded, state: null, operatedBy: 'all', page: 1, limit: 50 })).total).toBe(0);
       expect(await service.getUniqueMisconfigurationMonthlyTests({ ...unworded, timeZone: 'UTC' })).toEqual([]);
@@ -276,8 +276,8 @@ describe('Misconfigurations as unique findings', () => {
         ports: [22, 443, 8443],
         sources: ['openaev'],
       });
-      expect(finding.firstSeenAt?.getTime()).toBeLessThan(daysAgo(39).getTime());
-      expect(finding.latestEvidenceId).not.toBeNull();
+      expect(finding?.firstSeenAt?.getTime()).toBeLessThan(daysAgo(39).getTime());
+      expect(finding?.latestEvidenceId).not.toBeNull();
     });
 
     it('should list each asset once, in the state asked, with the third party operating it', async () => {
@@ -380,7 +380,7 @@ describe('Misconfigurations as unique findings', () => {
         id: uuidv7(), supportingAssetId: foreignAsset, tenantId: other.tenantId, misconfigurationCheck: 'tls-pqc', misconfigurationKind: 'no_hybrid_key_exchange', misconfigurationPort: 9443,
       }]));
 
-      expect((await scoped().findingScore.getUniqueMisconfigurationFinding(ref)).ports).not.toContain(9443);
+      expect((await scoped().findingScore.getUniqueMisconfigurationFinding(ref))?.ports).not.toContain(9443);
       const theirs = await scoped(other.origin).findingScore.getUniqueMisconfigurationFinding(ref);
       expect(theirs).toMatchObject({ affectedAssetCount: 1, ports: [9443], thirdPartyAssetCount: 0 });
       const rows = await db.select().from(assetEvidence).where(and(eq(assetEvidence.tenantId, other.tenantId), isNotNull(assetEvidence.misconfigurationKind)));
