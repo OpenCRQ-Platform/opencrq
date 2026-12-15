@@ -1,13 +1,14 @@
 import type { EventOrigin, EvidenceActivityScope } from '@app/module';
-import { assetEvidence, assetEvidenceHistory, assetEvidenceSources, assetEvidenceVerdicts, ConnectorBackedEvidenceError, createProtectedDB, createSecuredSchema, cve, EVIDENCE_ACTIVITY_DAYS, EvidenceAlreadyExistsError, findingScoreHistory, findingScores, integrationSettings, manualEntryMessages, mitreTechniques, supportingAssetTags, tags, tagSources, TECHNIQUE_T1003 } from '@app/module';
+import { assetEvidence, assetEvidenceHistory, assetEvidenceSources, assetEvidenceVerdicts, ConnectorBackedEvidenceError, createProtectedDB, createSecuredSchema, cve, EVIDENCE_ACTIVITY_DAYS, EvidenceAlreadyExistsError, findingScoreHistory, findingScores, integrationSettings, manualEntryMessages, mitreTechniques, schema, supportingAssetTags, tags, tagSources, TECHNIQUE_T1003 } from '@app/module';
 import { asc, desc, eq, sql } from 'drizzle-orm';
+import { drizzle } from 'drizzle-orm/node-postgres';
 import { uuidv7 } from 'uuidv7';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { insertSyncedVerdict } from '../../helpers/evidence-rows';
 import { createTenant, createTenantUser, createTenantWithAdmin } from '../../helpers/factories';
 import { cveMessage, fileObservations, techniqueMessage } from '../../helpers/finding-messages';
 import { holdWriteOpen, waitUntilBlockedByAnotherBackend } from '../../helpers/held-transaction';
-import { db } from '../../setup/db';
+import { db, pool } from '../../setup/db';
 import { createTestServices, truncateAllTables } from '../../setup/test-context';
 import { withDefinition, withDefinitions } from '../../helpers/finding-definitions';
 
@@ -646,6 +647,45 @@ describe('Supporting Assets Service', () => {
         expect(found.sourceScenarioId).toBe('scenario-1');
         expect(found.sourceSimulationId).toBe('sim-2');
         expect(found.sourceInjectId).toBe('inject-2');
+      });
+
+      it('drops the source proof IDs when the state changes with a message naming none', async () => {
+        await sync(observation(true, '2026-01-01T00:00:00Z', { sourceSimulationId: 'sim-1', sourceInjectId: 'inject-1' }));
+        await sync(observation(false, '2026-01-10T00:00:00Z'));
+
+        const found = await detail();
+        expect(found.currentState).toBe('dismissed');
+        expect(found.sourceSimulationId).toBeNull();
+        expect(found.sourceInjectId).toBeNull();
+      });
+
+      it('moves the finding\'s updated_at when its state changes with the same proof IDs', async () => {
+        // At one instant a failing test outweighs a passing one, so the state moves while the date of the test does not.
+        await sync(observation(false, '2026-01-10T00:00:00Z', { sourceSimulationId: 'sim-1', sourceInjectId: 'inject-1' }));
+        const [before] = await db.select({ updatedAt: assetEvidence.updatedAt }).from(assetEvidence);
+        await sync(observation(true, '2026-01-10T00:00:00Z', { sourceSimulationId: 'sim-1', sourceInjectId: 'inject-1' }));
+
+        const [after] = await db.select({ updatedAt: assetEvidence.updatedAt, evaluatedAt: assetEvidence.evaluatedAt }).from(assetEvidence);
+        expect(await detail()).toMatchObject({ currentState: 'applicable', sourceSimulationId: 'sim-1', sourceInjectId: 'inject-1' });
+        expect(after.evaluatedAt).toEqual(new Date('2026-01-10T00:00:00Z'));
+        expect(after.updatedAt.getTime()).toBeGreaterThan(before.updatedAt.getTime());
+      });
+
+      it('writes no proof IDs over a finding it just opened, and writes them when an existing finding changes state', async () => {
+        const statements: Array<string> = [];
+        const recorded = createTestServices(drizzle(pool, { schema, logger: { logQuery: (query) => statements.push(query) } }));
+        const referenceWrites = () => statements.filter((query) => query.startsWith('update "asset_evidence" set "source_scenario_id"')).length;
+        const unreferenced = (isExposed: boolean, evaluatedAt: string) => techniqueMessage({
+          id: 'unreferenced', assetId, observedAt: new Date(evaluatedAt), technique: 'T1003', tested: 'detect', family: 'SIEM', passed: !isExposed,
+        });
+
+        await fileObservations(recorded.withOrigin(adminOrigin), connectorId, [unreferenced(true, '2026-01-01T00:00:00Z')]);
+        expect((await detail()).currentState).toBe('applicable');
+        expect(referenceWrites()).toBe(0);
+
+        await fileObservations(recorded.withOrigin(adminOrigin), connectorId, [unreferenced(false, '2026-01-10T00:00:00Z')]);
+        expect((await detail()).currentState).toBe('dismissed');
+        expect(referenceWrites()).toBe(1);
       });
 
       it('never overrides a state a person set', async () => {

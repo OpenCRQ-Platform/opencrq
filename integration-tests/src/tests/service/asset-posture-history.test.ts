@@ -65,7 +65,7 @@ describe('Asset posture history', () => {
       // Off the clock `dismiss` dates with, never the database's: a finding with no history stands in
       // its state since its creation, and a state change dated before it is ignored.
       createdAt: new Date(),
-    }]);
+    }]));
     return evidenceId;
   };
 
@@ -297,4 +297,4 @@ describe('Asset posture history', () => {
       expect(await services.withOrigin(other.origin).findingScore.getAssetPostureHistory(assetId)).toEqual([]);
     });
   });
-});)
+});

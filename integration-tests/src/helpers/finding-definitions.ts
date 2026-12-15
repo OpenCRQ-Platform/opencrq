@@ -3,7 +3,7 @@ import { sql } from 'drizzle-orm';
 import { uuidv7 } from 'uuidv7';
 import { db as testDb } from '../setup/db';
 
-type FindingRow = Omit<typeof assetEvidence.$inferInsert, 'definitionId'>;
+type FindingRow = Omit<typeof assetEvidence.$inferInsert, 'definitionId' | 'id'> & { id?: string };
 
 /**
  * A finding to write straight into its table, with the definition it is filed under, filed first
