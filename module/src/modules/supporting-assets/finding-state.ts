@@ -24,13 +24,17 @@ export interface DerivedFindingState {
   reason: string | null,
 }
 
+const nonBlank = (value: string | null): string | null => (value === null || value.trim() === '' ? null : value.trim());
+
 /**
  * The wording a history line takes from an observation, fixed when the line is written: a later run
- * renames the observation's run, never a line already written. The handover in the repository spells
- * it again in SQL.
+ * renames the observation's run, never a line already written. The run is named by its name, else by
+ * its identifier, a blank one counting as none. The handover in the repository spells it again in SQL.
  */
-export const historyReasonOf = (reason: string | null, runName: string | null): string | null =>
-  reason === null || runName === null ? reason : `${reason} in simulation ${runName}`;
+export const historyReasonOf = (reason: string | null, run: { name: string | null, id: string | null }): string | null => {
+  const named = nonBlank(run.name) ?? nonBlank(run.id);
+  return reason === null || named === null ? reason : `${reason} in simulation ${named}`;
+};
 
 /**
  * Where an observation stands, from its stored status alone: reporting while `open` or `fixed`, dated
@@ -44,6 +48,7 @@ export const standingOfObservation = (observation: {
   isExposed: boolean,
   observedAt: Date,
   reason: string | null,
+  runId: string | null,
   runName: string | null,
 }): SourceStanding => {
   const reporting = observation.status === 'open' || observation.status === 'fixed';
@@ -52,7 +57,7 @@ export const standingOfObservation = (observation: {
     verdictAt: observation.observedAt,
     exposed: reporting ? observation.status === 'open' && observation.result !== 'pass' : observation.isExposed,
     reporting,
-    reason: historyReasonOf(observation.reason, observation.runName),
+    reason: historyReasonOf(observation.reason, { name: observation.runName, id: observation.runId }),
   };
 };
 

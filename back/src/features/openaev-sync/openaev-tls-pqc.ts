@@ -19,7 +19,6 @@ const UNFINISHED_STATUSES = new Set(['DRAFT', 'QUEUING', 'EXECUTING', 'PENDING']
 /** `GET /injects/{id}`, the parts a `tls-pqc` reading needs: its contract's injector, its status and its targets. */
 export const openaevInjectDetailSchema = z.looseObject({
   inject_id: z.string(),
-  inject_title: z.string().nullable().optional(),
   inject_exercise: z.string().nullable().optional(),
   inject_injector_contract: z.looseObject({
     injector_contract_injector_type: z.string().nullable().optional(),

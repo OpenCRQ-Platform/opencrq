@@ -711,7 +711,8 @@ export const mergeFindings = async (
             max(s.observed_at) as silent_at
           from (
             select src.id, src.observed_at,
-              case when src.reason is null or src.run_name is null then src.reason else src.reason || ' in simulation ' || src.run_name end as reason,
+              case when src.reason is null or coalesce(nullif(btrim(src.run_name), ''), nullif(btrim(src.run_id), '')) is null then src.reason
+                else src.reason || ' in simulation ' || coalesce(nullif(btrim(src.run_name), ''), nullif(btrim(src.run_id), '')) end as reason,
               src.status in ('open', 'fixed') as reporting,
               case when src.status in ('open', 'fixed') then src.status = 'open' and src.result is distinct from 'pass' else src.is_exposed end as exposed
             from asset_evidence_sources src
@@ -2604,6 +2605,7 @@ export const supportingAssetsRepository = defineRepository({
         isExposed: views.assetEvidenceSources.isExposed,
         observedAt: views.assetEvidenceSources.observedAt,
         reason: views.assetEvidenceSources.reason,
+        runId: views.assetEvidenceSources.runId,
         runName: views.assetEvidenceSources.runName,
       })
       .from(views.assetEvidenceSources)

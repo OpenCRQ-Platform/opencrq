@@ -122,6 +122,11 @@ describe('an observation keeps its own test', () => {
     expect(await outcomeOf(CREDENTIAL_THEFT, new Date('2026-11-01T10:00:00Z'), { ...spring, runName: 'Winter drill' })).toEqual(['ignored']);
     expect(await stored()).toEqual([sent]);
 
+    await test(CREDENTIAL_THEFT, new Date('2026-11-02T10:00:00Z'), { ...spring, runName: 'Spring drill, replayed' });
+    const [renamed] = await stored();
+    expect(renamed).toEqual({ ...sent, runName: 'Spring drill, replayed', updatedAt: expect.any(Date) });
+    expect(renamed.updatedAt.getTime()).toBeGreaterThan(sent.updatedAt.getTime());
+
     await test(CREDENTIAL_THEFT, new Date('2026-11-03T10:00:00Z'), { scenario: 'Credential theft', run: 'run-2', inject: 'inject-2' });
     expect(await stored()).toEqual([expect.objectContaining({ runId: 'run-2', runName: null })]);
   });
@@ -143,6 +148,13 @@ describe('an observation keeps its own test', () => {
 
     await test(CREDENTIAL_THEFT, new Date('2026-11-16T10:00:00Z'), { scenario: 'Credential theft', run: 'run-3', runName: 'Winter drill', inject: 'inject-3' }, true);
     expect(await historyLines()).toEqual([opened, expect.objectContaining({ state: 'dismissed', reason: 'Prevented by EDR in simulation Winter drill' })]);
+  });
+
+  it('should name a run by its identifier in a history line when it has no name, a blank name counting as none', async () => {
+    await test(CREDENTIAL_THEFT, new Date('2026-11-02T10:00:00Z'), { scenario: 'Credential theft', run: 'run-1', inject: 'inject-1' });
+    await test(CREDENTIAL_THEFT, new Date('2026-11-09T10:00:00Z'), { scenario: 'Credential theft', run: 'run-2', runName: ' ', inject: 'inject-2' }, true);
+
+    expect((await historyLines()).map(({ reason }) => reason)).toEqual(['Not prevented by EDR in simulation run-1', 'Prevented by EDR in simulation run-2']);
   });
 
   it('should leave a history line written before the run had a place of its own as it reads', async () => {
