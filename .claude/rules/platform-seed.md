@@ -40,8 +40,9 @@ messages with a source of findings of `module/src/platform-seed/findings-sources
 `applyObservations`, `applyStatement`, `createEvidence` and `dismissEvidence` take a last
 `{ at }`, which dates the write as received then and lets the seed's steps share its one
 transaction, and which they refuse outside the platform seed (`runAsPlatformSeed`). Writing `asset_evidence`, `asset_evidence_sources` or `finding_definitions` directly
-fails `app/no-finding-table-write`. The large estate seeder alone inserts its findings, each write
-under a justified `eslint-disable`: it seeds hundreds of thousands of them for performance measures.
+fails `app/no-finding-table-write`, and the database refuses a finding written without its
+definition. The large estate seeder takes the same path for its hundreds of thousands of
+findings, in batches of messages, with only the notify triggers of its tables turned off.
 
 **When modifying an existing schema** (adding/removing/renaming columns), update the corresponding seeder and data files to match the new schema. The seed must stay in sync with the current schema at all times.
 
