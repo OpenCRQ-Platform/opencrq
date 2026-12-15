@@ -3,7 +3,7 @@ import { assetEvidence, assetEvidenceHistory, assetEvidenceSources, assetEvidenc
 import { asc, desc, eq, sql } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import { uuidv7 } from 'uuidv7';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { insertSyncedVerdict } from '../../helpers/evidence-rows';
 import { createTenant, createTenantUser, createTenantWithAdmin } from '../../helpers/factories';
 import { cveMessage, fileObservations, techniqueMessage } from '../../helpers/finding-messages';
@@ -11,6 +11,7 @@ import { holdWriteOpen, waitUntilBlockedByAnotherBackend } from '../../helpers/h
 import { db, pool } from '../../setup/db';
 import { createTestServices, truncateAllTables } from '../../setup/test-context';
 import { withDefinition, withDefinitions } from '../../helpers/finding-definitions';
+import { expectMappingDerived } from '../../helpers/mapping-derivation';
 
 const services = createTestServices(db);
 
@@ -49,6 +50,8 @@ const findingRows = async () => ({
   history: await db.select().from(assetEvidenceHistory).orderBy(asc(assetEvidenceHistory.id)),
   verdicts: await db.select().from(assetEvidenceVerdicts),
 });
+
+afterEach(expectMappingDerived);
 
 describe('Supporting Assets Service', () => {
   let adminOrigin: EventOrigin;

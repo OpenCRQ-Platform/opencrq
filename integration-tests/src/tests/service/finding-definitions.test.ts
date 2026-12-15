@@ -19,13 +19,14 @@ import {
 } from '@app/module';
 import { asc, eq, inArray, sql } from 'drizzle-orm';
 import { uuidv7 } from 'uuidv7';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { backendPid, untilBlockedOn } from '../../helpers/overlapping-writes';
 import { createTenantWithAdmin } from '../../helpers/factories';
 import { cveMessage, fileObservations, techniqueMessage, tlsPqcMessage, weaknessMessage } from '../../helpers/finding-messages';
 import { withDefinition } from '../../helpers/finding-definitions';
 import { db } from '../../setup/db';
 import { createTestServices, repositoryContextOf, truncateAllTables } from '../../setup/test-context';
+import { expectMappingDerived } from '../../helpers/mapping-derivation';
 
 const services = createTestServices(db);
 
@@ -45,6 +46,8 @@ const legacyTlsPqcDelete = (): string => {
   const file = readdirSync(MIGRATIONS).find((name) => name.endsWith('_every_finding_has_a_definition.sql'))!;
   return /DELETE FROM "asset_evidence"[^;]*;/.exec(readFileSync(join(MIGRATIONS, file), 'utf8'))![0];
 };
+
+afterEach(expectMappingDerived);
 
 describe('Finding definitions', () => {
   let tenantId: string;
