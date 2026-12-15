@@ -2677,7 +2677,7 @@ export const supportingAssetsService = defineService(
       try {
         await enter();
       } catch (again) {
-        // A second loss is no race: the finding holding the entry is one this person cannot read.
+        // A second loss is read as a finding this person cannot read, though a third person racing causes one too.
         throw lostRace(again) ? new EvidenceAlreadyExistsError() : again;
       }
     }
