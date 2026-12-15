@@ -31,7 +31,8 @@ repo-root `node_modules/@filigran/design-system/`:
 - `skills/consumer/fds-code/SKILL.md`: the design system's own skill for code, named in the
   Filigran Design System block of `AGENTS.md`. It routes to the usage contracts
   (`skills/consumer/usage-contracts/<Name>.md`) and the cross-cutting rules
-  (`skills/consumer/rules/`), which come first: the files below are what they point to.
+  (`skills/consumer/rules/`). Start there. The files below are what those contracts and rules
+  point to.
 - `dist/tokens/theme.css`: every design token (color, typography, radius, spacing) at that
   version.
 - `dist/meta.mjs` (types in `dist/meta.d.ts`): per-component machine contracts, importable
@@ -77,8 +78,8 @@ adoption work item for implementation, not a surprise discovered mid-story.
 
 - **A component FDS ships** (`beta` or `stable` in its `llms.txt`) is the one to use, even
   where the legacy folder has its own.
-- **Missing component or pattern**: flag the gap upstream (issue on the design system
-  repo). Never create a local fork or approximation of an FDS component. The vendored legacy
+- **Missing component or pattern**: report the gap as `skills/consumer/rules/Gaps.md` says (a
+  *Component gap* issue, label `consumer:gap`, or `FDS-GAPS.md` without access). Never create a local fork or approximation of an FDS component. The vendored legacy
   library is the one exception, because it is the former dependency moved in-tree: nothing new
   goes into it (see the FDS migration conventions).
 - **Dark is the default theme.** No theme class means dark; `.light` must be set

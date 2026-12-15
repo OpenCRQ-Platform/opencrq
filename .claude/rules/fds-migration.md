@@ -92,7 +92,8 @@ component, and it only shrinks.
 - **No new consumer**: `legacy-ui-ratchet.test.ts` lists the files importing the folder, and that
   list only shrinks. A component FDS ships is used instead. One FDS lacks is reported upstream through
   its *Component gap* issue (label `consumer:gap`), and its `fds-migration/LIBRARY-FEEDBACK.md`
-  entry, the ledger of the stopgaps the code carries, links that issue.
+  entry, the ledger of the stopgaps the code carries, cites that issue as
+  `XTM-Foundation/filigran-design-system#N` (a reference, not a URL: that repository is not public).
 - **Kept as upstream wrote it**: the folder keeps its own `cn`, is excluded from the React Compiler through its
   `sources` option in `front/vite.config.ts` (the package ran uncompiled), and lint relaxes the rules
   of its override block in `front/local.eslint.config.ts`. Fix a bug in place when one must be fixed;

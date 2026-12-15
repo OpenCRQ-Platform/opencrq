@@ -2,8 +2,9 @@
 
 The ledger of the stopgaps OpenCRQ carries for what the Filigran Design System
 (`@filigran/design-system`) does not offer yet. It is not where a gap is reported: that is a
-*Component gap* issue on the design-system repository (label `consumer:gap`), and a new entry links
-its issue. Each entry names the stopgap OpenCRQ carries until the library ships it, so the stopgap is
+*Component gap* issue on the design-system repository (label `consumer:gap`), and a new entry cites
+its issue as `XTM-Foundation/filigran-design-system#N`, a reference rather than a URL, since that
+repository is not public (*Links in public metadata* in `AGENTS.md`). Each entry names the stopgap OpenCRQ carries until the library ships it, so the stopgap is
 removed in one place. A stopgap taken from the archived `@filigran/ui` lives in the vendored legacy
 library, `front/src/components/legacy-ui/`, which only shrinks.
 
