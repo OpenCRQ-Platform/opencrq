@@ -1793,7 +1793,7 @@ export const supportingAssetsRepository = defineRepository({
       db.select({ id: views.assetEvidence.supportingAssetId })
         .from(views.assetEvidenceHistory)
         .innerJoin(views.assetEvidence, eq(views.assetEvidenceHistory.assetEvidenceId, views.assetEvidence.id))
-        .where(and(inArray(views.assetEvidence.supportingAssetId, assetIds), eq(views.assetEvidenceHistory.origin, 'user'))),
+        .where(and(inArray(views.assetEvidence.supportingAssetId, assetIds), inArray(views.assetEvidenceHistory.origin, ['user', 'entered']))),
     ];
     const rows = await unionAll(first, ...rest);
     return rows.map((row) => row.id);
@@ -2120,8 +2120,6 @@ export const supportingAssetsRepository = defineRepository({
       .where(inUuids(views.assetEvidence.supportingAssetId, assetIds))
       .orderBy(...findingLockOrder(views.assetEvidence))
       .for('no key update'),
-  deleteAssetEvidence: ({ db }, id: string) =>
-    db.delete(assetEvidence).where(eq(assetEvidence.id, id)),
   /** The techniques an asset has at least one applicable result on, each once. */
   findApplicableTechniquesForAsset: ({ db, views }, assetId: string) =>
     db
@@ -2586,10 +2584,7 @@ export const supportingAssetsRepository = defineRepository({
       .where(inArray(views.controlCapabilities.externalId, [...externalIds]));
     return new Map(rows.map((row) => [row.externalId, row.id]));
   },
-  /**
-   * Every source verdict on the given assets, each paired with the mark of the run that could
-   * have refreshed it. A finding added by hand has no row here and keeps whatever state it was given.
-   */
+  /** Every observation of the given findings, or of the findings of the given assets, as the derivation of their state reads it. */
   findEvidenceSourceVerdicts: ({ db, views }, scope: { assetIds: Array<string> } | { evidenceIds: Array<string> }) => {
     const ids = 'assetIds' in scope ? scope.assetIds : scope.evidenceIds;
     if (ids.length === 0) {
@@ -2606,6 +2601,7 @@ export const supportingAssetsRepository = defineRepository({
         observedAt: views.assetEvidenceSources.observedAt,
         reason: views.assetEvidenceSources.reason,
         runName: views.assetEvidenceSources.runName,
+        createdBy: views.assetEvidenceSources.createdBy,
       })
       .from(views.assetEvidenceSources)
       .innerJoin(views.assetEvidence, eq(views.assetEvidence.id, views.assetEvidenceSources.assetEvidenceId))
@@ -3095,6 +3091,7 @@ export const supportingAssetsRepository = defineRepository({
       lastSeenAt: sql`GREATEST(asset_evidence_sources.last_seen_at, excluded.last_seen_at)`,
       evaluatedAt: sql`GREATEST(asset_evidence_sources.evaluated_at, excluded.evaluated_at)`,
       withdrawnAt: newerOr('withdrawn_at'),
+      createdBy: newerOr('created_by'),
       readsVersion: newerOr('reads_version'),
       subSource: newerOr('sub_source'),
       locationPort: newerOr('location_port'),
@@ -3151,9 +3148,10 @@ export const supportingAssetsRepository = defineRepository({
   },
   /**
    * Closes these observations with `status` at `observedAt`, the ones it supersedes and does not
-   * already say; a withdrawal keeps the first date it was withdrawn at. Returns the ids it closed.
+   * already say; a withdrawal keeps the first date it was withdrawn at. `createdBy`, the person who
+   * sent the closing, replaces the observation's author. Returns the ids it closed.
    */
-  closeObservations: async ({ db }, ids: ReadonlyArray<string>, status: ObservationStatus, observedAt: Date) => {
+  closeObservations: async ({ db }, ids: ReadonlyArray<string>, status: ObservationStatus, observedAt: Date, createdBy?: string) => {
     if (ids.length === 0) {
       return [];
     }
@@ -3165,6 +3163,7 @@ export const supportingAssetsRepository = defineRepository({
         observedAt: sql`GREATEST(${assetEvidenceSources.observedAt}, ${at})` as unknown as Date,
         // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion -- Drizzle: sql template literal must be cast to Date for timestamp columns
         withdrawnAt: (status === 'withdrawn' ? sql`coalesce(${assetEvidenceSources.withdrawnAt}, ${at})` : sql`NULL`) as unknown as Date,
+        ...(createdBy === undefined ? {} : { createdBy }),
         updatedAt: observedAt,
       })
       .where(and(
@@ -3339,6 +3338,7 @@ export const supportingAssetsRepository = defineRepository({
     // bounded-by: the given findings, whose history holds a row per change the connectors derive and per person decision
     return db
       .selectDistinctOn([views.assetEvidenceHistory.assetEvidenceId], {
+        id: views.assetEvidenceHistory.id,
         assetEvidenceId: views.assetEvidenceHistory.assetEvidenceId,
         state: views.assetEvidenceHistory.state,
         stateChangedAt: views.assetEvidenceHistory.stateChangedAt,
@@ -3348,6 +3348,40 @@ export const supportingAssetsRepository = defineRepository({
       .from(views.assetEvidenceHistory)
       .where(inArray(views.assetEvidenceHistory.assetEvidenceId, evidenceIds))
       .orderBy(views.assetEvidenceHistory.assetEvidenceId, desc(views.assetEvidenceHistory.stateChangedAt), desc(views.assetEvidenceHistory.id));
+  },
+  /**
+   * The observations entered by hand on a finding, latest first, with what a message on one names. A
+   * finding holds one, or two after a merge of two findings a person each entered.
+   */
+  findHandObservations: ({ db, views }, evidenceId: string) =>
+    // bounded-by: one finding's observations entered by hand, one per finding but for a merge of two
+    db
+      .select({
+        sourceFindingId: views.assetEvidenceSources.sourceFindingId,
+        status: views.assetEvidenceSources.status,
+        supportingAssetId: views.assetEvidence.supportingAssetId,
+        cveId: views.assetEvidence.cveId,
+        cveCode: views.cve.cveId,
+      })
+      .from(views.assetEvidenceSources)
+      .innerJoin(views.assetEvidence, eq(views.assetEvidence.id, views.assetEvidenceSources.assetEvidenceId))
+      .leftJoin(views.cve, eq(views.cve.id, views.assetEvidence.cveId))
+      .where(and(eq(views.assetEvidenceSources.assetEvidenceId, evidenceId), eq(views.assetEvidenceSources.origin, 'manual')))
+      .orderBy(desc(views.assetEvidenceSources.observedAt), desc(views.assetEvidenceSources.id)),
+  /** The first history row of each of these findings, in the order `findLatestStatesByEvidenceIds` reads the last. */
+  findFirstHistoryRows: ({ db, views }, evidenceIds: Array<string>) => {
+    if (evidenceIds.length === 0) {
+      return Promise.resolve([]);
+    }
+    // bounded-by: the given findings, whose history holds a row per change the connectors derive and per person decision
+    return db
+      .selectDistinctOn([views.assetEvidenceHistory.assetEvidenceId], {
+        id: views.assetEvidenceHistory.id,
+        assetEvidenceId: views.assetEvidenceHistory.assetEvidenceId,
+      })
+      .from(views.assetEvidenceHistory)
+      .where(inArray(views.assetEvidenceHistory.assetEvidenceId, evidenceIds))
+      .orderBy(views.assetEvidenceHistory.assetEvidenceId, asc(views.assetEvidenceHistory.stateChangedAt), asc(views.assetEvidenceHistory.id));
   },
   /** One row per `sourceTagId` already known to this connector, keyed for the resolution to read before it writes. */
   findTagSourcesForConnector: async (

@@ -13,6 +13,8 @@ export interface CauseFacts {
   decision: boolean,
   /** A person handed the finding back to its sources. */
   handover: boolean,
+  /** A person entered the finding by hand, which is no decision. */
+  entry: boolean,
 }
 
 /** The one place a cause is read: a cause added to `EVIDENCE_HISTORY_ORIGINS` stops this compiling until it is placed. */
@@ -20,16 +22,31 @@ export const causeFacts = (origin: EvidenceHistoryOrigin): CauseFacts => {
   switch (origin) {
     case 'exposed':
     case 'not_exposed':
-      return { bySync: true, byTest: true, retirement: false, decision: false, handover: false };
+      return { bySync: true, byTest: true, retirement: false, decision: false, handover: false, entry: false };
     case 'no_longer_reported':
-      return { bySync: true, byTest: false, retirement: true, decision: false, handover: false };
+      return { bySync: true, byTest: false, retirement: true, decision: false, handover: false, entry: false };
     case 'user':
-      return { bySync: false, byTest: false, retirement: false, decision: true, handover: false };
+      return { bySync: false, byTest: false, retirement: false, decision: true, handover: false, entry: false };
     case 'reset':
-      return { bySync: false, byTest: false, retirement: false, decision: false, handover: true };
+      return { bySync: false, byTest: false, retirement: false, decision: false, handover: true, entry: false };
+    case 'entered':
+      return { bySync: false, byTest: false, retirement: false, decision: false, handover: false, entry: true };
     default:
       return origin satisfies never;
   }
+};
+
+/**
+ * The cause of a history row, read with its place in the history: a finding entered by hand before
+ * `entered` existed holds a `user` row as its first, which only an entry writes.
+ */
+export const historyRowCause = (origin: EvidenceHistoryOrigin, isFirstRow: boolean): EvidenceHistoryOrigin =>
+  origin === 'user' && isFirstRow ? 'entered' : origin;
+
+/** Whether the latest row of a history, chronological as stored, is a person's decision. */
+export const latestIsDecision = (history: ReadonlyArray<{ origin: EvidenceHistoryOrigin }>): boolean => {
+  const latest = history.at(-1);
+  return latest !== undefined && causeFacts(historyRowCause(latest.origin, history.length === 1)).decision;
 };
 
 /**

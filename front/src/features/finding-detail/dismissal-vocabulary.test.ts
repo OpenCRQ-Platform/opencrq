@@ -114,16 +114,15 @@ describe('describeHistoryRow: title', () => {
     expect(getHistoryTitle({ ...row, state: 'dismissed', origin: 'no_longer_reported' }, resetTo, 'technique')).toBe('No longer reported by any connector.');
   });
 
-  it('words a person\'s rows as theirs, the first one and the later ones', () => {
-    expect(getHistoryTitle({ ...row, state: 'applicable', origin: 'user' }, null, 'cve')).toBe('Finding marked as applicable by user.');
+  it('words a person\'s first row as the entry it was stored for, and the later ones as their decisions', () => {
+    expect(getHistoryTitle({ ...row, state: 'applicable', origin: 'user' }, null, 'cve')).toBe('Finding entered by hand.');
     expect(getHistoryTitle({ ...row, state: 'applicable', origin: 'user' }, { ...exposed, state: 'dismissed', origin: 'not_exposed' }, 'cve')).toBe('State changed to applicable by user.');
     expect(getHistoryTitle({ ...row, state: 'dismissed', origin: 'user', dismissalType: 'risk_accepted', dismissalReasonCode: 'wont_fix' }, exposed, 'cve')).toBe('Set aside as Risk accepted: Won\'t fix.');
   });
 
-  it('words a failing expectation as failed, from its first report to a person\'s rows', () => {
+  it('words a failing expectation as failed, from its first report to a person\'s decisions', () => {
     expect(getHistoryTitle({ ...row, state: 'applicable', origin: 'exposed' }, null, 'technique')).toBe('Finding reported as failed.');
     expect(getHistoryTitle({ ...row, state: 'applicable', origin: 'exposed' }, null, 'cve')).toBe('Finding reported as applicable.');
-    expect(getHistoryTitle({ ...row, state: 'applicable', origin: 'user' }, null, 'technique')).toBe('Finding marked as failed by user.');
     expect(getHistoryTitle({ ...row, state: 'applicable', origin: 'user' }, { ...exposed, state: 'dismissed', origin: 'not_exposed' }, 'technique')).toBe('State changed to failed by user.');
     expect(getHistoryTitle({ ...row, state: 'dismissed', origin: 'user' }, exposed, 'technique')).toBe('Finding set aside by user.');
   });

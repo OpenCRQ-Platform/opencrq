@@ -6,7 +6,7 @@ import type { FlawKind } from '../../finding-detail/dismissal-vocabulary';
 import type { CauseFacts } from '../../finding-detail/finding-cause-utils';
 import { Icon } from '@filigran/design-system';
 import { dismissalReasonLabel, dismissalTypeLabel } from '../../finding-detail/dismissal-vocabulary';
-import { causeFacts, dismissalCause } from '../../finding-detail/finding-cause-utils';
+import { causeFacts, dismissalCause, historyRowCause } from '../../finding-detail/finding-cause-utils';
 import { formatDate } from '../../../utils';
 
 export interface FindingHistoryEntry {
@@ -81,6 +81,9 @@ const historyTitle = (entry: FindingHistoryEntry, facts: CauseFacts, previousEnt
   if (facts.bySync) {
     return syncTitle(entry, facts, previousEntry, kind);
   }
+  if (facts.entry) {
+    return previousEntry === null ? t`Finding entered by hand.` : t`Finding entered by hand again.`;
+  }
   if (entry.state === 'dismissed' && entry.dismissalType != null) {
     const type = dismissalTypeLabel(entry.dismissalType);
     if (entry.dismissalReasonCode == null) {
@@ -96,12 +99,12 @@ const historyTitle = (entry: FindingHistoryEntry, facts: CauseFacts, previousEnt
     if (facts.handover) {
       return t`State resynced with the connector (failed).`;
     }
-    return previousEntry === null ? t`Finding marked as failed by user.` : t`State changed to failed by user.`;
+    return t`State changed to failed by user.`;
   }
   if (facts.handover) {
     return t`State resynced with the connector (applicable).`;
   }
-  return previousEntry === null ? t`Finding marked as applicable by user.` : t`State changed to applicable by user.`;
+  return t`State changed to applicable by user.`;
 };
 
 /**
@@ -116,7 +119,7 @@ const historyActor = (entry: FindingHistoryEntry, facts: CauseFacts, connectorNa
   if (entry.changedByUserName !== null) {
     return entry.changedByUserName;
   }
-  return facts.decision ? t`Deleted user` : t`Unknown user`;
+  return facts.decision || facts.entry ? t`Deleted user` : t`Unknown user`;
 };
 
 const calendarDay = (value: Date | string): string => new Date(value).toDateString();
@@ -135,7 +138,7 @@ export const describeHistoryRow = (
   previousEntry: FindingHistoryEntry | null,
   { kind, connectorName }: { kind: FlawKind, connectorName: string },
 ): HistoryRowDescription => {
-  const facts = causeFacts(entry.origin);
+  const facts = causeFacts(historyRowCause(entry.origin, previousEntry === null));
   return {
     facts,
     title: historyTitle(entry, facts, previousEntry, kind),

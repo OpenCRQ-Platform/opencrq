@@ -3057,6 +3057,9 @@ msgstr "Annualized loss expectancy (ALE)"
 msgid "Annualized Loss Expectancy (ALE)"
 msgstr "Annualized Loss Expectancy (ALE)"
 
+msgid "Another finding of this asset holds this CVE. Reload the page and try again."
+msgstr "Another finding of this asset holds this CVE. Reload the page and try again."
+
 msgid "Another primary asset of this risk scope already uses this reference."
 msgstr "Another primary asset of this risk scope already uses this reference."
 
@@ -5435,9 +5438,6 @@ msgstr "Delete budget review"
 msgid "Delete dependency"
 msgstr "Delete dependency"
 
-msgid "Delete finding"
-msgstr "Delete finding"
-
 msgid "Delete group"
 msgstr "Delete group"
 
@@ -6151,6 +6151,9 @@ msgstr "Entity detail"
 msgid "Entity type"
 msgstr "Entity type"
 
+msgid "Entry by hand withdrawn successfully."
+msgstr "Entry by hand withdrawn successfully."
+
 msgid "Entry path"
 msgstr "Entry path"
 
@@ -6746,14 +6749,11 @@ msgstr "Find a person"
 msgid "Finding"
 msgstr "Finding"
 
-msgid "Finding deleted successfully."
-msgstr "Finding deleted successfully."
+msgid "Finding entered by hand again."
+msgstr "Finding entered by hand again."
 
-msgid "Finding marked as applicable by user."
-msgstr "Finding marked as applicable by user."
-
-msgid "Finding marked as failed by user."
-msgstr "Finding marked as failed by user."
+msgid "Finding entered by hand."
+msgstr "Finding entered by hand."
 
 msgid "Finding name"
 msgstr "Finding name"
@@ -9372,9 +9372,6 @@ msgstr "No claim was read here."
 
 msgid "No connector matches these filters."
 msgstr "No connector matches these filters."
-
-msgid "No connector reports this finding, so deleting it drops it for good, along with its history and its score."
-msgstr "No connector reports this finding, so deleting it drops it for good, along with its history and its score."
 
 msgid "No control credited on it."
 msgstr "No control credited on it."
@@ -14965,6 +14962,9 @@ msgstr "The Filigran license installed on this instance does not entitle it"
 msgid "The finding count on a technique is corroboration, not an input: the engine models how much of the estate a technique touches and how well controls resist it, never whether an asset is actually vulnerable. So a finding never moves these figures."
 msgstr "The finding count on a technique is corroboration, not an input: the engine models how much of the estate a technique touches and how well controls resist it, never whether an asset is actually vulnerable. So a finding never moves these figures."
 
+msgid "The finding entered by hand is marked as no longer present. It stays on the asset with its history, and reads as resolved unless a connector still reports it. Entering it again reopens it."
+msgstr "The finding entered by hand is marked as no longer present. It stays on the asset with its history, and reads as resolved unless a connector still reports it. Entering it again reopens it."
+
 msgid "The findings a measurement rule counts for {externalId} or one of its layers, from every source. A failed one lowers the control on its asset, a passed one proves it."
 msgstr "The findings a measurement rule counts for {externalId} or one of its layers, from every source. A failed one lowers the control on its asset, a passed one proves it."
 
@@ -15691,9 +15691,6 @@ msgstr "This control is equivalent to the requirements and controls listed below
 
 msgid "This CVE changed since the CVE values were last computed: a new threat signal, or new assets in the scenario. Recompute them to price its fix."
 msgstr "This CVE changed since the CVE values were last computed: a new threat signal, or new assets in the scenario. Recompute them to price its fix."
-
-msgid "This CVE is already attached to this asset"
-msgstr "This CVE is already attached to this asset"
 
 msgid "This dashboard has been deleted or is no longer accessible."
 msgstr "This dashboard has been deleted or is no longer accessible."
@@ -17315,6 +17312,12 @@ msgstr "With no published vector the factor is the exposure weight alone. And th
 
 msgid "With the detection accumulator off"
 msgstr "With the detection accumulator off"
+
+msgid "Withdraw entry"
+msgstr "Withdraw entry"
+
+msgid "Withdraw entry by hand"
+msgstr "Withdraw entry by hand"
 
 msgctxt "observation status"
 msgid "Withdrawn"

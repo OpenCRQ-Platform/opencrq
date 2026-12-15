@@ -2111,6 +2111,13 @@ export const findingScoreRepository = defineRepository({
           where ${views.assetEvidenceSources.assetEvidenceId} = ${views.assetEvidence.id}
             and ${reportedObservation(views)}
         )`,
+        hasOpenHandEntry: sql<boolean>`exists (
+          select 1
+          from ${views.assetEvidenceSources}
+          where ${views.assetEvidenceSources.assetEvidenceId} = ${views.assetEvidence.id}
+            and ${views.assetEvidenceSources.origin} = 'manual'
+            and ${views.assetEvidenceSources.status} = 'open'
+        )`,
         lastEvaluatedAt: views.assetEvidence.evaluatedAt,
         firstSeenAt: views.assetEvidence.createdAt,
       })

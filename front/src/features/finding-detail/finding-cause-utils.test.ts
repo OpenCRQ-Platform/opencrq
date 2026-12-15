@@ -2,7 +2,7 @@ import { i18n } from '@lingui/core';
 import type { EvidenceHistoryOrigin } from '@app/module/client';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { describeHistoryRow } from '../supporting-assets/components/finding-history';
-import { causeFacts, dismissalCause } from './finding-cause-utils';
+import { causeFacts, dismissalCause, historyRowCause, latestIsDecision } from './finding-cause-utils';
 
 beforeAll(() => {
   i18n.load('en', {});
@@ -16,6 +16,7 @@ describe('causeFacts', () => {
     ['no_longer_reported', 'sync retirement'],
     ['user', 'decision'],
     ['reset', 'handover'],
+    ['entered', 'entry'],
   ])('reads %s as a %s', (origin, expected) => {
     const facts = causeFacts(origin);
     const read = [
@@ -24,6 +25,7 @@ describe('causeFacts', () => {
       facts.retirement && 'retirement',
       facts.decision && 'decision',
       facts.handover && 'handover',
+      facts.entry && 'entry',
     ].filter(Boolean).join(' ');
 
     expect(read).toBe(expected);
@@ -56,5 +58,41 @@ describe('describeHistoryRow: actor', () => {
 
   it('credits a handover with no recorded initiator to an unknown user', () => {
     expect(actorOf('reset', null)).toBe('Unknown user');
+  });
+});
+
+describe('historyRowCause', () => {
+  it('reads a person\'s first row as the entry it was stored for, and any later one as a decision', () => {
+    expect(historyRowCause('user', true)).toBe('entered');
+    expect(historyRowCause('user', false)).toBe('user');
+    expect(historyRowCause('entered', false)).toBe('entered');
+    expect(historyRowCause('exposed', true)).toBe('exposed');
+  });
+});
+
+describe('latestIsDecision', () => {
+  it('reads an entry, old or new, as no decision, and a person\'s later row as one', () => {
+    expect(latestIsDecision([{ origin: 'user' }])).toBe(false);
+    expect(latestIsDecision([{ origin: 'exposed' }, { origin: 'entered' }])).toBe(false);
+    expect(latestIsDecision([{ origin: 'user' }, { origin: 'user' }])).toBe(true);
+    expect(latestIsDecision([])).toBe(false);
+  });
+});
+
+describe('describeHistoryRow: an entry by hand', () => {
+  const entry = { id: 'h', stateChangedAt: '2026-06-01T00:00:00Z', state: 'applicable', reason: null, changedByUserId: 'u', changedByUserName: 'Alice' };
+  const rowOf = (origin: EvidenceHistoryOrigin, previous: typeof entry & { origin: EvidenceHistoryOrigin } | null) =>
+    describeHistoryRow({ ...entry, origin }, previous, { kind: 'cve', connectorName: 'Microsoft Defender' });
+
+  it('reads an entry stored before entries had their own cause as the entry a new one is', () => {
+    expect(rowOf('user', null)).toEqual(rowOf('entered', null));
+    expect(rowOf('entered', null).title).toBe('Finding entered by hand.');
+    expect(rowOf('entered', null).actor).toBe('Alice');
+  });
+
+  it('reads a later person\'s row as their decision, and a later entry as entered again', () => {
+    const first = { ...entry, id: 'g', origin: 'exposed' as const };
+    expect(rowOf('user', first).facts.decision).toBe(true);
+    expect(rowOf('entered', first).title).toBe('Finding entered by hand again.');
   });
 });

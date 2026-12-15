@@ -463,6 +463,7 @@ const FindingListRowSchema = z.object({
   assetExposure: z.enum(ASSET_EXPOSURE_VALUES),
   sources: z.array(z.string()),
   sourceCount: z.number().int(),
+  hasOpenHandEntry: z.boolean(),
   lastEvaluatedAt: z.date().nullable(),
   staleTest: StaleTestSchema.nullable(),
   firstSeenAt: z.date(),

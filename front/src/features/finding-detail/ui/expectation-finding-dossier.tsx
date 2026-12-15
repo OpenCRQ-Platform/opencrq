@@ -15,7 +15,7 @@ import { assetNameDisplay } from '../../../utils/asset-name-utils';
 import { stateDurationLabel } from '../../finding-score';
 import { buildLinks, hasLiveConnectorSource } from '../../supporting-assets/connectors-utils';
 import { getFindingStateSince } from '../../supporting-assets/finding-dates-utils';
-import { causeFacts } from '../finding-cause-utils';
+import { latestIsDecision } from '../finding-cause-utils';
 import { countedControlOf, ownResultOf } from '../expectation-reading-utils';
 import { findingTypeOverline } from '../finding-type-vocabulary';
 import { expectationOutcomeLabel, expectationResultLabel } from '../expectation-vocabulary';
@@ -169,9 +169,9 @@ export const ExpectationFindingDossier: FunctionComponent<ExpectationFindingDoss
             <FindingStateActions
               evidenceId={evidenceId}
               currentState={state}
-              isManuallySet={latest !== undefined && causeFacts(latest.origin).decision}
+              isManuallySet={latestIsDecision(finding.history)}
               isConnectorBacked={hasLiveConnectorSource(finding.sources)}
-              isHandAttached={finding.sources.length === 0}
+              hasOpenHandEntry={finding.hasOpenHandEntry}
             />
           </div>
         )}

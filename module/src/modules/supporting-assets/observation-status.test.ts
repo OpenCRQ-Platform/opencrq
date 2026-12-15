@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { findingIsExpectation, observationResult, observationStatus } from './observation-status';
 
-const connector = { origin: 'connector' as const, withdrawn: false };
+const reported = { withdrawn: false };
 
 describe('findingIsExpectation', () => {
   it('reads a technique expectation and a tls-pqc check as expectations', () => {
@@ -30,28 +30,24 @@ describe('observationResult', () => {
 
 describe('observationStatus', () => {
   it('keeps an expectation its source still reports open, whatever its result', () => {
-    expect(observationStatus({ ...connector, expectation: true, exposed: true, reporting: true })).toBe('open');
-    expect(observationStatus({ ...connector, expectation: true, exposed: false, reporting: true })).toBe('open');
+    expect(observationStatus({ ...reported, expectation: true, exposed: true, reporting: true })).toBe('open');
+    expect(observationStatus({ ...reported, expectation: true, exposed: false, reporting: true })).toBe('open');
   });
 
   it('retires an expectation its source no longer reports', () => {
-    expect(observationStatus({ ...connector, expectation: true, exposed: true, reporting: false })).toBe('retired');
+    expect(observationStatus({ ...reported, expectation: true, exposed: true, reporting: false })).toBe('retired');
   });
 
   it('keeps an exposed defect its source still reports open', () => {
-    expect(observationStatus({ ...connector, expectation: false, exposed: true, reporting: true })).toBe('open');
+    expect(observationStatus({ ...reported, expectation: false, exposed: true, reporting: true })).toBe('open');
   });
 
   it('marks a defect its source no longer reports not reported', () => {
-    expect(observationStatus({ ...connector, expectation: false, exposed: true, reporting: false })).toBe('not_reported');
+    expect(observationStatus({ ...reported, expectation: false, exposed: true, reporting: false })).toBe('not_reported');
   });
 
-  it('marks a withdrawn push withdrawn, and a push reported fixed fixed', () => {
-    expect(observationStatus({ origin: 'xtm_one', withdrawn: true, expectation: false, exposed: true, reporting: false })).toBe('withdrawn');
-    expect(observationStatus({ origin: 'xtm_one', withdrawn: false, expectation: false, exposed: false, reporting: true })).toBe('fixed');
-  });
-
-  it('keeps a hand-added finding open', () => {
-    expect(observationStatus({ origin: 'manual', withdrawn: false, expectation: false, exposed: true, reporting: false })).toBe('open');
+  it('marks a withdrawn observation withdrawn, whoever sent it, and one reported fixed fixed', () => {
+    expect(observationStatus({ withdrawn: true, expectation: false, exposed: true, reporting: false })).toBe('withdrawn');
+    expect(observationStatus({ withdrawn: false, expectation: false, exposed: false, reporting: true })).toBe('fixed');
   });
 });

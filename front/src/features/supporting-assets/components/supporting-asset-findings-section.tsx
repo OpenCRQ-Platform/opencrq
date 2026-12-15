@@ -7,10 +7,8 @@ import { keepPreviousData, useMutation, useQuery } from '@tanstack/react-query';
 import type { FunctionComponent, ReactElement } from 'react';
 import { useState } from 'react';
 import { msg, t } from '@lingui/core/macro';
-import { Trans } from '@lingui/react/macro';
 import type { FindingTableRow } from '../../findings-home';
 import { IconActions, IconActionsItem } from '../../../components/shared/icon-actions';
-import { DeleteConfirmDialog } from '../../../components/shared/delete-confirm-dialog';
 import { useConfirmationDialog } from '../../../hooks/utils/use-confirmation-dialog';
 import { usePersistedPageSize, usePersistedSorting, useUrlListFilters } from '../../../hooks';
 import { DebouncedSearchField, SectionCard } from '../../../components/shared';
@@ -23,13 +21,14 @@ import { ApplicableFindingsLifelineCard } from './applicable-findings-lifeline-c
 import { AttachCveDrawer } from './attach-cve-drawer';
 import { EvidenceStateDialog } from './evidence-state-dialog';
 import { FindingsActivityChart } from './findings-activity-chart';
+import { WithdrawEntryDialog } from './withdraw-entry-dialog';
 
 const TABLE_ID = 'supportingAsset.findingsTable';
 const PAGE_LIMIT = 50;
 const DEFAULT_SORTING = [{ id: 'score', desc: true }];
 
 interface AssetFindingRow extends FindingTableRow {
-  sourceCount: number,
+  hasOpenHandEntry: boolean,
 }
 
 const resultsFilterLabel = (technique: string | undefined, expectation: ExpectationType | undefined): string => {
@@ -59,10 +58,10 @@ export const SupportingAssetFindingsSection: FunctionComponent<SupportingAssetFi
     evidenceId: string,
     targetState: 'applicable' | 'dismissed',
   } | null>(null);
-  const deleteConfirmation = useConfirmationDialog();
+  const closeEntryConfirmation = useConfirmationDialog();
 
-  const deleteEvidence = useMutation(trpc.supportingAssets.deleteAssetEvidence.mutationOptions({
-    meta: { successMessage: msg`Finding deleted successfully.` },
+  const closeEvidenceEntry = useMutation(trpc.supportingAssets.closeEvidenceEntry.mutationOptions({
+    meta: { successMessage: msg`Entry by hand withdrawn successfully.` },
   }));
 
   const { pageSize } = usePersistedPageSize(TABLE_ID, PAGE_LIMIT);
@@ -92,7 +91,7 @@ export const SupportingAssetFindingsSection: FunctionComponent<SupportingAssetFi
   ));
   const rows: Array<AssetFindingRow> = (findingPage?.items ?? []).map((finding) => ({
     ...toFindingTableRow(finding),
-    sourceCount: finding.sourceCount,
+    hasOpenHandEntry: finding.hasOpenHandEntry,
   }));
 
   const columns: Array<ColumnDefWithOptionsHeader<AssetFindingRow, unknown>> = [
@@ -116,16 +115,14 @@ export const SupportingAssetFindingsSection: FunctionComponent<SupportingAssetFi
               >
                 {toggleLabel}
               </IconActionsItem>
-              {row.original.sourceCount === 0 && (
+              {row.original.hasOpenHandEntry && (
                 <IconActionsItem
-                  className="text-feedback-error-primary"
-                  startIcon={<Icon name="trash-2" size={16} className="text-feedback-error-primary" />}
                   onClick={(e) => {
                     e.stopPropagation();
-                    deleteConfirmation.requestConfirmation(row.original.id);
+                    closeEntryConfirmation.requestConfirmation(row.original.id);
                   }}
                 >
-                  {t`Delete`}
+                  {t`Withdraw entry by hand`}
                 </IconActionsItem>
               )}
             </IconActions>
@@ -234,26 +231,15 @@ export const SupportingAssetFindingsSection: FunctionComponent<SupportingAssetFi
         />
       )}
 
-      <DeleteConfirmDialog
-        open={deleteConfirmation.isOpen}
-        onOpenChange={(open) => {
-          if (!open) {
-            deleteConfirmation.cancel();
-          }
-        }}
+      <WithdrawEntryDialog
+        open={closeEntryConfirmation.isOpen}
+        onCancel={closeEntryConfirmation.cancel}
         onConfirm={() => {
-          const evidenceId = deleteConfirmation.confirm();
+          const evidenceId = closeEntryConfirmation.confirm();
           if (evidenceId) {
-            deleteEvidence.mutate({ evidenceId });
+            closeEvidenceEntry.mutate({ evidenceId });
           }
         }}
-        title={<Trans>Delete finding</Trans>}
-        description={(
-          <Trans>
-            No connector reports this finding, so deleting it drops it for good, along with its
-            history and its score.
-          </Trans>
-        )}
       />
     </>
   );

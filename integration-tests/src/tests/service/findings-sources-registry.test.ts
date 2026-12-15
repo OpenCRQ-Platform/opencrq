@@ -34,7 +34,7 @@ const FINDING_WRITES = [
   'dismissEvidence',
   'markEvidenceApplicable',
   'resetEvidenceState',
-  'deleteEvidence',
+  'closeEvidenceEntry',
   'upsertPushedEvidence',
   'withdrawPushedEvidence',
   'refreshEvidenceSources',
