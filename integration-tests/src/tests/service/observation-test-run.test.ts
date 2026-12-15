@@ -30,11 +30,15 @@ describe('an observation keeps its own test', () => {
   let openaev: { origin: EventOrigin, id: string };
   let assetId: string;
 
-  const test = (scenario: string, observedAt: Date, provenance?: ObservationMessage['provenance'], passed = false) =>
-    fileObservations(services.withOrigin(openaev.origin), openaev.id, [techniqueMessage({
-      id: `${OPENAEV_ASSET}:${TECHNIQUE}:prevention:EDR:${scenario}`, assetId, observedAt, technique: TECHNIQUE, tested: 'prevent', family: 'EDR', scenario, passed,
-      ...(provenance === undefined ? {} : { provenance }),
-    })]);
+  const message = (scenario: string, observedAt: Date, provenance?: ObservationMessage['provenance'], passed = false) => techniqueMessage({
+    id: `${OPENAEV_ASSET}:${TECHNIQUE}:prevention:EDR:${scenario}`, assetId, observedAt, technique: TECHNIQUE, tested: 'prevent', family: 'EDR', scenario, passed,
+    ...(provenance === undefined ? {} : { provenance }),
+  });
+
+  const test = (...args: Parameters<typeof message>) => fileObservations(services.withOrigin(openaev.origin), openaev.id, [message(...args)]);
+
+  const outcomeOf = async (...args: Parameters<typeof message>) =>
+    (await services.withOrigin(openaev.origin).supportingAssets.applyObservations(openaev.id, [message(...args)])).map(({ answer }) => answer.outcome);
 
   const stored = () => db
     .select({
@@ -89,10 +93,10 @@ describe('an observation keeps its own test', () => {
     await test(CREDENTIAL_THEFT, new Date('2026-11-02T10:00:00Z'), { scenario: 'Credential theft', run: 'run-2', inject: 'inject-2' });
     const [before] = await stored();
 
-    await test(CREDENTIAL_THEFT, new Date('2026-11-01T10:00:00Z'), { scenario: 'Credential theft (old name)', run: 'run-1', inject: 'inject-1' });
+    expect(await outcomeOf(CREDENTIAL_THEFT, new Date('2026-11-01T10:00:00Z'), { scenario: 'Credential theft (old name)', run: 'run-1', inject: 'inject-1' })).toEqual(['ignored']);
     expect(await stored()).toEqual([before]);
 
-    await test(CREDENTIAL_THEFT, new Date('2026-11-02T10:00:00Z'), { scenario: 'Credential theft', run: 'run-2', inject: 'inject-2' });
+    await outcomeOf(CREDENTIAL_THEFT, new Date('2026-11-02T10:00:00Z'), { scenario: 'Credential theft', run: 'run-2', inject: 'inject-2' });
     expect(await stored()).toEqual([before]);
   });
 
