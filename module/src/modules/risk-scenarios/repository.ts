@@ -15,6 +15,7 @@ import { inUuids } from '../../db/uuid-array';
 import { defineRepository } from '../../registry';
 import { isReadEdge } from '../controls/capability/edge-reading';
 import { resolveScopePosture } from '../controls/capability/scope-posture';
+import { cveKeyOf } from '../cve/cve-key';
 import { cvssSeverityBucketSql } from '../cve/severity';
 import { lossAnswersVersion } from '../financial-profiles/answers-version';
 import { latestRunOf } from '../crq-indicators/latest-run';
@@ -464,7 +465,7 @@ export const riskScenariosRepository = defineRepository({
   findCveRowByCveId: async ({ db, views }, cveId: string) => (await db
     .select({ id: views.cve.id, cveId: views.cve.cveId, cveTitle: views.cve.cveTitle, cvss: views.cve.cvss, cvssVector: views.cve.cvssVector })
     .from(views.cve)
-    .where(sql`upper(btrim(${views.cve.cveId}, E' \\t\\n\\r\\f\\v')) = ${cveId.trim().toUpperCase()}`)
+    .where(sql`${cveKeyOf(views.cve.cveId)} = ${cveId.trim().toUpperCase()}`)
     .orderBy(asc(views.cve.cveId))
     .limit(1)).at(0),
 

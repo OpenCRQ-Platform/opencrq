@@ -235,16 +235,30 @@ describe('Dashboard Findings Service', () => {
       const asset = await createSupportingAsset('Asset');
       const cveUuid = await insertCve('CVE-DUP', { cvss: 7.5 });
       await attachEvidence(asset, cveUuid, { createdAt: daysAgo(10) });
-      const newerEvidence = await attachEvidence(asset, cveUuid, {
-        createdAt: daysAgo(2),
-        userId: null,
-        sourceScenarioId: 'scenario-duplicate-2',
-      });
-      await insertHistory(newerEvidence, 'dismissed', daysAgo(1));
+      await attachEvidence(asset, cveUuid, { createdAt: daysAgo(2), userId: null, sourceScenarioId: 'scenario-duplicate-2' });
 
       const overview = await services.withOrigin(adminOrigin).dashboard.getFindingsOverview();
 
-      expect(overview.summary.activeCount).toBe(0);
+      expect(overview.summary.activeCount).toBe(1);
+      expect(overview.topCves).toEqual([
+        { cveId: 'CVE-DUP', cvss: 7.5, epss: null, kev: false, impactedAssetCount: 1 },
+      ]);
+    });
+
+    it('should keep a pair open while an older source still reports what a newer one dismissed', async () => {
+      const asset = await createSupportingAsset('Asset');
+      const cveUuid = await insertCve('CVE-STILL-OPEN', { cvss: 7.5 });
+      const older = await attachEvidence(asset, cveUuid, { createdAt: daysAgo(10) });
+      const newer = await attachEvidence(asset, cveUuid, { createdAt: daysAgo(2), sourceScenarioId: 'later-source' });
+      await insertHistory(newer, 'dismissed', daysAgo(1));
+
+      const overview = await services.withOrigin(adminOrigin).dashboard.getFindingsOverview();
+
+      expect(overview.summary.activeCount).toBe(1);
+      expect(overview.topFindings.map((finding) => finding.evidenceId)).toEqual([older]);
+      expect((await services.withOrigin(adminOrigin).dashboard.getAssetsOverview()).topAssets).toEqual([
+        expect.objectContaining({ id: asset, applicableCount: 1 }),
+      ]);
     });
 
     it('should scope to an organization through direct and transitive asset links', async () => {
@@ -349,7 +363,7 @@ describe('Dashboard Findings Service', () => {
       ]);
     });
 
-    it('should count a pair once when a newer applicable finding supersedes an older dismissed one', async () => {
+    it('should list a pair through its open finding when an older source\'s finding is dismissed', async () => {
       const asset = await createSupportingAsset('Asset');
       const cveUuid = await insertCve('CVE-REOPENED', { cvss: 7.5 });
       const older = await attachEvidence(asset, cveUuid, { createdAt: daysAgo(10) });
@@ -365,75 +379,76 @@ describe('Dashboard Findings Service', () => {
       ]);
     });
 
-    it('should let a newer dismissed spelling of a CVE supersede an older applicable one on the same asset', async () => {
-      const superseded = await createSupportingAsset('Superseded');
-      const reopened = await createSupportingAsset('Reopened');
-      const other = await createSupportingAsset('Other');
+    it('should keep a pair open while any spelling of its CVE is not dismissed, rated by its open findings only', async () => {
+      const cleanOpen = await createSupportingAsset('Clean open');
+      const paddedOpen = await createSupportingAsset('Padded open');
+      const closed = await createSupportingAsset('Closed');
       const clean = await insertCve('CVE-VARIANT', { cvss: 5.0 });
       const padded = await insertCve(' cve-variant\t', { cvss: 8.0 });
-      await attachEvidence(superseded, clean, { createdAt: daysAgo(10) });
-      const dismissedVariant = await attachEvidence(superseded, padded, { createdAt: daysAgo(4), sourceScenarioId: 'variant' });
-      await insertHistory(dismissedVariant, 'dismissed', daysAgo(3));
-      const dismissedClean = await attachEvidence(reopened, clean, { createdAt: daysAgo(10) });
-      await insertHistory(dismissedClean, 'dismissed', daysAgo(6));
-      await attachEvidence(reopened, padded, { createdAt: daysAgo(4), sourceScenarioId: 'variant' });
-      await attachEvidence(other, clean);
+      await attachEvidence(cleanOpen, clean, { createdAt: daysAgo(10) });
+      await insertHistory(await attachEvidence(cleanOpen, padded, { createdAt: daysAgo(4), sourceScenarioId: 'variant' }), 'dismissed', daysAgo(3));
+      await insertHistory(await attachEvidence(paddedOpen, clean, { createdAt: daysAgo(10) }), 'dismissed', daysAgo(6));
+      await attachEvidence(paddedOpen, padded, { createdAt: daysAgo(4), sourceScenarioId: 'variant' });
+      await insertHistory(await attachEvidence(closed, clean, { createdAt: daysAgo(10) }), 'dismissed', daysAgo(6));
+      await insertHistory(await attachEvidence(closed, padded, { createdAt: daysAgo(4), sourceScenarioId: 'variant' }), 'dismissed', daysAgo(3));
 
       const overview = await services.withOrigin(adminOrigin).dashboard.getFindingsOverview();
 
       expect(overview.summary.activeCount).toBe(2);
+      expect(overview.topFindings.map((finding) => [finding.supportingAssetId, finding.cveId, finding.cvss])).toEqual([
+        [paddedOpen, 'CVE-VARIANT', 8.0], [cleanOpen, 'CVE-VARIANT', 5.0],
+      ]);
       expect(overview.topCves).toEqual([
         { cveId: 'CVE-VARIANT', cvss: 8.0, epss: null, kev: false, impactedAssetCount: 2 },
       ]);
       const assets = await services.withOrigin(adminOrigin).dashboard.getAssetsOverview();
-      expect(assets.topAssets.map((asset) => asset.id).sort()).toEqual([reopened, other].sort());
+      expect(assets.topAssets.map((asset) => asset.id).sort()).toEqual([cleanOpen, paddedOpen].sort());
     });
 
-    it('should let a member see only the older finding of a pair when its newer finding is hidden by a marking', async () => {
+    it('should not count for a member a pair whose only open finding a marking hides from them', async () => {
       const asset = await createSupportingAsset('Asset');
       const cveUuid = await insertCve('CVE-HIDDEN', { cvss: 7.5 });
-      await attachEvidence(asset, cveUuid, { createdAt: daysAgo(10) });
-      const newer = await attachEvidence(asset, cveUuid, {
+      await insertHistory(await attachEvidence(asset, cveUuid, { createdAt: daysAgo(10) }), 'dismissed', daysAgo(5));
+      await attachEvidence(asset, cveUuid, {
         createdAt: daysAgo(4), sourceScenarioId: 'marked-source', markingRefs: ['marking-definition--5e57c739-391a-4eb3-b6be-7d15ca92d5ed'],
       });
-      await insertHistory(newer, 'dismissed', daysAgo(3));
       const { origin: member } = await createTenantUser(services, db, adminOrigin);
       const job: EventOrigin = { type: 'job', tenantId: adminTenantId, jobKind: 'finding-score', interactive: false };
 
-      expect((await services.withOrigin(job).dashboard.getFindingsOverview()).summary.activeCount).toBe(0);
-      expect((await services.withOrigin(member).dashboard.getFindingsOverview()).summary.activeCount).toBe(1);
-      expect((await services.withOrigin(job).dashboard.getAssetsOverview()).topAssets).toEqual([]);
-      expect((await services.withOrigin(member).dashboard.getAssetsOverview()).topAssets).toEqual([
+      expect((await services.withOrigin(job).dashboard.getFindingsOverview()).summary.activeCount).toBe(1);
+      expect((await services.withOrigin(member).dashboard.getFindingsOverview()).summary.activeCount).toBe(0);
+      expect((await services.withOrigin(job).dashboard.getAssetsOverview()).topAssets).toEqual([
         expect.objectContaining({ id: asset, applicableCount: 1 }),
       ]);
+      expect((await services.withOrigin(member).dashboard.getAssetsOverview()).topAssets).toEqual([]);
     });
 
-    it('should break a recency tie between two sources on the higher evidence id', async () => {
+    it('should break a recency tie between two open sources on the higher evidence id', async () => {
       const asset = await createSupportingAsset('Asset');
       const cveUuid = await insertCve('CVE-TIE', { cvss: 7.5 });
       const sameInstant = daysAgo(10);
       await attachEvidence(asset, cveUuid, { createdAt: sameInstant });
       const higher = await attachEvidence(asset, cveUuid, { createdAt: sameInstant, sourceScenarioId: 'later-source' });
-      await insertHistory(higher, 'dismissed', sameInstant);
 
       const overview = await services.withOrigin(adminOrigin).dashboard.getFindingsOverview();
 
-      expect(overview.summary.activeCount).toBe(0);
+      expect(overview.topFindings.map((finding) => finding.evidenceId)).toEqual([higher]);
     });
 
-    it('should keep, of two sources of one CVE on an asset, the one whose state changed last', async () => {
+    it('should list a pair through its open finding whose state changed last', async () => {
       const asset = await createSupportingAsset('Asset');
       const cveUuid = await insertCve('CVE-RECENT', { cvss: 7.5 });
-      const dismissedLater = await attachEvidence(asset, cveUuid, { createdAt: daysAgo(10) });
+      const reaffirmedLater = await attachEvidence(asset, cveUuid, { createdAt: daysAgo(10) });
       await attachEvidence(asset, cveUuid, { createdAt: daysAgo(5), sourceScenarioId: 'later-source' });
-      await insertHistory(dismissedLater, 'dismissed', daysAgo(1));
+      await insertHistory(reaffirmedLater, 'applicable', daysAgo(1));
+      await insertHistory(await attachEvidence(asset, cveUuid, { createdAt: daysAgo(1), sourceScenarioId: 'dismissing-source' }), 'dismissed', daysAgo(0));
 
       const overview = await services.withOrigin(adminOrigin).dashboard.getFindingsOverview();
 
-      expect(overview.summary.activeCount).toBe(0);
+      expect(overview.topFindings.map((finding) => finding.evidenceId)).toEqual([reaffirmedLater]);
     });
 
-    it('should break a full score tie on the CVE id then the evidence id', async () => {
+    it('should break a full score tie on the CVE id then the asset id', async () => {
       const asset1 = await createSupportingAsset('Asset 1');
       const asset2 = await createSupportingAsset('Asset 2');
       const cveB = await insertCve('CVE-B', { cvss: 5.0, epss: 0.2 });
@@ -511,6 +526,24 @@ describe('Dashboard Findings Service', () => {
       expect(overview.topFindings).toContainEqual(
         expect.objectContaining({ cveId: 'CVE-NEG', cvss: null, epss: null }),
       );
+    });
+
+    it('should rate a pair and a CVE on the CVSS scale before a score off it', async () => {
+      const asset1 = await createSupportingAsset('Asset 1');
+      const asset2 = await createSupportingAsset('Asset 2');
+      const onScale = await insertCve('CVE-OFF-SCALE', { cvss: 8.0 });
+      const offScale = await insertCve(' cve-off-scale', { cvss: 11 });
+      await attachEvidence(asset1, onScale);
+      await attachEvidence(asset1, offScale, { sourceScenarioId: 'variant' });
+      await attachEvidence(asset2, offScale);
+
+      const overview = await services.withOrigin(adminOrigin).dashboard.getFindingsOverview();
+
+      expect(overview.summary.severityDistribution).toMatchObject({ high: 1, unscored: 1 });
+      expect(overview.topFindings.map((finding) => [finding.supportingAssetId, finding.cvss])).toEqual([[asset2, 11], [asset1, 8.0]]);
+      expect(overview.topCves).toEqual([
+        { cveId: 'CVE-OFF-SCALE', cvss: 8.0, epss: null, kev: false, impactedAssetCount: 2 },
+      ]);
     });
 
     it('should cap the top lists instead of growing with the finding count', async () => {
