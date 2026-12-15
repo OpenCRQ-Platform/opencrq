@@ -161,7 +161,6 @@ export const buildExpectationMessages = (params: {
   relevant: Array<InjectExpectationOutput>,
   assetIdMap: Map<string, string>,
   exerciseInjectPatterns: Map<string, Array<string>>,
-  injectTitleMap: Map<string, string | null>,
   injectorContractIdMap?: ReadonlyMap<string, string>,
   techniqueNames: ReadonlyMap<string, string>,
   scenarioId: string,
@@ -175,7 +174,6 @@ export const buildExpectationMessages = (params: {
     relevant,
     assetIdMap,
     exerciseInjectPatterns,
-    injectTitleMap,
     injectorContractIdMap,
     techniqueNames,
     scenarioId,
@@ -186,7 +184,6 @@ export const buildExpectationMessages = (params: {
     onSkippedTechnique,
   } = params;
   const messages: Array<ObservationMessage> = [];
-  const simulationLabel = exerciseName ?? exerciseId;
 
   for (const exp of relevant) {
     const supportingAssetId = assetIdMap.get(exp.inject_expectation_asset!);
@@ -216,7 +213,6 @@ export const buildExpectationMessages = (params: {
         .filter((platform): platform is string => !!platform),
     )];
     const resolvedPlatformTypes = platformTypes.length > 0 ? platformTypes : ['unknown'];
-    const injectTitle = injectTitleMap.get(exp.inject_expectation_inject!) ?? null;
 
     for (const externalId of externalIds) {
       const techniqueName = techniqueNames.get(externalId);
@@ -246,9 +242,10 @@ export const buildExpectationMessages = (params: {
           scenarioId,
           scenarioName,
           simulationId: exerciseId,
+          simulationName: exerciseName,
           injectId: exp.inject_expectation_inject!,
           injectorContractId: injectorContractIdMap?.get(exp.inject_expectation_inject!) ?? null,
-          reason: `${verb} by ${securityPlatformType} in simulation ${simulationLabel}${injectTitle ? ` (inject: ${injectTitle})` : ''}`,
+          reason: `${verb} by ${securityPlatformType}`,
         }));
       }
     }
@@ -283,11 +280,9 @@ export const buildCveMessages = (params: {
       cve: row.cveIdentifier,
       observedAt: row.findingUpdatedAt ? new Date(row.findingUpdatedAt) : new Date(),
       simulationId: row.simulationId,
+      simulationName: row.simulationName,
       injectId: row.injectId,
       findingId: row.findingId,
-      // An atomic test (no exercise) leaves `simulationId` null, so the evidence drops "in simulation"
-      // rather than naming a simulation that doesn't exist.
-      reason: row.simulationId ? `Reported by OpenAEV in simulation ${row.simulationName ?? row.simulationId}` : 'Reported by OpenAEV',
     }));
   }
 

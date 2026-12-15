@@ -473,6 +473,7 @@ export interface TechniqueTest {
   scenarioId: string,
   scenarioName: string | null,
   simulationId: string | null,
+  simulationName: string | null,
   injectId: string | null,
   injectorContractId: string | null,
   reason: string,
@@ -500,11 +501,14 @@ export const techniqueTestMessage = (test: TechniqueTest): ObservationMessage =>
     result: test.isExposed ? 'fail' : 'pass',
     status: 'open',
     scope: test.scenarioId,
-    provenance: { scenario: test.scenarioName, run: test.simulationId, inject: test.injectId, injectorContract: test.injectorContractId },
+    provenance: { scenario: test.scenarioName, run: test.simulationId, runName: test.simulationName, inject: test.injectId, injectorContract: test.injectorContractId },
     evidence: test.reason,
     effects: defenceFamilyEffects(defenceFamily),
   };
 };
+
+/** The verdict of a CVE or a weakness OpenAEV reports, the run it came from being named apart. */
+const REPORTED_BY_OPENAEV = 'Reported by OpenAEV';
 
 /** The message of a CVE OpenAEV found on an asset, keyed and scoped by the id OpenAEV gives the asset. */
 export const openaevCveMessage = (finding: {
@@ -513,9 +517,9 @@ export const openaevCveMessage = (finding: {
   cve: string,
   observedAt: Date,
   simulationId: string | null,
+  simulationName: string | null,
   injectId: string | null,
   findingId: string | null,
-  reason: string,
 }): ObservationMessage => ({
   version: OBSERVATION_MESSAGE_VERSION,
   // Stable across replays, unlike OpenAEV's own finding id, which is new every run and is the deep link.
@@ -526,8 +530,8 @@ export const openaevCveMessage = (finding: {
   subject: { code: finding.cve },
   status: 'open',
   scope: finding.openaevAssetId,
-  provenance: { run: finding.simulationId, inject: finding.injectId, link: finding.findingId },
-  evidence: finding.reason,
+  provenance: { run: finding.simulationId, runName: finding.simulationName, inject: finding.injectId, link: finding.findingId },
+  evidence: REPORTED_BY_OPENAEV,
 });
 
 /**
@@ -543,8 +547,7 @@ export const openaevCveMessage = (finding: {
  * included, fails).
  *
  * The id is `expectationObservationId` and the scope the scenario, so every replay of it lands on the
- * same finding. A simulation or inject OpenAEV pruned stays `null`, and the evidence then drops its
- * "in simulation" clause.
+ * same finding. A simulation or inject OpenAEV pruned stays `null`.
  */
 export const buildAttackMessages = (params: {
   observations: ReadonlyArray<AttackObservation>,
@@ -577,9 +580,6 @@ export const buildAttackMessages = (params: {
       observation.platform_types_reporting.map((type) => type.trim()).filter((type) => type !== ''),
     )];
     const succeededTypes = new Set(observation.platform_types_succeeded.map((type) => type.trim()));
-    const simulationLabel = observation.last_simulation_name ?? observation.last_simulation_id;
-    const simulationClause = simulationLabel ? ` in simulation ${simulationLabel}` : '';
-
     const verdicts = reportingTypes.length > 0
       ? reportingTypes.map((type) => ({ securityPlatformType: type, isExposed: !succeededTypes.has(type) }))
       : [{ securityPlatformType: 'unknown', isExposed: observation.expectation_status !== 'SUCCESS' }];
@@ -605,9 +605,10 @@ export const buildAttackMessages = (params: {
         scenarioId: observation.scenario_id,
         scenarioName: observation.scenario_name,
         simulationId: observation.last_simulation_id,
+        simulationName: observation.last_simulation_name,
         injectId: observation.last_inject_id,
         injectorContractId: null,
-        reason: `${verb} by ${securityPlatformType}${simulationClause}`,
+        reason: `${verb} by ${securityPlatformType}`,
       }));
     }
   }
@@ -686,16 +687,15 @@ export const buildVulnerabilityMessages = (params: {
     if (!supportingAssetId) {
       continue;
     }
-    const simulationLabel = observation.last_simulation_name ?? observation.last_simulation_id;
     messages.push(openaevCveMessage({
       openaevAssetId: observation.asset_id,
       assetId: supportingAssetId,
       cve: cveIdentifier,
       observedAt: new Date(observation.last_verified_at),
       simulationId: observation.last_simulation_id,
+      simulationName: observation.last_simulation_name,
       injectId: null,
       findingId: observation.last_finding_id,
-      reason: simulationLabel ? `Reported by OpenAEV in simulation ${simulationLabel}` : 'Reported by OpenAEV',
     }));
   }
 
@@ -722,7 +722,7 @@ export const weaknessOfObservation = (observation: VulnerabilityObservation): st
 /**
  * Builds one weakness message per vulnerability observation naming a weakness
  * (`weaknessOfObservation`) on a resolved asset: a misconfiguration named by the weakness value, its
- * evidence naming OpenAEV and the simulation, never the injector type key (`openaev_nmap` is no name
+ * evidence naming OpenAEV, never the injector type key (`openaev_nmap` is no name
  * a person reads, and the stream carries no injector display name). Never scored: a weakness is no
  * CVE. The id and the scope follow the CVE messages, so the reconciliation of the stream retires a
  * weakness OpenAEV no longer reports for that asset alone. An OpenAEV that streams no weakness sends
@@ -744,8 +744,6 @@ export const buildWeaknessMessages = (params: {
     if (messages.has(id)) {
       continue;
     }
-    const simulationLabel = observation.last_simulation_name ?? observation.last_simulation_id;
-    const by = 'Reported by OpenAEV';
     messages.set(id, {
       version: OBSERVATION_MESSAGE_VERSION,
       id,
@@ -755,8 +753,8 @@ export const buildWeaknessMessages = (params: {
       subject: { name: weakness },
       status: 'open',
       scope: observation.asset_id,
-      provenance: { run: observation.last_simulation_id, link: observation.last_finding_id },
-      evidence: simulationLabel ? `${by} in simulation ${simulationLabel}` : by,
+      provenance: { run: observation.last_simulation_id, runName: observation.last_simulation_name, link: observation.last_finding_id },
+      evidence: REPORTED_BY_OPENAEV,
     });
   }
   return [...messages.values()];

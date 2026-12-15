@@ -519,6 +519,7 @@ const upsertEvidenceBatch = async (
       sourceInjectorContractId: message.provenance?.injectorContract ?? null,
       scenarioName: message.provenance?.scenario ?? null,
       runId: message.provenance?.run ?? null,
+      runName: message.provenance?.runName ?? null,
       injectId: message.provenance?.inject ?? null,
       reportedSeverity: message.severity?.reported ?? null,
       severityLevel: message.severity?.level ?? null,

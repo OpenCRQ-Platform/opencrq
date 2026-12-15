@@ -101,6 +101,7 @@ export const readFinishedTlsPqcRuns = async (params: {
     }
   }
   const simulations = await walkSince((page) => client.searchFinishedSimulations(openaevTenantId, page), (simulation) => simulation.exercise_updated_at, since, signal);
+  const simulationNames = new Map(simulations.map((simulation) => [simulation.exercise_id, simulation.exercise_name ?? null]));
   await mapWithConcurrency(simulations, FETCH_CONCURRENCY, async ({ exercise_id: simulationId }) => {
     for (const inject of await readAll((page) => client.searchSimulationInjects(openaevTenantId, simulationId, page), signal)) {
       if (inject.inject_type === TLS_PQC_INJECTOR_TYPE) {
@@ -117,7 +118,8 @@ export const readFinishedTlsPqcRuns = async (params: {
         return;
       }
       const findings = await readAll((page) => client.searchInjectFindings(openaevTenantId, injectId, page), signal);
-      const run = toTlsPqcInjectRun(inject, findings, tlsPqcEndpointsOf(await client.getInjectStatusAllTraces(openaevTenantId, injectId)));
+      const endpoints = tlsPqcEndpointsOf(await client.getInjectStatusAllTraces(openaevTenantId, injectId));
+      const run = toTlsPqcInjectRun(inject, findings, endpoints, simulationNames.get(inject.inject_exercise ?? '') ?? null);
       if (run !== null) {
         runs.push(run);
       }

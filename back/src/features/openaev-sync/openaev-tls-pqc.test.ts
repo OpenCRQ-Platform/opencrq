@@ -39,6 +39,7 @@ const inject = (overrides: Partial<OpenaevInjectDetail> = {}): OpenaevInjectDeta
 const run = (overrides: Partial<TlsPqcInjectRun> = {}): TlsPqcInjectRun => ({
   injectId: 'inject-1',
   simulationId: null,
+  simulationName: null,
   finishedAt: new Date('2026-12-01T10:00:00Z'),
   failed: false,
   targetAssetIds: [],
@@ -121,9 +122,10 @@ describe('parseTlsPqcFindingValue', () => {
 describe('toTlsPqcInjectRun', () => {
   it('reads a finished tls-pqc inject with its finish date, its simulation, its targets and its report', () => {
     const endpoints = [{ openaevAssetId: 'asset-a', port: 443, reachable: true, hybridKeyExchange: true, acceptedVersions: ['TLSv1.3'] }];
-    expect(toTlsPqcInjectRun(inject({ inject_asset_groups: ['group-1'] }), [], endpoints)).toEqual({
+    expect(toTlsPqcInjectRun(inject({ inject_asset_groups: ['group-1'] }), [], endpoints, 'Weekly TLS run')).toEqual({
       injectId: 'inject-1',
       simulationId: 'simulation-1',
+      simulationName: 'Weekly TLS run',
       finishedAt: new Date('2026-12-01T10:00:00Z'),
       failed: false,
       targetAssetIds: ['asset-a'],
@@ -287,7 +289,7 @@ describe('tlsPqcEndpointsOf', () => {
 
 describe('buildTlsPqcMessages', () => {
   const build = (findings: Array<OpenaevInjectFinding>, endpoints: TlsPqcInjectRun['endpoints'] = null) => buildTlsPqcMessages({
-    run: run({ injectId: 'inject-9', simulationId: 'simulation-9', findings, endpoints }),
+    run: run({ injectId: 'inject-9', simulationId: 'simulation-9', simulationName: 'Weekly TLS run', findings, endpoints }),
     openaevAssetId: 'asset-a',
     supportingAssetId: 'sa-a',
   });
@@ -310,7 +312,7 @@ describe('buildTlsPqcMessages', () => {
       status: 'open',
       scope: 'tls-pqc:asset-a:443',
       location: { port: 443 },
-      provenance: { run: 'simulation-9', inject: 'inject-9', link: 'finding-7' },
+      provenance: { run: 'simulation-9', runName: 'Weekly TLS run', inject: 'inject-9', link: 'finding-7' },
       evidence: 'example.com:443: TLS 1.3 not supported',
       kind: 'expectation',
       subject: { code: 'tls13_supported', name: 'TLS 1.3 supported' },

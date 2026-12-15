@@ -1632,6 +1632,7 @@ describe('Platform Seed', () => {
     const threatTechniquesBefore = await db.select().from(threatAnalysisTechniques);
     const assetEvidenceBefore = await db.select().from(assetEvidence);
     const assetEvidenceHistoryBefore = await db.select().from(assetEvidenceHistory);
+    const assetEvidenceSourcesBefore = await db.select().from(assetEvidenceSources).orderBy(assetEvidenceSources.id);
     const capabilityAssessmentsBefore = await db.select().from(controlCapabilityAssessments);
     const capabilityAssessmentEventsBefore = await db.select().from(controlCapabilityAssessmentEvents);
     const crqRunsBefore = await db.select().from(crqIndicatorRuns);
@@ -1666,6 +1667,7 @@ describe('Platform Seed', () => {
     const threatTechniquesAfter = await db.select().from(threatAnalysisTechniques);
     const assetEvidenceAfter = await db.select().from(assetEvidence);
     const assetEvidenceHistoryAfter = await db.select().from(assetEvidenceHistory);
+    const assetEvidenceSourcesAfter = await db.select().from(assetEvidenceSources).orderBy(assetEvidenceSources.id);
     const capabilityAssessmentsAfter = await db.select().from(controlCapabilityAssessments);
     const capabilityAssessmentEventsAfter = await db.select().from(controlCapabilityAssessmentEvents);
     const crqRunsAfter = await db.select().from(crqIndicatorRuns);
@@ -1698,6 +1700,7 @@ describe('Platform Seed', () => {
     expect(threatTechniquesAfter).toHaveLength(threatTechniquesBefore.length);
     expect(assetEvidenceAfter).toHaveLength(assetEvidenceBefore.length);
     expect(assetEvidenceHistoryAfter).toHaveLength(assetEvidenceHistoryBefore.length);
+    expect(assetEvidenceSourcesAfter).toEqual(assetEvidenceSourcesBefore);
     expect(capabilityAssessmentsAfter).toHaveLength(capabilityAssessmentsBefore.length);
     expect(capabilityAssessmentEventsAfter).toHaveLength(capabilityAssessmentEventsBefore.length);
     expect(crqRunsAfter).toHaveLength(crqRunsBefore.length);

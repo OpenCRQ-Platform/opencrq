@@ -110,7 +110,6 @@ describe('a test a connector sends as an expectation', () => {
       }],
       assetIdMap: new Map([[OPENAEV_ASSET, assetId]]),
       exerciseInjectPatterns: new Map([['inject-1', [TECHNIQUE]]]),
-      injectTitleMap: new Map(),
       techniqueNames: new Map([[TECHNIQUE, 'OS Credential Dumping']]),
       scenarioId: SCENARIO,
       scenarioName: null,

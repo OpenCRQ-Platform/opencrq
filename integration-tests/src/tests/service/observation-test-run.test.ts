@@ -32,8 +32,9 @@ describe('an observation keeps its own test', () => {
   let openaev: { origin: EventOrigin, id: string };
   let assetId: string;
 
-  const message = (scenario: string, observedAt: Date, provenance?: ObservationMessage['provenance'], passed = false) => techniqueMessage({
+  const message = (scenario: string, observedAt: Date, provenance?: ObservationMessage['provenance'], passed = false, evidence = passed ? 'Prevented by EDR' : 'Not prevented by EDR') => techniqueMessage({
     id: `${OPENAEV_ASSET}:${TECHNIQUE}:prevention:EDR:${scenario}`, assetId, observedAt, technique: TECHNIQUE, tested: 'prevent', family: 'EDR', scenario, passed,
+    evidence,
     ...(provenance === undefined ? {} : { provenance }),
   });
 
@@ -47,7 +48,9 @@ describe('an observation keeps its own test', () => {
       scope: assetEvidenceSources.scope,
       scenarioName: assetEvidenceSources.scenarioName,
       runId: assetEvidenceSources.runId,
+      runName: assetEvidenceSources.runName,
       injectId: assetEvidenceSources.injectId,
+      reason: assetEvidenceSources.reason,
       updatedAt: assetEvidenceSources.updatedAt,
     })
     .from(assetEvidenceSources)
@@ -55,6 +58,11 @@ describe('an observation keeps its own test', () => {
     .orderBy(asc(assetEvidenceSources.scope));
 
   const findingId = async () => (await db.select({ id: assetEvidence.id }).from(assetEvidence).where(eq(assetEvidence.tenantId, tenantId)))[0].id;
+
+  const historyLines = async () => (await db.select({ id: assetEvidenceHistory.id, state: assetEvidenceHistory.state, reason: assetEvidenceHistory.reason })
+    .from(assetEvidenceHistory)
+    .where(eq(assetEvidenceHistory.tenantId, tenantId))
+    .orderBy(asc(assetEvidenceHistory.stateChangedAt), asc(assetEvidenceHistory.id)));
 
   beforeEach(async () => {
     await truncateAllTables(db);
@@ -100,6 +108,65 @@ describe('an observation keeps its own test', () => {
 
     await outcomeOf(CREDENTIAL_THEFT, new Date('2026-11-02T10:00:00Z'), { scenario: 'Credential theft', run: 'run-2', inject: 'inject-2' });
     expect(await stored()).toEqual([before]);
+  });
+
+  it('should keep the run name as sent, change nothing on the same message again or an older one, and clear it on a newer one naming none', async () => {
+    const spring = { scenario: 'Credential theft', run: 'run-1', runName: 'Spring drill', inject: 'inject-1' };
+    await test(CREDENTIAL_THEFT, new Date('2026-11-02T10:00:00Z'), spring);
+    const [sent] = await stored();
+    expect(sent).toMatchObject({ runId: 'run-1', runName: 'Spring drill' });
+
+    await outcomeOf(CREDENTIAL_THEFT, new Date('2026-11-02T10:00:00Z'), spring);
+    expect(await stored()).toEqual([sent]);
+
+    expect(await outcomeOf(CREDENTIAL_THEFT, new Date('2026-11-01T10:00:00Z'), { ...spring, runName: 'Winter drill' })).toEqual(['ignored']);
+    expect(await stored()).toEqual([sent]);
+
+    await test(CREDENTIAL_THEFT, new Date('2026-11-02T10:00:00Z'), { ...spring, runName: 'Spring drill, replayed' });
+    const [renamed] = await stored();
+    expect(renamed).toEqual({ ...sent, runName: 'Spring drill, replayed', updatedAt: expect.any(Date) });
+    expect(renamed.updatedAt.getTime()).toBeGreaterThan(sent.updatedAt.getTime());
+
+    await test(CREDENTIAL_THEFT, new Date('2026-11-03T10:00:00Z'), { scenario: 'Credential theft', run: 'run-2', inject: 'inject-2' });
+    expect(await stored()).toEqual([expect.objectContaining({ runId: 'run-2', runName: null })]);
+  });
+
+  it('should change the run, the inject and the run name on a second run with the same result, never the reason', async () => {
+    await test(CREDENTIAL_THEFT, new Date('2026-11-02T10:00:00Z'), { scenario: 'Credential theft', run: 'run-1', runName: 'Spring drill', inject: 'inject-1' });
+    await test(CREDENTIAL_THEFT, new Date('2026-11-09T10:00:00Z'), { scenario: 'Credential theft', run: 'run-2', runName: 'Autumn drill', inject: 'inject-2' });
+
+    expect(await stored()).toEqual([expect.objectContaining({ runId: 'run-2', runName: 'Autumn drill', injectId: 'inject-2', reason: 'Not prevented by EDR' })]);
+  });
+
+  it('should word a history line with the run named when it is written, which a later run never rewrites', async () => {
+    await test(CREDENTIAL_THEFT, new Date('2026-11-02T10:00:00Z'), { scenario: 'Credential theft', run: 'run-1', runName: 'Spring drill', inject: 'inject-1' });
+    const [opened] = await historyLines();
+    expect(opened).toMatchObject({ state: 'applicable', reason: 'Not prevented by EDR in simulation Spring drill' });
+
+    await test(CREDENTIAL_THEFT, new Date('2026-11-09T10:00:00Z'), { scenario: 'Credential theft', run: 'run-2', runName: 'Autumn drill', inject: 'inject-2' });
+    expect(await historyLines()).toEqual([opened]);
+
+    await test(CREDENTIAL_THEFT, new Date('2026-11-16T10:00:00Z'), { scenario: 'Credential theft', run: 'run-3', runName: 'Winter drill', inject: 'inject-3' }, true);
+    expect(await historyLines()).toEqual([opened, expect.objectContaining({ state: 'dismissed', reason: 'Prevented by EDR in simulation Winter drill' })]);
+  });
+
+  it('should word a history line as the reason alone when the run has no name or a blank one, the reason of an older message naming it already', async () => {
+    await test(CREDENTIAL_THEFT, new Date('2026-11-02T10:00:00Z'), { scenario: 'Credential theft', run: 'run-1', inject: 'inject-1' }, false, 'Not prevented by EDR in simulation Spring drill');
+    await test(CREDENTIAL_THEFT, new Date('2026-11-09T10:00:00Z'), { scenario: 'Credential theft', run: 'run-2', runName: ' ', inject: 'inject-2' }, true);
+
+    expect((await historyLines()).map(({ reason }) => reason)).toEqual(['Not prevented by EDR in simulation Spring drill', 'Prevented by EDR']);
+  });
+
+  it('should leave a history line written before the run had a place of its own as it reads', async () => {
+    await test(CREDENTIAL_THEFT, new Date('2026-11-02T10:00:00Z'), { scenario: 'Credential theft', run: 'run-1', inject: 'inject-1' });
+    const [line] = await historyLines();
+    const written = 'Not prevented by EDR in simulation Spring drill (inject: Dump LSASS)';
+    await db.update(assetEvidenceHistory).set({ reason: written }).where(eq(assetEvidenceHistory.id, line.id));
+
+    await test(CREDENTIAL_THEFT, new Date('2026-11-09T10:00:00Z'), { scenario: 'Credential theft', run: 'run-2', runName: 'Autumn drill', inject: 'inject-2' });
+    await test(CREDENTIAL_THEFT, new Date('2026-11-16T10:00:00Z'), { scenario: 'Credential theft', run: 'run-3', runName: 'Winter drill', inject: 'inject-3' }, true);
+
+    expect(await historyLines()).toEqual([{ ...line, reason: written }, expect.objectContaining({ reason: 'Prevented by EDR in simulation Winter drill' })]);
   });
 
   it('should read each scenario that tested a finding through its own observation, whichever wrote the finding', async () => {

@@ -267,7 +267,6 @@ describe('buildExpectationMessages', () => {
   const baseParams = {
     assetIdMap: new Map([['asset-1', 'sa-1']]),
     exerciseInjectPatterns: new Map([['inject-1', ['T1110.001']]]),
-    injectTitleMap: new Map<string, string | null>(),
     techniqueNames: new Map([['T1110.001', 'Password Guessing']]),
     scenarioId: 'scenario-1',
     scenarioName: 'Credential Harvesting',
@@ -276,6 +275,11 @@ describe('buildExpectationMessages', () => {
     exerciseName: null as string | null,
   };
   const family = (rows: ReadonlyArray<ObservationMessage>, name: string) => rows.find((row) => row.tests?.defenceFamily === name);
+
+  it('words the verdict by its family alone, the simulation going to the provenance by id and by name', () => {
+    const [row] = buildExpectationMessages({ ...baseParams, exerciseName: 'Ransomware Drill', relevant: [expectation()] });
+    expect(row).toMatchObject({ evidence: 'Not detected by SIEM', provenance: { scenario: 'Credential Harvesting', run: 'ex-1', runName: 'Ransomware Drill', inject: 'inject-1' } });
+  });
 
   it('carries the injector contract of each expectation\'s inject, and none for an inject that names none', () => {
     const rows = buildExpectationMessages({
@@ -455,7 +459,7 @@ describe('buildCveMessages', () => {
         subject: { code: 'CVE-2024-1234' },
         status: 'open',
         scope: 'asset-1',
-        provenance: { run: 'ex-1', inject: 'inject-1', link: 'finding-1' },
+        provenance: { run: 'ex-1', runName: null, inject: 'inject-1', link: 'finding-1' },
         // Stable across replays, unlike the finding id OpenAEV rebuilds with every inject.
         id: 'asset-1:CVE-2024-1234',
       }),
@@ -474,20 +478,13 @@ describe('buildCveMessages', () => {
     expect(new Date(rows[0].observedAt ?? 0).getTime()).toBeGreaterThanOrEqual(before.getTime());
   });
 
-  it('names the simulation in the evidence when the row carries a named simulation', () => {
+  it('names the simulation in the provenance, by id and by name, never in the evidence', () => {
     const rows = buildCveMessages({ ...baseParams, rawCveRows: [{ ...rawRow, simulationId: 'ex-1', simulationName: 'Ransomware Drill' }] });
-    expect(rows[0].provenance?.run).toBe('ex-1');
-    expect(rows[0].evidence).toBe('Reported by OpenAEV in simulation Ransomware Drill');
+    expect(rows[0]).toMatchObject({ provenance: { run: 'ex-1', runName: 'Ransomware Drill' }, evidence: 'Reported by OpenAEV' });
   });
 
-  it('falls back to the simulation id in the evidence when the simulation has no name', () => {
-    const rows = buildCveMessages({ ...baseParams, rawCveRows: [{ ...rawRow, simulationId: 'ex-1', simulationName: null }] });
-    expect(rows[0].evidence).toBe('Reported by OpenAEV in simulation ex-1');
-  });
-
-  it('drops "in simulation" from the evidence and names no run for an atomic test row', () => {
+  it('names no run for an atomic test row', () => {
     const rows = buildCveMessages({ ...baseParams, rawCveRows: [{ ...rawRow, simulationId: null, simulationName: null }] });
-    expect(rows[0].provenance?.run).toBeNull();
-    expect(rows[0].evidence).toBe('Reported by OpenAEV');
+    expect(rows[0]).toMatchObject({ provenance: { run: null, runName: null }, evidence: 'Reported by OpenAEV' });
   });
 });

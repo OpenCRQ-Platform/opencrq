@@ -580,8 +580,8 @@ describe('buildAttackMessages', () => {
       result: 'fail',
       status: 'open',
       scope: 'scenario-1',
-      provenance: { scenario: 'Credential Harvesting', run: 'sim-1', inject: 'inject-1', injectorContract: null },
-      evidence: 'Not detected by SIEM in simulation Spring Drill',
+      provenance: { scenario: 'Credential Harvesting', run: 'sim-1', runName: 'Spring Drill', inject: 'inject-1', injectorContract: null },
+      evidence: 'Not detected by SIEM',
       effects: { controls: [{ id: 'SIEM' }] },
     }]);
     expect(parsed(rows[0])).toHaveProperty('message');
@@ -674,8 +674,8 @@ describe('buildAttackMessages', () => {
       ],
     });
     expect(rows.map((row) => [row.tests?.function, row.result, row.evidence])).toEqual([
-      ['prevent', 'pass', 'Prevented by EDR in simulation Spring Drill'],
-      ['prevent', 'fail', 'Not prevented by EDR in simulation Spring Drill'],
+      ['prevent', 'pass', 'Prevented by EDR'],
+      ['prevent', 'fail', 'Not prevented by EDR'],
     ]);
   });
 
@@ -691,11 +691,11 @@ describe('buildAttackMessages', () => {
     expect(rows).toHaveLength(2);
     expect(rows.find((row) => row.tests?.defenceFamily === 'EDR')).toMatchObject({
       result: 'pass',
-      evidence: 'Detected by EDR in simulation Spring Drill',
+      evidence: 'Detected by EDR',
     });
     expect(rows.find((row) => row.tests?.defenceFamily === 'SIEM')).toMatchObject({
       result: 'fail',
-      evidence: 'Not detected by SIEM in simulation Spring Drill',
+      evidence: 'Not detected by SIEM',
     });
   });
 
@@ -742,7 +742,7 @@ describe('buildAttackMessages', () => {
         observations: [observation({ expectation_status: 'SUCCESS', platform_types_reporting: [], platform_types_succeeded: [] })],
       });
       expect(rows.map(verdict)).toEqual([{ family: 'unknown', result: 'pass' }]);
-      expect(rows[0].evidence).toBe('Detected by unknown in simulation Spring Drill');
+      expect(rows[0].evidence).toBe('Detected by unknown');
     });
 
     it('treats a list of blanks as no platform type', () => {
@@ -755,19 +755,19 @@ describe('buildAttackMessages', () => {
   });
 
   describe('evidence', () => {
-    it('falls back to the simulation id when the simulation has no name', () => {
+    it('names the run in the provenance alone, never in the evidence, and no name when the simulation has none', () => {
       const rows = buildAttackMessages({ ...baseParams, observations: [observation({ last_simulation_name: null })] });
-      expect(rows[0].evidence).toBe('Not detected by SIEM in simulation sim-1');
+      expect(rows[0]).toMatchObject({ evidence: 'Not detected by SIEM', provenance: { run: 'sim-1', runName: null } });
     });
 
-    it('drops the simulation clause and keeps the provenance null when the simulation was pruned', () => {
+    it('keeps the provenance null when the simulation was pruned', () => {
       const rows = buildAttackMessages({
         ...baseParams,
         observations: [observation({ last_simulation_id: null, last_simulation_name: null, last_inject_id: null })],
       });
       expect(rows[0]).toMatchObject({
         evidence: 'Not detected by SIEM',
-        provenance: { run: null, inject: null },
+        provenance: { run: null, runName: null, inject: null },
       });
     });
 
@@ -853,8 +853,8 @@ describe('buildVulnerabilityMessages', () => {
       subject: { code: 'CVE-2024-1234' },
       status: 'open',
       scope: 'asset-1',
-      provenance: { run: 'sim-1', inject: null, link: 'finding-1' },
-      evidence: 'Reported by OpenAEV in simulation Spring Drill',
+      provenance: { run: 'sim-1', runName: 'Spring Drill', inject: null, link: 'finding-1' },
+      evidence: 'Reported by OpenAEV',
     }]);
     expect(parsed(rows[0])).toHaveProperty('message');
   });
@@ -897,17 +897,17 @@ describe('buildVulnerabilityMessages', () => {
     expect(rows).toHaveLength(0);
   });
 
-  it('falls back to the simulation id in the evidence when the simulation has no name', () => {
+  it('names no run name when the simulation has none', () => {
     const rows = buildVulnerabilityMessages({ ...baseParams, observations: [vulnerability({ last_simulation_name: null })] });
-    expect(rows[0].evidence).toBe('Reported by OpenAEV in simulation sim-1');
+    expect(rows[0]).toMatchObject({ provenance: { run: 'sim-1', runName: null }, evidence: 'Reported by OpenAEV' });
   });
 
-  it('drops "in simulation" and names no run when the simulation was pruned', () => {
+  it('names no run when the simulation was pruned', () => {
     const rows = buildVulnerabilityMessages({
       ...baseParams,
       observations: [vulnerability({ last_simulation_id: null, last_simulation_name: null })],
     });
-    expect(rows[0]).toMatchObject({ provenance: { run: null }, evidence: 'Reported by OpenAEV' });
+    expect(rows[0]).toMatchObject({ provenance: { run: null, runName: null }, evidence: 'Reported by OpenAEV' });
   });
 
   it('keeps a null last_finding_id as a null link', () => {
@@ -977,8 +977,8 @@ describe('buildWeaknessMessages', () => {
       subject: { name: 'SMB signing not required' },
       status: 'open',
       scope: 'asset-1',
-      provenance: { run: 'sim-1', link: 'finding-w1' },
-      evidence: 'Reported by OpenAEV in simulation Winter Drill',
+      provenance: { run: 'sim-1', runName: 'Winter Drill', link: 'finding-w1' },
+      evidence: 'Reported by OpenAEV',
     }]);
     expect(parsed(messages[0])).toHaveProperty('message');
   });
@@ -1008,7 +1008,7 @@ describe('buildWeaknessMessages', () => {
   it('reads an OpenAEV without injector_type, naming no injector', () => {
     const { injector_type: _omitted, ...withoutInjector } = weakness();
     const rows = buildWeaknessMessages({ ...baseParams, observations: [withoutInjector] });
-    expect(rows.map((row) => row.evidence)).toEqual(['Reported by OpenAEV in simulation Winter Drill']);
+    expect(rows.map((row) => row.evidence)).toEqual(['Reported by OpenAEV']);
   });
 
   it('keeps one message per weakness on an asset, and two weaknesses apart', () => {

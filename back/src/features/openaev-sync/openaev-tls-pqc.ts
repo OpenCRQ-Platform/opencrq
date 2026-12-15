@@ -19,7 +19,6 @@ const UNFINISHED_STATUSES = new Set(['DRAFT', 'QUEUING', 'EXECUTING', 'PENDING']
 /** `GET /injects/{id}`, the parts a `tls-pqc` reading needs: its contract's injector, its status and its targets. */
 export const openaevInjectDetailSchema = z.looseObject({
   inject_id: z.string(),
-  inject_title: z.string().nullable().optional(),
   inject_exercise: z.string().nullable().optional(),
   inject_injector_contract: z.looseObject({
     injector_contract_injector_type: z.string().nullable().optional(),
@@ -46,6 +45,7 @@ export type OpenaevInjectResult = z.infer<typeof openaevInjectResultSchema>;
 
 export const openaevSimulationSchema = z.looseObject({
   exercise_id: z.string(),
+  exercise_name: z.string().nullable().optional(),
   exercise_updated_at: z.string().nullable().optional(),
 });
 
@@ -244,6 +244,7 @@ export const parseTlsPqcFindingValue = (value: string | null | undefined, findin
 export interface TlsPqcInjectRun {
   injectId: string,
   simulationId: string | null,
+  simulationName: string | null,
   finishedAt: Date,
   /** An inject in error may have checked nothing: only the assets it reported a finding on were checked. */
   failed: boolean,
@@ -259,6 +260,7 @@ export const toTlsPqcInjectRun = (
   inject: OpenaevInjectDetail,
   findings: ReadonlyArray<OpenaevInjectFinding>,
   endpoints: ReadonlyArray<TlsPqcEndpoint> | null = null,
+  simulationName: string | null = null,
 ): TlsPqcInjectRun | null => {
   if (inject.inject_injector_contract?.injector_contract_injector_type !== TLS_PQC_INJECTOR_TYPE) {
     return null;
@@ -275,6 +277,7 @@ export const toTlsPqcInjectRun = (
   return {
     injectId: inject.inject_id,
     simulationId: inject.inject_exercise ?? null,
+    simulationName,
     finishedAt,
     failed: status === 'ERROR',
     targetAssetIds: inject.inject_assets ?? [],
@@ -496,7 +499,7 @@ const tlsPqcCheckMessage = (
     status: 'open' as const,
     scope: tlsPqcScope(openaevAssetId, port),
     ...(port === null ? {} : { location: { port } }),
-    provenance: { run: run.simulationId, inject: run.injectId, link: exposure?.findingId ?? null },
+    provenance: { run: run.simulationId, runName: run.simulationName, inject: run.injectId, link: exposure?.findingId ?? null },
     evidence: exposure?.reason ?? null,
   };
   if (isTlsPqcCheckKind(kind)) {
