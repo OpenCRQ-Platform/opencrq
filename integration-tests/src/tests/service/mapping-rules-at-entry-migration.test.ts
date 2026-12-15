@@ -9,7 +9,7 @@ import { getWorkerDbName, pgConfig } from '../../setup/pg-config';
 import { pool as workerPool } from '../../setup/db';
 
 const MIGRATIONS = join(import.meta.dirname, '../../../../module/src/db/migrations');
-const MIGRATION = '0074_mapping_rules_applied_at_the_entry';
+const MIGRATION = '0075_mapping_rules_applied_at_the_entry';
 const journal = z.object({ entries: z.array(z.object({ tag: z.string() })) }).parse(JSON.parse(readFileSync(join(MIGRATIONS, 'meta/_journal.json'), 'utf8'))).entries;
 const statementsOf = (tag: string): Array<string> => readFileSync(join(MIGRATIONS, `${tag}.sql`), 'utf8')
   .split('--> statement-breakpoint')
@@ -17,7 +17,7 @@ const statementsOf = (tag: string): Array<string> => readFileSync(join(MIGRATION
 
 /** Replays the migration on a database at the schema before it, holding values the rules wrote on rule writes. */
 describe('the migration to mapping rules applied at the entry', () => {
-  const name = `${getWorkerDbName()}_m0074`;
+  const name = `${getWorkerDbName()}_m0075`;
   const admin = new pg.Pool({ ...pgConfig, database: 'postgres' });
   const tenantId = uuidv7();
   const ruleId = uuidv7();
