@@ -14,6 +14,7 @@ import { cn } from '../../../utils';
 import { LastSeenCell } from '../../findings-home/ui/last-seen-cell';
 import { SourceStack } from '../../integrations/components/source-stack';
 import { buildLinks } from '../../supporting-assets/connectors-utils';
+import { testLinkOf } from '../misconfiguration-reading-utils';
 import {
   byObservationReading,
   isClosedObservation,
@@ -181,16 +182,15 @@ export const FindingObservationsTable: FunctionComponent<FindingObservationsTabl
   const rows: Array<ObservationRow> = (data?.observations ?? []).map((observation) => ({
     ...observation,
     where: observationWhere(observation),
-    link: data === undefined ? null : buildLinks({
+    link: testLinkOf(buildLinks({
       connectorSource: observation.source,
-      sourceScenarioId: data.sourceScenarioId,
-      sourceSimulationId: data.sourceSimulationId,
-      sourceInjectId: data.sourceInjectId,
+      sourceSimulationId: observation.runId,
+      sourceInjectId: observation.injectId,
       sourceFindingId: observation.sourceFindingId,
       externalReference: observation.externalReference,
       openaevUrl,
       openaevTenantId: observation.openaevTenantId,
-    }).finding ?? null,
+    })),
   })).sort(byObservationReading);
   const chips = observationChipsOf(expectation);
   // A link naming a chip this finding's type has not opens the whole list.

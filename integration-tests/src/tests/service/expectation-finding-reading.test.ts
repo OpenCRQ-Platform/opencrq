@@ -81,6 +81,15 @@ describe('Expectation finding reading', () => {
     assetId = await createAsset('Card Authorization Engine');
   });
 
+  it('should keep the finding\'s own result when a later run of its scenario named another inject', async () => {
+    const prevention = await insertResult('applicable', { at: daysAgo(3) });
+    await insertSyncedVerdict(prevention, 'applicable', daysAgo(1), { run: { scenarioName: 'Password spraying drill', runId: 'simulation-2', injectId: 'inject-2' } });
+
+    const reading = await read(prevention);
+
+    expect(reading?.expectations.map(({ evidenceId, current }) => ({ evidenceId, current }))).toEqual([{ evidenceId: prevention, current: true }]);
+  });
+
   it('should list the expectations of the finding\'s inject on its asset and technique, each with the estate\'s tally of its type', async () => {
     const prevention = await insertResult('applicable');
     const detection = await insertResult('dismissed', { expectationType: 'detection', securityPlatformType: 'SIEM' });

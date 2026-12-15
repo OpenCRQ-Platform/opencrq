@@ -100,7 +100,14 @@ describe('Control Validation Service', () => {
     options: Parameters<typeof insertResult>[0],
   ): Promise<string> => {
     const { id, scope } = await insertResult(options);
-    await insertSyncedVerdict(id, state, options.evaluatedAt ?? daysAgo(1), { scope });
+    await insertSyncedVerdict(id, state, options.evaluatedAt ?? daysAgo(1), {
+      scope,
+      run: {
+        scenarioName: options.scenarioName === undefined ? 'Ransomware drill' : options.scenarioName,
+        runId: options.simulationId === undefined ? 'simulation-1' : options.simulationId,
+        injectId: null,
+      },
+    });
     return id;
   };
 
@@ -445,6 +452,7 @@ describe('Control Validation Service', () => {
             techniqueExternalId: externalIds.get(line.techniqueId),
             scenarioName: latest!.scenarioName,
             simulationId: latest!.simulationId,
+            injectId: null,
             openaevTenantId: null,
             verdict: contradicted > 0 ? 'contradicted' : 'validated',
             evaluatedAt: latest!.at,

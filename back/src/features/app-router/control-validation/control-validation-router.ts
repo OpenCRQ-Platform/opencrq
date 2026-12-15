@@ -55,6 +55,7 @@ const ValidationEvidenceLineHeaderSchema = z.object({
   scenarioId: z.string().nullable(),
   scenarioName: z.string().nullable(),
   simulationId: z.string().nullable(),
+  injectId: z.string().nullable(),
   openaevTenantId: z.string().nullable(),
   securityPlatformType: z.string(),
   verdict: z.enum(PROVEN_VERDICTS),

@@ -764,6 +764,10 @@ export const assetEvidenceSources = pgTable('asset_evidence_sources', {
   externalReference: text('external_reference'),
   /** The OpenAEV injector contract of the inject behind a technique expectation, null when the inject names none or is gone. */
   sourceInjectorContractId: text('source_injector_contract_id'),
+  /** The test behind the observation as its latest message named it, each null when that message did not. */
+  scenarioName: text('scenario_name'),
+  runId: text('run_id'),
+  injectId: text('inject_id'),
   reportedSeverity: text('reported_severity'),
   severityLevel: text('severity_level').$type<ObservationSeverityLevel>(),
   cvssScore: doublePrecision('cvss_score'),

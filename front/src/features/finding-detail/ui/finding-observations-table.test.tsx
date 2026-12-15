@@ -55,6 +55,8 @@ const observation = (id: string, overrides: Partial<Observation> = {}): Observat
   staleTest: null,
   sourceFindingId: null,
   externalReference: null,
+  runId: null,
+  injectId: null,
   openaevTenantId: null,
   ...overrides,
 });
@@ -62,16 +64,15 @@ const observation = (id: string, overrides: Partial<Observation> = {}): Observat
 const data = (findingKind: Data['findingKind'], observations: Array<Observation>): Data => ({
   findingKind,
   observations,
-  sourceScenarioId: null,
-  sourceSimulationId: null,
-  sourceInjectId: null,
 });
+
+const OPENAEV_URL = 'https://openaev.example.com';
 
 const renderTable = (subject: Data, chip: ComponentProps<typeof FindingObservationsTable>['chip'] = 'all') => {
   const onChipChange = vi.fn();
   render(
     <I18nProvider i18n={i18n}>
-      <FindingObservationsTable data={subject} isLoading={false} openaevUrl={null} chip={chip} onChipChange={onChipChange} />
+      <FindingObservationsTable data={subject} isLoading={false} openaevUrl={OPENAEV_URL} chip={chip} onChipChange={onChipChange} />
     </I18nProvider>,
   );
   return onChipChange;
@@ -79,6 +80,7 @@ const renderTable = (subject: Data, chip: ComponentProps<typeof FindingObservati
 
 const rowIds = () => screen.queryAllByTestId('row').map((row) => row.getAttribute('data-id'));
 const cell = (id: string, column: string) => screen.getAllByTestId('row').find((row) => row.getAttribute('data-id') === id)!.querySelector<HTMLElement>(`[data-column="${column}"]`)!;
+const linkOf = (id: string) => cell(id, 'link').querySelector('a')?.getAttribute('href') ?? null;
 
 describe('FindingObservationsTable', () => {
   it('lists one row per observation, a check seen on two ports giving two rows, ten to a page', () => {
@@ -165,5 +167,35 @@ describe('FindingObservationsTable', () => {
     })]));
 
     expect(cell('stale', 'lastSeen').textContent).toContain('Last tested 61 days ago');
+  });
+
+  it('opens each test of the testing connector at its own inject in its own run', () => {
+    renderTable(data('expectation', [
+      observation('first-scenario', { result: 'fail', scope: 'Credential theft', runId: 'run-1', injectId: 'inject-1', openaevTenantId: 'aev' }),
+      observation('second-scenario', { result: 'pass', scope: 'Lateral movement', runId: 'run-2', injectId: 'inject-2', openaevTenantId: 'aev' }),
+    ]));
+
+    expect(cell('first-scenario', 'scope').textContent).toBe('Credential theft');
+    expect(cell('second-scenario', 'scope').textContent).toBe('Lateral movement');
+    expect(linkOf('first-scenario')).toBe(`${OPENAEV_URL}/aev/admin/simulations/run-1/injects/inject-1/findings`);
+    expect(linkOf('second-scenario')).toBe(`${OPENAEV_URL}/aev/admin/simulations/run-2/injects/inject-2/findings`);
+  });
+
+  it('keeps the link of another source its own, whatever run the testing connector names', () => {
+    renderTable(data('vulnerability', [
+      observation('openaev', { runId: 'run-1', injectId: 'inject-1', externalReference: 'finding-1', openaevTenantId: 'aev' }),
+      observation('graph', { source: 'microsoft_graph', sourceFindingId: 'asset-1:CVE-2026-0001', externalReference: 'device-1', runId: 'run-1', injectId: 'inject-1' }),
+      observation('other', { source: 'tenable', externalReference: 'plugin-1', runId: 'run-1', injectId: 'inject-1' }),
+    ]));
+
+    expect(linkOf('openaev')).toBe(`${OPENAEV_URL}/aev/admin/simulations/run-1/injects/inject-1/findings`);
+    expect(linkOf('graph')).toBe('https://security.microsoft.com/vulnerabilities?cveId=CVE-2026-0001&deviceId=device-1');
+    expect(linkOf('other')).toBeNull();
+  });
+
+  it('opens an observation of the testing connector naming no run at the finding its source issued', () => {
+    renderTable(data('vulnerability', [observation('legacy', { externalReference: 'finding-1', openaevTenantId: 'aev' })]));
+
+    expect(linkOf('legacy')).toBe(`${OPENAEV_URL}/aev/admin/findings?open=finding-1`);
   });
 });
