@@ -1,8 +1,9 @@
 import type { EventOrigin } from '@app/module';
-import { organizationAssets, TECHNIQUE_T1003 } from '@app/module';
+import { organizationAssets } from '@app/module';
 import { uuidv7 } from 'uuidv7';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createTenant, createTenantWithAdmin } from '../../helpers/factories';
+import { fileTechniqueTest } from '../../helpers/finding-messages';
 import { db } from '../../setup/db';
 import { createTestServices, truncateAllTables } from '../../setup/test-context';
 
@@ -302,14 +303,8 @@ describe('Risk scope estate', () => {
       await services.withOrigin(adminOrigin).organizations.createOrganizations([
         { id, name: 'Closed scope', estateMode: 'closed', mappedAssetIds: [assetIds[0], assetIds[2]] },
       ]);
-      for (const supportingAssetId of [assetIds[0], assetIds[1]]) {
-        await services.withOrigin(adminOrigin).supportingAssets.createEvidence({
-          id: uuidv7(),
-          supportingAssetId,
-          mitreTechniqueId: TECHNIQUE_T1003,
-          expectationType: 'prevention',
-          userId: adminUserId,
-        });
+      for (const assetId of [assetIds[0], assetIds[1]]) {
+        await fileTechniqueTest(services, adminOrigin, { assetId, technique: 'T1003', tested: 'prevent' });
       }
 
       const orderedBy = (sortDesc: boolean) => services.withOrigin(adminOrigin).supportingAssets.listSupportingAssets({
@@ -348,15 +343,9 @@ describe('Risk scope estate', () => {
       await services.withOrigin(adminOrigin).organizations.createOrganizations([
         { id: scopeId, name: 'Closed scope', estateMode: 'closed', mappedAssetIds: [assetIds[1]] },
       ]);
-      const evidenceIds = [uuidv7(), uuidv7()];
-      for (const [index, evidenceId] of evidenceIds.entries()) {
-        await services.withOrigin(adminOrigin).supportingAssets.createEvidence({
-          id: evidenceId,
-          supportingAssetId: assetIds[index],
-          mitreTechniqueId: TECHNIQUE_T1003,
-          expectationType: 'prevention',
-          userId: adminUserId,
-        });
+      const evidenceIds: Array<string> = [];
+      for (const assetId of [assetIds[0], assetIds[1]]) {
+        evidenceIds.push(await fileTechniqueTest(services, adminOrigin, { assetId, technique: 'T1003', tested: 'prevent' }));
       }
       await services.withOrigin(adminOrigin).findingScore.recomputeFindingScores();
 

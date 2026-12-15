@@ -4,7 +4,7 @@ import { eq, sql } from 'drizzle-orm';
 import { uuidv7 } from 'uuidv7';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createTenant, createTenantWithAdmin } from '../../helpers/factories';
-import { cveMessage, fileObservations, techniqueMessage } from '../../helpers/finding-messages';
+import { cveMessage, fileObservations, fileTechniqueTest, techniqueMessage } from '../../helpers/finding-messages';
 import { db } from '../../setup/db';
 import { createTestServices, truncateAllTables } from '../../setup/test-context';
 
@@ -795,10 +795,7 @@ describe('Supporting Assets Service', () => {
       await services.withOrigin(adminOrigin).supportingAssets.createSupportingAsset({
         id: assetId, name: 'Asset', description: null, ownerId: null, exposure: 'unknown', categoryId: 'cloud_resource',
       });
-      await services.withOrigin(adminOrigin).supportingAssets.createEvidence({
-        id: uuidv7(), supportingAssetId: assetId,
-        mitreTechniqueId: TECHNIQUE_T1003, expectationType: 'detection', userId: adminUserId,
-      });
+      await fileTechniqueTest(services, adminOrigin, { assetId, technique: 'T1003', tested: 'detect' });
 
       expect(await services.withOrigin(adminOrigin).dashboard.getTechniqueFindingCounts()).toHaveLength(1);
       expect(await services.withOrigin(tenantBOrigin).dashboard.getTechniqueFindingCounts()).toEqual([]);

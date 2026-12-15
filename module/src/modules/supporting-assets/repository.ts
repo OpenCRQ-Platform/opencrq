@@ -2692,13 +2692,6 @@ export const supportingAssetsRepository = defineRepository({
     const rows = await db.select({ id: views.cve.id, cveId: views.cve.cveId }).from(views.cve).where(inArray(views.cve.cveId, [...codes]));
     return new Map(rows.map((row) => [row.cveId, row.id]));
   },
-  findTechniqueById: async ({ db, views }, id: string): Promise<{ externalId: string, name: string } | null> => {
-    const [row] = await db
-      .select({ externalId: views.mitreTechniques.externalId, name: views.mitreTechniques.name })
-      .from(views.mitreTechniques)
-      .where(eq(views.mitreTechniques.id, id));
-    return row ?? null;
-  },
   /** The ATT&CK techniques by their external id, as a message names them. */
   findTechniqueIdsByExternalIds: async ({ db, views }, externalIds: ReadonlyArray<string>): Promise<Map<string, string>> => {
     if (externalIds.length === 0) {
