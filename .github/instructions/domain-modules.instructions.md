@@ -230,6 +230,13 @@ past the asset view, through `rawDb()` and the tenant filter, says how many of e
 reader's markings hide, and lists only the assets the reader sees (`countDependencyRuleMatches`,
 `findDependencyRulePreviewAssets`).
 
+The one exception among those tables is the OpenCTI mirror's import count
+(`countStreamObjects`): it reports how far the tenant's import has got, a count never tells what a
+hidden body holds, and the mirror's view would read every body to check its markings. It reads the
+table through `rawDb()` and the tenant filter, so a reader below the tenant's highest clearance sees
+the total. It counts the origin's own tenant only, and restates the view's tenant gate through the
+tenants view, so a caller who is not a member counts nothing.
+
 Risk scenario markings are outside this rule: a scenario's markings hide the scenario row alone, and
 every table hanging off it, its inputs and its runs included, carries the tenant policy only.
 

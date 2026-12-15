@@ -179,7 +179,7 @@ describe('opencti stream controls', () => {
 
       await connector().resetStreamState(tenantId);
 
-      expect(await connector().countStreamObjects(tenantId)).toBe(1);
+      expect(await connector().countStreamObjects()).toBe(1);
     });
 
     it('is harmless on a stream that has never received an event', async () => {

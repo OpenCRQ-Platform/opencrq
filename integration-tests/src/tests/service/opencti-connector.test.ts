@@ -3,7 +3,7 @@ import { openctiConnectorRepository, openctiConnectorSettings, openctiStreamObje
 import { and, eq, isNull } from 'drizzle-orm';
 import { uuidv7 } from 'uuidv7';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { createTenant, createTenantUser, createTenantWithAdmin } from '../../helpers/factories';
+import { createTenant, createTenantUser, createTenantWithAdmin, createUser } from '../../helpers/factories';
 import { db } from '../../setup/db';
 import { createTestServices, repositoryContextOf, truncateAllTables } from '../../setup/test-context';
 
@@ -223,7 +223,7 @@ describe('OpenCTI Connector Service', () => {
 
     it('should hide another tenant settings and mirrored objects from reads', async () => {
       await expect(services.withOrigin(tenantBOrigin).openctiConnector.getSettings(tenantId)).resolves.toBeNull();
-      await expect(services.withOrigin(tenantBOrigin).openctiConnector.countStreamObjects(tenantId)).resolves.toBe(0);
+      await expect(services.withOrigin(tenantBOrigin).openctiConnector.countStreamObjects()).resolves.toBe(0);
     });
 
     it('should leave another tenant settings untouched on write attempts', async () => {
@@ -803,7 +803,7 @@ describe('OpenCTI Connector Service', () => {
       const revived = await mirrorRow('intrusion-set--a');
       expect(revived.deletedAt).toBeNull();
       expect(revived.pending).toBe(true);
-      expect(await mirror().countStreamObjects(tenantId)).toBe(1);
+      expect(await mirror().countStreamObjects()).toBe(1);
     });
 
     /**
@@ -831,7 +831,7 @@ describe('OpenCTI Connector Service', () => {
       expect(survivors.map((row) => row.stixId)).toEqual(['attack-pattern--t1']);
       expect(await repo.findRelationshipsBySourceRefs(ctx, tenantId, ['intrusion-set--a'], ['uses'])).toEqual([]);
       expect(await repo.countStreamObjects(ctx, tenantId)).toBe(1);
-      expect(await mirror().countStreamObjects(tenantId)).toBe(1);
+      expect(await mirror().countStreamObjects()).toBe(1);
     });
 
     it('should read only the eight most recent reports citing a threat, in the counter\'s order, each report once', async () => {
@@ -864,7 +864,40 @@ describe('OpenCTI Connector Service', () => {
       await mirror().upsertStreamObject(tenantId, 'intrusion-set--a', 'intrusion-set', { id: 'intrusion-set--a' });
       await mirror().upsertStreamObject(tenantId, 'location--b', 'location', { id: 'location--b' });
 
-      expect(await mirror().countStreamObjects(tenantId)).toBe(2);
+      expect(await mirror().countStreamObjects()).toBe(2);
+    });
+
+    describe('the count a reader gets of the mirror', () => {
+      const MARKED_BODY = { id: 'report--marked', type: 'report', object_marking_refs: ['marking-definition--unreadable'] };
+
+      beforeEach(async () => {
+        await mirror().upsertStreamObject(tenantId, 'intrusion-set--a', 'intrusion-set', { id: 'intrusion-set--a' });
+        await mirror().upsertStreamObject(tenantId, 'report--marked', 'report', MARKED_BODY);
+        await mirror().upsertStreamObject(tenantId, 'report--gone', 'report', { id: 'report--gone' });
+        await mirror().deleteStreamObject(tenantId, 'report--gone');
+      });
+
+      it('should count the objects a reader\'s markings hide, tombstones aside', async () => {
+        const narrowed = { ...adminOrigin, markings: [] };
+        const viewed = await db.select().from(openctiStreamObjects).where(eq(openctiStreamObjects.tenantId, tenantId));
+        expect(viewed).toHaveLength(3);
+
+        await expect(services.withOrigin(narrowed).openctiConnector.countStreamObjects()).resolves.toBe(2);
+      });
+
+      it('should count nothing for a user who is not a member of the tenant', async () => {
+        const outsider = await createUser(db);
+
+        await expect(
+          services.withOrigin({ type: 'client', userId: outsider.userId, tenantId }).openctiConnector.countStreamObjects(),
+        ).resolves.toBe(0);
+      });
+
+      it('should refuse the tenant-less platform surface', async () => {
+        await expect(
+          services.withOrigin({ type: 'platform', userId: adminUserId }).openctiConnector.countStreamObjects(),
+        ).rejects.toThrow('Tenant context required');
+      });
     });
   });
 
