@@ -1,5 +1,6 @@
 import { and, eq, gt, inArray, isNull, ne, notExists, sql } from 'drizzle-orm';
 import { defineGlobalRepository } from '../../registry';
+import { tenants, tenantUsers } from '../tenants/schema';
 import { users } from '../users';
 import { sessions } from './schema';
 
@@ -20,6 +21,12 @@ export interface XtmProfile {
   name?: string | null,
   title?: string | null,
   isSuperAdmin: boolean,
+}
+
+/** A user and a tenant they may reach. */
+export interface UserTenantPair {
+  userId: string,
+  tenantId: string,
 }
 
 export const authRepository = defineGlobalRepository({
@@ -99,5 +106,27 @@ export const authRepository = defineGlobalRepository({
       .from(sessions)
       .where(and(inArray(sessions.id, [...sessionIds]), gt(sessions.expiresAt, new Date())));
     return rows.map((row) => row.id);
+  },
+  /**
+   * The pairs whose user still reaches the tenant, as `tenants.callerReachesTenant` answers it: the
+   * tenant exists, and the user is the super administrator or a member of it. It restates the read
+   * rule of `tenants` (`tenantMembershipRule`), so a change to one is made to the other.
+   */
+  getTenantReachingPairs: async ({ db }, pairs: ReadonlyArray<UserTenantPair>): Promise<Array<UserTenantPair>> => {
+    if (pairs.length === 0) {
+      return [];
+    }
+    const { rows } = await db.execute<{ user_id: string, tenant_id: string }>(sql`
+      select pair.user_id, pair.tenant_id
+      from unnest(
+        ${sql.param(pairs.map((pair) => pair.userId))}::uuid[],
+        ${sql.param(pairs.map((pair) => pair.tenantId))}::uuid[]
+      ) as pair(user_id, tenant_id)
+      where exists (select 1 from ${tenants} where ${tenants.id} = pair.tenant_id)
+        and (
+          exists (select 1 from ${users} where ${users.id} = pair.user_id and ${users.isSuperAdmin})
+          or exists (select 1 from ${tenantUsers} where ${tenantUsers.tenantId} = pair.tenant_id and ${tenantUsers.userId} = pair.user_id)
+        )`);
+    return rows.map((row) => ({ userId: row.user_id, tenantId: row.tenant_id }));
   },
 });
