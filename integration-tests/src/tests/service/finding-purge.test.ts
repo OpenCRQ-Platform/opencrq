@@ -9,6 +9,7 @@ import {
   controlCapabilities,
   cve,
   entryOpenings,
+  findingDefinitionDescriptions,
   findingDefinitions,
   findingScoreHistory,
   findingScores,
@@ -204,6 +205,10 @@ describe('the purge of the findings nobody observes', () => {
       worstAssetEvidenceId: silent, worstExploitability: 39, criticalCount: 0, highCount: 1, mediumCount: 0, lowCount: 0,
     });
 
+    for (const key of ['telnet', 'smb-silent']) {
+      await db.insert(findingDefinitionDescriptions).values({ id: uuidv7(), tenantId, definitionId: definitionOf.get(finding.get(key)!)!, source: 'xtm_one', subSource: 'wiz', description: `What ${key} is.` });
+    }
+
     await db.execute(sql`CREATE TABLE purge_trigger_firings (table_name text NOT NULL, row_count integer NOT NULL)`);
     await db.execute(sql`CREATE FUNCTION purge_count_firing() RETURNS trigger LANGUAGE plpgsql AS $$
       BEGIN
@@ -266,6 +271,7 @@ describe('the purge of the findings nobody observes', () => {
     expect(await definitionExists(definitionOf.get(finding.get('CVE-2026-90001')!)!)).toBe(false);
     expect(await definitionExists(definitionOf.get(finding.get('smb-silent')!)!)).toBe(true);
     expect(await definitionExists(definitionOf.get(finding.get('technique')!)!)).toBe(true);
+    expect((await db.select({ description: findingDefinitionDescriptions.description }).from(findingDefinitionDescriptions)).map((row) => row.description)).toEqual(['What smb-silent is.']);
     expect(purged).toEqual({ findings: 8, definitions: 7, findingPagesHeld: 0, definitionsHeld: false, turnedOff: false, aborted: false });
   });
 

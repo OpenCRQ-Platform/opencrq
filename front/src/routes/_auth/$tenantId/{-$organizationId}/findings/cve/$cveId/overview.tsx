@@ -53,7 +53,7 @@ const UniqueCveFindingOverviewTab = () => {
       <CveScenariosCard cveId={cveId} organizationId={organizationId ?? null} />
       {cveInfo !== undefined && cveInfo !== null && (
         <>
-          <FindingDescriptionCard description={cveInfo.cveDescription} />
+          <FindingDescriptionCard description={cveInfo.cveDescription} descriptions={finding.descriptions} />
           <VulnerabilityRecordCard
             tenantId={tenantId}
             cveId={cveId}

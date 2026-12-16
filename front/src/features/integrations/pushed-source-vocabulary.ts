@@ -12,7 +12,6 @@ const refusalSentence = (reason: ObservationRefusal): string => {
     case 'subject_not_cve': return t`A vulnerability whose code is not a CVE id`;
     case 'location_invalid': return t`A location that is not valid`;
     case 'moved_asset': return t`Its id was first sent on another asset`;
-    case 'moved_subject': return t`Its id was first sent for another finding`;
     case 'closing_not_allowed': return t`A closing statement from a source that sends its own closings`;
   }
 };
@@ -32,7 +31,7 @@ const isCode = <V extends string>(codes: ReadonlyArray<V>, value: string): value
 
 const OBSERVATION_REFUSALS: ReadonlyArray<ObservationRefusal> = [
   'invalid_message', 'unknown_version', 'result_not_allowed', 'result_missing', 'status_not_allowed', 'subject_missing',
-  'subject_not_cve', 'location_invalid', 'moved_asset', 'moved_subject', 'closing_not_allowed',
+  'subject_not_cve', 'location_invalid', 'moved_asset', 'closing_not_allowed',
 ];
 
 const CALL_REFUSALS: ReadonlyArray<FindingSourceCallRefusal> = ['rate_limited', 'too_many_at_once', 'body_too_large', 'not_json', 'too_many_messages', 'invalid_request'];

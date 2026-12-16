@@ -255,7 +255,7 @@ export type AssetCriticalityRule = (typeof ASSET_CRITICALITY_RULE_VALUES)[number
 export const EXPECTATION_TYPE_VALUES = ['detection', 'prevention'] as const;
 export type ExpectationType = (typeof EXPECTATION_TYPE_VALUES)[number];
 
-/** The checks a misconfiguration finding comes from. Two checks never share a finding: their defects are their own vocabularies. */
+/** The checks a misconfiguration finding comes from. */
 export const MISCONFIGURATION_CHECK_VALUES = [
   'tls-pqc',
   /** A weakness any OpenAEV injector but tls-pqc reported, read from OpenAEV's vulnerability stream. */

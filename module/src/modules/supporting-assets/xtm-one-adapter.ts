@@ -8,27 +8,30 @@ export const XTM_ONE_SOURCE = 'xtm_one';
 /** The key of an XTM One finding: the tool it came from and XTM One's own id. */
 export const xtmOneFindingId = (finding: { source: string, externalId: string }) => `${XTM_ONE_SOURCE}:${finding.source}:${finding.externalId}`;
 
-/** One message per pushed finding, in the order pushed. A weakness keeps the provider prefix of its text. */
-export const xtmOnePushMessages = (findings: ReadonlyArray<PushedEvidenceInput>): Array<ObservationMessage> => findings.map((f) => ({
-  version: OBSERVATION_MESSAGE_VERSION,
-  id: xtmOneFindingId(f),
-  observedAt: f.observedAt,
-  status: f.status,
-  asset: 'sourceAssetId' in f.asset ? { sourceAssetId: f.asset.sourceAssetId } : { assetId: f.asset.supportingAssetId },
-  ...(f.cveId === undefined
-    ? { kind: 'misconfiguration' as const, subject: { name: f.weakness?.trim() || null, cwe: f.cwes === undefined ? null : [...new Set(f.cwes)] } }
-    : { kind: 'vulnerability' as const, subject: { code: f.cveId.trim().toUpperCase(), cwe: f.cwes === undefined ? null : [...new Set(f.cwes)] } }),
-  subSource: f.source,
-  scope: f.source,
-  provenance: { link: f.externalReference ?? null },
-  severity: { reported: f.severity ?? null },
-  versions: {
-    installed: f.installedVersion ?? null,
-    fixed: f.fixedVersion ?? null,
-    fixAvailable: f.fixAvailable ?? null,
-    read: f.readsVersion ?? false,
-  },
-}));
+/** One message per pushed finding, in the order pushed. A weakness is named by its `name`, else by its own text. */
+export const xtmOnePushMessages = (findings: ReadonlyArray<PushedEvidenceInput>): Array<ObservationMessage> => findings.map((f) => {
+  const description = f.description?.trim() || null;
+  return {
+    version: OBSERVATION_MESSAGE_VERSION,
+    id: xtmOneFindingId(f),
+    observedAt: f.observedAt,
+    status: f.status,
+    asset: 'sourceAssetId' in f.asset ? { sourceAssetId: f.asset.sourceAssetId } : { assetId: f.asset.supportingAssetId },
+    ...(f.cveId === undefined
+      ? { kind: 'misconfiguration' as const, subject: { name: f.name?.trim() || f.weakness?.trim() || null, description, cwe: f.cwes === undefined ? null : [...new Set(f.cwes)] } }
+      : { kind: 'vulnerability' as const, subject: { code: f.cveId.trim().toUpperCase(), description, cwe: f.cwes === undefined ? null : [...new Set(f.cwes)] } }),
+    subSource: f.source,
+    scope: f.source,
+    provenance: { link: f.externalReference ?? null },
+    severity: { reported: f.severity ?? null },
+    versions: {
+      installed: f.installedVersion ?? null,
+      fixed: f.fixedVersion ?? null,
+      fixAvailable: f.fixAvailable ?? null,
+      read: f.readsVersion ?? false,
+    },
+  };
+});
 
 /**
  * A `withdrawn` message per withdrawn finding XTM One pushed before, dated when it is received, on the

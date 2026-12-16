@@ -25,6 +25,7 @@ import { EXPECTATION_TYPE_TO_FUNCTION } from '../control-validation/constants';
 import { DEFAULT_EVIDENCE_STATE, isTlsPqcCheckKind, NO_SOURCE_NAMES, TESTED_MISCONFIGURATION_CHECK, UNRECOGNISED_LINE_KIND } from '../supporting-assets/constants';
 import { assetEvidence } from '../supporting-assets/schema';
 import { enabledIdentitiesOf } from '../supporting-assets/enabled-identities';
+import { definitionDescriptions } from '../supporting-assets/definition-descriptions';
 import { findingAsset } from '../supporting-assets/finding-asset';
 import { pushedObservation, pushedSubSourceName, reportedObservation, reportedSourceName } from '../supporting-assets/reported-observation';
 import { findingKindOfColumns } from '../supporting-assets/finding-kind';
@@ -2662,7 +2663,7 @@ export const findingScoreRepository = defineRepository({
       .from(views.thirdPartyAssets)
       .where(eq(views.thirdPartyAssets.supportingAssetId, views.assetEvidence.supportingAssetId)));
     const perAsset = worstMisconfigurationPerAsset({ db, views }, { ...params, operatedBy: 'all' });
-    const [[figures], ports, sources, [passed]] = await Promise.all([
+    const [[figures], ports, sources, [passed], descriptions] = await Promise.all([
       db
         .select({
           affectedAssetCount: countDistinct(views.assetEvidence.supportingAssetId),
@@ -2687,6 +2688,7 @@ export const findingScoreRepository = defineRepository({
         .from(views.supportingAssets)
         .where(eq(views.supportingAssets.id, views.assetEvidence.supportingAssetId))))),
       db.select({ value: count() }).from(perAsset).where(eq(perAsset.passed, true)),
+      definitionDescriptions({ db, views }, params.definitionId),
     ]);
     return {
       check: params.check,
@@ -2698,6 +2700,7 @@ export const findingScoreRepository = defineRepository({
       thirdPartyAssetCount: figures?.thirdPartyAssetCount ?? 0,
       ports: ports.flatMap((row) => (row.port === null ? [] : [row.port])),
       sources,
+      descriptions,
       firstSeenAt: figures?.firstSeenAt ?? null,
       lastSeenAt: figures?.lastSeenAt ?? null,
       /** The finding a test reported last, whose test a rerun launches again. */
@@ -2838,6 +2841,9 @@ export const findingScoreRepository = defineRepository({
       .limit(1);
     return row;
   },
+
+  /** What each source last said the CVE's definition, which shares the CVE row's id, is. */
+  findUniqueCveFindingDescriptions: ({ db, views }, cveRef: string) => definitionDescriptions({ db, views }, cveRef),
 
   findUniqueCveFindingSources: async ({ db, views }, params: { cveId: string, mappedToOrganizationId: string | null }): Promise<Array<string>> =>
     reportedSourcesWhere({ db, views }, and(

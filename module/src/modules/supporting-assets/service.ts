@@ -514,7 +514,7 @@ const upsertEvidenceBatch = async (
     }
     const { origin, message } = e;
     const expectation = findingIsExpectation(e);
-    return [{ software: e.software, effects: e.effects, ruleEffects: e.ruleEffects, older: e.older === true, row: {
+    return [{ software: e.software, effects: e.effects, ruleEffects: e.ruleEffects, older: e.older === true, definitionId: e.definitionId, row: {
       id: uuidv7(),
       tenantId: eventOrigin.tenantId,
       assetEvidenceId: upserted.id,
@@ -539,6 +539,7 @@ const upsertEvidenceBatch = async (
       runId: message.provenance?.run ?? null,
       runName: message.provenance?.runName ?? null,
       injectId: message.provenance?.inject ?? null,
+      reportedDescription: message.subject.description ?? null,
       reportedSeverity: message.severity?.reported ?? null,
       severityLevel: message.severity?.level ?? null,
       cvssScore: message.severity?.cvss ?? null,
@@ -615,6 +616,16 @@ const upsertEvidenceBatch = async (
   if (derives) {
     await repo.deriveMappingCall(eventOrigin.tenantId);
   }
+  // The latest message of each source and tool states the definition, whichever asset it came from.
+  const descriptions = new Map<string, Parameters<SupportingAssetsRepo['upsertFindingDefinitionDescriptions']>[1][number]>();
+  for (const { row, definitionId, older } of sourceReports.toSorted((a, b) => (a.row.observedAt?.getTime() ?? 0) - (b.row.observedAt?.getTime() ?? 0))) {
+    if (!older && row.reportedDescription) {
+      descriptions.set(JSON.stringify([definitionId, row.source, row.subSource ?? null]), {
+        definitionId, source: row.source, subSource: row.subSource ?? null, description: row.reportedDescription,
+      });
+    }
+  }
+  await repo.upsertFindingDefinitionDescriptions(eventOrigin.tenantId, [...descriptions.values()]);
   const softwareReports = sourceReports.flatMap((report) => (report.software === undefined || report.older ? [] : [{ ...observationOf(report), software: report.software }]));
   for (let i = 0; i < softwareReports.length; i += BATCH_CHUNK_SIZE) {
     await repo.writeEvidenceSourceSoftware(eventOrigin.tenantId, softwareReports.slice(i, i + BATCH_CHUNK_SIZE), actor);
@@ -1718,14 +1729,22 @@ const applyObservationBatch = async (
     const held = heldById.get(storedObservationId(sender, message.id)) ?? [];
     const bound = held.find((row) => row.supportingAssetId === target.supportingAssetId && observesSameFinding(row, target, message));
     if (bound === undefined && held.length > 0) {
-      const sameAsset = held.some((row) => row.supportingAssetId === target.supportingAssetId);
-      // A connector's id on another asset is its device or asset matched anew: the observation follows it.
-      if (sender.kind === 'connector' && !sameAsset) {
-        movedAway.push(...held);
-      } else {
-        answer(index, message, target.supportingAssetId, { outcome: 'refused', reason: sameAsset ? 'moved_subject' : 'moved_asset' });
+      const onAsset = held.filter((row) => row.supportingAssetId === target.supportingAssetId);
+      if (onAsset.length === 0 && sender.kind !== 'connector') {
+        answer(index, message, target.supportingAssetId, { outcome: 'refused', reason: 'moved_asset' });
         continue;
       }
+      // An id sent again for another subject follows it, but only on news the held observation does not outdate, and never to close it.
+      if (onAsset.some((row) => observationEffect(entry, row) === 'refresh')) {
+        answer(index, message, target.supportingAssetId, { outcome: 'ignored', reason: 'older' });
+        continue;
+      }
+      if (onAsset.length > 0 && isClosingStatus(message.status)) {
+        answer(index, message, target.supportingAssetId, { outcome: 'ignored', reason: 'never_opened' });
+        continue;
+      }
+      // A connector's id on another asset is its device or asset matched anew.
+      movedAway.push(...held);
     }
     if (bound === undefined && isClosingStatus(message.status)) {
       answer(index, message, target.supportingAssetId, { outcome: 'ignored', reason: 'never_opened' });
@@ -2868,16 +2887,18 @@ export const supportingAssetsService = defineService(
     if (!evidence) {
       return null;
     }
-    const [history, sources, software, observationSources, held] = await Promise.all([
+    const [history, sources, software, observationSources, held, descriptions] = await Promise.all([
       repo.findEvidenceHistoryByEvidenceId(evidenceId),
       repo.findEvidenceSourcesByEvidenceIds([evidenceId]),
       repo.findEvidenceSoftwareByEvidenceIds([evidenceId]),
       repo.findEvidenceObservationSources(evidenceId),
       repo.findHandObservation(evidenceId),
+      repo.findDefinitionDescriptions(evidence.definitionId),
     ]);
     const currentState = history.at(-1)?.state ?? null;
     return {
       ...evidence,
+      descriptions,
       currentState,
       history: history.map((row, index) => ({ ...row, isEntry: isEntryRow(row, index === 0, held !== null) })),
       sources,

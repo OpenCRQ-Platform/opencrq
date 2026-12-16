@@ -18,6 +18,7 @@ import { checkFindingType, isPostedWeakness } from '../../finding-detail/misconf
 import { ConfigurationCheckCard, DossierCardFooter, DossierCardGrid, dossierLinkClassName } from '../../finding-detail/ui/configuration-check-cards';
 import { DossierCard } from '../../finding-detail/ui/dossier-card';
 import { DossierField } from '../../finding-detail/ui/dossier-field';
+import { FindingDescriptionCard } from '../../finding-detail/ui/finding-description-card';
 import { capabilityChipLabel } from '../../finding-detail/ui/misconfiguration-overview';
 import { monthlyTestSeries, scenariosOfLevers } from '../unique-misconfiguration-finding-utils';
 
@@ -155,6 +156,7 @@ export const UniqueMisconfigurationOverview: FunctionComponent<UniqueMisconfigur
 
   return (
     <div className="flex flex-col gap-5">
+      {finding.descriptions.length > 0 && <FindingDescriptionCard description={null} descriptions={finding.descriptions} />}
       <ScenariosCard finding={finding} organizationId={organizationId} />
       <div className="grid items-stretch gap-5 [grid-template-columns:repeat(auto-fit,minmax(30rem,1fr))]">
         <ConfigurationCheckCard check={finding.check} kind={finding.kind} detail={finding.detail} linkToUnique={false}>

@@ -51,7 +51,7 @@ const CveOverviewTab = () => {
 
   return (
     <div className="flex flex-col gap-5">
-      <FindingDescriptionCard description={finding.cveDescription} />
+      <FindingDescriptionCard description={finding.cveDescription} descriptions={finding.descriptions} />
       {/* The two record cards share a row so their own field grids fit two columns instead of
           spreading four fields across the full page width. The row stretches and each card fills
           its cell, so the shorter of the two does not leave a step against its neighbour. */}

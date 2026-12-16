@@ -190,7 +190,9 @@ export const MisconfigurationOverview: FunctionComponent<MisconfigurationOvervie
 
   return (
     <div className="flex flex-col gap-5">
-      {description !== null && <FindingDescriptionCard description={description} />}
+      {(description !== null || finding.descriptions.length > 0) && (
+        <FindingDescriptionCard description={finding.descriptions.length > 0 ? null : description} descriptions={finding.descriptions} />
+      )}
       <div className="grid gap-5 [grid-template-columns:repeat(auto-fit,minmax(30rem,1fr))]">
         <ConfigurationCheckCard
           check={check}

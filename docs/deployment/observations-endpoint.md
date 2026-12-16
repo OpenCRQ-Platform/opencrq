@@ -44,13 +44,13 @@ any field the schema does not know, is refused.
 | Field | Required | Meaning | Kept |
 | --- | --- | --- | --- |
 | `version` | yes | `"1.0"`. | Checked, kept nowhere. |
-| `id` | yes | The source's own id for this observation, stable across calls. Sending the same id again updates the observation rather than adding one. | On the observation, as its key. |
+| `id` | yes | The source's own id for this observation, stable across calls. Sending the same id again updates the observation rather than adding one, and for another subject (another code or name) closes it as `not_reported`, or `retired` for an expectation, and files the observation under the new subject. | On the observation, as its key. |
 | `observedAt` | no | When the source made the observation, ISO 8601 with an offset. The time of the call when absent. | On the observation. |
 | `status` | no | `open` (default), `fixed`, `withdrawn` or `not_reported` for a vulnerability or a misconfiguration, `open` or `retired` for an expectation. | On the observation. |
 | `asset` | yes | The asset the observation is on, named one of two ways: see [Naming the asset](#naming-the-asset). | To find the asset. A `sourceAssetId` is kept as the pairing it makes, the hints nowhere. |
 | `kind` | yes | `vulnerability`, `misconfiguration` or `expectation`. | On the definition, from the first message. |
 | `subject.code`, `subject.name` | at least one | A vulnerability's `code` is a CVE id. A misconfiguration is filed under its `code`, else its `name`: two external connectors sending the same code make one finding with two sources. | On the definition, from the first message. |
-| `subject.description` | no | What the finding is. | On the definition, from the first message. |
+| `subject.description` | no | What the finding is. | On the observation, and the latest of each source on the definition. |
 | `subject.cwe` | no | The CWE ids of the weakness, up to 10. | On the observation. |
 | `result` | for an expectation | `pass` or `fail`; refused on any other kind. | On the observation. |
 | `severity.level` | no | `critical`, `high`, `medium`, `low` or `info`. | On the observation. |
@@ -181,7 +181,7 @@ A source that sends its own closings gets it refused with `closing_not_allowed`.
 | `subject_missing` | Neither a code nor a name. |
 | `subject_not_cve` | A vulnerability whose code is not a CVE id. |
 | `location_invalid` | A port outside 1 to 65535, or a location field too long. |
-| `moved_asset`, `moved_subject` | The id was first sent on another asset, or for another finding. Send a new id instead. |
+| `moved_asset` | The id was first sent on another asset, by a sender that is not a connector. Send a new id instead. |
 | `closing_not_allowed` | A closing statement from a source that sends its own closings. |
 
 ## Effects

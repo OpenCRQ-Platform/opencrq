@@ -1,5 +1,5 @@
 import type { EventOrigin, PushedEvidenceInput } from '@app/module';
-import { assetEvidence, assetEvidenceSources, controlCapabilities, findingDefinitions, findingSourceRegistrations, supportingAssets } from '@app/module';
+import { assetEvidence, assetEvidenceSources, controlCapabilities, findingDefinitionDescriptions, findingDefinitions, findingSourceRegistrations, supportingAssets } from '@app/module';
 import { asc, eq } from 'drizzle-orm';
 import { uuidv7 } from 'uuidv7';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -396,5 +396,142 @@ describe('XTM One evidence push', () => {
     expect(answer.outcome).toBe('created');
     expect(await db.select({ check: assetEvidence.misconfigurationCheck, detail: assetEvidence.misconfigurationDetail }).from(assetEvidence))
       .toEqual([{ check: 'xtm-one-weakness', detail: 'hybrid_key_exchange' }]);
+  });
+
+  describe('a weakness named by its name and the descriptions sources send', () => {
+    const REPOSITORY = 'xtm-repo-1';
+    const weaknessOf = (source: string, externalId: string, overrides: Partial<PushedEvidenceInput> = {}): PushedEvidenceInput => ({
+      source, externalId, asset: { sourceAssetId: REPOSITORY }, weakness: `rule-${externalId}`, status: 'open', observedAt: new Date(), ...overrides,
+    });
+
+    const observationsOf = () => db
+      .select({
+        evidenceId: assetEvidenceSources.assetEvidenceId,
+        sourceFindingId: assetEvidenceSources.sourceFindingId,
+        subSource: assetEvidenceSources.subSource,
+        status: assetEvidenceSources.status,
+        description: assetEvidenceSources.reportedDescription,
+      })
+      .from(assetEvidenceSources)
+      .orderBy(asc(assetEvidenceSources.sourceFindingId));
+
+    const definitionsOf = () => db
+      .select({ identifier: findingDefinitions.identifier, name: findingDefinitions.name })
+      .from(findingDefinitions)
+      .where(eq(findingDefinitions.kind, 'misconfiguration'))
+      .orderBy(asc(findingDefinitions.identifier));
+
+    const descriptionRows = () => db
+      .select({ source: findingDefinitionDescriptions.source, subSource: findingDefinitionDescriptions.subSource, description: findingDefinitionDescriptions.description, updatedAt: findingDefinitionDescriptions.updatedAt })
+      .from(findingDefinitions)
+      .innerJoin(findingDefinitionDescriptions, eq(findingDefinitionDescriptions.definitionId, findingDefinitions.id))
+      .orderBy(asc(findingDefinitionDescriptions.subSource));
+
+    beforeEach(async () => {
+      await pushedHost(REPOSITORY, 'source_code');
+    });
+
+    it('names and keys a weakness by its name, and by its own text when it has none', async () => {
+      await push([
+        weaknessOf('wiz', 'a', { name: '  Storage  account allows public access ' }),
+        weaknessOf('wiz', 'b', { name: null }),
+        weaknessOf('wiz', 'c'),
+      ]);
+
+      expect(await definitionsOf()).toEqual([
+        { identifier: 'rule-b', name: 'rule-b' },
+        { identifier: 'rule-c', name: 'rule-c' },
+        { identifier: 'storage account allows public access', name: 'Storage  account allows public access' },
+      ]);
+    });
+
+    it('makes one finding of two sources sending the same name, with one observation each', async () => {
+      await push([weaknessOf('wiz', 'a', { name: 'Public bucket' })]);
+      expect((await push([weaknessOf('github', 'b', { name: 'public  BUCKET' })])).map((item) => item.outcome)).toEqual(['created']);
+
+      const observations = await observationsOf();
+      expect(observations.map(({ subSource }) => subSource)).toEqual(['github', 'wiz']);
+      expect(new Set(observations.map(({ evidenceId }) => evidenceId)).size).toBe(1);
+      expect(await definitionsOf()).toHaveLength(1);
+    });
+
+    it('keeps the description on the observation and the latest of each source and tool on the definition', async () => {
+      await push([
+        weaknessOf('wiz', 'a', { name: 'Public bucket', description: 'Wiz says: anyone can read it.' }),
+        weaknessOf('github', 'b', { name: 'Public bucket', description: 'GitHub says: exposed.' }),
+        weaknessOf('wiz', 'c', { name: 'Public bucket', description: 'Wiz says: another bucket.', observedAt: new Date(Date.now() - 60_000) }),
+      ]);
+
+      expect((await observationsOf()).map(({ sourceFindingId, description }) => [sourceFindingId, description])).toEqual([
+        ['xtm_one:github:b', 'GitHub says: exposed.'],
+        ['xtm_one:wiz:a', 'Wiz says: anyone can read it.'],
+        ['xtm_one:wiz:c', 'Wiz says: another bucket.'],
+      ]);
+      expect((await descriptionRows()).map(({ source, subSource, description }) => ({ source, subSource, description }))).toEqual([
+        { source: 'xtm_one', subSource: 'github', description: 'GitHub says: exposed.' },
+        { source: 'xtm_one', subSource: 'wiz', description: 'Wiz says: anyone can read it.' },
+      ]);
+
+      const before = await descriptionRows();
+      await push([weaknessOf('wiz', 'a', { name: 'Public bucket', description: 'Wiz says: anyone can read it.' })]);
+      expect((await descriptionRows()).map(({ updatedAt }) => updatedAt)).toEqual(before.map(({ updatedAt }) => updatedAt));
+
+      await push([weaknessOf('wiz', 'a', { name: 'Public bucket', description: 'Wiz says: now private.', observedAt: new Date(Date.now() + 60_000) })]);
+      expect((await descriptionRows()).map(({ subSource, description }) => [subSource, description])).toEqual([
+        ['github', 'GitHub says: exposed.'],
+        ['wiz', 'Wiz says: now private.'],
+      ]);
+    });
+
+    it('leaves the observation without a description when its latest message sends none, and the definition as it is', async () => {
+      await push([weaknessOf('wiz', 'a', { name: 'Public bucket', description: 'Anyone can read it.' })]);
+      await push([weaknessOf('wiz', 'a', { name: 'Public bucket', description: null, observedAt: new Date(Date.now() + 60_000) })]);
+
+      expect((await observationsOf()).map(({ description }) => description)).toEqual([null]);
+      expect((await descriptionRows()).map(({ description }) => description)).toEqual(['Anyone can read it.']);
+    });
+
+    it('keeps the description of a pushed CVE as it does a weakness\'s', async () => {
+      const hostId = await pushedHost('xtm-host-1');
+      await push([finding('cve-1', { description: 'Remote code execution in the kernel.' })]);
+
+      const [observation] = await observationsOf();
+      expect(observation.description).toBe('Remote code execution in the kernel.');
+      expect((await descriptionRows()).map(({ subSource, description }) => [subSource, description])).toEqual([['tenable', 'Remote code execution in the kernel.']]);
+      expect(await findingsOf(hostId)).toHaveLength(1);
+    });
+
+    it('follows an observation sent again under another name: the old one closes as not reported, the new name opens its finding', async () => {
+      await push([weaknessOf('wiz', 'a', { weakness: 'rule-1f0c' })]);
+      const [before] = await observationsOf();
+
+      const [answer] = await push([weaknessOf('wiz', 'a', { weakness: 'rule-1f0c', name: 'Public bucket', observedAt: new Date(Date.now() + 60_000) })]);
+
+      expect(answer.outcome).not.toBe('refused');
+      const observations = await observationsOf();
+      expect(observations).toHaveLength(2);
+      expect(observations.find(({ evidenceId }) => evidenceId === before.evidenceId)).toMatchObject({ status: 'not_reported' });
+      expect(observations.find(({ evidenceId }) => evidenceId !== before.evidenceId)).toMatchObject({ status: 'open' });
+      expect((await definitionsOf()).map(({ identifier }) => identifier)).toEqual(['public bucket', 'rule-1f0c']);
+    });
+
+    it('keeps an observation under its name when an older message names it otherwise', async () => {
+      await push([weaknessOf('wiz', 'a', { weakness: 'rule-1f0c', name: 'Public bucket' })]);
+
+      const [answer] = await push([weaknessOf('wiz', 'a', { weakness: 'rule-1f0c', observedAt: new Date(Date.now() - 60_000) })]);
+
+      expect(answer).toMatchObject({ outcome: 'ignored', reason: 'older' });
+      expect((await observationsOf()).map(({ status }) => status)).toEqual(['open']);
+      expect((await definitionsOf()).map(({ identifier }) => identifier)).toEqual(['public bucket']);
+    });
+
+    it('leaves the observation open when its closing names another subject', async () => {
+      await push([weaknessOf('wiz', 'a', { weakness: 'rule-1f0c' })]);
+
+      const [answer] = await push([weaknessOf('wiz', 'a', { weakness: 'rule-1f0c', name: 'Public bucket', status: 'fixed', observedAt: new Date(Date.now() + 60_000) })]);
+
+      expect(answer).toMatchObject({ outcome: 'ignored', reason: 'never_opened' });
+      expect((await observationsOf()).map(({ status }) => status)).toEqual(['open']);
+    });
   });
 });
