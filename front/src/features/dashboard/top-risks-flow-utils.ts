@@ -428,6 +428,7 @@ export const layoutTopRisks = (
   return { geometry, nodes: [...positioned.values()], ribbons, lit };
 };
 
+// FDS-WORKAROUND #9 (fds-migration/LIBRARY-FEEDBACK.md)
 /** Ribbon and outcome colours, keyed on the outcome name as the catalogue stores it. */
 const OUTCOME_COLORS: Record<string, string> = {
   'Ransomware': '#d95926',

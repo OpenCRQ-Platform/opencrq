@@ -26,6 +26,7 @@ export const Toaster: FunctionComponent = () => {
           }}
         />
       ))}
+      {/* FDS-WORKAROUND #6 (fds-migration/LIBRARY-FEEDBACK.md) */}
       {/* A modal drawer is portalled after the viewport at the same level and would paint over a toast raised while it is open. */}
       {/* eslint-disable-next-line lingui/no-unlocalized-strings -- CSS value, not copy */}
       <SnackbarViewport style={{ zIndex: 'calc(var(--fds-z-overlay, 50) + 1)', pointerEvents: 'auto' }} />

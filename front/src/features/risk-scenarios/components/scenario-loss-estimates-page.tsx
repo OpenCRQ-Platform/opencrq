@@ -8,6 +8,7 @@ import { Link } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
 import type { LossCategoryGroup, LossEstimateRow, RecommendationCell } from '../scenario-loss-utils';
 import type { MissingDataRow } from '../../../components/shared';
+// FDS-WORKAROUND #4 (fds-migration/LIBRARY-FEEDBACK.md)
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../../../components/legacy-ui';
 import { QUESTION_LABELS } from '../../financial-profiles/financial-profile-questions';
 import {

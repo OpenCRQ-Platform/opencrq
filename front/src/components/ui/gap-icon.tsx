@@ -55,6 +55,7 @@ import {
 import type { LucideIcon } from 'lucide-react';
 import { cn } from '../../utils';
 
+// FDS-WORKAROUND #2 (fds-migration/LIBRARY-FEEDBACK.md)
 /*
  * The glyphs the product draws that the design system's Icon does not ship yet, reported upstream as a
  * component gap. Keys are lucide's kebab-case names, the vocabulary the design system's own names follow.

@@ -7,6 +7,7 @@ import { Link } from '@tanstack/react-router';
 import { Fragment, useLayoutEffect, useRef, useState } from 'react';
 import type { FunctionComponent, ReactElement } from 'react';
 import type { ReaderAccessIssue } from './use-reader-access';
+// FDS-WORKAROUND #3 (fds-migration/LIBRARY-FEEDBACK.md)
 import { Popover, PopoverContent, PopoverTrigger } from '../../components/legacy-ui';
 import { TooltipHint, TooltipHintProvider } from '../../components/shared/tooltip-hint';
 import { useHasManageSecurity } from '../../hooks/utils/use-has-manage-security';

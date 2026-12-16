@@ -1,5 +1,6 @@
 type ChartMode = 'light' | 'dark';
 
+// FDS-WORKAROUND #9 (fds-migration/LIBRARY-FEEDBACK.md)
 /**
  * The series colours of the dashboards' charts, as values rather than `var()`: the design system's,
  * copied from its tokens (named beside each), and to be re-read at a version bump. The second series

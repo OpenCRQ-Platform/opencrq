@@ -10,6 +10,7 @@ import { MetaChip, Panel, RankedList } from '../components/slick-primitives';
 
 const MAX_TECHNIQUES = 6;
 
+// FDS-WORKAROUND #9 (fds-migration/LIBRARY-FEEDBACK.md)
 /** The design system ships no data-visualisation palette, and its theme removes Tailwind's: the bar keeps
  *  Tailwind's violet-600 and violet-400, written out. */
 // eslint-disable-next-line lingui/no-unlocalized-strings -- Tailwind class list, not copy

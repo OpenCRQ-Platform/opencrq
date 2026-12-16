@@ -120,6 +120,7 @@ const CATEGORY_DOMAIN: Record<AssetCategory, AssetDomain> = {
  * OpenCTI's.
  */
  
+// FDS-WORKAROUND #9 (fds-migration/LIBRARY-FEEDBACK.md)
 const DOMAIN_COLOR: Record<AssetDomain, string> = {
   endpoint: '#389cff',
   cloud: '#9999cc',

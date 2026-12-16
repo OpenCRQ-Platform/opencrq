@@ -5,6 +5,7 @@ import { Trans } from '@lingui/react/macro';
 import type { FunctionComponent, Ref } from 'react';
 import { useId, useState } from 'react';
 import { DayPicker } from 'react-day-picker';
+// FDS-WORKAROUND #3 (fds-migration/LIBRARY-FEEDBACK.md)
 import { Popover, PopoverContent, PopoverTrigger } from '../legacy-ui';
 import { cn, firstDayOfWeek, formatDate, parseCalendarDate, toCalendarDate } from '../../utils';
 

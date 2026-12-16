@@ -94,13 +94,16 @@ component, and it only shrinks.
   its *Component gap* issue (label `consumer:gap`), and its `fds-migration/LIBRARY-FEEDBACK.md`
   entry, the ledger of the stopgaps the code carries, cites that issue as
   `XTM-Foundation/filigran-design-system#N` (a reference, not a URL: that repository is not public).
+  Each code site of a stopgap carries an `FDS-WORKAROUND #N` comment, N being its ledger entry's
+  number, which is what RULE-GAPS-07's check greps for.
 - **Kept as upstream wrote it**: the folder keeps its own `cn`, is excluded from the React Compiler through its
   `sources` option in `front/vite.config.ts` (the package ran uncompiled), and lint relaxes the rules
   of its override block in `front/local.eslint.config.ts`. Fix a bug in place when one must be fixed;
   never refactor a file there, replace it.
 - **Removing a component**: switch its consumers to the FDS component, take them out of the ratchet,
   delete the file and its export, drop the dependencies only it used (`@radix-ui/*`, `@dnd-kit/*`),
-  and its `LIBRARY-FEEDBACK.md` entry.
+  its `LIBRARY-FEEDBACK.md` entry and the `FDS-WORKAROUND` comments naming it. Entries keep their
+  number: a closed one is deleted, never renumbered.
 
 ### Verifying after a version bump
 

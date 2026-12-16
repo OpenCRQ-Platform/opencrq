@@ -8,6 +8,7 @@ import { useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { useMutation, useQuery } from '@tanstack/react-query';
+// FDS-WORKAROUND #4 (fds-migration/LIBRARY-FEEDBACK.md)
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../../../components/legacy-ui';
 import { Select, SelectContent, SelectHelperText, SelectItem, SelectLabel, SelectTrigger, SelectValue } from '../../../components/ui/select';
 import { DrawerForm, DrawerFormActions, FormDrawer, SectionCard } from '../../../components/shared';

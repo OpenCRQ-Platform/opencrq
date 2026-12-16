@@ -241,6 +241,7 @@ interface BaseDataPageLayoutProps<T extends { id: string }, G extends string> {
    * then the only way to reach the ones below it.
    */
   hideToolbar?: boolean,
+  // FDS-WORKAROUND #1 (fds-migration/LIBRARY-FEEDBACK.md)
   /**
    * Fits the table to the height its parent gives it: the rows scroll inside the table under a pinned
    * header, and the page around it does not scroll (Design standards s.3, one scroller). The parent

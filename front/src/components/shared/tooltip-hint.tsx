@@ -13,6 +13,7 @@ export const TooltipHintProvider: FunctionComponent<{ children: ReactNode }> = (
 interface TooltipHintProps {
   hint: ReactNode,
   children: ReactNode,
+  // FDS-WORKAROUND #3 (fds-migration/LIBRARY-FEEDBACK.md)
   /**
    * Keep the hint open when the trigger is pressed (and open it on a press when it was closed).
    * For a trigger that does nothing on press, such as an `aria-disabled` control, whose hint is the

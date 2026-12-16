@@ -41,7 +41,8 @@ interface ScopeToggleProps {
  * padded 14px by 12px with a 1px neutral border, selected or not. The selected tile only tints its
  * background with the brand primary (16%, 22% on hover) and carries the primary ink; the other one
  * stays neutral and takes a 15% primary wash on hover, as OpenAEV's toggle override does. The design
- * system draws icons at 16, 20 or 24px only: 20px stands for OpenAEV's 18px (fds-migration/LIBRARY-FEEDBACK.md).
+ * system draws icons at 16, 20 or 24px only: 20px stands for OpenAEV's 18px (FDS-WORKAROUND #2,
+ * fds-migration/LIBRARY-FEEDBACK.md).
  */
 const ScopeToggle: FunctionComponent<ScopeToggleProps> = ({ active, linkOption, icon, label }) => (
   <ScopeLink

@@ -2,6 +2,7 @@ import { t } from '@lingui/core/macro';
 import type { FunctionComponent, ReactNode } from 'react';
 import { useEffect, useRef, useState } from 'react';
 import { Icon, Text } from '@filigran/design-system';
+// FDS-WORKAROUND #3 (fds-migration/LIBRARY-FEEDBACK.md)
 import { Popover, PopoverContent, PopoverTrigger } from '../legacy-ui';
 import { cn } from '../../utils';
 

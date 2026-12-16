@@ -10,6 +10,7 @@ import { useTRPC } from '../../../lib';
 import { formatFractionAsPercent, getCvssSeverity } from '../../../utils';
 import { Panel, RankedList } from '../components/slick-primitives';
 
+// FDS-WORKAROUND #9 (fds-migration/LIBRARY-FEEDBACK.md)
 /** The design system ships no data-visualisation palette, and its theme removes Tailwind's: the bar keeps
  *  Tailwind's amber-600 and amber-400, written out. */
 // eslint-disable-next-line lingui/no-unlocalized-strings -- Tailwind class list, not copy

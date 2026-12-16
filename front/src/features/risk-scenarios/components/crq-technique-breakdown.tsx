@@ -2,6 +2,7 @@ import type { FunctionComponent } from 'react';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import type { CrqRunDetail } from './crq-run-cards';
+// FDS-WORKAROUND #4 (fds-migration/LIBRARY-FEEDBACK.md)
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../../../components/legacy-ui';
 import { EmptyValue } from '../../../components/ui/empty-value';
 import { MetricInfo, SectionCard } from '../../../components/shared';
