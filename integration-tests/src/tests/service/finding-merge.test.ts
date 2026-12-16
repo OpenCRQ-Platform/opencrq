@@ -26,7 +26,6 @@ const UPGRADE_STATEMENT = readFileSync(MIGRATION, 'utf8')
 
 type FoldCount = Awaited<ReturnType<typeof mergeFindings>>;
 
-/** Who the merges of this file are made by: a person, whom no line has to resolve. */
 const MERGED_BY = { userId: uuidv7(), serviceAccountId: null };
 
 /** The upgrade, with the fold it reports. */

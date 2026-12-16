@@ -6,6 +6,7 @@ import { config } from '../../config';
 import { dbEngine } from '../../engines/db';
 import { mapWithConcurrency } from '../../utils';
 import { createLogger } from '../../utils/logger';
+import { connectorSyncOrigin } from '../connector-sync-origin';
 import { createOpenaevClient, paginateAll } from './openaev-api-client';
 import { createOpenaevLegacyClient } from './legacy/openaev-legacy-client';
 import { createOpenaevTlsPqcClient } from './openaev-tls-pqc-client';
@@ -26,7 +27,6 @@ import { syncOpenaevMarkings } from './openaev-marking-phase';
 import { syncObservationStreams } from './openaev-observation-phase';
 import { onCompleteMirrors } from './openaev-reconciliation-scope';
 import { retireAttackEvidence, retireCveEvidence } from './openaev-retirement';
-import { connectorSyncOrigin } from '../connector-sync-origin';
 
 const { logFromError, logTrace, logTraceFromError, logWarn } = createLogger({ feature: 'openaev-sync' });
 

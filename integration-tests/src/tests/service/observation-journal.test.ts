@@ -18,7 +18,6 @@ const services = createTestServices(db);
 
 const CVE_ID = 'CVE-2026-94501';
 
-/** What the journal records a change of, by property of the observation row. */
 const JOURNALED = {
   status: 'status', result: 'result', reason: 'reason', scope: 'scope', subSource: 'sub_source', readsVersion: 'reads_version',
   installedVersion: 'installed_version', fixedVersion: 'fixed_version', fixAvailable: 'fix_available', reportedSeverity: 'reported_severity',
@@ -26,7 +25,6 @@ const JOURNALED = {
   reportedCweIds: 'reported_cwe_ids', locationPort: 'location_port', locationProtocol: 'location_protocol', locationPath: 'location_path',
   locationUrl: 'location_url', sourceInjectorContractId: 'source_injector_contract_id', scenarioName: 'scenario_name',
 } as const;
-type Journaled = keyof typeof JOURNALED;
 
 const at = (minute: number) => new Date(Date.UTC(2026, 11, 1, 9, minute));
 
@@ -70,7 +68,6 @@ describe('The journal of what an observation said', () => {
 
   const lineCount = async () => (await db.select({ value: count() }).from(assetEvidenceSourceEvents))[0].value;
 
-  /** The lines `step` writes, whatever it writes them on. */
   const linesWrittenBy = async (step: () => Promise<unknown>) => {
     const before = await lineCount();
     await step();
@@ -96,10 +93,9 @@ describe('The journal of what an observation said', () => {
   });
 
   describe('a message', () => {
-    /** What a scanner says of the CVE on the asset, the fields that change from one version to the next given apart. */
     const report = (observedAt: Date, said: {
       cvss: number,
-      tags: Array<string>,
+      tags: ReadonlyArray<string>,
       level: 'critical' | 'high' | 'medium' | 'low',
       installed: string,
       port: number,
@@ -118,7 +114,7 @@ describe('The journal of what an observation said', () => {
         versions: { installed: said.installed, fixed: '2.4.62', fixAvailable: said.fixAvailable },
         provenance: { product: 'Scanner', run: said.run ?? 'run-1', runName: `Run ${said.run ?? 'run-1'}`, inject: `inject-${said.run ?? 'run-1'}`, link: `https://scanner.example/${said.run ?? 'run-1'}` },
       }),
-      tags: said.tags,
+      tags: [...said.tags],
       location: { port: said.port, protocol: 'tcp' },
       remediation: 'Upgrade the web server',
     });
@@ -127,8 +123,8 @@ describe('The journal of what an observation said', () => {
     const v2 = { cvss: 9.8, tags: ['pci', 'internet'], level: 'critical', installed: '2.4.58', port: 8443, fixAvailable: true } as const;
     const v3 = { cvss: 9.8, tags: ['internet'], level: 'critical', installed: '2.4.60', port: 8443, fixAvailable: true, fixed: true } as const;
 
-    const journaledOf = (row: typeof assetEvidenceSources.$inferSelect) =>
-      Object.fromEntries(Object.keys(JOURNALED).map((property) => [property, row[property as Journaled]]));
+    const journaledOf = (row: typeof assetEvidenceSources.$inferSelect): Record<string, unknown> =>
+      Object.fromEntries(Object.entries(row).filter(([property]) => Object.hasOwn(JOURNALED, property)));
 
     it('should write one line naming its sender and no field for the first message, then one line per field a newer one changes', async () => {
       await send(report(at(1), v1));

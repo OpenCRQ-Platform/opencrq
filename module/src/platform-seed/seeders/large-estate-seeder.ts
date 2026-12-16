@@ -234,7 +234,6 @@ const QUIET_TABLES = [
 /** What one call to the service carries: a sync run sends a large estate's findings in pages too. */
 const MESSAGES_PER_CALL = 5_000;
 
-/** The Defender sync, played under the service account the seeded connector runs under. */
 const acmeDefenderOrigin = {
   type: 'connector',
   serviceAccountId: ServiceAccount_CveSyncAcme,
