@@ -11,7 +11,7 @@ import type { ReportedSoftware } from './types';
 import type { ObservationEffectRow, ObservationRuleEffectRow } from './observation-effects';
 import type { OwnerCandidate } from './owner-resolution';
 import type { DefinitionTests, FiledDefinition, MappingSubject } from './finding-definition';
-import type { JournaledProperty, ObservationActor, ObservationJournalLine } from './observation-journal';
+import type { JournaledObservation, JournaledProperty, ObservationActor, ObservationJournalLine } from './observation-journal';
 import type { AssetSortKey, SupportingAssetExposure } from './schema';
 import type { RepositoryContext } from '../../registry';
 import type { DrizzleDB } from '../../db';
@@ -35,7 +35,7 @@ import { reportedObservation } from './reported-observation';
 import { compareFindingDefinitionKeys, findingLockOrder } from './finding-lock-order';
 import { historyRowEnteredAt, latestEvidenceState } from './latest-evidence-state';
 import { ASSET_CRITICALITY_SEVERITY, DEFAULT_EVIDENCE_STATE } from './constants';
-import { OBSERVATION_JOURNAL_FIELDS, statusLine } from './observation-journal';
+import { effectJournalValue, journalChanges, journalSetChanges, OBSERVATION_JOURNAL_FIELDS, OBSERVATION_JOURNAL_SET_FIELDS, softwareJournalValue, statusLine } from './observation-journal';
 import { isReportSql, reopensSilenceSql, standingOrderSql, supersedesObservationSql } from './observation-ordering';
 import {
   ASSET_EVIDENCE_KEY,
@@ -521,6 +521,73 @@ const unobservedSince = (
   );
 };
 
+interface MergeJournalEntry extends ObservationJournalLine {
+  tenantId: string,
+  assetEvidenceSourceId: string,
+  handedOverFrom: string | null,
+}
+
+/** Writes lines of a merge of findings, dated by its transaction and naming its caller. */
+const writeMergeJournal = async (raw: Executor, actor: ObservationActor, entries: ReadonlyArray<MergeJournalEntry>) => {
+  if (entries.length === 0) {
+    return;
+  }
+  await raw.execute(sql`
+    insert into asset_evidence_source_events (id, tenant_id, asset_evidence_source_id, field, old_value, new_value, user_id, service_account_id, observed_at, handed_over_from)
+    select l.id, l.tenant_id, l.source_id, l.field, l.old_value, l.new_value, ${actor.userId}::uuid, ${actor.serviceAccountId}::uuid, now(), l.handed_over_from
+    from unnest(
+      ${uuidArray(entries.map(() => uuidv7()))}, ${uuidArray(entries.map((entry) => entry.tenantId))}, ${uuidArray(entries.map((entry) => entry.assetEvidenceSourceId))},
+      ${sql.param(entries.map((entry) => entry.field))}::text[], ${sql.param(entries.map((entry) => entry.oldValue))}::text[],
+      ${sql.param(entries.map((entry) => entry.newValue))}::text[], ${sql.param(entries.map((entry) => entry.handedOverFrom))}::uuid[]
+    ) l(id, tenant_id, source_id, field, old_value, new_value, handed_over_from)
+  `);
+};
+
+/**
+ * What each folded observation said that its kept one does not, as the lines that take the folded one
+ * to the kept one, each naming the folded one in `handed_over_from`: its handed-over lines then end on
+ * what the kept one held at the fold. A port stored with neither reads as its finding's, which the
+ * merge deletes with the finding that loses.
+ */
+const foldJournal = async (raw: Executor, folds: ReadonlyArray<{ foldedId: string, keeperId: string }>): Promise<Array<MergeJournalEntry>> => {
+  const ids = uuidArray(folds.flatMap(({ foldedId, keeperId }) => [foldedId, keeperId]));
+  const columns = Object.entries(OBSERVATION_JOURNAL_FIELDS).map(([property, column]) => (column === OBSERVATION_JOURNAL_FIELDS.locationPort
+    ? sql`coalesce(src.location_port, f.misconfiguration_port) as ${sql.identifier(property)}`
+    : sql`src.${sql.identifier(column)} as ${sql.identifier(property)}`));
+  // One after the other: the merge runs them on its transaction's single connection.
+  const said = await raw.execute<JournaledObservation & { id: string, tenantId: string }>(sql`
+    select src.id, src.tenant_id as "tenantId", ${sql.join(columns, sql`, `)}
+    from asset_evidence_sources src
+    join asset_evidence f on f.id = src.asset_evidence_id
+    where src.id = any(${ids})
+  `);
+  const software = await raw.execute<Pick<ReportedSoftware, keyof ReportedSoftware> & { id: string }>(sql`
+    select w.asset_evidence_source_id as id, w.vendor, w.name, w.version
+    from asset_evidence_source_software w
+    where w.asset_evidence_source_id = any(${ids})
+  `);
+  const effects = await raw.execute<Pick<ObservationEffectRow, keyof ObservationEffectRow> & { id: string }>(sql`
+    select e.asset_evidence_source_id as id, e.capability_id as "capabilityId", e.technique_external_id as "techniqueExternalId", e.function, e.measures, e.reach
+    from asset_evidence_source_effects e
+    where e.asset_evidence_source_id = any(${ids})
+  `);
+  const saidOf = new Map(said.rows.map((row) => [row.id, row]));
+  const softwareOf = Map.groupBy(software.rows, (row) => row.id);
+  const effectsOf = Map.groupBy(effects.rows, (row) => row.id);
+  return folds.flatMap(({ foldedId, keeperId }) => {
+    const folded = saidOf.get(foldedId);
+    const kept = saidOf.get(keeperId);
+    if (folded === undefined || kept === undefined) {
+      throw newError('A fold reads the observation it folds and the one it keeps');
+    }
+    return [
+      ...journalChanges(folded, kept),
+      ...journalSetChanges(OBSERVATION_JOURNAL_SET_FIELDS.software, (softwareOf.get(foldedId) ?? []).map(softwareJournalValue), (softwareOf.get(keeperId) ?? []).map(softwareJournalValue)),
+      ...journalSetChanges(OBSERVATION_JOURNAL_SET_FIELDS.effects, (effectsOf.get(foldedId) ?? []).map(effectJournalValue), (effectsOf.get(keeperId) ?? []).map(effectJournalValue)),
+    ].map((line) => ({ ...line, tenantId: kept.tenantId, assetEvidenceSourceId: keeperId, handedOverFrom: foldedId }));
+  });
+};
+
 const idsOf = async (raw: Executor, query: SQL): Promise<Array<string>> =>
   (await raw.execute<{ id: string }>(query)).rows.map(({ id }) => id);
 
@@ -535,7 +602,7 @@ const idsOf = async (raw: Executor, query: SQL): Promise<Array<string>> =>
  * Returns how many observations it folded, and how many of them said something the one kept does
  * not: another location, scope, result, status, exposure or version, or software or an effect it lacks.
  */
-const foldCollidingObservations = async (raw: Executor, groups: SQL): Promise<FoldCount> => {
+const foldCollidingObservations = async (raw: Executor, groups: SQL, actor: ObservationActor): Promise<FoldCount> => {
   const folds = (await raw.execute<{ folded_id: string, keeper_id: string }>(sql`
     select r.id as folded_id, r.keeper_id
     from (
@@ -594,6 +661,7 @@ const foldCollidingObservations = async (raw: Executor, groups: SQL): Promise<Fo
     from ${foldPairs}
     where j.asset_evidence_source_id = f.folded_id
   `);
+  await writeMergeJournal(raw, actor, await foldJournal(raw, folds.map(({ folded_id: foldedId, keeper_id: keeperId }) => ({ foldedId, keeperId }))));
   await raw.execute(sql`
     update asset_evidence_sources k set
       first_seen_at = least(k.first_seen_at, w.first_seen_at),
@@ -723,7 +791,7 @@ export const mergeFindings = async (
     where h.tenant_id = o.tenant_id and h.asset_evidence_id = o.asset_evidence_id and h.asset_evidence_source_id is null
   `);
 
-  const foldCount = await foldCollidingObservations(raw, groups);
+  const foldCount = await foldCollidingObservations(raw, groups, actor);
 
   // An observation stored without a location was made on its finding's port.
   const located = (await raw.execute<{ id: string, tenant_id: string, port: number }>(sql`
@@ -733,16 +801,14 @@ export const mergeFindings = async (
     join asset_evidence_sources src on src.asset_evidence_id = p.merged_id
     where src.location_port is null and m.misconfiguration_port is not null
   `)).rows;
-  if (located.length > 0) {
-    await raw.execute(sql`
-      insert into asset_evidence_source_events (id, tenant_id, asset_evidence_source_id, field, new_value, user_id, service_account_id, observed_at)
-      select l.id, l.tenant_id, l.source_id, ${OBSERVATION_JOURNAL_FIELDS.locationPort}, l.new_value, ${actor.userId}::uuid, ${actor.serviceAccountId}::uuid, now()
-      from unnest(
-        ${uuidArray(located.map(() => uuidv7()))}, ${uuidArray(located.map((row) => row.tenant_id))}, ${uuidArray(located.map((row) => row.id))},
-        ${sql.param(located.map((row) => encodeJournalValue(row.port)))}::text[]
-      ) l(id, tenant_id, source_id, new_value)
-    `);
-  }
+  await writeMergeJournal(raw, actor, located.map((row) => ({
+    tenantId: row.tenant_id,
+    assetEvidenceSourceId: row.id,
+    field: OBSERVATION_JOURNAL_FIELDS.locationPort,
+    oldValue: null,
+    newValue: encodeJournalValue(row.port),
+    handedOverFrom: null,
+  })));
   await raw.execute(sql`
     update asset_evidence_sources src set
       asset_evidence_id = p.survivor_id,
@@ -2485,11 +2551,56 @@ export const supportingAssetsRepository = defineRepository({
     .where(eq(views.assetEvidenceVerdicts.assetEvidenceId, params.evidenceId))
     .orderBy(desc(views.assetEvidenceVerdicts.observedAt), desc(views.assetEvidenceVerdicts.recordedAt), desc(views.assetEvidenceVerdicts.id))
     .limit(params.limit),
-  /** A source not yet on file is skipped: the caller writes the sources first. */
+  /**
+   * A page of an observation's journal, in the order it was written, its senders by name: undefined
+   * when the reader may not see the observation's finding. A sender since deleted reads with no name.
+   */
+  findObservationJournalPage: async ({ db, views }, params: { observationId: string, limit: number, offset: number }) => {
+    const observation = views.assetEvidenceSources;
+    const [readable] = await db
+      .select({ id: observation.id })
+      .from(observation)
+      .innerJoin(views.assetEvidence, eq(views.assetEvidence.id, observation.assetEvidenceId))
+      .where(eq(observation.id, params.observationId));
+    if (readable === undefined) {
+      return undefined;
+    }
+    const lines = views.assetEvidenceSourceEvents;
+    const [rows, [{ total }]] = await Promise.all([
+      db
+        .select({
+          id: lines.id,
+          field: lines.field,
+          oldValue: lines.oldValue,
+          newValue: lines.newValue,
+          observedAt: lines.observedAt,
+          recordedAt: lines.createdAt,
+          handedOverFrom: lines.handedOverFrom,
+          userId: lines.userId,
+          userName: sql<string | null>`coalesce(${views.users.name}, ${views.users.email})`,
+          serviceAccountId: lines.serviceAccountId,
+          serviceAccountName: views.serviceAccounts.name,
+        })
+        .from(lines)
+        .leftJoin(views.users, eq(views.users.id, lines.userId))
+        .leftJoin(views.serviceAccounts, eq(views.serviceAccounts.id, lines.serviceAccountId))
+        .where(eq(lines.assetEvidenceSourceId, readable.id))
+        .orderBy(asc(lines.createdAt), asc(lines.id))
+        .limit(params.limit)
+        .offset(params.offset),
+      db.select({ total: count() }).from(lines).where(eq(lines.assetEvidenceSourceId, readable.id)),
+    ]);
+    return { rows, total };
+  },
+  /**
+   * A source not yet on file is skipped: the caller writes the sources first. Each software added or
+   * removed is a line of the journal dated `journalAt`, none for a report whose `journalAt` is null.
+   */
   writeEvidenceSourceSoftware: async (
     { db, views },
     tenantId: string,
-    reports: ReadonlyArray<{ assetEvidenceId: string, connectorId: string | null, sourceFindingId: string, software: ReadonlyArray<ReportedSoftware> }>,
+    reports: ReadonlyArray<{ assetEvidenceId: string, connectorId: string | null, sourceFindingId: string, software: ReadonlyArray<ReportedSoftware>, journalAt: Date | null }>,
+    actor: ObservationActor,
   ) => {
     if (reports.length === 0) {
       return;
@@ -2509,7 +2620,7 @@ export const supportingAssetsRepository = defineRepository({
 
     const reported = reports.flatMap((report) => {
       const assetEvidenceSourceId = sourceIdByKey.get(sourceKey(report));
-      return assetEvidenceSourceId === undefined ? [] : [{ assetEvidenceSourceId, software: report.software }];
+      return assetEvidenceSourceId === undefined ? [] : [{ assetEvidenceSourceId, software: report.software, journalAt: report.journalAt }];
     });
     const wanted = reported.flatMap(({ assetEvidenceSourceId, software }) => software.map((entry) => ({
       tenantId,
@@ -2532,6 +2643,12 @@ export const supportingAssetsRepository = defineRepository({
       JSON.stringify([row.assetEvidenceSourceId, row.vendor, row.name, row.version]);
     const { stale, missing } = diffRows(held, wanted, softwareKey, softwareKey);
 
+    const heldOf = Map.groupBy(held, (row) => row.assetEvidenceSourceId);
+    await writeObservationJournal({ db }, actor, reported.flatMap(({ assetEvidenceSourceId, software, journalAt }) => (journalAt === null ? [] : journalSetChanges(
+      OBSERVATION_JOURNAL_SET_FIELDS.software,
+      (heldOf.get(assetEvidenceSourceId) ?? []).map(softwareJournalValue),
+      software.map(softwareJournalValue),
+    ).map((line) => ({ ...line, tenantId, assetEvidenceSourceId, observedAt: journalAt })))));
     if (stale.length > 0) {
       await db.delete(assetEvidenceSourceSoftware).where(inUuids(assetEvidenceSourceSoftware.id, stale.map((row) => row.id)));
     }
@@ -2542,11 +2659,13 @@ export const supportingAssetsRepository = defineRepository({
   /**
    * Replaces what each observation's last message says it touches, as a diff: a value it keeps is
    * not rewritten, and one whose reach changed is updated in place rather than falling and coming back.
+   * Journaled as `writeEvidenceSourceSoftware` journals software.
    */
   writeEvidenceSourceEffects: async (
     { db, views },
     tenantId: string,
-    reports: ReadonlyArray<{ assetEvidenceId: string, connectorId: string | null, sourceFindingId: string, effects: ReadonlyArray<ObservationEffectRow> }>,
+    reports: ReadonlyArray<{ assetEvidenceId: string, connectorId: string | null, sourceFindingId: string, effects: ReadonlyArray<ObservationEffectRow>, journalAt: Date | null }>,
+    actor: ObservationActor,
   ) => {
     if (reports.length === 0) {
       return;
@@ -2563,10 +2682,11 @@ export const supportingAssetsRepository = defineRepository({
     const sourceKey = (row: { assetEvidenceId: string, connectorId: string | null, sourceFindingId: string | null }) =>
       JSON.stringify([row.assetEvidenceId, row.connectorId, row.sourceFindingId]);
     const sourceIdByKey = new Map(sources.map((source) => [sourceKey(source), source.id]));
-    const wanted = reports.flatMap((report) => {
+    const reported = reports.flatMap((report) => {
       const assetEvidenceSourceId = sourceIdByKey.get(sourceKey(report));
-      return assetEvidenceSourceId === undefined ? [] : report.effects.map((effect) => ({ tenantId, assetEvidenceSourceId, ...effect }));
+      return assetEvidenceSourceId === undefined ? [] : [{ assetEvidenceSourceId, effects: report.effects, journalAt: report.journalAt }];
     });
+    const wanted = reported.flatMap(({ assetEvidenceSourceId, effects: sent }) => sent.map((effect) => ({ tenantId, assetEvidenceSourceId, ...effect })));
     const effects = views.assetEvidenceSourceEffects;
     const held = await db
       .select({
@@ -2579,7 +2699,7 @@ export const supportingAssetsRepository = defineRepository({
         reach: effects.reach,
       })
       .from(effects)
-      .where(inUuids(effects.assetEvidenceSourceId, [...new Set(reports.flatMap((report) => sourceIdByKey.get(sourceKey(report)) ?? []))]));
+      .where(inUuids(effects.assetEvidenceSourceId, [...new Set(reported.map((report) => report.assetEvidenceSourceId))]));
     const valueKey = (row: { assetEvidenceSourceId: string, capabilityId: string, techniqueExternalId: string | null, function: string | null }) =>
       JSON.stringify([row.assetEvidenceSourceId, row.capabilityId, row.techniqueExternalId, row.function]);
     const { stale, missing } = diffRows(held, wanted, valueKey, valueKey);
@@ -2588,6 +2708,12 @@ export const supportingAssetsRepository = defineRepository({
       const target = wantedByKey.get(valueKey(row));
       return target !== undefined && (target.measures !== row.measures || target.reach !== row.reach) ? [{ id: row.id, measures: target.measures, reach: target.reach }] : [];
     });
+    const heldOf = Map.groupBy(held, (row) => row.assetEvidenceSourceId);
+    await writeObservationJournal({ db }, actor, reported.flatMap(({ assetEvidenceSourceId, effects: sent, journalAt }) => (journalAt === null ? [] : journalSetChanges(
+      OBSERVATION_JOURNAL_SET_FIELDS.effects,
+      (heldOf.get(assetEvidenceSourceId) ?? []).map(effectJournalValue),
+      sent.map(effectJournalValue),
+    ).map((line) => ({ ...line, tenantId, assetEvidenceSourceId, observedAt: journalAt })))));
     if (stale.length > 0) {
       await db.delete(assetEvidenceSourceEffects).where(inUuids(assetEvidenceSourceEffects.id, stale.map((row) => row.id)));
     }

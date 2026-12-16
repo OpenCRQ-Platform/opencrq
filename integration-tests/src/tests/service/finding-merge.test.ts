@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url';
 import type { EventOrigin } from '@app/module';
 import {
   assetEvidence, assetEvidenceHistory, assetEvidenceSourceEffects, assetEvidenceSourceEvents, assetEvidenceSources, assetEvidenceVerdicts, assetTechniqueScores,
-  controlCapabilities, cve, entryOpenings, findingDefinitionMappingChanges, findingDefinitionMappings, findingScoreHistory, mergeFindings,
+  controlCapabilities, cve, decodeObservationJournalValue, entryOpenings, findingDefinitionMappingChanges, findingDefinitionMappings, findingScoreHistory, mergeFindings,
   mitreTechniques, supportingAssetManualValues, supportingAssetSources,
 } from '@app/module';
 import { and, asc, count, desc, eq, inArray, sql } from 'drizzle-orm';
@@ -163,6 +163,12 @@ describe.each([
   const countOf = async (table: typeof assetEvidenceSources | typeof assetEvidenceVerdicts | typeof assetEvidenceHistory, findingIds: Array<string>) =>
     (await db.select({ value: count() }).from(table).where(inArray(table.assetEvidenceId, findingIds)))[0].value;
 
+  const linesOf = async (observationId: string) => db
+    .select({ field: assetEvidenceSourceEvents.field, oldValue: assetEvidenceSourceEvents.oldValue, newValue: assetEvidenceSourceEvents.newValue, handedOverFrom: assetEvidenceSourceEvents.handedOverFrom })
+    .from(assetEvidenceSourceEvents)
+    .where(eq(assetEvidenceSourceEvents.assetEvidenceSourceId, observationId))
+    .orderBy(asc(assetEvidenceSourceEvents.createdAt), asc(assetEvidenceSourceEvents.field), asc(assetEvidenceSourceEvents.id));
+
   const historyOf = async (findingId: string) => db
     .select({ origin: assetEvidenceHistory.origin, state: assetEvidenceHistory.state, sourceId: assetEvidenceHistory.assetEvidenceSourceId })
     .from(assetEvidenceHistory)
@@ -235,10 +241,11 @@ describe.each([
 
   it('folds two observations of one source finding into the latest observed, widened to both, and counts the port it drops', async () => {
     let latest = '';
+    let dropped = '';
     const folded = await upgradeFrom(async () => {
       const first = await checkFinding(443, at(1));
       const second = await checkFinding(8443, at(2));
-      await observation(first, 443, at(3), { sourceFindingId: 'legacy-id' });
+      dropped = await observation(first, 443, at(3), { sourceFindingId: 'legacy-id' });
       latest = await observation(second, 8443, at(9), { sourceFindingId: 'legacy-id' });
       await db.update(assetEvidenceSources).set({ firstSeenAt: at(2) }).where(eq(assetEvidenceSources.assetEvidenceId, first));
     });
@@ -246,6 +253,12 @@ describe.each([
     const kept = await db.select({ id: assetEvidenceSources.id, firstSeenAt: assetEvidenceSources.firstSeenAt, lastSeenAt: assetEvidenceSources.lastSeenAt }).from(assetEvidenceSources);
     expect(kept).toEqual([{ id: latest, firstSeenAt: at(2), lastSeenAt: at(9) }]);
     expect(folded).toEqual({ folded: 1, differing: 1 });
+    // The port each observation was made on is its finding's: the one folded was made on 443.
+    expect(await linesOf(latest)).toEqual(merge === upgrade ? [] : [
+      { field: 'location_port', oldValue: '443', newValue: '8443', handedOverFrom: dropped },
+      { field: 'scope', oldValue: '"tls-pqc:oaev-asset:443"', newValue: '"tls-pqc:oaev-asset:8443"', handedOverFrom: dropped },
+      { field: 'location_port', oldValue: null, newValue: '8443', handedOverFrom: null },
+    ]);
   });
 
   it('folds two closings of one source finding into the latest', async () => {
@@ -270,6 +283,7 @@ describe.each([
     });
 
     expect(folded).toEqual({ folded: 1, differing: 0 });
+    expect(await db.select({ id: assetEvidenceSourceEvents.id }).from(assetEvidenceSourceEvents)).toEqual([]);
   });
 
   it('drops the control a folded observation alone asserted on its definition, and counts it', async () => {
@@ -292,6 +306,10 @@ describe.each([
     });
 
     expect(folded).toEqual({ folded: 1, differing: 1 });
+    expect((await db.select({ field: assetEvidenceSourceEvents.field, oldValue: assetEvidenceSourceEvents.oldValue, newValue: assetEvidenceSourceEvents.newValue }).from(assetEvidenceSourceEvents))
+      .map(({ field, oldValue, newValue }) => ({ field, oldValue: decodeObservationJournalValue(oldValue), newValue }))).toEqual(merge === upgrade ? [] : [
+      { field: 'effects', oldValue: { capabilityId: osh.id, techniqueExternalId: null, function: null, measures: false, reach: null }, newValue: null },
+    ]);
     expect(await sourceValues()).toEqual([]);
     expect((await db.select({ change: findingDefinitionMappingChanges.change }).from(findingDefinitionMappingChanges)
       .where(and(eq(findingDefinitionMappingChanges.definitionId, definitionId), eq(findingDefinitionMappingChanges.capabilityId, osh.id)))

@@ -1,7 +1,11 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { isDeepStrictEqual } from 'node:util';
 import type { EventOrigin, ObservationMessage, PushedEvidenceInput } from '@app/module';
-import { assetEvidence, assetEvidenceHistory, assetEvidenceSourceEvents, assetEvidenceSources, cve, decodeJournalValue, supportingAssetSources } from '@app/module';
+import {
+  assetEvidence, assetEvidenceHistory, assetEvidenceSourceEffects, assetEvidenceSourceEvents, assetEvidenceSources, assetEvidenceSourceSoftware, controlCapabilities, cve,
+  decodeJournalValue, decodeObservationJournalValue, supportingAssetSources, users,
+} from '@app/module';
 import { and, asc, count, eq, sql } from 'drizzle-orm';
 import { fastify } from 'fastify';
 import { uuidv7 } from 'uuidv7';
@@ -268,6 +272,51 @@ describe('The journal of what an observation said', () => {
     });
   });
 
+  describe('the software and the effects', () => {
+    const setLinesOf = async (observationId: string) => (await journalOf(observationId))
+      .filter((line) => line.field === 'software' || line.field === 'effects')
+      .map(({ field, oldValue, newValue, observedAt, serviceAccountId: account }) => ({ field, before: decodeObservationJournalValue(oldValue), after: decodeObservationJournalValue(newValue), observedAt, account }));
+
+    it('should write a line per software removed and per software added, and none for the first message, the same one sent again or an older one', async () => {
+      const openssl = (version: string) => ({ vendor: 'openssl', name: 'openssl', version });
+      const nginx = { vendor: null, name: 'nginx', version: '1.25.3' };
+      const vulnerability = (observedAt: Date, software: NonNullable<ObservationMessage['software']>) => cveMessage({ id: 'vuln-1', assetId, observedAt, cve: CVE_ID, software });
+      await send(vulnerability(at(1), [openssl('3.0.1')]));
+      const observation = await observationOf('vuln-1');
+
+      await send(vulnerability(at(2), [openssl('3.0.2'), nginx]));
+
+      expect(await linesWrittenBy(() => send(vulnerability(at(2), [nginx, openssl('3.0.2')])))).toBe(0);
+      expect(await linesWrittenBy(() => services.withOrigin(connectorOrigin).supportingAssets.applyObservations(connectorId, [vulnerability(at(1), [])]))).toBe(0);
+      expect((await journalOf(observation.id))[0].field).toBeNull();
+      expect(await setLinesOf(observation.id)).toEqual([
+        { field: 'software', before: openssl('3.0.1'), after: null },
+        { field: 'software', before: null, after: openssl('3.0.2') },
+        { field: 'software', before: null, after: nginx },
+      ].map((line) => ({ ...line, observedAt: at(2), account: serviceAccountId })));
+    });
+
+    it('should write a line per effect removed and per effect added, an effect whose reach moved read as removed then added', async () => {
+      const capabilityOf = async (externalId: string) => (await db.select({ id: controlCapabilities.id }).from(controlCapabilities).where(eq(controlCapabilities.externalId, externalId)))[0].id;
+      const [osh, ndr] = [await capabilityOf('OSH'), await capabilityOf('NDR')];
+      const effect = (capabilityId: string, reach: number | null) => ({ capabilityId, techniqueExternalId: null, function: null, measures: reach !== null, reach });
+      const test = (observedAt: Date, effects: ObservationMessage['effects']): ObservationMessage =>
+        ({ ...techniqueMessage({ id: 'test-1', assetId, observedAt, technique: 'T1003', tested: 'detect', scenario: 'scn-1' }), effects });
+      const widened = { controls: [{ id: 'OSH', measures: { reach: 0.8 } }, { id: 'NDR' }] };
+      await send(test(at(1), { controls: [{ id: 'OSH', measures: { reach: 0.5 } }] }));
+      const observation = await observationOf('test-1');
+
+      await send(test(at(2), widened));
+
+      expect(await linesWrittenBy(() => send(test(at(3), widened)))).toBe(0);
+      const lines = await setLinesOf(observation.id);
+      expect(lines[0]).toEqual({ field: 'effects', before: effect(osh, 0.5), after: null, observedAt: at(2), account: serviceAccountId });
+      expect(lines.slice(1).map(({ after }) => after)).toEqual(expect.arrayContaining([effect(osh, 0.8), effect(ndr, null)]));
+      expect(lines.slice(1)).toHaveLength(2);
+      expect(lines.slice(1).every((line) => line.before === null)).toBe(true);
+    });
+  });
+
   describe('a finding entered by hand', () => {
     it('should keep who entered it and who closed it, each on a line of their own', async () => {
       const closer = await createTenantUser(services, db, adminOrigin);
@@ -426,6 +475,53 @@ describe('The journal of what an observation said', () => {
   describe('a merge of two assets', () => {
     const fieldOf = (property: string) => Object.entries(JOURNALED).find(([, field]) => field === property)?.[0];
 
+    /** What an observation says: its journaled columns, its software and its effects. */
+    const saidBy = async (observation: typeof assetEvidenceSources.$inferSelect) => ({
+      values: Object.fromEntries(Object.entries(observation).filter(([property]) => Object.hasOwn(JOURNALED, property))) as Record<string, unknown>,
+      software: (await db.select({ vendor: assetEvidenceSourceSoftware.vendor, name: assetEvidenceSourceSoftware.name, version: assetEvidenceSourceSoftware.version })
+        .from(assetEvidenceSourceSoftware).where(eq(assetEvidenceSourceSoftware.assetEvidenceSourceId, observation.id))) as Array<unknown>,
+      effects: (await db.select({
+        capabilityId: assetEvidenceSourceEffects.capabilityId,
+        techniqueExternalId: assetEvidenceSourceEffects.techniqueExternalId,
+        function: assetEvidenceSourceEffects.function,
+        measures: assetEvidenceSourceEffects.measures,
+        reach: assetEvidenceSourceEffects.reach,
+      }).from(assetEvidenceSourceEffects).where(eq(assetEvidenceSourceEffects.assetEvidenceSourceId, observation.id))) as Array<unknown>,
+    });
+
+    /** Undoes `lines`, newest first, from `said`: each value a line says now must be what the line before it replaced. */
+    const undo = (said: Awaited<ReturnType<typeof saidBy>>, lines: ReadonlyArray<{ field: string | null, oldValue: string | null, newValue: string | null }>) => {
+      const values = { ...said.values };
+      const sets: Record<string, Array<unknown>> = { software: [...said.software], effects: [...said.effects] };
+      for (const line of lines.toReversed().filter((one) => one.field !== null)) {
+        const before = decodeObservationJournalValue(line.oldValue);
+        const now = decodeObservationJournalValue(line.newValue);
+        const set = sets[line.field!];
+        if (set === undefined) {
+          const property = fieldOf(line.field!)!;
+          expect(now, line.field!).toEqual(values[property]);
+          values[property] = before;
+          continue;
+        }
+        if (now !== null) {
+          const index = set.findIndex((value) => isDeepStrictEqual(value, now));
+          expect(index, line.newValue!).toBeGreaterThanOrEqual(0);
+          set.splice(index, 1);
+        }
+        if (before !== null) {
+          set.push(before);
+        }
+      }
+      return { values, software: sets.software, effects: sets.effects };
+    };
+
+    const canonical = (value: unknown) => JSON.stringify(value, Object.keys(Object(value)).toSorted());
+    const sameSaid = (said: Awaited<ReturnType<typeof saidBy>>) => ({
+      values: said.values,
+      software: said.software.map(canonical).toSorted(),
+      effects: said.effects.map(canonical).toSorted(),
+    });
+
     /** Walks an observation's own lines back from what it holds now: each line's value now must be what the next one replaced. */
     const walkBack = (now: typeof assetEvidenceSources.$inferSelect, lines: ReadonlyArray<{ field: string | null, oldValue: string | null, newValue: string | null }>) => {
       const current: Record<string, unknown> = Object.fromEntries(Object.entries(now).filter(([property]) => Object.hasOwn(JOURNALED, property)));
@@ -438,9 +534,9 @@ describe('The journal of what an observation said', () => {
     };
 
     it.each([
-      ['a person', () => adminOrigin],
-      ['a service account', () => connectorOrigin],
-    ])('should hand, called by %s, the lines of the observation it folds over to the one kept, read apart from its own by the observation they were written for', async (_caller, callerOrigin) => {
+      ['a person', () => adminOrigin, () => ({ userId: adminUserId, serviceAccountId: null })],
+      ['a service account', () => connectorOrigin, () => ({ userId: null, serviceAccountId })],
+    ])('should hand, called by %s, the lines of the observation it folds over to the one kept, ending on what the folded one said and the kept one does not', async (_caller, callerOrigin, callerActor) => {
       const openaevIds = await services.withOrigin(connectorOrigin).supportingAssets.bulkUpsertAssets([{
         sourceAssetId: 'oaev-dmz', categoryId: 'host', connectorId, source: 'openaev', name: 'air-dmz.dev.example', properties: { family: 'machine', hostname: 'air-dmz.dev.example', platform: 'linux' },
       }]);
@@ -453,11 +549,16 @@ describe('The journal of what an observation said', () => {
       });
       await services.withOrigin(adminOrigin).supportingAssets.upsertPushedAssets([{ sourceAssetId: 'dmz-1', categoryId: 'host', name: 'air-dmz.dev.example', properties: { hostname: 'air-dmz.dev.example' } }]);
       // One id of the connector on the duplicate, then on the survivor: two observations of one id, one closed.
-      await send(cveMessage({ id: 'vuln-1', assetId: duplicateId, observedAt: at(1), cve: CVE_ID }));
+      await send({
+        ...cveMessage({ id: 'vuln-1', assetId: duplicateId, observedAt: at(1), cve: CVE_ID, software: [{ vendor: 'openssl', name: 'openssl', version: '3.0.1' }] }),
+        location: { port: 8443 },
+        effects: { controls: [{ id: 'OSH' }] },
+      });
       await send(cveMessage({ id: 'vuln-1', assetId: survivorId, observedAt: at(2), cve: CVE_ID, severity: { level: 'high' } }));
       await send(cveMessage({ id: 'vuln-1', assetId: survivorId, observedAt: at(3), cve: CVE_ID, severity: { level: 'high', cvss: 9.8 } }));
-      const both = await db.select({ id: assetEvidenceSources.id }).from(assetEvidenceSources).where(eq(assetEvidenceSources.sourceFindingId, 'vuln-1'));
+      const both = await db.select().from(assetEvidenceSources).where(eq(assetEvidenceSources.sourceFindingId, 'vuln-1'));
       const journals = new Map(await Promise.all(both.map(async ({ id }) => [id, await journalOf(id)] as const)));
+      const saidBefore = new Map(await Promise.all(both.map(async (observation) => [observation.id, await saidBy(observation)] as const)));
       expect([...journals.values()].flat()).toHaveLength(4);
 
       await services.withOrigin(callerOrigin()).supportingAssets.dedupeTenantAssets({ dryRun: false });
@@ -467,10 +568,64 @@ describe('The journal of what an observation said', () => {
       const after = await journalOf(kept.id);
       const own = after.filter((line) => line.handedOverFrom === null);
       const handedOver = after.filter((line) => line.handedOverFrom !== null);
+      const handedLines = journals.get(foldedId)!;
       expect(own).toEqual(journals.get(kept.id));
-      expect(handedOver).toEqual(journals.get(foldedId)!.map((line) => ({ ...line, handedOverFrom: foldedId })));
+      expect(handedOver.slice(0, handedLines.length)).toEqual(handedLines.map((line) => ({ ...line, handedOverFrom: foldedId })));
       walkBack(kept, own);
       expect(() => walkBack(kept, after.toSorted(byDate))).toThrow();
+
+      // What the folded one said and the kept one does not: its closing, its port, its software and its control.
+      const folding = handedOver.slice(handedLines.length);
+      expect(folding.map(({ field }) => field).toSorted()).toEqual(['cvss_score', 'effects', 'location_port', 'severity_level', 'software', 'status']);
+      expect(folding.every((line) => line.handedOverFrom === foldedId && line.userId === callerActor().userId && line.serviceAccountId === callerActor().serviceAccountId)).toBe(true);
+      const keptSaid = await saidBy(kept);
+      expect(sameSaid(keptSaid)).toEqual(sameSaid(saidBefore.get(kept.id)!));
+      expect(sameSaid(undo(keptSaid, folding))).toEqual(sameSaid(saidBefore.get(foldedId)!));
+      expect(undo(keptSaid, handedOver).values).toEqual(expect.objectContaining({ status: 'open', locationPort: 8443 }));
+    });
+  });
+
+  describe('read through the API', () => {
+    const read = (origin: EventOrigin, observationId: string, page = 1, limit = 50) =>
+      services.withOrigin(origin).supportingAssets.listObservationJournal({ observationId, page, limit });
+
+    it('should give the lines in the order they were written, a page at a time, with each value typed and each sender by name', async () => {
+      await send(cveMessage({ id: 'vuln-1', assetId, observedAt: at(1), cve: CVE_ID }));
+      await send(cveMessage({ id: 'vuln-1', assetId, observedAt: at(2), cve: CVE_ID, severity: { level: 'high', cvss: 7.5 } }));
+      await send(cveMessage({ id: 'vuln-1', assetId, observedAt: at(3), cve: CVE_ID, severity: { level: 'critical', cvss: 9.8 }, software: [{ vendor: null, name: 'nginx', version: '1.25.3' }] }));
+      const observation = await observationOf('vuln-1');
+      const written = await journalOf(observation.id);
+      expect(written).toHaveLength(6);
+
+      const first = await read(adminOrigin, observation.id, 1, 4);
+      const second = await read(adminOrigin, observation.id, 2, 4);
+
+      expect([first?.total, first?.page, first?.limit, first?.items.length, second?.items.length]).toEqual([6, 1, 4, 4, 2]);
+      const items = [...first!.items, ...second!.items];
+      expect(items.map(({ field, before, after, observedAt }) => ({ field, before, after, observedAt }))).toEqual(written.map((line) => ({
+        field: line.field, before: decodeObservationJournalValue(line.oldValue), after: decodeObservationJournalValue(line.newValue), observedAt: line.observedAt,
+      })));
+      expect(items.find((item) => item.field === 'cvss_score' && item.before === 7.5)?.after).toBe(9.8);
+      expect(items.every((item) => item.serviceAccountId === serviceAccountId && item.serviceAccountName === 'openaev bot' && item.userId === null && item.userName === null)).toBe(true);
+    });
+
+    it('should name the person who entered a finding by hand', async () => {
+      const evidenceId = uuidv7();
+      await services.withOrigin(adminOrigin).supportingAssets.createEvidence({ id: evidenceId, supportingAssetId: assetId, cve: { publishedId: CVE_ID }, userId: adminUserId });
+      const [entry] = await db.select().from(assetEvidenceSources).where(eq(assetEvidenceSources.assetEvidenceId, evidenceId));
+      const [admin] = await db.select({ name: users.name, email: users.email }).from(users).where(eq(users.id, adminUserId));
+
+      expect((await read(adminOrigin, entry.id))?.items).toEqual([expect.objectContaining({ field: null, userId: adminUserId, userName: admin.name ?? admin.email, serviceAccountId: null })]);
+    });
+
+    it('should give nothing of an observation of another tenant, nor of one that does not exist', async () => {
+      await send(cveMessage({ id: 'vuln-1', assetId, observedAt: at(1), cve: CVE_ID }));
+      const observation = await observationOf('vuln-1');
+      const other = await createTenantWithAdmin(services);
+
+      expect(await read(other.origin, observation.id)).toBeNull();
+      expect(await read(adminOrigin, uuidv7())).toBeNull();
+      expect((await read(adminOrigin, observation.id))?.total).toBe(1);
     });
   });
 });

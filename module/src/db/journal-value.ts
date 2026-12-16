@@ -6,8 +6,13 @@ export const journalValueSchema = z.union([z.string(), z.number(), z.boolean(), 
 
 export type JournalValue = z.infer<typeof journalValueSchema>;
 
+/** One member of a set a journal keeps as a line per member added or removed. */
+export const journalRecordSchema = z.record(z.string(), z.union([z.string(), z.number(), z.boolean()]).nullable());
+
+export type JournalRecord = z.infer<typeof journalRecordSchema>;
+
 /** A journal stores an answer of any type as its JSON text, so one text column reads back typed. */
-export const encodeJournalValue = (value: JournalValue): string | null => (value === null ? null : JSON.stringify(value));
+export const encodeJournalValue = (value: JournalValue | JournalRecord): string | null => (value === null ? null : JSON.stringify(value));
 
 export const decodeJournalValue = (text: string | null): JournalValue => (text === null ? null : journalValueSchema.parse(JSON.parse(text)));
 

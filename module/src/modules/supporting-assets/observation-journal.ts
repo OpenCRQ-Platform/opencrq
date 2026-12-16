@@ -1,9 +1,12 @@
 import { newError } from '@app/utils';
+import { z } from 'zod';
 import type { EventOrigin } from '../../security';
-import type { JournalValue } from '../../db/journal-value';
+import type { JournalRecord, JournalValue } from '../../db/journal-value';
 import type { EvidenceSourceOrigin, ObservationStatus } from './constants';
+import type { ObservationEffectRow } from './observation-effects';
 import type { assetEvidenceSources } from './schema';
-import { encodeJournalValue } from '../../db/journal-value';
+import type { ReportedSoftware } from './types';
+import { encodeJournalValue, journalRecordSchema, journalValueSchema } from '../../db/journal-value';
 import { originActor } from '../../security';
 import { supersedesObservation } from './observation-ordering';
 
@@ -36,10 +39,20 @@ export const OBSERVATION_JOURNAL_FIELDS = {
   scenarioName: 'scenario_name',
 } as const;
 
-export type JournaledProperty = keyof typeof OBSERVATION_JOURNAL_FIELDS;
-export type ObservationJournalField = (typeof OBSERVATION_JOURNAL_FIELDS)[JournaledProperty];
+/** What an observation holds as a set of values, a line per value added or removed. */
+export const OBSERVATION_JOURNAL_SET_FIELDS = {
+  software: 'software',
+  effects: 'effects',
+} as const;
 
-export const OBSERVATION_JOURNAL_FIELD_VALUES: ReadonlyArray<ObservationJournalField> = Object.values(OBSERVATION_JOURNAL_FIELDS);
+export type JournaledProperty = keyof typeof OBSERVATION_JOURNAL_FIELDS;
+export type ObservationJournalSetField = (typeof OBSERVATION_JOURNAL_SET_FIELDS)[keyof typeof OBSERVATION_JOURNAL_SET_FIELDS];
+export type ObservationJournalField = (typeof OBSERVATION_JOURNAL_FIELDS)[JournaledProperty] | ObservationJournalSetField;
+
+export const OBSERVATION_JOURNAL_FIELD_VALUES: ReadonlyArray<ObservationJournalField> = [
+  ...Object.values(OBSERVATION_JOURNAL_FIELDS),
+  ...Object.values(OBSERVATION_JOURNAL_SET_FIELDS),
+];
 
 const JOURNALED_PROPERTIES = Object.keys(OBSERVATION_JOURNAL_FIELDS).filter((key): key is JournaledProperty => Object.hasOwn(OBSERVATION_JOURNAL_FIELDS, key));
 
@@ -66,7 +79,15 @@ export interface ObservationJournalLine {
   newValue: string | null,
 }
 
-const encoded = (value: JournalValue | undefined): string | null => encodeJournalValue(value ?? null);
+const encoded = (value: JournalValue | JournalRecord | undefined): string | null => encodeJournalValue(value ?? null);
+
+/** A value of a line: a record is a value of a set field (`softwareJournalValue`, `effectJournalValue`). */
+export const observationJournalValueSchema = z.union([journalValueSchema, journalRecordSchema]);
+
+export type ObservationJournalValue = z.infer<typeof observationJournalValueSchema>;
+
+export const decodeObservationJournalValue = (text: string | null): ObservationJournalValue =>
+  (text === null ? null : observationJournalValueSchema.parse(JSON.parse(text)));
 
 export const journalChanges = (held: JournaledObservation, now: JournaledObservation): Array<ObservationJournalLine> =>
   JOURNALED_PROPERTIES.flatMap((property) => {
@@ -74,6 +95,31 @@ export const journalChanges = (held: JournaledObservation, now: JournaledObserva
     const newValue = encoded(now[property]);
     return oldValue === newValue ? [] : [{ field: OBSERVATION_JOURNAL_FIELDS[property], oldValue, newValue }];
   });
+
+export const softwareJournalValue = ({ vendor, name, version }: ReportedSoftware): JournalRecord => ({ vendor, name, version });
+
+export const effectJournalValue = (effect: ObservationEffectRow): JournalRecord => ({
+  capabilityId: effect.capabilityId,
+  techniqueExternalId: effect.techniqueExternalId,
+  function: effect.function,
+  measures: effect.measures,
+  reach: effect.reach,
+});
+
+/**
+ * A line per value `held` holds that `now` does not, then per value `now` holds that `held` does not.
+ * A value is compared whole: an effect whose reach moved reads as removed, then added.
+ */
+export const journalSetChanges = (field: ObservationJournalSetField, held: ReadonlyArray<JournalRecord>, now: ReadonlyArray<JournalRecord>): Array<ObservationJournalLine> => {
+  const heldTexts = new Set(held.map(encoded));
+  const nowTexts = new Set(now.map(encoded));
+  const removed = [...heldTexts].filter((text) => !nowTexts.has(text)).toSorted();
+  const added = [...nowTexts].filter((text) => !heldTexts.has(text)).toSorted();
+  return [
+    ...removed.map((oldValue) => ({ field, oldValue, newValue: null })),
+    ...added.map((newValue) => ({ field, oldValue: null, newValue })),
+  ];
+};
 
 /** A line naming its sender and no field: an observation's first message, or a person taking over another's entry. */
 export const SENDER_LINE: ObservationJournalLine = { field: null, oldValue: null, newValue: null };

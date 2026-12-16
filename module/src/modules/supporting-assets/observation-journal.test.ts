@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { HeldObservation, JournaledObservation } from './observation-journal';
 import { decodeJournalValue } from '../../db/journal-value';
-import { journalChanges, journalOfMessage, observationActorOf, SENDER_LINE, statusLine } from './observation-journal';
+import { decodeObservationJournalValue, effectJournalValue, journalChanges, journalOfMessage, journalSetChanges, observationActorOf, SENDER_LINE, softwareJournalValue, statusLine } from './observation-journal';
 
 const said: JournaledObservation = {
   status: 'open',
@@ -78,6 +78,34 @@ describe('journalOfMessage', () => {
     expect(journalOfMessage(entry, { ...said, createdBy: 'person-b', observedAt: later })).toEqual([SENDER_LINE]);
     expect(journalOfMessage(entry, { ...said, createdBy: 'person-a', observedAt: later })).toEqual([]);
     expect(journalOfMessage(entry, { ...said, cvssScore: 9.8, createdBy: 'person-b', observedAt: later }).map((line) => line.field)).toEqual(['cvss_score']);
+  });
+});
+
+describe('journalSetChanges', () => {
+  const openssl = softwareJournalValue({ vendor: 'openssl', name: 'openssl', version: '3.0.1' });
+  const nginx = softwareJournalValue({ vendor: null, name: 'nginx', version: '1.25.3' });
+
+  it('writes a line per value removed, then per value added, each value given back whole', () => {
+    const lines = journalSetChanges('software', [openssl], [nginx]);
+
+    expect(lines.map(({ field, oldValue, newValue }) => [field, decodeObservationJournalValue(oldValue), decodeObservationJournalValue(newValue)])).toEqual([
+      ['software', { vendor: 'openssl', name: 'openssl', version: '3.0.1' }, null],
+      ['software', null, { vendor: null, name: 'nginx', version: '1.25.3' }],
+    ]);
+  });
+
+  it('writes nothing for the same values in another order', () => {
+    expect(journalSetChanges('software', [openssl, nginx], [nginx, openssl])).toEqual([]);
+  });
+
+  it('reads an effect whose reach moved as removed, then added', () => {
+    const control = { capabilityId: 'capability-1', techniqueExternalId: null, function: null, measures: true };
+
+    expect(journalSetChanges('effects', [effectJournalValue({ ...control, reach: 0.5 })], [effectJournalValue({ ...control, reach: 0.8 })])
+      .map(({ oldValue, newValue }) => [decodeObservationJournalValue(oldValue), decodeObservationJournalValue(newValue)])).toEqual([
+      [{ ...control, reach: 0.5 }, null],
+      [null, { ...control, reach: 0.8 }],
+    ]);
   });
 });
 

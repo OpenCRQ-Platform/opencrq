@@ -59,7 +59,7 @@ import { observationScope } from './observation-reading';
 import { findingIsExpectation, observationResult, observationStatus } from './observation-status';
 import { isClosingStatus, isObservationClosing, observationClosingSchema, parseObservationMessage } from './observation-message';
 import { latestObservation, observationEffect } from './observation-ordering';
-import { journalOfMessage, observationActorOf, personActor } from './observation-journal';
+import { decodeObservationJournalValue, journalOfMessage, observationActorOf, personActor } from './observation-journal';
 import { loggedVerdicts, supersedes } from './verdict-history';
 import { effectIdsOf, hasIgnoredEffects, observationEffectsOf } from './observation-effects';
 import { fitObservationMessage } from './message-bounds';
@@ -561,20 +561,26 @@ const upsertEvidenceBatch = async (
       locationUrl: message.location?.url ?? null,
     } }];
   });
-  const observationOf = (row: (typeof sourceReports)[number]['row']) => ({ assetEvidenceId: row.assetEvidenceId, connectorId: row.connectorId, sourceFindingId: row.sourceFindingId });
+  const heldOf = ({ row }: (typeof sourceReports)[number]) => standings.get(sourceKey(row.assetEvidenceId, row.connectorId, row.sourceFindingId));
+  // An observation's first message is journaled by its sender line alone, what it carries included.
+  const observationOf = (report: (typeof sourceReports)[number]) => ({
+    assetEvidenceId: report.row.assetEvidenceId,
+    connectorId: report.row.connectorId,
+    sourceFindingId: report.row.sourceFindingId,
+    journalAt: heldOf(report) === undefined ? null : report.row.observedAt,
+  });
   const effectWrites = (reports: typeof sourceReports) => ({
-    rules: reports.flatMap(({ row, ruleEffects: effects, older }) => (older || effects === undefined ? [] : [{ ...observationOf(row), effects }])),
-    sources: reports.flatMap(({ row, effects, older }) => (older || effects === undefined ? [] : [{ ...observationOf(row), effects }])),
+    rules: reports.flatMap((report) => (report.older || report.ruleEffects === undefined ? [] : [{ ...observationOf(report), effects: report.ruleEffects }])),
+    sources: reports.flatMap((report) => (report.older || report.effects === undefined ? [] : [{ ...observationOf(report), effects: report.effects }])),
   });
   // The rules' first: a `replace` rule then sets aside what the source declares before it is written.
   const writeEffects = async ({ rules, sources }: ReturnType<typeof effectWrites>) => {
     await repo.writeObservationRuleEffects(eventOrigin.tenantId, rules);
-    await repo.writeEvidenceSourceEffects(eventOrigin.tenantId, sources);
+    await repo.writeEvidenceSourceEffects(eventOrigin.tenantId, sources, actor);
   };
   // A held observation carries what its message says before its status moves. A new one has no row to
   // carry them until it is written. The mapping is derived once, from what the call's observations
   // carried before and carry after, whatever order its statements wrote them in.
-  const heldOf = ({ row }: (typeof sourceReports)[number]) => standings.get(sourceKey(row.assetEvidenceId, row.connectorId, row.sourceFindingId));
   const heldWrites = effectWrites(sourceReports.filter((report) => heldOf(report) !== undefined));
   const freshWrites = effectWrites(sourceReports.filter((report) => heldOf(report) === undefined));
   const heldIds = [...new Set(sourceReports.flatMap((report) => heldOf(report)?.id ?? []))];
@@ -604,9 +610,9 @@ const upsertEvidenceBatch = async (
   if (derives) {
     await repo.deriveMappingCall(eventOrigin.tenantId);
   }
-  const softwareReports = sourceReports.flatMap(({ row, software, older }) => (software === undefined || older ? [] : [{ ...observationOf(row), software }]));
+  const softwareReports = sourceReports.flatMap((report) => (report.software === undefined || report.older ? [] : [{ ...observationOf(report), software: report.software }]));
   for (let i = 0; i < softwareReports.length; i += BATCH_CHUNK_SIZE) {
-    await repo.writeEvidenceSourceSoftware(eventOrigin.tenantId, softwareReports.slice(i, i + BATCH_CHUNK_SIZE));
+    await repo.writeEvidenceSourceSoftware(eventOrigin.tenantId, softwareReports.slice(i, i + BATCH_CHUNK_SIZE), actor);
   }
   for (let i = 0; i < verdictRows.length; i += BATCH_CHUNK_SIZE) {
     await repo.insertEvidenceVerdictBatch(verdictRows.slice(i, i + BATCH_CHUNK_SIZE));
@@ -2907,6 +2913,24 @@ export const supportingAssetsService = defineService(
   },
 
   listEvidenceRuns: ({ repo }, params: { evidenceId: string, limit: number }) => repo.findEvidenceRuns(params),
+
+  /** Null when the reader may not see the observation's finding. */
+  listObservationJournal: async ({ repo }, params: { observationId: string, page: number, limit: number }) => {
+    const read = await repo.findObservationJournalPage({ observationId: params.observationId, limit: params.limit, offset: (params.page - 1) * params.limit });
+    if (read === undefined) {
+      return null;
+    }
+    return {
+      items: read.rows.map(({ oldValue, newValue, ...line }) => ({
+        ...line,
+        before: decodeObservationJournalValue(oldValue),
+        after: decodeObservationJournalValue(newValue),
+      })),
+      total: read.total,
+      page: params.page,
+      limit: params.limit,
+    };
+  },
 
   getApplicableTechniquesForAsset: ({ repo }, assetId: string) =>
     repo.findApplicableTechniquesForAsset(assetId),
