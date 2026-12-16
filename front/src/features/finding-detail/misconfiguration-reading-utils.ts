@@ -28,6 +28,19 @@ export const checkRunReadings = (runs: ReadonlyArray<Pick<CheckRun, 'isExposed'>
     return previous.isExposed ? 'passed' : 'passed-again';
   });
 
+/**
+ * The sentence of the latest test: the reason of the source that tested last, whose message wrote
+ * the latest run. Of sources tested at the same instant, the first given stands.
+ */
+export const latestReasonOf = (sources: ReadonlyArray<{ reason: string | null, evaluatedAt: Date | string | null, lastSeenAt: Date | string | null }>): string | null => {
+  const testedAt = (source: typeof sources[number]) => {
+    const at = source.evaluatedAt ?? source.lastSeenAt;
+    return at === null ? -Infinity : new Date(at).getTime();
+  };
+  const latest = sources.reduce<typeof sources[number] | null>((found, source) => (found === null || testedAt(source) > testedAt(found) ? source : found), null);
+  return latest?.reason ?? null;
+};
+
 interface TestedFinding {
   misconfigurationCheck: string | null,
   sourceScenarioId: string | null,
@@ -49,7 +62,6 @@ export const testLinksOf = (finding: TestedFinding, openaevUrl: string | null): 
     externalReference: primarySource?.externalReference ?? null,
     openaevUrl,
     openaevTenantId: primarySource?.openaevTenantId ?? null,
-    // A check's results are reported under its name.
     subSource: finding.misconfigurationCheck,
   });
 };
