@@ -5,6 +5,7 @@ import { Trans } from '@lingui/react/macro';
 import type { FunctionComponent } from 'react';
 import { useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
+// FDS-WORKAROUND #3 (fds-migration/LIBRARY-FEEDBACK.md)
 import { Popover, PopoverContent, PopoverTrigger } from '../../../components/legacy-ui';
 import { NotificationsOutlinedIcon } from '../../../components/shared/top-bar-icons';
 import { useTRPC } from '../../../lib';

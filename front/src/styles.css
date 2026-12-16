@@ -11,9 +11,11 @@
    its drawer, snackbar and skeleton. */
 @import '@filigran/design-system/tokens/theme.css';
 @import '@filigran/design-system/styles/gradient-helpers.css';
+/* FDS-WORKAROUND #8 (fds-migration/LIBRARY-FEEDBACK.md) */
 @import '@filigran/design-system/styles/motion.css';
 @import './styles/fds-patches.css';
 
+/* FDS-WORKAROUND #8 (fds-migration/LIBRARY-FEEDBACK.md) */
 @source '../../node_modules/@filigran/design-system/dist/**/*.mjs';
 
 @custom-variant dark (&:is(.dark *), &:is(.dark));

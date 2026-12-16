@@ -2,6 +2,7 @@ import type { FunctionComponent } from 'react';
 import { t } from '@lingui/core/macro';
 import { useQuery } from '@tanstack/react-query';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger, Paper, Text } from '@filigran/design-system';
+// FDS-WORKAROUND #4 (fds-migration/LIBRARY-FEEDBACK.md)
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../../../components/legacy-ui';
 import { useTRPC } from '../../../lib';
 import { truncateDescription } from '../../../utils';

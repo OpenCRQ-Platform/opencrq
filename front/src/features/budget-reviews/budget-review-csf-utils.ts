@@ -30,6 +30,7 @@ export const csfFunctionSpend = (lines: ReadonlyArray<CsfLine>): Array<CsfFuncti
   return { csfFunction, lines: touching, build, run, touched: build + run };
 });
 
+// FDS-WORKAROUND #9 (fds-migration/LIBRARY-FEEDBACK.md)
 /** NIST's published colours for the CSF 2.0 function wheel: they name the functions, so both themes keep them. */
 export const CSF_FUNCTION_COLORS: Readonly<Record<CsfFunction, string>> = {
   GV: '#f9f49d',

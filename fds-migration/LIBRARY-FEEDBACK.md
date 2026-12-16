@@ -1,11 +1,17 @@
 # Design system library feedback
 
-What OpenCRQ needs from the Filigran Design System (`@filigran/design-system`) that it does not
-offer yet. Each entry names the stopgap OpenCRQ carries until the library ships it, so the stopgap is
-removed in one place. A stopgap taken from the archived `@filigran/ui` lives in the vendored legacy
-library, `front/src/components/legacy-ui/`, which only shrinks.
+The ledger of the stopgaps OpenCRQ carries for what the Filigran Design System
+(`@filigran/design-system`) does not offer yet. It is not where a gap is reported: that is a
+*Component gap* issue on the design-system repository (label `consumer:gap`), and a new entry cites
+its issue as `XTM-Foundation/filigran-design-system#N`, a reference rather than a URL, since that
+repository is not public (*Links in public metadata* in `AGENTS.md`). Each entry names the stopgap
+OpenCRQ carries until the library ships it, so the stopgap is removed in one place. Each code site
+of a stopgap carries an `FDS-WORKAROUND #N` comment, N being its entry's number here, so
+`grep -rn "FDS-WORKAROUND #"` lists them all; an entry with no stopgap in the code (Chip) has no
+marker. A stopgap taken from the archived `@filigran/ui` lives in the vendored legacy library,
+`front/src/components/legacy-ui/`, which only shrinks.
 
-## DataTable (`@filigran/design-system@1.14.0`, `planned`)
+## 1. DataTable (`@filigran/design-system@1.14.0`, `planned`)
 
 1.14.0 ships `DataTable` on the `@filigran/design-system/data-table` entry as `planned`: not ready for
 products until FDS Pagination and Popover exist, so it does not ship yet in the sense of the usage
@@ -35,7 +41,7 @@ nothing shows a no-results state that offers to clear them, distinct from the em
   catalog). 1.14.0 declares both (`density="compact"`, `groupBy` with `groupTotals`). Stopgap: the
   vendored plain `Table`, see the Table entry below.
 
-## Icons (`@filigran/design-system@1.9.0`)
+## 2. Icons (`@filigran/design-system@1.9.0`)
 
 Every icon goes through the FDS `<Icon>`, never `lucide-react`.
 
@@ -63,7 +69,7 @@ What the settings rails needed that the vocabulary and the sizes do not offer ye
   Stopgap: 20px in `front/src/components/layout/settings-layout/scope-switcher.tsx`. Ask: an 18px size, or
   a stated FDS size for the scope switch tile.
 
-## Popover (`@filigran/design-system@1.9.0`)
+## 3. Popover (`@filigran/design-system@1.9.0`)
 
 The FDS has no Popover: a hint that must stay up on a press, or that holds a link, can only be a
 `Tooltip`, which closes on every press of its trigger. The cross-product emblems (OpenCTI, OpenAEV) need
@@ -79,7 +85,7 @@ the date picker (`front/src/components/shared/date-form-input.tsx`), the metric 
 (`front/src/components/shared/metric-info.tsx`) and `front/src/features/xtm/xtm-counterparts.tsx`. Both
 go once the FDS `Popover`, reported upstream as a *Component gap*, ships.
 
-## Table
+## 4. Table
 
 The embedded grids wait for the FDS `DataTable` (its "Embedded grids" need, above), like every other
 table: the plain-table ask was withdrawn upstream. Stopgap until it reaches `beta`: the vendored legacy `Table*`
@@ -89,7 +95,7 @@ table: the plain-table ask was withdrawn upstream. Stopgap until it reaches `bet
 `front/src/features/risk-scenarios/components/crq-technique-breakdown.tsx` and
 `front/src/features/loss-drivers/components/loss-drivers-data-table.tsx`.
 
-## Chip (`@filigran/design-system@1.12.1`)
+## 5. Chip (`@filigran/design-system@1.12.1`)
 
 - **Usage contract out of date.** `usage-contracts/Chip.md` at 1.12.0 still says data colours are
   filled and do not change under pastel, which contradicts the 1.12.0 CHANGELOG (standard colours:
@@ -105,7 +111,7 @@ table: the plain-table ask was withdrawn upstream. Stopgap until it reaches `bet
   edge or shape (advisory A1 of #87). Ask: give the pastel chip a visible edge when its fill cannot
   separate it from the surface it sits on.
 
-## Snackbar (`@filigran/design-system@1.14.0`)
+## 6. Snackbar (`@filigran/design-system@1.14.0`)
 
 - **A message raised while a modal drawer is open is hidden from assistive technology.** The
   `SnackbarViewport` is portalled to `document.body` before the drawer is, so the drawer's Radix
@@ -119,7 +125,7 @@ table: the plain-table ask was withdrawn upstream. Stopgap until it reaches `bet
   `--fds-z-overlay` level and the later portal wins, so a toast raised under an open drawer paints
   below it. Ask: a level for transient messages above the overlay, reported upstream as a bug.
 
-## Notice (`@filigran/design-system@1.14.0`)
+## 7. Notice (`@filigran/design-system@1.14.0`)
 
 - **`Alert` does not fit a quiet in-page notice.** The five notices that tell a reader something
   before the figures below (a scope with no asset, a plausibility doubt, the missing data, a pending
@@ -131,7 +137,7 @@ table: the plain-table ask was withdrawn upstream. Stopgap until it reaches `bet
   coloured title, block content, an optional collapse and a busy leading slot, reported upstream as a
   *Component gap*.
 
-## Host setup (`@filigran/design-system@1.14.0`)
+## 8. Host setup (`@filigran/design-system@1.14.0`)
 
 - **Strategy B misses two lines.** The "CSS Import Strategy" of `llms-full.txt` has a Tailwind 4 host
   import `tokens/theme.css` and `styles/gradient-helpers.css`, and `@source` `dist/index.mjs`. But
@@ -140,7 +146,7 @@ table: the plain-table ask was withdrawn upstream. Stopgap until it reaches `bet
   keyframes, is not listed. Stopgap: `front/src/styles.css` scans `dist/**/*.mjs` and imports
   `motion.css`. Ask: list both in the strategy.
 
-## Data-visualisation palette (`@filigran/design-system@1.14.0`)
+## 9. Data-visualisation palette (`@filigran/design-system@1.14.0`)
 
 - **No categorical palette.** A chart that tells series or categories apart by hue, with no state to
   convey, has no token: the second ApexCharts series, the slick dashboard's technique and leverage

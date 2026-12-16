@@ -20,6 +20,7 @@ interface FilterPillProps {
   children: ReactNode,
 }
 
+// FDS-WORKAROUND #1 (fds-migration/LIBRARY-FEEDBACK.md)
 /**
  * One typed filter of a list toolbar: a pill that reads "Label" while unset and "Label: value" once
  * set, and opens its choices in a menu. Every records table draws its filters with it, so they look

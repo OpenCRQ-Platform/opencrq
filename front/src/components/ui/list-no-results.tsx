@@ -2,6 +2,7 @@ import { Button, Card, Text } from '@filigran/design-system';
 import { Trans } from '@lingui/react/macro';
 import type { FunctionComponent } from 'react';
 
+// FDS-WORKAROUND #1 (fds-migration/LIBRARY-FEEDBACK.md)
 /**
  * A search or a filter that matched nothing: the toolbar above stays, so the reader can loosen it,
  * and this card offers to lift every one of them at once. Distinct from the empty card a list shows

@@ -39,7 +39,7 @@ interface CollapsibleNotice extends NoticeBase {
 /**
  * The quiet in-page notice: a thin severity rule on the card surface, where FDS `Alert` is a
  * tinted block with no collapse and no busy glyph. A stopgap until the design system offers one,
- * see `LIBRARY-FEEDBACK.md`.
+ * see FDS-WORKAROUND #7 in `fds-migration/LIBRARY-FEEDBACK.md`.
  */
 export const Notice: FunctionComponent<PlainNotice | CollapsibleNotice> = ({ tone, title, busy, action, collapsible, role, children }) => (
   <div role={role} className={cn('rounded-l-sm border-l-2 bg-[var(--bg-elevation-default-layer-1)]', RULE[tone])}>
