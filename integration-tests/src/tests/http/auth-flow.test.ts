@@ -58,6 +58,13 @@ describe('Auth Flow (HTTP/tRPC)', () => {
       expect(res.json.result.data.id).toBeTruthy();
     });
 
+    it('should mark a query response as not to be stored', async () => {
+      const res = await client.query('getMe');
+
+      expect(res.status).toBe(200);
+      expect(res.headers['cache-control']).toBe('no-store');
+    });
+
     it('should return UNAUTHORIZED when not authenticated', async () => {
       client.clearCookies();
       const res = await client.query('getMe');
