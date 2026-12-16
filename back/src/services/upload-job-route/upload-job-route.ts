@@ -7,6 +7,7 @@ import { resolveRequestAuth, XTM_ONE_SESSION_ID } from '../../trpc';
 import { isTenantReachable } from '../../features/app-router/tenant-edition-utils';
 import { fileStorageOperations } from '../file-storage';
 import { createLogger } from '../../utils/logger';
+import { hasAcceptedExtension, sanitizeUploadFileName } from './upload-file-name';
 
 export interface UploadJobRouteOptions {
   path: string,
@@ -14,6 +15,10 @@ export interface UploadJobRouteOptions {
   idempotencyKeyPrefix: string,
   featureKey: string,
   uploadFailedMessage: string,
+  /** Extensions with their dot (e.g. `.json`) the route accepts, matched case-insensitively; any file when omitted. */
+  acceptedExtensions?: ReadonlyArray<string>,
+  /** Type stored for the file in place of the one the client declared. */
+  storedMimeType?: string,
 }
 
 /**
@@ -66,6 +71,18 @@ export const registerUploadJobRoute = (server: FastifyInstance, db: DrizzleDB, o
         return;
       }
 
+      const { acceptedExtensions } = options;
+      if (acceptedExtensions && !hasAcceptedExtension(part.filename, acceptedExtensions)) {
+        // Left unread, the multipart body would keep the request open.
+        part.file.resume();
+        reply.code(400).send({
+          error: `Unsupported file type: expected ${acceptedExtensions.join(', ')}`,
+          reason: 'UNSUPPORTED_FILE_TYPE',
+        });
+        return;
+      }
+
+      const originalName = sanitizeUploadFileName(part.filename);
       const sha256 = createHash('sha256');
       const hashingStream = new Transform({
         transform(chunk: Buffer, _encoding, callback) {
@@ -76,8 +93,8 @@ export const registerUploadJobRoute = (server: FastifyInstance, db: DrizzleDB, o
 
       const stored = await fileStorageOperations.writeFile(db, origin, {
         stream: part.file.pipe(hashingStream),
-        originalName: part.filename,
-        mimeType: part.mimetype,
+        originalName,
+        mimeType: options.storedMimeType ?? 'application/octet-stream',
       });
       const fileHash = sha256.digest('hex');
 

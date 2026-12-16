@@ -38,6 +38,7 @@ __metadata:
     "@trpc/server": "npm:11.36.14"
     "@types/nconf": "npm:0.10.7"
     "@types/pg": "npm:8.23.1"
+    content-disposition: "npm:3.1.0"
     drizzle-orm: "npm:0.45.4"
     drizzle-zod: "npm:0.8.3"
     esbuild: "npm:0.28.2"
@@ -7522,7 +7523,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"content-disposition@npm:^3.0.0":
+"content-disposition@npm:3.1.0, content-disposition@npm:^3.0.0":
   version: 3.1.0
   resolution: "content-disposition@npm:3.1.0"
   checksum: 10c0/90c33ca820de113b90d55424e4493272cd4f2f26bdbec9e54f1787ca7a3d5ee123cf675b8c485419c517912229030211db56ca9d7be6c586fb061b92c938e247

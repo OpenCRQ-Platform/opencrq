@@ -9819,6 +9819,9 @@ msgstr "One-year return"
 msgid "Only"
 msgstr "Only"
 
+msgid "Only .json STIX bundles can be uploaded."
+msgstr "Only .json STIX bundles can be uploaded."
+
 msgid "Only assets synchronised from OpenAEV can be endpoints: its post-quantum TLS check tests them."
 msgstr "Only assets synchronised from OpenAEV can be endpoints: its post-quantum TLS check tests them."
 
