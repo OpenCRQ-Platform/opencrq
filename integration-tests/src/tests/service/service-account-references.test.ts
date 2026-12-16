@@ -1,6 +1,6 @@
-import { sql } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { uuidv7 } from 'uuidv7';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { schema } from '@app/module';
 import { createTenantWithAdmin } from '../../helpers/factories';
 import { db } from '../../setup/db';
@@ -96,6 +96,13 @@ describe('service account references', () => {
     await db.execute(sql`INSERT INTO compliance_frameworks (id, key, title, version, oscal_catalog_uuid)
       VALUES (${frameworkId}, ${`framework-${frameworkId}`}, 'Framework', '1', ${uuidv7()})`);
     ids = { tenantId, accountId, organizationId, frameworkId };
+  });
+
+  // The catalogue tables survive truncateAllTables, and an empty framework sorting before the
+  // bundled ones would be the first one every later file on this worker database finds.
+  afterEach(async () => {
+    await truncateAllTables(db);
+    await db.delete(schema.complianceFrameworks).where(eq(schema.complianceFrameworks.id, ids.frameworkId));
   });
 
   describe('deleting a service account', () => {
