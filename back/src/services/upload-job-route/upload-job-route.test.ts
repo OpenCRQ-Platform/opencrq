@@ -281,10 +281,23 @@ describe('registerUploadJobRoute', () => {
       expect(reply.send).toHaveBeenCalledWith({ jobId: 'job-1' });
     });
 
+    it('strips bidi overrides so the name is shown in the order it was typed', async () => {
+      await uploadAs('abc\u202Egpj.json', 'application/json', { acceptedExtensions: ['.json'] });
+
+      expect(storedInput().originalName).toBe('abcgpj.json');
+    });
+
+    it('accepts a name whose extension is configured in upper case', async () => {
+      const { reply } = await uploadAs('bundle.json', 'application/json', { acceptedExtensions: ['.JSON'] });
+
+      expect(reply.send).toHaveBeenCalledWith({ jobId: 'job-1' });
+    });
+
     it('refuses a .txt file on a route accepting .json only, storing nothing', async () => {
       const { reply } = await uploadAs('notes.txt', 'application/json', { acceptedExtensions: ['.json'] });
 
       expect(reply.code).toHaveBeenCalledWith(400);
+      expect(reply.send).toHaveBeenCalledWith(expect.objectContaining({ reason: 'UNSUPPORTED_FILE_TYPE' }));
       expect(mockWriteFile).not.toHaveBeenCalled();
       expect(mockEnqueueJob).not.toHaveBeenCalled();
     });

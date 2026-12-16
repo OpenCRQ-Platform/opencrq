@@ -66,7 +66,7 @@ export const registerFileStorageDownloadRoute = (server: FastifyInstance, db: Dr
     // with `undefined` right after `.send(stream)` synchronously kicks off the pipe (the stream
     // itself flows asynchronously) and treats that as "send an empty reply", terminating the
     // response before any stream data has flushed: a 200 OK with `Content-Length: 0`.
-    // The stored type is whatever the uploader declared, so it is never echoed back.
+    // Rows stored before the upload route chose the type still hold the one the client declared.
     return reply
       .header('Content-Type', 'application/octet-stream')
       .header('X-Content-Type-Options', 'nosniff')

@@ -75,7 +75,10 @@ export const registerUploadJobRoute = (server: FastifyInstance, db: DrizzleDB, o
       if (acceptedExtensions && !hasAcceptedExtension(part.filename, acceptedExtensions)) {
         // Left unread, the multipart body would keep the request open.
         part.file.resume();
-        reply.code(400).send({ error: `Unsupported file type: expected ${acceptedExtensions.join(', ')}` });
+        reply.code(400).send({
+          error: `Unsupported file type: expected ${acceptedExtensions.join(', ')}`,
+          reason: 'UNSUPPORTED_FILE_TYPE',
+        });
         return;
       }
 

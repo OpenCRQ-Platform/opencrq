@@ -8,8 +8,13 @@ import { z } from 'zod';
 import { useQuery } from '@tanstack/react-query';
 import { useToast, useTRPC } from '../../../lib';
 import { useJobStatus } from '../../../hooks';
+import { isSupportedThreatUploadName, isUnsupportedFileTypeBody } from './threat-upload-utils';
 
 const TERMINAL_STATUSES = ['succeeded', 'partial', 'dlq', 'cancelled'];
+
+class UnsupportedFileTypeError extends Error {}
+
+const unsupportedFileTypeMessage = (): string => t`Only .json STIX bundles can be uploaded.`;
 
 const uploadJobResponseSchema = z.object({ jobId: z.string() });
 
@@ -25,6 +30,10 @@ const requestUploadJob = async (file: File, tenantId: string): Promise<string> =
   });
 
   if (!response.ok) {
+    const body: unknown = await response.json().catch(() => null);
+    if (response.status === 400 && isUnsupportedFileTypeBody(body)) {
+      throw new UnsupportedFileTypeError();
+    }
     throw new Error(`Upload failed with status ${response.status}`);
   }
 
@@ -77,16 +86,26 @@ export const ThreatUploadButton: FunctionComponent = () => {
       return;
     }
 
+    if (!isSupportedThreatUploadName(file.name)) {
+      toast({ description: unsupportedFileTypeMessage(), variant: 'destructive' });
+      return;
+    }
+
     setIsUploading(true);
-    const jobId = await requestUploadJob(file, tenantId).catch(() => null);
+    const result = await requestUploadJob(file, tenantId).catch((error: unknown) => error);
     setIsUploading(false);
 
-    if (jobId === null) {
+    if (result instanceof UnsupportedFileTypeError) {
+      toast({ description: unsupportedFileTypeMessage(), variant: 'destructive' });
+      return;
+    }
+
+    if (typeof result !== 'string') {
       toast({ description: t`Upload failed. Please try again.`, variant: 'destructive' });
       return;
     }
 
-    setActiveJobId(jobId);
+    setActiveJobId(result);
   };
 
   const isBusy = isUploading || isActive;
@@ -96,7 +115,7 @@ export const ThreatUploadButton: FunctionComponent = () => {
       <input
         ref={inputRef}
         type="file"
-        accept="application/json,.json"
+        accept=".json"
         className="hidden"
         onChange={(event) => void handleFileSelected(event)}
       />

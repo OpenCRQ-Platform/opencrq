@@ -148,27 +148,33 @@ describe('the file download route', () => {
       const headers = await download({ originalName: '脅威.json', mimeType: 'application/json' });
 
       expect(headers['Content-Disposition']).toBe(
-        'attachment; filename="__.json"; filename*=UTF-8\'\'%E8%84%85%E5%A8%81.json',
+        'attachment; filename="??.json"; filename*=UTF-8\'\'%E8%84%85%E5%A8%81.json',
       );
     });
 
     it('writes a name holding a control character in a form Node accepts', async () => {
       const headers = await download({ originalName: 'a\u0001b.json', mimeType: 'application/json' });
 
-      expect(headers['Content-Disposition']).toBe('attachment; filename="a_b.json"; filename*=UTF-8\'\'a%01b.json');
+      expect(headers['Content-Disposition']).toBe('attachment; filename="a?b.json"; filename*=UTF-8\'\'a%01b.json');
       expect(() => new Headers({ 'Content-Disposition': headers['Content-Disposition'] })).not.toThrow();
     });
 
-    it('keeps quotes, backslashes and line breaks out of the ASCII fallback', async () => {
+    it('escapes quotes and backslashes and replaces line breaks in the ASCII fallback', async () => {
       const headers = await download({ originalName: 'a"b\\c\r\nd.json', mimeType: 'application/json' });
 
-      expect(headers['Content-Disposition']).toMatch(/^attachment; filename="a_b_c__d\.json"; filename\*=UTF-8''a%22b%5Cc%0D%0Ad\.json$/);
+      expect(headers['Content-Disposition']).toMatch(/^attachment; filename="a\\"b\\\\c\?\?d\.json"; filename\*=UTF-8''a%22b%5Cc%0D%0Ad\.json$/);
     });
 
     it('encodes the characters filename* does not allow', async () => {
-      const headers = await download({ originalName: "it's (1)*.json", mimeType: 'application/json' });
+      const headers = await download({ originalName: "it's (1)*!脅.json", mimeType: 'application/json' });
 
-      expect(headers['Content-Disposition']).toContain('filename*=UTF-8\'\'it%27s%20%281%29%2A.json');
+      expect(headers['Content-Disposition']).toContain('filename*=UTF-8\'\'it%27s%20%281%29%2A!%E8%84%85.json');
+    });
+
+    it('falls back to a default name for an empty stored name', async () => {
+      const headers = await download({ originalName: '', mimeType: 'application/json' });
+
+      expect(headers['Content-Disposition']).toBe('attachment; filename=download');
     });
 
     it('does not fail on a stored name holding a lone surrogate', async () => {
