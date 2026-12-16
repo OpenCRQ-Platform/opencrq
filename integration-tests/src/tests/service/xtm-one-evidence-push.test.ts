@@ -514,5 +514,24 @@ describe('XTM One evidence push', () => {
       expect(observations.find(({ evidenceId }) => evidenceId !== before.evidenceId)).toMatchObject({ status: 'open' });
       expect((await definitionsOf()).map(({ identifier }) => identifier)).toEqual(['public bucket', 'rule-1f0c']);
     });
+
+    it('keeps an observation under its name when an older message names it otherwise', async () => {
+      await push([weaknessOf('wiz', 'a', { weakness: 'rule-1f0c', name: 'Public bucket' })]);
+
+      const [answer] = await push([weaknessOf('wiz', 'a', { weakness: 'rule-1f0c', observedAt: new Date(Date.now() - 60_000) })]);
+
+      expect(answer).toMatchObject({ outcome: 'ignored', reason: 'older' });
+      expect((await observationsOf()).map(({ status }) => status)).toEqual(['open']);
+      expect((await definitionsOf()).map(({ identifier }) => identifier)).toEqual(['public bucket']);
+    });
+
+    it('leaves the observation open when its closing names another subject', async () => {
+      await push([weaknessOf('wiz', 'a', { weakness: 'rule-1f0c' })]);
+
+      const [answer] = await push([weaknessOf('wiz', 'a', { weakness: 'rule-1f0c', name: 'Public bucket', status: 'fixed', observedAt: new Date(Date.now() + 60_000) })]);
+
+      expect(answer).toMatchObject({ outcome: 'ignored', reason: 'never_opened' });
+      expect((await observationsOf()).map(({ status }) => status)).toEqual(['open']);
+    });
   });
 });

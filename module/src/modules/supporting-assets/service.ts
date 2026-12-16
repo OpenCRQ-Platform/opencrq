@@ -1729,14 +1729,22 @@ const applyObservationBatch = async (
     const held = heldById.get(storedObservationId(sender, message.id)) ?? [];
     const bound = held.find((row) => row.supportingAssetId === target.supportingAssetId && observesSameFinding(row, target, message));
     if (bound === undefined && held.length > 0) {
-      const sameAsset = held.some((row) => row.supportingAssetId === target.supportingAssetId);
-      // An id sent again for another subject follows it, and a connector's on another asset is its device or asset matched anew.
-      if (sameAsset || sender.kind === 'connector') {
-        movedAway.push(...held);
-      } else {
+      const onAsset = held.filter((row) => row.supportingAssetId === target.supportingAssetId);
+      if (onAsset.length === 0 && sender.kind !== 'connector') {
         answer(index, message, target.supportingAssetId, { outcome: 'refused', reason: 'moved_asset' });
         continue;
       }
+      // An id sent again for another subject follows it, but only on news the held observation does not outdate, and never to close it.
+      if (onAsset.some((row) => observationEffect(entry, row) === 'refresh')) {
+        answer(index, message, target.supportingAssetId, { outcome: 'ignored', reason: 'older' });
+        continue;
+      }
+      if (onAsset.length > 0 && isClosingStatus(message.status)) {
+        answer(index, message, target.supportingAssetId, { outcome: 'ignored', reason: 'never_opened' });
+        continue;
+      }
+      // A connector's id on another asset is its device or asset matched anew.
+      movedAway.push(...held);
     }
     if (bound === undefined && isClosingStatus(message.status)) {
       answer(index, message, target.supportingAssetId, { outcome: 'ignored', reason: 'never_opened' });
