@@ -4,13 +4,13 @@ import type { EventOrigin } from '@app/module';
 import {
   assetEvidence, assetEvidenceHistory, assetEvidenceSourceEffects, assetEvidenceSourceEvents, assetEvidenceSources, assetEvidenceVerdicts, assetTechniqueScores,
   controlCapabilities, cve, entryOpenings, findingDefinitionMappingChanges, findingDefinitionMappings, findingScoreHistory, mergeFindings,
-  mitreTechniques,
+  mitreTechniques, supportingAssetManualValues, supportingAssetSources,
 } from '@app/module';
 import { and, asc, count, desc, eq, inArray, sql } from 'drizzle-orm';
 import { uuidv7 } from 'uuidv7';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createTenantWithAdmin } from '../../helpers/factories';
-import { fileObservations, techniqueMessage, tlsPqcMessage } from '../../helpers/finding-messages';
+import { cveMessage, fileObservations, techniqueMessage, tlsPqcMessage } from '../../helpers/finding-messages';
 import { db, pool } from '../../setup/db';
 import { createTestServices, truncateAllTables } from '../../setup/test-context';
 import { withDefinition } from '../../helpers/finding-definitions';
@@ -109,7 +109,7 @@ describe.each([
     return id;
   };
 
-  const observation = async (findingId: string, port: number, observedAt: Date, options: { exposed?: boolean, findingTenantId?: string, sourceFindingId?: string, status?: 'open' | 'fixed', reason?: string, runId?: string, runName?: string } = {}) => {
+  const observation = async (findingId: string, port: number, observedAt: Date, options: { exposed?: boolean, findingTenantId?: string, sourceFindingId?: string, status?: 'open' | 'fixed' | 'not_reported', reason?: string, runId?: string, runName?: string } = {}) => {
     const id = uuidv7();
     const exposed = options.exposed ?? true;
     await db.insert(assetEvidenceSources).values({
@@ -246,6 +246,18 @@ describe.each([
     const kept = await db.select({ id: assetEvidenceSources.id, firstSeenAt: assetEvidenceSources.firstSeenAt, lastSeenAt: assetEvidenceSources.lastSeenAt }).from(assetEvidenceSources);
     expect(kept).toEqual([{ id: latest, firstSeenAt: at(2), lastSeenAt: at(9) }]);
     expect(folded).toEqual({ folded: 1, differing: 1 });
+  });
+
+  it('folds two closings of one source finding into the latest', async () => {
+    let latest = '';
+    await upgradeFrom(async () => {
+      const first = await checkFinding(443, at(1));
+      const second = await checkFinding(8443, at(2));
+      await observation(first, 443, at(3), { sourceFindingId: 'legacy-id', status: 'not_reported' });
+      latest = await observation(second, 8443, at(9), { sourceFindingId: 'legacy-id', status: 'not_reported' });
+    });
+
+    expect(await db.select({ id: assetEvidenceSources.id }).from(assetEvidenceSources)).toEqual([{ id: latest }]);
   });
 
   it('counts no loss when the observation it folds says what the one kept says', async () => {
@@ -599,5 +611,118 @@ describe('a port or a scenario reported after the upgrade', () => {
     await fileObservations(services.withOrigin(openaev.origin), openaev.id, [test('scenario-b', at(2)), test('scenario-c', at(2))]);
 
     expect(await findingsAndObservations()).toEqual({ findings: 1, observations: 3 });
+  });
+});
+
+describe('a merge of assets one connector moved an id between', () => {
+  const CVE_ID = 'CVE-2026-95101';
+  let tenantId: string;
+  let adminOrigin: EventOrigin;
+  let openaev: { origin: EventOrigin, id: string };
+  let survivorId: string;
+  let duplicateId: string;
+
+  beforeEach(async () => {
+    await truncateAllTables(db);
+    ({ tenantId, origin: adminOrigin } = await createTenantWithAdmin(services));
+    const serviceAccountId = uuidv7();
+    await services.withOrigin(adminOrigin).serviceAccounts.createServiceAccount({ id: serviceAccountId, name: 'openaev bot' });
+    await services.withOrigin(adminOrigin).integrationSettings.configureIntegration('openaev', serviceAccountId);
+    const origin: EventOrigin = { type: 'connector', serviceAccountId, tenantId };
+    openaev = { origin, id: (await services.withOrigin(origin).integrationSettings.getConnectorId('openaev'))! };
+    await db.insert(cve).values({ id: uuidv7(), tenantId, cveId: CVE_ID });
+    // Two assets of one host the next dedupe merges: OpenAEV's, and a copy XTM One pushed.
+    survivorId = (await services.withOrigin(origin).supportingAssets.bulkUpsertAssets([{
+      sourceAssetId: 'oaev-dmz', categoryId: 'host', connectorId: openaev.id, source: 'openaev', name: 'air-dmz.dev.example', properties: { family: 'machine', hostname: 'air-dmz.dev.example', platform: 'linux' },
+    }])).get('oaev-dmz')!;
+    duplicateId = await pushedCopy('dmz-1');
+  });
+
+  const pushedCopy = async (sourceAssetId: string) => {
+    const id = uuidv7();
+    await services.withOrigin(adminOrigin).supportingAssets.createSupportingAsset({ id, name: 'air-dmz.dev.example', categoryId: 'host', exposure: 'unknown' });
+    await db.insert(supportingAssetSources).values({
+      id: uuidv7(), supportingAssetId: id, tenantId, connectorId: null, origin: 'xtm_one', sourceAssetId: `xtm_one:${sourceAssetId}`,
+      reportedName: 'air-dmz.dev.example', reportedCategoryId: 'host', reportedExposure: 'unknown', reportedCriticality: 'unknown',
+    });
+    await services.withOrigin(adminOrigin).supportingAssets.upsertPushedAssets([{ sourceAssetId, categoryId: 'host', name: 'air-dmz.dev.example', properties: { hostname: 'air-dmz.dev.example' } }]);
+    return id;
+  };
+
+  const send = (assetId: string, observedAt: Date, fixed = false) =>
+    fileObservations(services.withOrigin(openaev.origin), openaev.id, [cveMessage({ id: 'vuln-1', assetId, observedAt, cve: CVE_ID, fixed })]);
+
+  const say = (id: string, assetId: string, observedAt: Date, status: 'open' | 'fixed' | 'withdrawn' | 'not_reported') =>
+    fileObservations(services.withOrigin(openaev.origin), openaev.id, [{ ...cveMessage({ id, assetId, observedAt, cve: CVE_ID }), status }]);
+
+  /** One id held on three assets, which no message can leave: each observation is sent under an id of its own, then given `vuln-1`. */
+  const oneIdOnThreeAssets = async (thirdId: string, said: Record<'survivor' | 'duplicate' | 'third', Array<[Date, 'open' | 'fixed' | 'withdrawn' | 'not_reported']>>) => {
+    // A merge moves a manual value of each duplicate the survivor lacks, so two duplicates both naming the host by hand collide.
+    await db.delete(supportingAssetManualValues).where(eq(supportingAssetManualValues.supportingAssetId, thirdId));
+    for (const [holder, assetId] of [['survivor', survivorId], ['duplicate', duplicateId], ['third', thirdId]] as const) {
+      for (const [observedAt, status] of said[holder]) {
+        await say(holder, assetId, observedAt, status);
+      }
+    }
+    await db.update(assetEvidenceSources).set({ sourceFindingId: 'vuln-1' }).where(inArray(assetEvidenceSources.sourceFindingId, ['survivor', 'duplicate', 'third']));
+  };
+
+  const findingOn = async (supportingAssetId: string) => {
+    const [finding] = await db.select({ currentState: assetEvidence.currentState, currentStateOrigin: assetEvidence.currentStateOrigin })
+      .from(assetEvidence).where(eq(assetEvidence.supportingAssetId, supportingAssetId));
+    return finding;
+  };
+
+  const observationsOfTheId = () => db.select({ status: assetEvidenceSources.status, observedAt: assetEvidenceSources.observedAt })
+    .from(assetEvidenceSources).where(eq(assetEvidenceSources.sourceFindingId, 'vuln-1'));
+
+  it.each([
+    ['open', at(2)],
+    ['fixed', at(3)],
+  ])('keeps the %s report the source last sent over the closing its move left, though the closing is dated later', async (status, lastReport) => {
+    await send(duplicateId, at(1));
+    await send(survivorId, at(2));
+    if (status === 'fixed') {
+      await send(survivorId, at(3), true);
+    }
+    const reported = await findingOn(survivorId);
+    expect((await observationsOfTheId()).map((row) => row.status).toSorted()).toEqual([status, 'not_reported'].toSorted());
+
+    await services.withOrigin(adminOrigin).supportingAssets.dedupeTenantAssets({ dryRun: false });
+
+    expect(await observationsOfTheId()).toEqual([{ status, observedAt: lastReport }]);
+    expect(await findingOn(survivorId)).toEqual(reported);
+  });
+
+  it('keeps of three a withdrawal later than a report over a closing of silence later than both', async () => {
+    const thirdId = await pushedCopy('dmz-2');
+    await oneIdOnThreeAssets(thirdId, {
+      survivor: [[at(1), 'open']],
+      duplicate: [[at(1), 'open'], [at(2), 'withdrawn']],
+      third: [[at(1), 'open'], [at(3), 'not_reported']],
+    });
+    const withdrawn = await findingOn(duplicateId);
+    expect(withdrawn).not.toEqual(await findingOn(survivorId));
+
+    await services.withOrigin(adminOrigin).supportingAssets.dedupeTenantAssets({ dryRun: false });
+
+    expect(await observationsOfTheId()).toEqual([{ status: 'withdrawn', observedAt: at(2) }]);
+    expect(await findingOn(survivorId)).toEqual(withdrawn);
+  });
+
+  it('keeps of two reports and a closing of silence later than both the later report', async () => {
+    const thirdId = await pushedCopy('dmz-2');
+    await oneIdOnThreeAssets(thirdId, {
+      survivor: [[at(1), 'open']],
+      duplicate: [[at(1), 'open'], [at(2), 'fixed']],
+      third: [[at(1), 'open'], [at(3), 'not_reported']],
+    });
+    const fixed = await findingOn(duplicateId);
+    expect(fixed).not.toEqual(await findingOn(survivorId));
+
+    await services.withOrigin(adminOrigin).supportingAssets.dedupeTenantAssets({ dryRun: false });
+
+    expect(await observationsOfTheId()).toEqual([{ status: 'fixed', observedAt: at(2) }]);
+    expect(await findingOn(survivorId)).toEqual(fixed);
   });
 });
