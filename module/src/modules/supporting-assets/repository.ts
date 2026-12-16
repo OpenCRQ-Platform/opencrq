@@ -622,8 +622,8 @@ const foldCollidingObservations = async (raw: Executor, groups: SQL): Promise<Fo
  * The call is refused when a finding left out of the merge already holds that definition there.
  *
  * The upgrade to one finding per asset and definition ran these statements in its own SQL, before an
- * entry by hand held a finding: the merge tests run both, and only this one reads entries and keeps
- * a report over a closing of silence dated later.
+ * entry by hand held a finding: the merge tests run both, and only this one reads entries and orders
+ * the observations it folds by `standingOrderSql`, where the upgrade's fold orders them by date and id alone.
  */
 export const mergeFindings = async (
   raw: Executor,

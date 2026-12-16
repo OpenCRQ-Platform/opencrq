@@ -78,9 +78,10 @@ export const supersedesObservationSql = (next: string, held: string): SQL =>
 export const isReportSql = (row: string): SQL => rowOf(row).isReport;
 
 /**
- * The order, the one that stands first, of observations of one id with no order of receipt between
- * them, as `supersedesObservation` ranks two: a report outweighs a closing of silence whatever their
- * dates, otherwise the later, then the heavier. `reported` says whether a report is among them.
+ * The sort key that puts the observation to keep first, among observations of one id with no order of
+ * receipt between them: a report outweighs a closing of silence whatever their dates, otherwise the
+ * later, then the heavier, as `supersedesObservation` ranks two. `reported` says whether a report is
+ * among them.
  */
 export const standingOrderSql = (row: string, reported: SQL): SQL =>
   sql`(${rowOf(row).closesSilence} AND ${reported}), ${rowOf(row).observedAt} DESC, ${rowOf(row).weight} DESC`;
