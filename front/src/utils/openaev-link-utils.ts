@@ -1,3 +1,5 @@
+import { TESTED_MISCONFIGURATION_CHECK } from '@app/module/client';
+
 /** An OpenAEV object a link opens, by the ids OpenAEV gave it. */
 export type OpenaevObject =
   | { kind: 'endpoint', assetId: string }
@@ -5,8 +7,12 @@ export type OpenaevObject =
   | { kind: 'asset', assetId: string }
   | { kind: 'scenario', scenarioId: string }
   | { kind: 'simulation', simulationId: string }
-  /** An atomic testing when `simulationId` is null, else the inject within its simulation. */
-  | { kind: 'inject', injectId: string, simulationId: string | null }
+  /**
+   * An atomic testing when `simulationId` is null, else the inject within its simulation, on its
+   * Findings tab when `findingsTab`: OpenAEV mounts that tab only for an inject whose contract has a
+   * payload or whose type it lists, and answers "page not found" for any other.
+   */
+  | { kind: 'inject', injectId: string, simulationId: string | null, findingsTab: boolean }
   | { kind: 'finding', findingId: string };
 
 const pathOf = (object: OpenaevObject): string => {
@@ -19,10 +25,12 @@ const pathOf = (object: OpenaevObject): string => {
       return `admin/scenarios/${encodeURIComponent(object.scenarioId)}`;
     case 'simulation':
       return `admin/simulations/${encodeURIComponent(object.simulationId)}`;
-    case 'inject':
-      return object.simulationId === null
-        ? `admin/atomic_testings/${encodeURIComponent(object.injectId)}/findings`
-        : `admin/simulations/${encodeURIComponent(object.simulationId)}/injects/${encodeURIComponent(object.injectId)}/findings`;
+    case 'inject': {
+      const page = object.simulationId === null
+        ? `admin/atomic_testings/${encodeURIComponent(object.injectId)}`
+        : `admin/simulations/${encodeURIComponent(object.simulationId)}/injects/${encodeURIComponent(object.injectId)}`;
+      return object.findingsTab ? `${page}/findings` : page;
+    }
     case 'finding':
       return 'admin/findings';
   }
@@ -70,13 +78,16 @@ export interface CheckVerdictTest {
   injectGone: boolean,
 }
 
+/** Whether OpenAEV gives the inject of a result reported under `subSource` a Findings tab: the post-quantum TLS check's has none. */
+export const injectHasFindingsTab = (subSource: string | null | undefined): boolean => subSource !== TESTED_MISCONFIGURATION_CHECK;
+
 /**
  * The OpenAEV test a check verdict comes from, or the asset it is about once that test is gone.
  * `null` when the test is gone and the asset has no page of its own in OpenAEV.
  */
 export const checkVerdictTestLink = (baseUrl: string | null | undefined, verdict: CheckVerdictTest): string | null => {
   if (!verdict.injectGone) {
-    return openaevLink(baseUrl, verdict.openaevTenantId, { kind: 'inject', injectId: verdict.injectId, simulationId: verdict.simulationId });
+    return openaevLink(baseUrl, verdict.openaevTenantId, { kind: 'inject', injectId: verdict.injectId, simulationId: verdict.simulationId, findingsTab: false });
   }
   return verdict.openaevAssetIsEndpoint
     ? openaevLink(baseUrl, verdict.openaevTenantId, { kind: 'endpoint', assetId: verdict.openaevAssetId })

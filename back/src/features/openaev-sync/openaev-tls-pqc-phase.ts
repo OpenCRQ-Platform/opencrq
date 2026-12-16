@@ -31,7 +31,7 @@ const RETIREMENT_REASON = 'No longer reported by the latest OpenAEV tls-pqc chec
 /** The service methods the phase calls, as plain functions so a test can hand them over as `vi.fn()`. */
 export interface TlsPqcPhaseServices {
   openaevConnector: {
-    getTlsPqcCursor: (connectorId: string, openaevTenantId: string) => Promise<string | null>,
+    getTlsPqcCursor: (connectorId: string, openaevTenantId: string) => Promise<{ cursor: string, savedAt: Date } | null>,
     saveTlsPqcCursor: (input: { connectorId: string, openaevTenantId: string, cursor: string }) => Promise<void>,
   },
   supportingAssets: {
@@ -80,6 +80,14 @@ const readAll = async <T>(fetchPage: (page: number) => Promise<{ content: Array<
   return items;
 };
 
+/** A run, with the date of the listing that found it: a cursor set just before it reads it again. */
+export type ListedTlsPqcRun = TlsPqcInjectRun & { listedAt: Date | null };
+
+const dateOf = (value: string | null | undefined): Date | null => {
+  const date = value ? new Date(value) : null;
+  return date === null || Number.isNaN(date.getTime()) ? null : date;
+};
+
 /**
  * The finished `tls-pqc` runs of one OpenAEV tenant changed since `since`, each with its findings
  * and the endpoints its structured report names: the atomic testings, then the injects of the
@@ -91,27 +99,27 @@ export const readFinishedTlsPqcRuns = async (params: {
   openaevTenantId: string,
   since: Date,
   signal: AbortSignal,
-}): Promise<Array<TlsPqcInjectRun>> => {
+}): Promise<Array<ListedTlsPqcRun>> => {
   const { client, openaevTenantId, since, signal } = params;
-  const candidateIds = new Set<string>();
+  const listedAtById = new Map<string, Date | null>();
   const atomicTestings = await walkSince((page) => client.searchAtomicTestings(openaevTenantId, page), (inject) => inject.inject_updated_at, since, signal);
   for (const inject of atomicTestings) {
     if (inject.inject_type === TLS_PQC_INJECTOR_TYPE) {
-      candidateIds.add(inject.inject_id);
+      listedAtById.set(inject.inject_id, dateOf(inject.inject_updated_at));
     }
   }
   const simulations = await walkSince((page) => client.searchFinishedSimulations(openaevTenantId, page), (simulation) => simulation.exercise_updated_at, since, signal);
   const simulationNames = new Map(simulations.map((simulation) => [simulation.exercise_id, simulation.exercise_name ?? null]));
-  await mapWithConcurrency(simulations, FETCH_CONCURRENCY, async ({ exercise_id: simulationId }) => {
+  await mapWithConcurrency(simulations, FETCH_CONCURRENCY, async ({ exercise_id: simulationId, exercise_updated_at: updatedAt }) => {
     for (const inject of await readAll((page) => client.searchSimulationInjects(openaevTenantId, simulationId, page), signal)) {
       if (inject.inject_type === TLS_PQC_INJECTOR_TYPE) {
-        candidateIds.add(inject.inject_id);
+        listedAtById.set(inject.inject_id, dateOf(updatedAt));
       }
     }
   }, signal);
 
-  const runs: Array<TlsPqcInjectRun> = [];
-  await mapWithConcurrency([...candidateIds], FETCH_CONCURRENCY, async (injectId) => {
+  const runs: Array<ListedTlsPqcRun> = [];
+  await mapWithConcurrency([...listedAtById], FETCH_CONCURRENCY, async ([injectId, listedAt]) => {
     try {
       const inject = await client.getInject(openaevTenantId, injectId);
       if (toTlsPqcInjectRun(inject, []) === null) {
@@ -121,7 +129,7 @@ export const readFinishedTlsPqcRuns = async (params: {
       const endpoints = tlsPqcEndpointsOf(await client.getInjectStatusAllTraces(openaevTenantId, injectId));
       const run = toTlsPqcInjectRun(inject, findings, endpoints, simulationNames.get(inject.inject_exercise ?? '') ?? null);
       if (run !== null) {
-        runs.push(run);
+        runs.push({ ...run, listedAt });
       }
     } catch (err) {
       if (!(err instanceof OpenaevNotFoundError)) {
@@ -215,6 +223,32 @@ const enumeratedScopesOf = (run: TlsPqcInjectRun, openaevAssetId: string, knownS
 };
 
 /**
+ * Where the next reading resumes: where this one started, or just before the oldest run naming an
+ * asset still unknown that the previous reading had not listed, so that the next one reads it again
+ * after an inventory of its own. A run the previous reading listed already gets no third reading: an
+ * inventory begun since has not listed its asset, which is deleted or outside OpenCRQ's inventory, and
+ * holding the cursor for it would read up to thirty days again at every sync.
+ */
+const resumeFrom = (params: {
+  runs: ReadonlyArray<ListedTlsPqcRun>,
+  unknown: ReadonlySet<string>,
+  groupMembers: ReadonlyMap<string, ReadonlyArray<string>>,
+  previousSavedAt: Date | null,
+  startedAt: Date,
+}): Date => {
+  const { runs, unknown, groupMembers, previousSavedAt, startedAt } = params;
+  const held = runs.flatMap(({ listedAt, ...run }) => {
+    const leftOut = [...candidateAssetsOf(run, groupMembers)].some((openaevAssetId) => unknown.has(openaevAssetId));
+    // A run listed with no date is read at every reading anyway.
+    if (!leftOut || listedAt === null || (previousSavedAt !== null && listedAt.getTime() <= previousSavedAt.getTime())) {
+      return [];
+    }
+    return [listedAt.getTime() - 1];
+  });
+  return new Date(Math.min(startedAt.getTime(), ...held));
+};
+
+/**
  * Reads the finished `tls-pqc` checks of one OpenAEV tenant and writes, for each asset a run tested,
  * every check of every port it proves it tested, passed or failed, and the defects it reports
  * elsewhere, each row naming its run. Every run newer
@@ -223,9 +257,13 @@ const enumeratedScopesOf = (run: TlsPqcInjectRun, openaevAssetId: string, knownS
  * keeps a finding once the server is fixed, so only the latest run tells what is still wrong.
  *
  * A run that reached an asset without testing it, and a port it did not reach, leave their checks as
- * they were. An asset OpenCRQ does not know, or a target with no asset, is skipped. A run older than
- * what an asset already holds is not read. The reading resumes where the last completed one started,
- * never more than thirty days back; one cut short leaves the cursor where it was.
+ * they were. A target with no asset is skipped. A run older than what an asset already holds is not
+ * read. The reading resumes where the last completed one started, never more than thirty days back;
+ * one cut short leaves the cursor where it was.
+ *
+ * An asset OpenCRQ does not know has `ensureInventory` run once, and the runs are resolved again
+ * against the map it returns. A run that still names an unknown asset files what it says of the
+ * others, and is read again by the next reading only (`resumeFrom`).
  */
 export const syncTlsPqcChecks = async (params: {
   client: OpenaevTlsPqcClient,
@@ -233,20 +271,37 @@ export const syncTlsPqcChecks = async (params: {
   connectorId: string,
   openaevTenantId: string,
   assetIdMap: ReadonlyMap<string, string>,
+  /** The inventory of this OpenAEV tenant, run at most once in the sync; null when it already ran. */
+  ensureInventory: () => Promise<ReadonlyMap<string, string> | null>,
   signal: AbortSignal,
   now: () => Date,
 }): Promise<{ written: number, assets: number }> => {
-  const { client, svc, connectorId, openaevTenantId, assetIdMap, signal, now } = params;
+  const { client, svc, connectorId, openaevTenantId, ensureInventory, signal, now } = params;
   const startedAt = now();
-  const cursor = await svc.openaevConnector.getTlsPqcCursor(connectorId, openaevTenantId);
+  const previous = await svc.openaevConnector.getTlsPqcCursor(connectorId, openaevTenantId);
   const floor = startedAt.getTime() - LOOKBACK_MS;
-  const since = new Date(Math.max(cursor === null ? floor : new Date(cursor).getTime(), floor));
+  const since = new Date(Math.max(previous === null ? floor : new Date(previous.cursor).getTime(), floor));
 
   const runs = await readFinishedTlsPqcRuns({ client, openaevTenantId, since, signal });
   if (signal.aborted) {
     return { written: 0, assets: 0 };
   }
   const groupMembers = runs.some((run) => run.targetAssetGroupIds.length > 0) ? await readAssetGroupMembers(client, openaevTenantId) : new Map<string, Array<string>>();
+  const unknownAssetsOf = (map: ReadonlyMap<string, string>) => new Set(runs.flatMap((run) => [...candidateAssetsOf(run, groupMembers)].filter((openaevAssetId) => !map.has(openaevAssetId))));
+  let assetIdMap = params.assetIdMap;
+  if (unknownAssetsOf(assetIdMap).size > 0) {
+    assetIdMap = await ensureInventory() ?? assetIdMap;
+    // An inventory cut short returns a partial map.
+    if (signal.aborted) {
+      return { written: 0, assets: 0 };
+    }
+  }
+  const unknown = unknownAssetsOf(assetIdMap);
+  const cursor = resumeFrom({ runs, unknown, groupMembers, previousSavedAt: previous?.savedAt ?? null, startedAt });
+  if (unknown.size > 0) {
+    logWarn('OpenAEV tls-pqc results on assets OpenCRQ does not know were not filed', { openaevTenantId, assets: unknown.size, readAgain: cursor.getTime() < startedAt.getTime() });
+  }
+  const saveCursor = () => svc.openaevConnector.saveTlsPqcCursor({ connectorId, openaevTenantId, cursor: cursor.toISOString() });
   const tracesByInject = await readTlsPqcTraces({ client, openaevTenantId, runs, groupMembers, assetIdMap, signal });
   // A trace read cut short would credit a run with too few assets, or its targets by deduction.
   if (signal.aborted) {
@@ -267,7 +322,7 @@ export const syncTlsPqcChecks = async (params: {
   }
   if (current.length === 0) {
     if (!signal.aborted) {
-      await svc.openaevConnector.saveTlsPqcCursor({ connectorId, openaevTenantId, cursor: startedAt.toISOString() });
+      await saveCursor();
     }
     return { written: 0, assets: 0 };
   }
@@ -304,7 +359,7 @@ export const syncTlsPqcChecks = async (params: {
   }
   await svc.supportingAssets.applyStatement({ connectorId, pairs, asOf: enumeratedAt, reason: RETIREMENT_REASON });
   if (!signal.aborted) {
-    await svc.openaevConnector.saveTlsPqcCursor({ connectorId, openaevTenantId, cursor: startedAt.toISOString() });
+    await saveCursor();
   }
   logTrace('OpenAEV tls-pqc checks', { openaevTenantId, runs: runs.length, assets: current.length, rows: rows.length, ...(unapplied.size > 0 ? { notApplied: Object.fromEntries(unapplied) } : {}) });
   return { written: rows.length, assets: current.length };

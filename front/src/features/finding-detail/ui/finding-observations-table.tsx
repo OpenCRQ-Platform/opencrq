@@ -190,6 +190,7 @@ export const FindingObservationsTable: FunctionComponent<FindingObservationsTabl
       externalReference: observation.externalReference,
       openaevUrl,
       openaevTenantId: observation.openaevTenantId,
+      subSource: observation.subSource,
     })),
   })).sort(byObservationReading);
   const chips = observationChipsOf(expectation);

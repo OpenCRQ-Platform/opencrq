@@ -42,6 +42,7 @@ const mocks = {
   getInjectStatusAllTraces: vi.fn(),
   getTlsPqcCursor: vi.fn(),
   saveTlsPqcCursor: vi.fn(),
+  ensureInventory: vi.fn(),
   applyObservations: vi.fn(),
   applyStatement: vi.fn(),
   findMisconfigurationObservedAtByScope: vi.fn(),
@@ -78,6 +79,7 @@ const sync = (overrides: { signal?: AbortSignal, assetIdMap?: Map<string, string
   connectorId: 'connector-1',
   openaevTenantId: 'oa-tenant-1',
   assetIdMap: overrides.assetIdMap ?? new Map([['asset-a', 'sa-a'], ['asset-b', 'sa-b']]),
+  ensureInventory: mocks.ensureInventory,
   signal: overrides.signal ?? new AbortController().signal,
   now: () => NOW,
 });
@@ -97,6 +99,7 @@ const resetMocks = () => {
   mocks.getAssetExecutionTraces.mockResolvedValue([]);
   mocks.getInjectStatusAllTraces.mockResolvedValue({});
   mocks.getTlsPqcCursor.mockResolvedValue(null);
+  mocks.ensureInventory.mockResolvedValue(null);
   mocks.findMisconfigurationObservedAtByScope.mockResolvedValue(new Map());
   mocks.applyObservations.mockResolvedValue([]);
 };
@@ -132,6 +135,64 @@ describe('syncTlsPqcChecks', () => {
 
     expect(mocks.applyObservations).not.toHaveBeenCalled();
     expect(mocks.applyStatement).not.toHaveBeenCalled();
+  });
+
+  describe('an asset OpenCRQ does not know', () => {
+    const NO_TLS13 = (host: string) => `${host}:443: TLS 1.3 not supported [no TLS 1.3]`;
+    const savedCursor = () => mocks.saveTlsPqcCursor.mock.calls.at(-1)?.[0].cursor;
+
+    it('runs the inventory once, and files the result on the asset the inventory adds', async () => {
+      givenInjects([tlsPqcInject('inject-1', '2026-12-04T10:00:00Z', ['asset-new'])], { 'inject-1': [finding(NO_TLS13('n.example'), ['asset-new'])] });
+      mocks.ensureInventory.mockResolvedValue(new Map([['asset-new', 'sa-new']]));
+
+      await sync();
+
+      expect(mocks.ensureInventory).toHaveBeenCalledOnce();
+      expect(writtenRows()).toEqual([expect.objectContaining({ asset: { assetId: 'sa-new' }, id: 'asset-new:tls-pqc:no_tls13:443' })]);
+      expect(savedCursor()).toBe(NOW.toISOString());
+    });
+
+    it('runs no inventory when every asset is known', async () => {
+      givenInjects([tlsPqcInject('inject-1', '2026-12-04T10:00:00Z', ['asset-a'])], {});
+
+      await sync();
+
+      expect(mocks.ensureInventory).not.toHaveBeenCalled();
+    });
+
+    it('files the other assets of a run whose asset stays unknown, and resumes the next reading just before that run', async () => {
+      givenInjects([tlsPqcInject('inject-1', '2026-12-04T10:00:00Z', ['asset-a', 'asset-new'])], {
+        'inject-1': [finding(NO_TLS13('a.example'), ['asset-a']), finding(NO_TLS13('n.example'), ['asset-new'])],
+      });
+
+      await sync();
+
+      expect(writtenRows()).toEqual([expect.objectContaining({ asset: { assetId: 'sa-a' } })]);
+      expect(savedCursor()).toBe('2026-12-03T23:59:59.999Z');
+    });
+
+    it('lets a run go that the previous reading listed already, its asset still unknown', async () => {
+      mocks.getTlsPqcCursor.mockResolvedValue({ cursor: '2026-12-03T23:59:59.999Z', savedAt: new Date('2026-12-04T01:00:00Z') });
+      givenInjects([tlsPqcInject('inject-1', '2026-12-04T10:00:00Z', ['asset-new'])], {});
+
+      await sync();
+
+      expect(mocks.ensureInventory).toHaveBeenCalledOnce();
+      expect(savedCursor()).toBe(NOW.toISOString());
+    });
+
+    it('keeps the cursor where it was when the inventory is cut short', async () => {
+      const controller = new AbortController();
+      givenInjects([tlsPqcInject('inject-1', '2026-12-04T10:00:00Z', ['asset-new'])], {});
+      mocks.ensureInventory.mockImplementation(() => {
+        controller.abort();
+        return Promise.resolve(new Map());
+      });
+
+      await sync({ signal: controller.signal });
+
+      expect(mocks.saveTlsPqcCursor).not.toHaveBeenCalled();
+    });
   });
 
   it('writes the checks, then sends the statement of each asset its latest check targeted, dated before the writes', async () => {
@@ -238,7 +299,7 @@ describe('syncTlsPqcChecks', () => {
   });
 
   it('resumes where the last completed reading started, and records where this one started', async () => {
-    mocks.getTlsPqcCursor.mockResolvedValue('2026-12-04T00:00:00.000Z');
+    mocks.getTlsPqcCursor.mockResolvedValue({ cursor: '2026-12-04T00:00:00.000Z', savedAt: new Date('2026-12-04T00:05:00Z') });
     mocks.searchAtomicTestings.mockResolvedValue(page([
       { inject_id: 'inject-new', inject_type: 'openaev_tls_pqc', inject_updated_at: '2026-12-04T06:00:00Z' },
       { inject_id: 'inject-old', inject_type: 'openaev_tls_pqc', inject_updated_at: '2026-12-03T06:00:00Z' },

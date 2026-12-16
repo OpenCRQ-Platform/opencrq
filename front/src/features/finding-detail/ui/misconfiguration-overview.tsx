@@ -2,7 +2,7 @@ import { Chip, Paper, Text } from '@filigran/design-system';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import type { MisconfigurationCheck, MisconfigurationKind } from '@app/module/client';
-import { UNCLASSIFIED_ASSET_CATEGORY, UNRECOGNISED_LINE_KIND } from '@app/module/client';
+import { isTlsPqcCheckKind, UNCLASSIFIED_ASSET_CATEGORY, UNRECOGNISED_LINE_KIND } from '@app/module/client';
 import { Link } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
 import type { FunctionComponent, ReactElement } from 'react';
@@ -183,10 +183,10 @@ export const MisconfigurationOverview: FunctionComponent<MisconfigurationOvervie
   const failed = runs === undefined ? null : latestRun === null ? null : latestRun.isExposed;
   // Sources come back oldest-first, so the one shown does not change between two identical requests.
   const reason = finding.sources.at(0)?.reason ?? null;
-  // OpenAEV's own sentence, whole and untranslated; a pass reports none.
-  const description = reason === null || failed === false ? null : (kind === UNRECOGNISED_LINE_KIND ? unrecognisedLinesText(reason) : reason);
-  const testedAt = latestRun?.observedAt ?? finding.evaluatedAt;
   const posted = isPostedWeakness(check);
+  // OpenAEV's own sentence, whole and untranslated. A check's pass carries words of OpenCRQ's, so a check shows it once a run is known to have failed.
+  const description = reason === null || failed === false || (isTlsPqcCheckKind(kind) && failed === null) ? null : (kind === UNRECOGNISED_LINE_KIND ? unrecognisedLinesText(reason) : reason);
+  const testedAt = latestRun?.observedAt ?? finding.evaluatedAt;
   const sources = observationStackSources(finding.observationSources);
 
   return (

@@ -67,6 +67,7 @@ describe('OpenAEV tls-pqc misconfigurations', () => {
       connectorId,
       openaevTenantId: 'oaev-tenant',
       assetIdMap,
+      ensureInventory: () => Promise.resolve(null),
       signal: new AbortController().signal,
       now: () => new Date(),
     });

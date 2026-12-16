@@ -351,11 +351,16 @@ export const visibleSurfaceSections = (
   return true;
 });
 
-const noAccessText = (issue: Exclude<ReaderAccessIssue, 'unavailable'>, name: string) => (
-  issue === 'not_linked'
-    ? t`${name} is not linked to this platform's XTM One, so OpenCRQ cannot look this object up there as you. Ask an administrator to link it.`
-    : t`${name} has no account for your email, so OpenCRQ cannot look this object up there as you. Ask an administrator of ${name} to create one.`
-);
+const noAccessText = (issue: Exclude<ReaderAccessIssue, 'unavailable'>, name: string) => {
+  switch (issue) {
+    case 'not_linked':
+      return t`${name} is not linked to this platform's XTM One, so OpenCRQ cannot look this object up there as you. Ask an administrator to link it.`;
+    case 'no_account':
+      return t`${name} has no account for your email, so OpenCRQ cannot look this object up there as you. Ask an administrator of ${name} to create one.`;
+    case 'platform_refused':
+      return t`This platform's registration with XTM One is refused, so OpenCRQ cannot look this object up in ${name} as you. Ask an administrator to check this platform's registration with XTM One.`;
+  }
+};
 
 const SurfaceSection: FunctionComponent<XtmSurfaceSection & { kind: SurfaceKind }> = ({ product, state, kind }) => {
   const name = productName(product);

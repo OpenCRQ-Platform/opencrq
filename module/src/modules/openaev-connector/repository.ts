@@ -149,15 +149,15 @@ export const openaevConnectorRepository = defineRepository({
       .where(eq(views.openaevSyncStreams.connectorId, connectorId)))
       .filter((row): row is typeof row & { stream: OpenaevStream } => isOpenaevSnapshotStream(row.stream)),
 
-  findTlsPqcCursor: async ({ db, views }, connectorId: string, openaevTenantId: string): Promise<string | null> => {
-    const [row] = await db.select({ cursor: views.openaevSyncStreams.cursor }).from(views.openaevSyncStreams)
+  findTlsPqcCursor: async ({ db, views }, connectorId: string, openaevTenantId: string): Promise<{ cursor: string, savedAt: Date } | null> => {
+    const [row] = await db.select({ cursor: views.openaevSyncStreams.cursor, savedAt: views.openaevSyncStreams.updatedAt }).from(views.openaevSyncStreams)
       .where(and(
         eq(views.openaevSyncStreams.connectorId, connectorId),
         eq(views.openaevSyncStreams.openaevTenantId, openaevTenantId),
         eq(views.openaevSyncStreams.stream, TLS_PQC_STREAM),
       ))
       .limit(1);
-    return row?.cursor ?? null;
+    return row?.cursor ? { cursor: row.cursor, savedAt: row.savedAt } : null;
   },
 
   /**

@@ -119,6 +119,14 @@ const unreadableAnswer = (answer: unknown): string => (
  */
 const UNRECOGNISED_READER_CODE = 'AUTH_REQUIRED';
 
+/** What a reader may be told of OpenCTI's refusal of their query; null for an answer that refuses nothing. */
+export const issueOfRefusal = (answer: unknown): ReaderAccessIssue | null => {
+  if (!isRecord(answer) || !Array.isArray(answer.errors) || answer.errors.length === 0) {
+    return null;
+  }
+  return refusalCode(answer) === UNRECOGNISED_READER_CODE ? 'no_account' : 'unavailable';
+};
+
 /** `failure` is for the log only; `issue` is what a reader may be told. */
 type ScopeAnswer = { ok: true, scope: ReaderScope } | { ok: false, failure: string, issue: ReaderAccessIssue };
 
@@ -172,8 +180,7 @@ const fetchReaderScope = async (
   if (scope) {
     return { ok: true, scope };
   }
-  const failure = unreadableAnswer(answer);
-  return refusalCode(answer) === UNRECOGNISED_READER_CODE ? { ok: false, failure, issue: 'no_account' } : unavailable(failure);
+  return { ok: false, failure: unreadableAnswer(answer), issue: issueOfRefusal(answer) ?? 'unavailable' };
 };
 
 /** What OpenCTI lets a reader read, or why that is unknown. */

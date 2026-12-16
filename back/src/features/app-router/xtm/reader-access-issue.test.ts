@@ -12,6 +12,10 @@ describe('issueOfTokenFailure', () => {
     expect(issueOfTokenFailure(new ReaderTokenUnavailable('refused', 'user'))).toBe('no_account');
   });
 
+  it('should say the platform is refused when XTM One does not take this platform\'s own token', () => {
+    expect(issueOfTokenFailure(new ReaderTokenUnavailable('refused', 'caller'))).toBe('platform_refused');
+  });
+
   it('should say unavailable for any other refusal, outage or error', () => {
     expect(issueOfTokenFailure(new ReaderTokenUnavailable('HTTP 500'))).toBe('unavailable');
     expect(issueOfTokenFailure(new Error('timeout'))).toBe('unavailable');

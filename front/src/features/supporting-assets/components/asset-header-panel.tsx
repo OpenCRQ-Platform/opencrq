@@ -144,7 +144,9 @@ export const AssetHeaderPanel: FunctionComponent<AssetHeaderPanelProps> = ({
       <KpiTile
         isLast
         mark={<SourceStack sources={sources} />}
-        caption={plural(sources.length, { one: '# source', other: '# sources' })}
+        caption={sources.length === 0
+          ? t`Asset reported by no connector`
+          : plural(sources.length, { one: 'Asset reported by # connector', other: 'Asset reported by # connectors' })}
       />
     </EntityHero>
   );

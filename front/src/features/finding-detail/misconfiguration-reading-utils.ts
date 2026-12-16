@@ -29,6 +29,7 @@ export const checkRunReadings = (runs: ReadonlyArray<Pick<CheckRun, 'isExposed'>
   });
 
 interface TestedFinding {
+  misconfigurationCheck: string | null,
   sourceScenarioId: string | null,
   sourceSimulationId: string | null,
   sourceInjectId: string | null,
@@ -48,6 +49,8 @@ export const testLinksOf = (finding: TestedFinding, openaevUrl: string | null): 
     externalReference: primarySource?.externalReference ?? null,
     openaevUrl,
     openaevTenantId: primarySource?.openaevTenantId ?? null,
+    // A check's results are reported under its name.
+    subSource: finding.misconfigurationCheck,
   });
 };
 

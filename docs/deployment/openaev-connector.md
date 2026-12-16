@@ -87,7 +87,7 @@ same phases, and each decides on its own whether it is due:
 
 | Phase | When it runs | OpenAEV calls |
 |---|---|---|
-| **Inventory** | On the first run, then when the last completed inventory is older than 24 hours, or at the next run after an administrator chose **Run inventory now**. Also once in a run where an observation names an asset the inventory does not know. | Tags, asset search, endpoint batches, AI target search, linked-person lookup |
+| **Inventory** | On the first run, then when the last completed inventory is older than 24 hours, or at the next run after an administrator chose **Run inventory now**. Also once in a run where an observation, or a post-quantum TLS check result, names an asset the inventory does not know. | Tags, asset search, endpoint batches, AI target search, linked-person lookup |
 | **Attack observations** | Every run, from the cursor saved by the previous one: only what changed since. | Snapshot attack stream, then the inject search of each simulation the new verdicts name, once per run |
 | **CVE observations** | Every run, from its own cursor. | Snapshot vulnerability stream |
 | **Full reconciliation** | Per stream and per OpenAEV tenant, on the first run and then when the last completed one is older than 7 days. It restarts the stream from the beginning. | The same two streams, without a cursor |
@@ -136,6 +136,12 @@ on file. An observation naming an asset that is not on file triggers the invento
 (if it has not run) and the page is read again; an asset still unknown after that is skipped, **and
 the cursor still moves on**. Its observation is picked up again when OpenAEV next updates it, or at
 the next full reconciliation.
+
+A post-quantum TLS check result is read the same way, with one difference: a run whose asset is
+still unknown after the inventory files its results on the other assets, and **the next run reads it
+once more**, within the thirty days the check reading looks back. Reading it again files nothing
+twice. A run still left out then is let go: an inventory begun after it did not list its asset,
+which is deleted or out of OpenCRQ's inventory.
 
 The inventory is checkpointed as one unit across the OpenAEV tenants: a job that resumes mid-run
 does not repeat it, but a crash partway through it restarts it from the first tenant.

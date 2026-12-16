@@ -159,7 +159,7 @@ describe('MisconfigurationOverview', () => {
     expect(name?.dataset.to).toBe('/$tenantId/{-$organizationId}/findings/$findingType/$check/$kind/overview');
     expect(screen.getByText('Tested on')).toBeTruthy();
     expect(screen.getByText('Open the test in OpenAEV').closest('a')?.getAttribute('href'))
-      .toBe('https://openaev.example/oaev-tenant/admin/simulations/simulation-1/injects/inject-1/findings');
+      .toBe('https://openaev.example/oaev-tenant/admin/simulations/simulation-1/injects/inject-1');
   });
 
   it('should read each run against the one before it, newest first', async () => {

@@ -1,7 +1,11 @@
 import { newError } from '@app/utils';
+import type { ReaderAccessIssue } from '../xtm/reader-access-issue';
 import type { ProductConnection, ReaderAuthorization } from '../xtm/xtm-providers';
 import { errorCategory } from '../../../utils/error-category';
 import { createLogger } from '../../../utils/logger';
+import { ReaderTokenUnavailable } from '../../xtm-one/xtm-one-token-exchange';
+import { issueOfTokenFailure } from '../xtm/reader-access-issue';
+import { issueOfRefusal } from '../xtm/reader-markings';
 import { isRecord } from '../xtm/xtm-counterpart-utils';
 
 const { logWarn } = createLogger({ feature: 'third-party-opencti-reports' });
@@ -38,8 +42,11 @@ export interface ThirdPartyReport {
   citedThreats: Array<{ stixId: string, name: string }>,
 }
 
-/** `truncated`: OpenCTI holds more than the `THIRD_PARTY_REPORTS_LIMIT` latest published, which are the ones listed. */
-export type ThirdPartyReports = { available: true, reports: Array<ThirdPartyReport>, truncated: boolean } | { available: false };
+/**
+ * `truncated`: OpenCTI holds more than the `THIRD_PARTY_REPORTS_LIMIT` latest published, which are the
+ * ones listed. `issue`: why the reports could not be read as the reader.
+ */
+export type ThirdPartyReports = { available: true, reports: Array<ThirdPartyReport>, truncated: boolean } | { available: false, issue: ReaderAccessIssue };
 
 type FetchLike = (input: string, init: RequestInit) => Promise<Response>;
 
@@ -81,19 +88,11 @@ const toReport = (node: Record<string, unknown>): ThirdPartyReport | null => {
 
 const malformed = () => newError('OpenCTI reports read failed', { answer: 'malformed' });
 
-/** GraphQL refuses with a 200 whose `errors` say so: an unreadable source, never an empty one. */
-const dataOf = (answer: unknown): Record<string, unknown> => {
-  const refused = isRecord(answer) && Array.isArray(answer.errors) && answer.errors.length > 0;
-  if (refused || !isRecord(answer) || !isRecord(answer.data)) {
-    throw malformed();
-  }
-  return answer.data;
-};
-
 /**
  * Read live, as the reader, newest published first: the mirror keeps a report only while it cites a
  * threat, and trims its refs to threats. An organization the reader may not see names no report. Any
- * failure, from the reader's token to the answer, is `available: false`.
+ * failure, from the reader's token to the answer, is `available: false`; GraphQL refuses with a 200
+ * whose `errors` say so, which is an unreadable source, never an empty one.
  */
 export const readThirdPartyReports = async (
   connection: ProductConnection | undefined,
@@ -102,27 +101,39 @@ export const readThirdPartyReports = async (
   fetchImpl: FetchLike = fetch,
 ): Promise<ThirdPartyReports> => {
   if (!connection?.url) {
-    return { available: false };
+    return { available: false, issue: 'unavailable' };
   }
   const graphqlUrl = `${connection.url.replace(/\/+$/, '')}/graphql`;
   try {
     const bearer = await authorization('opencti', connection);
     if (!bearer) {
-      return { available: false };
+      return { available: false, issue: 'unavailable' };
     }
-    const ask = async (query: string, variables: Record<string, unknown>): Promise<Record<string, unknown> | number> => {
+    const ask = async (query: string, variables: Record<string, unknown>): Promise<Record<string, unknown> | ReaderAccessIssue> => {
       const res = await fetchImpl(graphqlUrl, {
         method: 'POST',
         headers: { Authorization: `Bearer ${bearer}`, 'Content-Type': 'application/json' },
         body: JSON.stringify({ query, variables }),
         signal: AbortSignal.timeout(READ_TIMEOUT_MS),
       });
-      return res.ok ? dataOf(await res.json()) : res.status;
+      if (!res.ok) {
+        logWarn('OpenCTI reports of a third party unreadable', { status: res.status });
+        return 'unavailable';
+      }
+      const answer: unknown = await res.json();
+      const refusal = issueOfRefusal(answer);
+      if (refusal !== null) {
+        logWarn('OpenCTI refused the reports of a third party', { issue: refusal });
+        return refusal;
+      }
+      if (!isRecord(answer) || !isRecord(answer.data)) {
+        throw malformed();
+      }
+      return answer.data;
     };
     const organization = await ask(ORGANIZATION_QUERY, { id: organizationStixId });
-    if (typeof organization === 'number') {
-      logWarn('OpenCTI reports of a third party unreadable', { status: organization });
-      return { available: false };
+    if (typeof organization === 'string') {
+      return { available: false, issue: organization };
     }
     if (organization.stixCoreObject === null) {
       return { available: true, reports: [], truncated: false };
@@ -137,9 +148,8 @@ export const readThirdPartyReports = async (
       threatTypes: THREAT_TYPES,
       threatsFirst: CITED_THREATS_LIMIT,
     });
-    if (typeof answer === 'number') {
-      logWarn('OpenCTI reports of a third party unreadable', { status: answer });
-      return { available: false };
+    if (typeof answer === 'string') {
+      return { available: false, issue: answer };
     }
     if (!isRecord(answer.reports)) {
       throw malformed();
@@ -147,8 +157,9 @@ export const readThirdPartyReports = async (
     const reports = edgeNodes(answer.reports).flatMap((node) => toReport(node) ?? []);
     return { available: true, reports: reports.slice(0, THIRD_PARTY_REPORTS_LIMIT), truncated: reports.length > THIRD_PARTY_REPORTS_LIMIT };
   } catch (err) {
-    // Never the error's message: it can carry OpenCTI's output.
-    logWarn('OpenCTI reports of a third party unreadable', { reason: errorCategory(err) });
-    return { available: false };
+    const issue = issueOfTokenFailure(err);
+    // Never an error's message, which can carry OpenCTI's output: a token failure is worded to be logged.
+    logWarn('OpenCTI reports of a third party unreadable', { issue, reason: err instanceof ReaderTokenUnavailable ? err.failure : errorCategory(err) });
+    return { available: false, issue };
   }
 };

@@ -20,6 +20,7 @@ import { router } from '../../../trpc';
 import { withBadRequestOn } from '../structured-error-conflict';
 import { getXtmOneSettings } from '../../xtm-one/xtm-one-config';
 import { readerAuthorization, xtmOneReaderHeaders } from '../xtm/xtm-router';
+import { READER_ACCESS_ISSUES } from '../xtm/reader-access-issue';
 import { readThirdPartyReports } from './opencti-reports';
 import { readThirdPartyCtemCases } from './xtm-one-cases';
 
@@ -136,7 +137,7 @@ export const thirdPartiesRouter = (procedure: TenantProcedure, db: DrizzleDB) =>
         })),
         truncated: z.boolean(),
       }),
-      z.object({ available: z.literal(false) }),
+      z.object({ available: z.literal(false), issue: z.enum(READER_ACCESS_ISSUES) }),
     ]))
     .query(async ({ input, ctx: { services, origin, user } }) => {
       const tenantId = requireTenantId(origin);

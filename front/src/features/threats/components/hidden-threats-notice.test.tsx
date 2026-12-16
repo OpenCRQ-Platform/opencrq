@@ -34,6 +34,14 @@ describe('ReaderAccessNotice', () => {
     expect(screen.getByText(/Ask an OpenCTI administrator to create an account with the same email/)).toBeTruthy();
   });
 
+  it('tells a platform XTM One refuses to ask an administrator to check its registration, never to try again', () => {
+    render(<ReaderAccessNotice issue="platform_refused" />, { wrapper });
+
+    expect(screen.getByText('Some threats are hidden until XTM One accepts this platform.')).toBeTruthy();
+    expect(screen.getByText(/Ask an administrator to check this platform's registration with XTM One/)).toBeTruthy();
+    expect(screen.queryByText(/come back|your email/)).toBeNull();
+  });
+
   it('says an outage is temporary and asks nobody to act unless it lasts', () => {
     render(<ReaderAccessNotice issue="unavailable" />, { wrapper });
 

@@ -181,6 +181,12 @@ describe('FindingObservationsTable', () => {
     expect(linkOf('second-scenario')).toBe(`${OPENAEV_URL}/aev/admin/simulations/run-2/injects/inject-2/findings`);
   });
 
+  it('opens a post-quantum TLS check at its inject\'s own page, which has no Findings tab', () => {
+    renderTable(data('expectation', [observation('tls', { result: 'pass', subSource: 'tls-pqc', runId: 'run-1', injectId: 'inject-1', openaevTenantId: 'aev' })]));
+
+    expect(linkOf('tls')).toBe(`${OPENAEV_URL}/aev/admin/simulations/run-1/injects/inject-1`);
+  });
+
   it('keeps the link of another source its own, whatever run the testing connector names', () => {
     renderTable(data('vulnerability', [
       observation('openaev', { runId: 'run-1', injectId: 'inject-1', externalReference: 'finding-1', openaevTenantId: 'aev' }),

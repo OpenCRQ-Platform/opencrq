@@ -294,7 +294,9 @@ neither is fed a flag by the screen's own procedure: the backend names a categor
 tenant holds a mirrored threat the reader cannot read (`hasThreatHiddenFromUnresolvedReader`), so a
 tenant with nothing mirrored yet, or only unmarked threats, is told nothing. An OpenCTI that runs a
 token XTM One signed for the reader as nobody (`AUTH_REQUIRED`) is `no_account`: it cannot tell a
-missing account from another way of not recognising the token, and the former is far likelier. In a
+missing account from another way of not recognising the token, and the former is far likelier. An
+XTM One that refuses this platform's own token for the exchange (HTTP 401) is `platform_refused`,
+which asks an administrator to check the platform's registration, never the member. In a
 tenant that shows every member what the connector reads, an unresolved scope is the connector's own
 read failing, whatever the cause: the category is `connector_unavailable`, which words no cause in
 the member and asks an administrator, never a member's `not_linked` or `no_account`. A tenant with

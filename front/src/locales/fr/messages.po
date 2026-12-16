@@ -255,6 +255,10 @@ msgstr "{0, plural, one {Une règle en mode Remplacer, {replacingNames}, s'est a
 msgid "{0, plural, one {Ask {thirdPartyName} to fix its failing endpoint} other {Ask {thirdPartyName} to fix its failing endpoints (#)}}"
 msgstr "{0, plural, one {Demander à {thirdPartyName} de corriger son point d'accès en échec} other {Demander à {thirdPartyName} de corriger ses points d'accès en échec (#)}}"
 
+#. placeholder {0}: sources.length
+msgid "{0, plural, one {Asset reported by # connector} other {Asset reported by # connectors}}"
+msgstr "{0, plural, one {Actif signalé par # connecteur} other {Actif signalé par # connecteurs}}"
+
 #. placeholder {0}: dimensions.length
 msgid "{0, plural, one {carries} other {carry}}"
 msgstr "{0, plural, one {concerne} other {concernent}}"
@@ -3380,6 +3384,9 @@ msgstr "Détail de l'actif"
 
 msgid "Asset linked to the data."
 msgstr "Actif lié aux données."
+
+msgid "Asset reported by no connector"
+msgstr "Actif signalé par aucun connecteur"
 
 msgid "Asset resynced with its connectors successfully."
 msgstr "Actif resynchronisé avec ses connecteurs."
@@ -10867,11 +10874,17 @@ msgstr "OpenCTI n'a pas répondu, le filtre du flux utilisé n'a donc pas pu êt
 msgid "OpenCTI did not recognise you, most likely because it has no account for your email, so OpenCRQ shows threats from OpenCTI only when they carry no marking and no sharing restriction. Ask an OpenCTI administrator to create an account with the same email."
 msgstr "OpenCTI ne vous a pas reconnu, probablement faute de compte pour votre e-mail : OpenCRQ n'affiche donc les menaces provenant d'OpenCTI que si elles ne portent aucun marquage ni restriction de partage. Demandez à un administrateur d'OpenCTI de créer un compte avec le même e-mail."
 
+msgid "OpenCTI did not recognise you, most likely because it has no account for your email, so the reports that name this organization cannot be read. Ask an OpenCTI administrator to create an account with the same email."
+msgstr "OpenCTI ne vous a pas reconnu, probablement faute de compte pour votre e-mail : les rapports qui citent cette organisation ne peuvent donc pas être lus. Demandez à un administrateur d'OpenCTI de créer un compte avec le même e-mail."
+
 msgid "OpenCTI does not let you read this threat."
 msgstr "OpenCTI ne vous autorise pas à lire cette menace."
 
 msgid "OpenCTI holds more reports that name this organization: these are the {count} latest published. Open the organization in OpenCTI to see them all."
 msgstr "OpenCTI détient d'autres rapports qui citent cette organisation : voici les {count} plus récents. Ouvrez l'organisation dans OpenCTI pour les voir tous."
+
+msgid "OpenCTI is not linked to this platform's XTM One, so OpenCRQ cannot read the reports that name this organization as you. Ask an administrator to link OpenCTI to XTM One."
+msgstr "OpenCTI n'est pas lié au XTM One de cette plateforme : OpenCRQ ne peut donc pas lire en votre nom les rapports qui citent cette organisation. Demandez à un administrateur de lier OpenCTI à XTM One."
 
 msgid "OpenCTI is not linked to this platform's XTM One, so OpenCRQ cannot tell what you are allowed to see there. It shows threats from OpenCTI only when they carry no marking and no sharing restriction. Ask an administrator to link OpenCTI to XTM One, or to show every member what the connector reads."
 msgstr "OpenCTI n'est pas lié au XTM One de cette plateforme : OpenCRQ ne peut donc pas savoir ce que vous avez le droit d'y voir. Il n'affiche les menaces provenant d'OpenCTI que si elles ne portent aucun marquage ni restriction de partage. Demandez à un administrateur de lier OpenCTI à XTM One, ou de montrer à tous les membres ce que lit le connecteur."
@@ -13907,6 +13920,9 @@ msgstr "Certaines menaces sont masquées pour le moment."
 msgid "Some threats are hidden until OpenCTI is linked."
 msgstr "Certaines menaces restent masquées tant qu'OpenCTI n'est pas lié."
 
+msgid "Some threats are hidden until XTM One accepts this platform."
+msgstr "Certaines menaces sont masquées tant que XTM One n'accepte pas cette plateforme."
+
 msgid "Someone is waiting on this run"
 msgstr "Quelqu'un attend cette exécution"
 
@@ -15841,6 +15857,15 @@ msgstr "L'enregistrement de cette plateforme est refusé."
 
 msgid "This platform's registration with XTM One got an answer that cannot be read."
 msgstr "L'enregistrement de cette plateforme auprès de XTM One a reçu une réponse illisible."
+
+msgid "This platform's registration with XTM One is refused, so OpenCRQ cannot look this object up in {name} as you. Ask an administrator to check this platform's registration with XTM One."
+msgstr "L'enregistrement de cette plateforme auprès de XTM One est refusé : OpenCRQ ne peut donc pas rechercher cet objet dans {name} en votre nom. Demandez à un administrateur de vérifier l'enregistrement de cette plateforme auprès de XTM One."
+
+msgid "This platform's registration with XTM One is refused, so OpenCRQ cannot read the reports that name this organization as you. Ask an administrator to check this platform's registration with XTM One."
+msgstr "L'enregistrement de cette plateforme auprès de XTM One est refusé : OpenCRQ ne peut donc pas lire en votre nom les rapports qui citent cette organisation. Demandez à un administrateur de vérifier l'enregistrement de cette plateforme auprès de XTM One."
+
+msgid "This platform's registration with XTM One is refused, so OpenCRQ cannot tell what you are allowed to see in OpenCTI. It shows threats from OpenCTI only when they carry no marking and no sharing restriction. Ask an administrator to check this platform's registration with XTM One, or to show every member what the connector reads."
+msgstr "L'enregistrement de cette plateforme auprès de XTM One est refusé : OpenCRQ ne peut donc pas savoir ce que vous avez le droit de voir dans OpenCTI. Il n'affiche les menaces provenant d'OpenCTI que si elles ne portent aucun marquage ni restriction de partage. Demandez à un administrateur de vérifier l'enregistrement de cette plateforme auprès de XTM One, ou de montrer à tous les membres ce que lit le connecteur."
 
 msgid "This platform's registration with XTM One is refused."
 msgstr "L'enregistrement de cette plateforme auprès de XTM One est refusé."

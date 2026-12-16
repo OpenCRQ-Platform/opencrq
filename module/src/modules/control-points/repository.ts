@@ -460,10 +460,13 @@ export const controlPointsRepository = defineRepository({
         testsTechniques: definitions.testsTechniques,
         testsFunction: definitions.testsFunction,
         testsFamily: definitions.testsFamily,
-        assets: sql<number>`(select count(distinct ${views.assetEvidence.supportingAssetId})::int from ${views.assetEvidence} where ${views.assetEvidence.definitionId} = ${definitions.id})`,
+        assets: countDistinct(views.assetEvidence.supportingAssetId),
       })
       .from(definitions)
+      .leftJoin(views.assetEvidence, eq(views.assetEvidence.definitionId, definitions.id))
       .where(inArray(definitions.id, [...ids]))
+      .groupBy(definitions.id, definitions.kind, definitions.identifier, definitions.code, definitions.name,
+        definitions.testsTechniques, definitions.testsFunction, definitions.testsFamily)
       .orderBy(asc(definitions.testsFamily), asc(definitions.identifier));
   },
 

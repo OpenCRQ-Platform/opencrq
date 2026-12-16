@@ -138,6 +138,17 @@ describe('Definition mapping', () => {
     expect(xdrControls.filter((control) => control.externalId !== 'SIEM').every((control) => control.origins.every((origin) => origin.source === 'openaev'))).toBe(true);
   });
 
+  it('should count, for each definition, the assets it was found on', async () => {
+    const [first, second] = [await asset(), await asset()];
+    await fileObservations(services.withOrigin(connectorOrigin), connectorId, [
+      techniqueTested(first, 'detect', 'XDR'), techniqueTested(second, 'detect', 'XDR'), techniqueTested(first, 'detect', 'SOAR'),
+    ]);
+
+    const mapping = await scoped().getFindingMapping({ type: 'technique', externalId: 'T1003', expectationType: 'detection' });
+
+    expect(mapping.definitions.map((definition) => [definition.testsFamily, definition.assets])).toEqual([['SOAR', 1], ['XDR', 2]]);
+  });
+
   it('should leave the mapping as it stands through a rule\'s creation, edit, disabling, enabling and deletion, the next message of the observation applying it', async () => {
     const assetId = await asset();
     const push = () => services.withOrigin(adminOrigin).supportingAssets.upsertPushedEvidence([

@@ -20,10 +20,11 @@ const MAX_CACHED_TOKENS = 5_000;
 type FetchLike = (input: string, init: RequestInit) => Promise<Response>;
 
 /**
- * Which 403 XTM One answered, told by its `detail`: `audience`, the product is not a platform
- * registered with it under that URL; `user`, the reader has no active account there.
+ * Which refusal XTM One answered. A 403 is told by its `detail`: `audience`, the product is not a
+ * platform registered with it under that URL; `user`, the reader has no active account there. A 401
+ * is `caller`: this platform is not an active registration of XTM One, whoever the reader.
  */
-export type ExchangeRefusal = 'audience' | 'user';
+export type ExchangeRefusal = 'audience' | 'user' | 'caller';
 
 const REFUSALS: ReadonlyArray<{ detail: string, refusal: ExchangeRefusal, reason: string }> = [
   { detail: 'The audience is not another active registered platform', refusal: 'audience', reason: 'the product is not registered with it under that URL' },
@@ -93,6 +94,9 @@ const requestToken = async (
   }
   if (res.status === 403) {
     throw await refusedExchange(res);
+  }
+  if (res.status === 401) {
+    throw new ReaderTokenUnavailable('XTM One refused the token exchange: HTTP 401, this platform is not an active registration there', 'caller');
   }
   if (!res.ok) {
     throw new ReaderTokenUnavailable(`XTM One refused the token exchange: HTTP ${res.status}`);

@@ -22,13 +22,13 @@ describe('endpointSourceLinks', () => {
   it('should open an atomic testing when the verdict comes from no simulation', () => {
     expect(endpointSourceLinks(OPENAEV, { openaevAsset, checks: [check()] })).toEqual({
       asset: 'https://openaev.example/oaev-tenant/admin/assets/endpoints/asset-1',
-      test: { href: 'https://openaev.example/oaev-tenant/admin/atomic_testings/inject-1/findings', checkedAt },
+      test: { href: 'https://openaev.example/oaev-tenant/admin/atomic_testings/inject-1', checkedAt },
     });
   });
 
   it('should open the inject within its simulation when the verdict has a simulation id', () => {
     expect(endpointSourceLinks(OPENAEV, { openaevAsset, checks: [check({ simulationId: 'sim-1' })] }).test).toEqual({
-      href: 'https://openaev.example/oaev-tenant/admin/simulations/sim-1/injects/inject-1/findings',
+      href: 'https://openaev.example/oaev-tenant/admin/simulations/sim-1/injects/inject-1',
       checkedAt,
     });
   });

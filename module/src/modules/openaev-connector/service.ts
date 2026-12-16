@@ -53,8 +53,11 @@ export const openaevConnectorService = defineService(
     await repo.upsertStreamCursor(uuidv7(), tenantOf(eventOrigin), input, input.cursor);
   },
 
-  /** Where the reading of the finished `tls-pqc` checks of one OpenAEV tenant resumes, an ISO instant; null before its first completed reading. */
-  getTlsPqcCursor: async ({ repo }, connectorId: string, openaevTenantId: string): Promise<string | null> =>
+  /**
+   * Where the reading of the finished `tls-pqc` checks of one OpenAEV tenant resumes, an ISO instant,
+   * and when the reading that recorded it ended; null before its first completed reading.
+   */
+  getTlsPqcCursor: async ({ repo }, connectorId: string, openaevTenantId: string): Promise<{ cursor: string, savedAt: Date } | null> =>
     repo.findTlsPqcCursor(connectorId, openaevTenantId),
 
   /** Records where the next reading of the finished `tls-pqc` checks resumes. Throws `Access Denied` for a connector the caller's tenant does not own. */
