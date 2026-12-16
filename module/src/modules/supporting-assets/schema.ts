@@ -3,8 +3,10 @@ import { boolean, check, doublePrecision, foreignKey, index, integer, pgTable, p
 import { sql } from 'drizzle-orm';
 import type { AiTargetModality, AiTargetProvider, AssetCategory, AssetCriticality, AssetCriticalityRule, AssetIdentityProvider, AssetManualAttribute, AssetRelationKind, AssetRelationSource, AssetSourceOrigin, AssetSubcategory, CloudProvider, DismissalReasonCode, DismissalType, EndpointArch, EvidenceHistoryOrigin, EvidenceSourceOrigin, EvidenceState, ExpectationFunction, ExpectationType, FindingDefinitionKind, FindingSourcePushIdentity, MisconfigurationCheck, MisconfigurationKind, ObservationResult, ObservationSeverityLevel, ObservationSource, ObservationStatus } from './constants';
 import type { AssetOwnerSource } from './owner-resolution';
+import type { ObservationJournalField } from './observation-journal';
 import type { CatalogueEdgeFunction } from '../controls/capability/constants';
 import type { MappingRuleMode } from '../control-points/constants';
+import { journalCreatedAt } from '../../db/journal-value';
 import { defineSecurityPolicies, nativeMarkingPolicy, supportingAssetMarkingPolicy, tenantIsolationPolicy } from '../../security';
 import { supportingAssetTenantIsolationPolicy } from '../../security/policies/tenant-policies';
 import { mitreTechniques } from '../mitre-attack/schema';
@@ -16,6 +18,7 @@ import { serviceAccounts } from '../service-accounts/schema';
 import { cve } from '../cve/schema';
 import { tenants } from '../tenants';
 import { users } from '../users';
+import { OBSERVATION_JOURNAL_FIELD_VALUES } from './observation-journal';
 import { ASSET_CRITICALITY_RULE_VALUES, ASSET_RELATION_KIND_VALUES, ASSET_RELATION_SOURCE_VALUES, DEFAULT_EVIDENCE_STATE, EVIDENCE_SOURCE_ORIGIN_VALUES, EXPECTATION_FUNCTION_VALUES, FINDING_DEFINITION_DESCRIPTION_MAX_LENGTH, FINDING_DEFINITION_KIND_VALUES, FINDING_SOURCE_PUSH_IDENTITY_VALUES, OBSERVATION_CVSS_MAX, OBSERVATION_RESULT_VALUES, OBSERVATION_SEVERITY_LEVELS, OBSERVATION_SOURCE_ASSET_ID_MAX_BYTES, OBSERVATION_STATUS_VALUES, REPORTED_CWE_IDS_MAX } from './constants';
 
 export {
@@ -849,6 +852,40 @@ export const assetEvidenceSourceSoftware = pgTable('asset_evidence_source_softwa
 ]);
 
 defineSecurityPolicies(assetEvidenceSourceSoftware, tenantIsolationPolicy);
+
+/**
+ * One line per change of what an observation says, each value as `encodeJournalValue` writes it, and
+ * one line with no field for its first message. The sender has no foreign key: deleting a person or an
+ * account would otherwise rewrite the line.
+ */
+export const assetEvidenceSourceEvents = pgTable('asset_evidence_source_events', {
+  id: uuid('id').primaryKey(),
+  tenantId: uuid('tenant_id').notNull().references(() => tenants.id, { onDelete: 'cascade' }),
+  assetEvidenceSourceId: uuid('asset_evidence_source_id').notNull(),
+  /** Null on a line naming only its sender (`SENDER_LINE`). */
+  field: text('field').$type<ObservationJournalField>(),
+  oldValue: text('old_value'),
+  newValue: text('new_value'),
+  userId: uuid('user_id'),
+  serviceAccountId: uuid('service_account_id'),
+  /** The date of the message, or of the closing, reopening or merge that wrote the line. */
+  observedAt: timestamp('observed_at', { withTimezone: true }).notNull(),
+  /** The observation a fold handed this line over from, the one it was written for. */
+  handedOverFrom: uuid('handed_over_from'),
+  createdAt: journalCreatedAt(),
+}, (table) => [
+  foreignKey({
+    name: 'asset_evidence_source_events_source_fk',
+    columns: [table.assetEvidenceSourceId, table.tenantId],
+    foreignColumns: [assetEvidenceSources.id, assetEvidenceSources.tenantId],
+  }).onDelete('cascade'),
+  index('asset_evidence_source_events_source_idx').on(table.assetEvidenceSourceId, table.createdAt, table.id),
+  check('asset_evidence_source_events_one_actor_ck', sql`num_nonnulls(${table.userId}, ${table.serviceAccountId}) = 1`),
+  check('asset_evidence_source_events_field_ck', sql`${table.field} IN (${literals(OBSERVATION_JOURNAL_FIELD_VALUES)})`),
+  check('asset_evidence_source_events_sender_line_ck', sql`${table.field} IS NOT NULL OR (${table.oldValue} IS NULL AND ${table.newValue} IS NULL)`),
+]);
+
+defineSecurityPolicies(assetEvidenceSourceEvents, tenantIsolationPolicy);
 
 /**
  * What an observation's last message says a bad outcome touches, one row per control or layer and

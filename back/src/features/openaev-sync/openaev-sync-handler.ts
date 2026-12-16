@@ -6,6 +6,7 @@ import { config } from '../../config';
 import { dbEngine } from '../../engines/db';
 import { mapWithConcurrency } from '../../utils';
 import { createLogger } from '../../utils/logger';
+import { connectorSyncOrigin } from '../connector-sync-origin';
 import { createOpenaevClient, paginateAll } from './openaev-api-client';
 import { createOpenaevLegacyClient } from './legacy/openaev-legacy-client';
 import { createOpenaevTlsPqcClient } from './openaev-tls-pqc-client';
@@ -58,7 +59,7 @@ export const openaevSyncHandler: JobHandler<OpenaevSyncPayload, OpenaevSyncState
 
   const services = createServices([...allServiceDefinitions], dbEngine.db);
 
-  const origin = { type: 'connector' as const, serviceAccountId: ctx.payload.serviceAccountId, tenantId: ctx.tenantId, job: { jobKind: ctx.kind, interactive: ctx.interactive } };
+  const origin = connectorSyncOrigin(ctx);
   const svc = services.withOrigin(origin);
   const inCveFindingsTransaction: CveFindingsTransaction = (work) =>
     dbEngine.db.transaction((tx) => work(createServices([...allServiceDefinitions], tx).withOrigin(origin)));

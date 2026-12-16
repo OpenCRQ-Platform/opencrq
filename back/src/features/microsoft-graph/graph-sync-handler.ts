@@ -8,6 +8,7 @@ import { config } from '../../config';
 import { dbEngine } from '../../engines/db';
 import { sleep } from '../../utils';
 import { createLogger } from '../../utils/logger';
+import { connectorSyncOrigin } from '../connector-sync-origin';
 import { acquireToken, isTokenExpired } from './graph-auth';
 import {
   buildIdentityQuery,
@@ -429,7 +430,7 @@ export const graphSyncHandler: JobHandler<GraphSyncPayload, GraphSyncState> = as
     throw new NonRetryableError('microsoft_graph config is missing for this tenant');
   }
 
-  const origin = { type: 'connector' as const, serviceAccountId: ctx.payload.serviceAccountId, tenantId: ctx.tenantId, job: { jobKind: ctx.kind, interactive: ctx.interactive } };
+  const origin = connectorSyncOrigin(ctx);
   const services = createServices([...allServiceDefinitions], dbEngine.db)
     .withOrigin(origin);
 

@@ -46,6 +46,7 @@ import {
   RiskScenario_HndlCustomerData,
   RiskScenario_HndlCustomerTrafficAssumed,
   RiskScenario_HndlQuantResearchThirdParty,
+  ServiceAccount_CveSyncAcme,
   Tenant_Acme,
   ThirdParty_AcmeBankSecurities,
   ThirdParty_LedgerlineAnalytics,
@@ -68,7 +69,13 @@ const capabilityIdOf = (externalId: string): string => {
   }
   return capability.id;
 };
-const acmeJobOrigin = (jobKind: 'opencti-mirror-rebuild' | 'openaev-findings-sync') => ({ type: 'job', tenantId: Tenant_Acme, jobKind, interactive: false } as const);
+const acmeMirrorOrigin = { type: 'job', tenantId: Tenant_Acme, jobKind: 'opencti-mirror-rebuild', interactive: false } as const;
+const acmeOpenaevOrigin = {
+  type: 'connector',
+  serviceAccountId: ServiceAccount_CveSyncAcme,
+  tenantId: Tenant_Acme,
+  job: { jobKind: 'openaev-findings-sync', interactive: false },
+} as const;
 
 const MIRROR_REBUILD_BATCHES = 10;
 
@@ -99,7 +106,7 @@ const checksOfRun = (check: HndlAssetSpec['checks'][number]) => check.ports.toSo
  * again no longer has.
  */
 const seedChecks = async ({ services, now }: Pick<SeedContext, 'services' | 'now'>) => {
-  const openaev = services.withOrigin(acmeJobOrigin('openaev-findings-sync')).supportingAssets;
+  const openaev = services.withOrigin(acmeOpenaevOrigin).supportingAssets;
   for (const [waveIndex, wave] of HNDL_CHECK_WAVES.entries()) {
     const at = daysAgo(now, wave.daysAgo);
     const runs = HNDL_ASSET_SPECS.flatMap((spec, assetIndex) => spec.checks
@@ -273,7 +280,7 @@ const seedThreatIntelligence = async ({ db, services, now }: Pick<SeedContext, '
       pending: true,
     };
   }));
-  const mirror = services.withOrigin(acmeJobOrigin('opencti-mirror-rebuild')).openctiConnector;
+  const mirror = services.withOrigin(acmeMirrorOrigin).openctiConnector;
   let after: Awaited<ReturnType<typeof mirror.rebuildPendingBatch>>['bound'] | undefined;
   for (let batch = 0; batch < MIRROR_REBUILD_BATCHES; batch++) {
     const result = await mirror.rebuildPendingBatch(Tenant_Acme, 100, after ?? undefined);
