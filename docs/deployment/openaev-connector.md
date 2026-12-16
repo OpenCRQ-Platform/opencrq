@@ -137,11 +137,14 @@ on file. An observation naming an asset that is not on file triggers the invento
 the cursor still moves on**. Its observation is picked up again when OpenAEV next updates it, or at
 the next full reconciliation.
 
-A post-quantum TLS check result is read the same way, with one difference: a run whose asset is
-still unknown after the inventory files its results on the other assets, and **the next run reads it
-once more**, within the thirty days the check reading looks back. Reading it again files nothing
-twice. A run still left out then is let go: an inventory begun after it did not list its asset,
-which is deleted or out of OpenCRQ's inventory.
+A post-quantum TLS check result is read the same way, with two differences. A run whose asset is
+still unknown after the inventory files its results on the other assets and is **remembered by its
+id**: every run reads it again, beside the new runs, until its asset is known (it is then filed),
+a newer run naming the same asset supersedes it, or it is older than the thirty days the check
+reading looks back. At most 300 runs are remembered, the oldest dropped first, and both drops are
+logged. Reading a run again files nothing twice. And an asset an inventory left unknown asks for
+another inventory at most once a day per OpenAEV tenant, unless a run names an asset no inventory
+left unknown before; a failed inventory files what is known and leaves the rest to the next run.
 
 The inventory is checkpointed as one unit across the OpenAEV tenants: a job that resumes mid-run
 does not repeat it, but a crash partway through it restarts it from the first tenant.

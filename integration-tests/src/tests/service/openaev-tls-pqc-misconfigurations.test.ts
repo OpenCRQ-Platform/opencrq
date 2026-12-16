@@ -19,6 +19,7 @@ const fakeOpenaev = (checks: Array<{ inject: OpenaevInjectDetail, findings: Arra
   searchAtomicTestings: () => Promise.resolve(page(checks.map(({ inject }) => ({ inject_id: inject.inject_id, inject_type: 'openaev_tls_pqc', inject_updated_at: new Date().toISOString() })))),
   searchFinishedSimulations: () => Promise.resolve(page([])),
   searchSimulationInjects: () => Promise.resolve(page([])),
+  getSimulation: (_tenantId: string, simulationId: string) => Promise.resolve({ exercise_id: simulationId, exercise_name: null }),
   getInject: (_tenantId: string, injectId: string) => Promise.resolve(checks.find(({ inject }) => inject.inject_id === injectId)!.inject),
   injectExists: (_tenantId: string, injectId: string) => Promise.resolve(checks.some(({ inject }) => inject.inject_id === injectId)),
   searchInjectFindings: (_tenantId: string, injectId: string) => Promise.resolve(page(checks.find(({ inject }) => inject.inject_id === injectId)!.findings)),

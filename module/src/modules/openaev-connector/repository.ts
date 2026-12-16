@@ -45,6 +45,18 @@ const countsForPatch = (
   );
 };
 
+/**
+ * Where the reading of the `tls-pqc` checks of one OpenAEV tenant stands: the cursor of its listing,
+ * the runs it left out for naming an asset OpenCRQ did not know (oldest first), the assets still
+ * unknown after an inventory, and when it last asked for one on their account.
+ */
+export interface TlsPqcReadingState {
+  cursor: string | null,
+  leftOutInjectIds: Array<string>,
+  refusedAssetIds: Array<string>,
+  inventoryAskedAt: Date | null,
+}
+
 export interface StreamKey {
   connectorId: string,
   openaevTenantId: string,
@@ -149,15 +161,29 @@ export const openaevConnectorRepository = defineRepository({
       .where(eq(views.openaevSyncStreams.connectorId, connectorId)))
       .filter((row): row is typeof row & { stream: OpenaevStream } => isOpenaevSnapshotStream(row.stream)),
 
-  findTlsPqcCursor: async ({ db, views }, connectorId: string, openaevTenantId: string): Promise<{ cursor: string, savedAt: Date } | null> => {
-    const [row] = await db.select({ cursor: views.openaevSyncStreams.cursor, savedAt: views.openaevSyncStreams.updatedAt }).from(views.openaevSyncStreams)
+  findTlsPqcState: async ({ db, views }, connectorId: string, openaevTenantId: string): Promise<TlsPqcReadingState | null> => {
+    const [row] = await db.select({
+      cursor: views.openaevSyncStreams.cursor,
+      leftOutInjectIds: views.openaevSyncStreams.leftOutInjectIds,
+      refusedAssetIds: views.openaevSyncStreams.refusedAssetIds,
+      inventoryAskedAt: views.openaevSyncStreams.inventoryAskedAt,
+    }).from(views.openaevSyncStreams)
       .where(and(
         eq(views.openaevSyncStreams.connectorId, connectorId),
         eq(views.openaevSyncStreams.openaevTenantId, openaevTenantId),
         eq(views.openaevSyncStreams.stream, TLS_PQC_STREAM),
       ))
       .limit(1);
-    return row?.cursor ? { cursor: row.cursor, savedAt: row.savedAt } : null;
+    return row ?? null;
+  },
+
+  upsertTlsPqcState: async (
+    { db }, id: string, tenantId: string, key: Omit<StreamKey, 'stream'>, state: TlsPqcReadingState,
+  ): Promise<void> => {
+    const updatedAt = dbNow();
+    await db.insert(openaevSyncStreams)
+      .values([{ id, tenantId, ...key, stream: TLS_PQC_STREAM, ...state, updatedAt }])
+      .onConflictDoUpdate({ target: STREAM_CONFLICT_TARGET, set: { ...state, updatedAt } });
   },
 
   /**

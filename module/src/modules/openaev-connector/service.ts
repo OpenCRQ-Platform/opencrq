@@ -9,10 +9,10 @@ import type {
   ScanCoverageCounts,
   ScanMeasurementInput,
   StoredPostureCounts,
+  TlsPqcReadingState,
 } from './repository';
 import type { OpenaevStream } from './schema';
 import { defineService } from '../../registry';
-import { TLS_PQC_STREAM } from './schema';
 import { openaevConnectorRepository } from './repository';
 
 export interface StreamStateInput {
@@ -53,17 +53,15 @@ export const openaevConnectorService = defineService(
     await repo.upsertStreamCursor(uuidv7(), tenantOf(eventOrigin), input, input.cursor);
   },
 
-  /**
-   * Where the reading of the finished `tls-pqc` checks of one OpenAEV tenant resumes, an ISO instant,
-   * and when the reading that recorded it ended; null before its first completed reading.
-   */
-  getTlsPqcCursor: async ({ repo }, connectorId: string, openaevTenantId: string): Promise<{ cursor: string, savedAt: Date } | null> =>
-    repo.findTlsPqcCursor(connectorId, openaevTenantId),
+  /** Where the reading of the finished `tls-pqc` checks of one OpenAEV tenant stands; null before its first completed reading. */
+  getTlsPqcState: async ({ repo }, connectorId: string, openaevTenantId: string): Promise<TlsPqcReadingState | null> =>
+    repo.findTlsPqcState(connectorId, openaevTenantId),
 
-  /** Records where the next reading of the finished `tls-pqc` checks resumes. Throws `Access Denied` for a connector the caller's tenant does not own. */
-  saveTlsPqcCursor: async ({ repo, eventOrigin }, input: { connectorId: string, openaevTenantId: string, cursor: string }): Promise<void> => {
+  /** Records where the next reading of the finished `tls-pqc` checks stands. Throws `Access Denied` for a connector the caller's tenant does not own. */
+  saveTlsPqcState: async ({ repo, eventOrigin }, input: { connectorId: string, openaevTenantId: string } & TlsPqcReadingState): Promise<void> => {
     await repo.assertConnectorVisible(input.connectorId);
-    await repo.upsertStreamCursor(uuidv7(), tenantOf(eventOrigin), { ...input, stream: TLS_PQC_STREAM }, input.cursor);
+    const { connectorId, openaevTenantId, ...state } = input;
+    await repo.upsertTlsPqcState(uuidv7(), tenantOf(eventOrigin), { connectorId, openaevTenantId }, state);
   },
 
   /**

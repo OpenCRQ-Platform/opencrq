@@ -51,6 +51,11 @@ export const createOpenaevTlsPqcClient = (baseUrl: string, token: string, signal
       return openaevPageSchema(openaevInjectResultSchema).parse(raw);
     },
 
+    getSimulation: async (tenantId: string, simulationId: string): Promise<{ exercise_id: string, exercise_name?: string | null }> => {
+      const raw = await get(tenantPath(tenantId, `/exercises/${simulationId}`));
+      return openaevSimulationSchema.parse(raw);
+    },
+
     getInject: async (tenantId: string, injectId: string): Promise<OpenaevInjectDetail> => {
       const raw = await get(tenantPath(tenantId, `/injects/${injectId}`));
       return openaevInjectDetailSchema.parse(raw);
