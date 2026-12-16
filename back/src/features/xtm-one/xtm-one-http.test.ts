@@ -149,6 +149,7 @@ describe('the chat artifact routes', () => {
         'content-type': 'application/pdf',
         'content-disposition': 'attachment; filename="Q3.pdf"',
         'content-length': '4',
+        'cache-control': 'public, max-age=3600',
         'x-not-forwarded': 'secret',
       },
     }));
@@ -168,6 +169,7 @@ describe('the chat artifact routes', () => {
     expect(reply.header).toHaveBeenCalledWith('content-disposition', 'attachment; filename="Q3.pdf"');
     expect(reply.header).toHaveBeenCalledWith('Content-Length', '4');
     expect(reply.header).not.toHaveBeenCalledWith('x-not-forwarded', 'secret');
+    expect(reply.header).not.toHaveBeenCalledWith('cache-control', expect.anything());
     expect(reply.send).toHaveBeenCalledWith(expect.any(ReadableStream));
   });
 

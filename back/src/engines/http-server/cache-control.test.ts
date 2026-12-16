@@ -18,6 +18,8 @@ beforeAll(async () => {
     reply.header('Cache-Control', 'public, max-age=86400');
     return 'x';
   });
+  server.get('/api', () => ({ ok: true }));
+  server.get('/trpc/stream', () => new Response('x', { headers: { 'Cache-Control': 'no-cache, no-transform' } }));
   server.get('/assets/app.js', () => 'x');
   server.get('/apiary', () => 'x');
   await server.ready();
@@ -41,6 +43,14 @@ describe('registerApiNoStore', () => {
   it('marks a response whose URL carries a query string', async () => {
     expect(await cacheControl('/trpc/getMe?input=%7B%7D')).toBe('no-store');
     expect(await cacheControl('/api/things?page=2')).toBe('no-store');
+  });
+
+  it('marks a bare /api like a bare /trpc', async () => {
+    expect(await cacheControl('/api')).toBe('no-store');
+  });
+
+  it('lets the headers of a web Response win, as a subscription stream relies on', async () => {
+    expect(await cacheControl('/trpc/stream')).toBe('no-cache, no-transform');
   });
 
   it('keeps the value an API route sets itself', async () => {

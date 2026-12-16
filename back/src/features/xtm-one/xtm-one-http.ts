@@ -110,14 +110,12 @@ const multipartFileBody = async function* (
   yield Buffer.from(`\r\n--${boundary}--\r\n`);
 };
 
-/** A file XTM One answered, with the headers a download needs and none of the others. */
+/** A file XTM One answered, with the headers a download needs and none of the others (no Cache-Control: the API rule sets it). */
 const sendFile = (reply: FastifyReply, response: Response): FastifyReply => {
   reply.header('Content-Type', response.headers.get('content-type') ?? 'application/octet-stream');
-  for (const name of ['content-disposition', 'cache-control']) {
-    const value = response.headers.get(name);
-    if (value) {
-      reply.header(name, value);
-    }
+  const disposition = response.headers.get('content-disposition');
+  if (disposition) {
+    reply.header('content-disposition', disposition);
   }
   // fetch decodes a compressed body but keeps the length of the encoded one.
   const contentLength = response.headers.get('content-length');
