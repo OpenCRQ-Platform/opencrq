@@ -66,7 +66,7 @@ import {
 
 const MAPPING_CALL_CHUNK = 5000;
 
-/** A line binds ten parameters: a chunk stays far below the 65,535 one statement takes. */
+/** A line binds nine parameters: a chunk stays far below the 65,535 one statement takes. */
 const JOURNAL_CHUNK_SIZE = 2000;
 
 export interface ObservationJournalEntry extends ObservationJournalLine {
@@ -116,11 +116,31 @@ const journaledColumns = <T extends Pick<typeof assetEvidenceSources, JournaledP
   scenarioName: table.scenarioName,
 });
 
-const heldStatuses = async ({ db, views }: Pick<RepositoryContext, 'db' | 'views'>, ids: ReadonlyArray<string>) =>
+/**
+ * The order a writer locks observations in before reading what they hold for the journal: their
+ * findings' (`findingLockOrder`), then their id. Read unlocked, two writers closing one observation at
+ * once would both name the status it held before either, and lose the step between them.
+ */
+const observationLockOrder = (views: RepositoryContext['views']): Array<SQL> => [
+  sql`(select row(${sql.join(findingLockOrder(views.assetEvidence), sql`, `)}) from ${views.assetEvidence} where ${views.assetEvidence.id} = ${views.assetEvidenceSources.assetEvidenceId})`,
+  sql`${views.assetEvidenceSources.id}`,
+];
+
+const lockHeldStatuses = async ({ db, views }: Pick<RepositoryContext, 'db' | 'views'>, ids: ReadonlyArray<string>) =>
   new Map((await db.select({ id: views.assetEvidenceSources.id, status: views.assetEvidenceSources.status })
     .from(views.assetEvidenceSources)
-    .where(inUuids(views.assetEvidenceSources.id, [...ids])))
+    .where(inUuids(views.assetEvidenceSources.id, [...ids]))
+    .orderBy(...observationLockOrder(views))
+    .for('no key update'))
     .map((row) => [row.id, row.status]));
+
+const heldStatusOf = (held: ReadonlyMap<string, ObservationStatus>, id: string): ObservationStatus => {
+  const status = held.get(id);
+  if (status === undefined) {
+    throw newError('An observation was closed that its locked read did not hold', { id });
+  }
+  return status;
+};
 
 /**
  * Criticality and exposure are ordinal vocabularies held in text columns, so ordering on the column
@@ -560,7 +580,7 @@ const foldCollidingObservations = async (raw: Executor, groups: SQL): Promise<Fo
     from ${foldPairs}
     where h.asset_evidence_source_id = f.folded_id
   `);
-  // The folded observation's journal moves to the one kept, its lines unchanged.
+  // The folded observation's lines become the kept one's, each naming in `handed_over_from` the observation it was written for.
   await raw.execute(sql`
     update asset_evidence_source_events j set asset_evidence_source_id = f.keeper_id, handed_over_from = coalesce(j.handed_over_from, f.folded_id)
     from ${foldPairs}
@@ -2820,7 +2840,7 @@ export const supportingAssetsRepository = defineRepository({
     if (ids.length === 0) {
       return 0;
     }
-    const held = await heldStatuses({ db, views }, ids);
+    const held = await lockHeldStatuses({ db, views }, ids);
     const at = sql`${asOf.toISOString()}::timestamptz`;
     const closed = await db.update(assetEvidenceSources)
       .set({
@@ -2836,10 +2856,7 @@ export const supportingAssetsRepository = defineRepository({
         sql`${assetEvidenceSources.lastReportedAt} < ${at}`,
       ))
       .returning();
-    await writeObservationJournal({ db }, actor, closed.flatMap((row) => {
-      const before = held.get(row.id);
-      return before === undefined ? [] : [{ ...statusLine(before, status), tenantId: row.tenantId, assetEvidenceSourceId: row.id, observedAt: asOf }];
-    }));
+    await writeObservationJournal({ db }, actor, closed.map((row) => ({ ...statusLine(heldStatusOf(held, row.id), status), tenantId: row.tenantId, assetEvidenceSourceId: row.id, observedAt: asOf })));
     return closed.length;
   },
   findConnectorRegistration: async ({ db, views }, connectorId: string) => {
@@ -2889,7 +2906,8 @@ export const supportingAssetsRepository = defineRepository({
   },
   /**
    * What each source of these findings holds, which a new observation is compared against before it
-   * replaces it: its verdict, and what its journal records a change of.
+   * replaces it: its verdict, and what its journal records a change of. Locked until the transaction
+   * ends, after the findings the caller's upsert locked.
    */
   findEvidenceSourceStandings: ({ db, views }, evidenceIds: Array<string>) => {
     if (evidenceIds.length === 0) {
@@ -2906,10 +2924,13 @@ export const supportingAssetsRepository = defineRepository({
         evaluatedAt: held.evaluatedAt,
         origin: held.origin,
         observedAt: held.observedAt,
+        createdBy: held.createdBy,
         ...journaledColumns(held),
       })
       .from(held)
-      .where(inArray(held.assetEvidenceId, evidenceIds));
+      .where(inArray(held.assetEvidenceId, evidenceIds))
+      .orderBy(...observationLockOrder(views))
+      .for('no key update');
   },
   /**
    * Every distinct (asset, scope) this connector reported CVE evidence under since the given
@@ -3359,7 +3380,7 @@ export const supportingAssetsRepository = defineRepository({
     if (ids.length === 0) {
       return [];
     }
-    const held = await heldStatuses({ db, views }, ids);
+    const held = await lockHeldStatuses({ db, views }, ids);
     const at = sql`${observedAt.toISOString()}::timestamptz`;
     const closed = await db.update(assetEvidenceSources)
       .set({
@@ -3377,10 +3398,7 @@ export const supportingAssetsRepository = defineRepository({
         or(sql`${assetEvidenceSources.observedAt} < ${at}`, and(sql`${assetEvidenceSources.observedAt} = ${at}`, ne(assetEvidenceSources.status, 'open'))),
       ))
       .returning();
-    await writeObservationJournal({ db }, actor, closed.flatMap((row) => {
-      const before = held.get(row.id);
-      return before === undefined ? [] : [{ ...statusLine(before, status), tenantId: row.tenantId, assetEvidenceSourceId: row.id, observedAt }];
-    }));
+    await writeObservationJournal({ db }, actor, closed.map((row) => ({ ...statusLine(heldStatusOf(held, row.id), status), tenantId: row.tenantId, assetEvidenceSourceId: row.id, observedAt })));
     return closed.map((row) => row.id);
   },
   findFindingIdsPage: async ({ db, views }, after: string | null, limit: number) =>

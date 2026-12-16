@@ -1,5 +1,5 @@
 {
-  "id": "8fda7708-799d-44dc-86fa-0e0751129b97",
+  "id": "39798090-60be-4cc1-a26d-c07bc4bb3391",
   "prevId": "5372f1b2-0d8b-4caf-b7ee-0321de9f192e",
   "version": "7",
   "dialect": "postgresql",
@@ -7482,8 +7482,8 @@
           "name": "asset_evidence_source_events_field_ck",
           "value": "\"asset_evidence_source_events\".\"field\" IN ('status', 'result', 'reason', 'scope', 'sub_source', 'reads_version', 'installed_version', 'fixed_version', 'fix_available', 'reported_severity', 'severity_level', 'cvss_score', 'remediation', 'tags', 'reporting_product', 'reported_cwe_ids', 'location_port', 'location_protocol', 'location_path', 'location_url', 'source_injector_contract_id', 'scenario_name')"
         },
-        "asset_evidence_source_events_first_line_ck": {
-          "name": "asset_evidence_source_events_first_line_ck",
+        "asset_evidence_source_events_sender_line_ck": {
+          "name": "asset_evidence_source_events_sender_line_ck",
           "value": "\"asset_evidence_source_events\".\"field\" IS NOT NULL OR (\"asset_evidence_source_events\".\"old_value\" IS NULL AND \"asset_evidence_source_events\".\"new_value\" IS NULL)"
         }
       },

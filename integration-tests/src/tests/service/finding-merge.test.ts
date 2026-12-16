@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import type { EventOrigin } from '@app/module';
 import {
-  assetEvidence, assetEvidenceHistory, assetEvidenceSourceEffects, assetEvidenceSources, assetEvidenceVerdicts, assetTechniqueScores,
+  assetEvidence, assetEvidenceHistory, assetEvidenceSourceEffects, assetEvidenceSourceEvents, assetEvidenceSources, assetEvidenceVerdicts, assetTechniqueScores,
   controlCapabilities, cve, entryOpenings, findingDefinitionMappingChanges, findingDefinitionMappings, findingScoreHistory, mergeFindings,
   mitreTechniques,
 } from '@app/module';
@@ -218,8 +218,19 @@ describe.each([
     });
 
     // The surviving finding's own observation keeps reading its port from the finding.
-    const ports = await db.select({ port: assetEvidenceSources.locationPort }).from(assetEvidenceSources).orderBy(asc(assetEvidenceSources.locationPort));
+    const ports = await db.select({ id: assetEvidenceSources.id, port: assetEvidenceSources.locationPort }).from(assetEvidenceSources).orderBy(asc(assetEvidenceSources.locationPort));
     expect(ports.map(({ port }) => port)).toEqual([8443, null]);
+    // The upgrade ran before observations kept a journal.
+    expect(await db.select({
+      observationId: assetEvidenceSourceEvents.assetEvidenceSourceId,
+      field: assetEvidenceSourceEvents.field,
+      oldValue: assetEvidenceSourceEvents.oldValue,
+      newValue: assetEvidenceSourceEvents.newValue,
+      userId: assetEvidenceSourceEvents.userId,
+      serviceAccountId: assetEvidenceSourceEvents.serviceAccountId,
+    }).from(assetEvidenceSourceEvents)).toEqual(merge === upgrade ? [] : [
+      { observationId: ports[0].id, field: 'location_port', oldValue: null, newValue: '8443', ...MERGED_BY },
+    ]);
   });
 
   it('folds two observations of one source finding into the latest observed, widened to both, and counts the port it drops', async () => {

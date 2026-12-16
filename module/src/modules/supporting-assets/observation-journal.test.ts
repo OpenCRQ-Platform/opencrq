@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { HeldObservation, JournaledObservation } from './observation-journal';
 import { decodeJournalValue } from '../../db/journal-value';
-import { FIRST_MESSAGE_LINE, journalChanges, journalOfMessage, observationActorOf, statusLine } from './observation-journal';
+import { journalChanges, journalOfMessage, observationActorOf, SENDER_LINE, statusLine } from './observation-journal';
 
 const said: JournaledObservation = {
   status: 'open',
@@ -28,7 +28,8 @@ const said: JournaledObservation = {
   scenarioName: null,
 };
 
-const held: HeldObservation = { ...said, origin: 'connector', observedAt: new Date('2026-12-01T09:00:00Z') };
+const held: HeldObservation = { ...said, origin: 'connector', observedAt: new Date('2026-12-01T09:00:00Z'), createdBy: null };
+const sent = { ...said, createdBy: null };
 
 describe('journalChanges', () => {
   it('writes one line per field that changes, and gives back each value with its type', () => {
@@ -53,21 +54,30 @@ describe('journalChanges', () => {
 
 describe('journalOfMessage', () => {
   it('writes the line of the first message for an observation it creates', () => {
-    expect(journalOfMessage(undefined, { ...said, observedAt: held.observedAt })).toEqual([FIRST_MESSAGE_LINE]);
+    expect(journalOfMessage(undefined, { ...sent, observedAt: held.observedAt })).toEqual([SENDER_LINE]);
   });
 
   it('writes nothing for an older message, and the changes of a newer one', () => {
-    expect(journalOfMessage(held, { ...said, cvssScore: 9.8, observedAt: new Date('2026-11-30T09:00:00Z') })).toEqual([]);
-    expect(journalOfMessage(held, { ...said, cvssScore: 9.8, observedAt: new Date('2026-12-02T09:00:00Z') }).map((line) => line.field)).toEqual(['cvss_score']);
+    expect(journalOfMessage(held, { ...sent, cvssScore: 9.8, observedAt: new Date('2026-11-30T09:00:00Z') })).toEqual([]);
+    expect(journalOfMessage(held, { ...sent, cvssScore: 9.8, observedAt: new Date('2026-12-02T09:00:00Z') }).map((line) => line.field)).toEqual(['cvss_score']);
   });
 
   it('keeps the injector contract held when a newer message names none', () => {
-    expect(journalOfMessage(held, { ...said, sourceInjectorContractId: null, observedAt: new Date('2026-12-02T09:00:00Z') })).toEqual([]);
+    expect(journalOfMessage(held, { ...sent, sourceInjectorContractId: null, observedAt: new Date('2026-12-02T09:00:00Z') })).toEqual([]);
   });
 
   it('applies a report over a closing the statement wrote, whatever its date', () => {
-    expect(journalOfMessage({ ...held, status: 'not_reported' }, { ...said, observedAt: new Date('2026-11-01T09:00:00Z') }))
+    expect(journalOfMessage({ ...held, status: 'not_reported' }, { ...sent, observedAt: new Date('2026-11-01T09:00:00Z') }))
       .toEqual([statusLine('not_reported', 'open')]);
+  });
+
+  it('writes a sender line for a person saying again an entry another person made, and nothing for its author', () => {
+    const entry: HeldObservation = { ...held, origin: 'manual', createdBy: 'person-a' };
+    const later = new Date('2026-12-02T09:00:00Z');
+
+    expect(journalOfMessage(entry, { ...said, createdBy: 'person-b', observedAt: later })).toEqual([SENDER_LINE]);
+    expect(journalOfMessage(entry, { ...said, createdBy: 'person-a', observedAt: later })).toEqual([]);
+    expect(journalOfMessage(entry, { ...said, cvssScore: 9.8, createdBy: 'person-b', observedAt: later }).map((line) => line.field)).toEqual(['cvss_score']);
   });
 });
 
