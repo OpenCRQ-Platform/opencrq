@@ -280,6 +280,8 @@ const consumeTenantStream = async (
     }
   };
 
+  let readerSeenBehindEdge = false;
+
   logTrace(describeStreamStart(settings.cursor, settings.reachedLiveTailAt !== null), { tenantId, streamId: settings.streamId });
   try {
     for await (const event of consumeOpenCtiStream({
@@ -302,9 +304,13 @@ const consumeTenantStream = async (
       if (event.event === 'heartbeat') {
         onFrame();
         // OpenCTI stamps a heartbeat with the position its own reader has reached, events the stream
-        // filters out included, which is "now" only once nothing older is left to send.
+        // filters out included, which can also read "now" before anything was read (after a
+        // `no-recover` frame, or a batch of internal events only), so it counts once this connection
+        // has seen the reader behind the edge.
         const readerAt = parseEventTimestamp(event.id);
-        if (!liveTailReached && readerAt && isCloseToLiveTail(readerAt, new Date())) {
+        if (readerAt && !isCloseToLiveTail(readerAt, new Date())) {
+          readerSeenBehindEdge = true;
+        } else if (readerAt && readerSeenBehindEdge && !liveTailReached) {
           liveTailReached = true;
           await latchLiveTail().catch((err: unknown) => {
             liveTailReached = false;
@@ -314,6 +320,7 @@ const consumeTenantStream = async (
         continue;
       }
 
+      readerSeenBehindEdge = true;
       lastEventId = event.id;
       totalRead += 1;
       eventsSinceFlush += 1;

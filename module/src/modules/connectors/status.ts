@@ -120,9 +120,10 @@ interface StreamConnectionInput {
  * match wins, which puts `auth_failed` above `disabled`: a rejected token forces the connector off, so
  * the two always co-occur and the rejection is the one that says what to do.
  *
- * Nothing is recorded when a connection succeeds, only when an event is stored, so `connected` claims no
- * more than that nothing rejected the stream and that a process able to run it is alive. A quiet stream
- * and one whose socket just died are indistinguishable from here.
+ * Nothing is recorded when a connection succeeds, only a stored event or the first heartbeat placing the
+ * stream at its live edge, so `connected` claims no more than that nothing rejected the stream and that a
+ * process able to run it is alive. A quiet stream and one whose socket just died are indistinguishable
+ * from here.
  */
 export const deriveStreamConnection = ({
   platformConfigured,

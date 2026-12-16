@@ -1308,12 +1308,56 @@ describe('opencti-connector-manager', () => {
     });
 
     it('marks up to date a stream whose history held nothing for it, with no position to write', async () => {
-      mockConsumeOpenCtiStream.mockReturnValue(fakeStream([heartbeat('0-0'), heartbeatAt(now)], controller.signal));
+      mockConsumeOpenCtiStream.mockReturnValue(fakeStream([
+        heartbeat('0-0'),
+        heartbeatAt(new Date(now.getTime() - 60 * 60_000)),
+        heartbeatAt(now),
+      ], controller.signal));
 
       startAll(controller.signal);
       await vi.waitFor(() => expect(mockLatchLiveTail).toHaveBeenCalled());
 
       expect(mockUpdateCursor).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ['as the first frame of the connection', [connected, heartbeatAt(now)]],
+      ['after a heartbeat with no position', [connected, heartbeat('0-0'), heartbeatAt(now)]],
+    ])('does not mark the stream up to date on a heartbeat at "now" %s', async (_, frames) => {
+      mockConsumeOpenCtiStream.mockReturnValue(fakeStream(frames, controller.signal));
+
+      startAll(controller.signal);
+      await vi.waitFor(() => expect(mockConsumeOpenCtiStream).toHaveBeenCalled());
+      await vi.advanceTimersByTimeAsync(3_000);
+
+      expect(mockLatchLiveTail).not.toHaveBeenCalled();
+    });
+
+    it('marks the stream up to date on a heartbeat at "now" once the connection received an event, however recent', async () => {
+      mockConsumeOpenCtiStream.mockReturnValue(fakeStream([
+        connected,
+        createEvent(`${now.getTime() - 20 * 60_000}-0`, 'create', stixThreat),
+        heartbeatAt(now),
+      ], controller.signal));
+
+      startAll(controller.signal);
+      await vi.waitFor(() => expect(mockLatchLiveTail).toHaveBeenCalled());
+    });
+
+    it('writes the live edge once and says nothing when the generation guard refuses it', async () => {
+      mockLatchLiveTail.mockResolvedValue(null);
+      mockConsumeOpenCtiStream.mockReturnValue(fakeStream([
+        createEvent(OLD_EVENT_ID, 'create', stixThreat),
+        heartbeatAt(now),
+        heartbeatAt(new Date(now.getTime() + 5_000)),
+      ], controller.signal));
+
+      startAll(controller.signal);
+      await vi.waitFor(() => expect(mockLatchLiveTail).toHaveBeenCalled());
+      await vi.advanceTimersByTimeAsync(3_000);
+
+      expect(mockLatchLiveTail).toHaveBeenCalledTimes(1);
+      expect(mockLogTrace.mock.calls.map(([message]) => message)).not.toContainEqual(expect.stringMatching(/caught up with its live edge/));
     });
 
     it.each([
@@ -1349,7 +1393,7 @@ describe('opencti-connector-manager', () => {
 
     it('writes nothing on a heartbeat at "now" once the stream is already up to date', async () => {
       mockGetSettings.mockResolvedValue({ tenantId: 'tenant-a', ...baseSettings, cursor: OLD_EVENT_ID, reachedLiveTailAt: new Date('2026-07-01T00:00:00.000Z') });
-      mockConsumeOpenCtiStream.mockReturnValue(fakeStream([heartbeatAt(now)], controller.signal));
+      mockConsumeOpenCtiStream.mockReturnValue(fakeStream([heartbeat(OLD_EVENT_ID), heartbeatAt(now)], controller.signal));
 
       startAll(controller.signal);
       await vi.waitFor(() => expect(mockConsumeOpenCtiStream).toHaveBeenCalled());
@@ -1361,7 +1405,11 @@ describe('opencti-connector-manager', () => {
 
     it('tries again on the next heartbeat when the write of the live edge fails', async () => {
       mockLatchLiveTail.mockRejectedValueOnce(new Error('Connection terminated unexpectedly'));
-      mockConsumeOpenCtiStream.mockReturnValue(fakeStream([heartbeatAt(now), heartbeatAt(new Date(now.getTime() + 5_000))], controller.signal));
+      mockConsumeOpenCtiStream.mockReturnValue(fakeStream([
+        heartbeat(OLD_EVENT_ID),
+        heartbeatAt(now),
+        heartbeatAt(new Date(now.getTime() + 5_000)),
+      ], controller.signal));
 
       startAll(controller.signal);
       await vi.waitFor(() => expect(mockLatchLiveTail).toHaveBeenCalledTimes(2));
