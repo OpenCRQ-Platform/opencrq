@@ -810,11 +810,11 @@ describe('Risk Scenarios Service', () => {
 
       const afterDismiss = await findingsOf(adminOrigin, scenarioId);
       expect(afterDismiss).toHaveLength(1);
-      expect(afterDismiss[0].currentState).toBe('dismissed');
-      expect(afterDismiss[0].id).toBe(findings[0].id);
+      expect(afterDismiss[0].currentState).toBe('applicable');
+      expect(afterDismiss[0].id).not.toBe(findings[0].id);
     });
 
-    it('should keep, of two sources of one CVE on an asset, the one whose state changed last', async () => {
+    it('should keep, of two sources of one CVE on an asset, the open one, then the one whose state changed last', async () => {
       const paId = await createPrimaryAsset('PA Recency');
       const saId = await createSupportingAsset('SA Recency');
       await services.withOrigin(adminOrigin).assetDependencies.createSupportToPrimaryLinks([{
@@ -822,22 +822,25 @@ describe('Risk Scenarios Service', () => {
       }]);
       const cveUuid = await insertCve('CVE-2021-40444', { cvss: 8.8 });
       const daysAgo = (days: number) => new Date(Date.now() - days * 86_400_000);
-      const dismissedLater = uuidv7();
+      const [older, newer] = [uuidv7(), uuidv7()];
       await db.insert(assetEvidence).values([
-        { id: dismissedLater, tenantId: adminTenantId, supportingAssetId: saId, cveId: cveUuid, userId: adminUserId, createdAt: daysAgo(10) },
+        { id: older, tenantId: adminTenantId, supportingAssetId: saId, cveId: cveUuid, userId: adminUserId, createdAt: daysAgo(10) },
         {
-          id: uuidv7(), tenantId: adminTenantId, supportingAssetId: saId, cveId: cveUuid, userId: adminUserId,
+          id: newer, tenantId: adminTenantId, supportingAssetId: saId, cveId: cveUuid, userId: adminUserId,
           sourceScenarioId: 'scenario-recency-2', createdAt: daysAgo(5),
         },
       ]);
-      await services.withOrigin(adminOrigin).supportingAssets.dismissEvidence({
-        evidenceId: dismissedLater, dismissalType: 'false_positive', reasonCode: 'detection_error', reason: 'Handled', changedByUserId: adminUserId,
+      const dismiss = (evidenceId: string) => services.withOrigin(adminOrigin).supportingAssets.dismissEvidence({
+        evidenceId, dismissalType: 'false_positive', reasonCode: 'detection_error', reason: 'Handled', changedByUserId: adminUserId,
       });
       const scenarioId = await createScenario([paId]);
+      const kept = async () => (await findingsOf(adminOrigin, scenarioId)).map((finding) => [finding.id, finding.currentState]);
 
-      const findings = await findingsOf(adminOrigin, scenarioId);
+      await dismiss(newer);
+      expect(await kept()).toEqual([[older, 'applicable']]);
 
-      expect(findings.map((finding) => [finding.id, finding.currentState])).toEqual([[dismissedLater, 'dismissed']]);
+      await dismiss(older);
+      expect(await kept()).toEqual([[older, 'dismissed']]);
     });
 
     it('should page the findings, filtered and ordered in the database, and count every page', async () => {

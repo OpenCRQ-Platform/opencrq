@@ -117,9 +117,11 @@ one offers no "Manage". `users.getUser` and the caller's own preferences (`getUs
 `getUserTheme`, `getUserHomeDashboard`) read the caller's own row from their `platform` origin, whose
 rule shows it, so a user with no membership still finds his own profile in a tenant.
 
-A router that checks a client-supplied tenant (`assertOriginAuthorizedForTenant`,
-`isOriginAuthorizedForItsTenant` in `back/src/features/app-router/tenant-access-utils.ts`, and the
-`events.onDataChanged` subscription, whose tenant is an input, from the user's `platform` origin) asks
+A check of a client-supplied tenant (the tenant procedure, `createTenantProcedure`, on the
+`x-tenant-id` of every tenant-scoped call through `callerReachesTenantOnce`,
+`assertOriginAuthorizedForTenant`, `isOriginAuthorizedForItsTenant` in
+`back/src/features/app-router/tenant-access-utils.ts`, and the `events.onDataChanged` subscription,
+whose tenant is an input, from the user's `platform` origin) asks
 `tenants.callerReachesTenant`, which reads `views.tenants` and so the policy above, never the
 caller's `tenant_users` row: a membership check the routers spell out themselves refuses the
 super administrator the policies let in.

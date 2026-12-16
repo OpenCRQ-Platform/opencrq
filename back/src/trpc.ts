@@ -262,12 +262,16 @@ export const authenticatedProcedure = instrumentedProcedure.use(({ ctx, next }) 
 
 /**
  * Rejects a caller that provided no tenant, so a router built on this one can never reach a query
- * whose isolation predicate needs a tenant the request did not carry. The default for API routers;
- * only the platform surface opts out.
+ * whose isolation predicate needs a tenant the request did not carry, and a client tenant that is not
+ * a uuid, which the first read keyed on it would otherwise fail on as a server error. The default for
+ * API routers; only the platform surface opts out.
  */
 export const tenantScopedProcedure = authenticatedProcedure.use(({ ctx, next }) => {
   if (ctx.origin.type === 'platform') {
     throw new TRPCError({ code: 'BAD_REQUEST', message: 'Missing x-tenant-id header' });
+  }
+  if (ctx.origin.type === 'client' && !z.uuid().safeParse(ctx.origin.tenantId).success) {
+    throw new TRPCError({ code: 'BAD_REQUEST', message: 'Invalid x-tenant-id header' });
   }
   return next({ ctx: { ...ctx, origin: ctx.origin, tenantId: ctx.origin.tenantId } });
 });

@@ -21,9 +21,9 @@ const build = (
   });
 };
 
-const created = (day: string | null, count: number, firstDay = day ?? '2025-06-01'): FindingCreationBucket =>
-  ({ band: 'high', day, count, firstDay });
-const closed = (day: string | null, count: number): FindingTransitionBucket => ({ band: 'high', day, kind: 'closed', count });
+const created = (day: string | null, count: number, firstDay = day ?? '2025-06-01', open = count): FindingCreationBucket =>
+  ({ band: 'high', day, count, open, firstDay });
+const closed = (day: string, count: number): FindingTransitionBucket => ({ band: 'high', day, kind: 'closed', count });
 
 describe('remediationPaceHorizon', () => {
   it('starts on the first day of the twelfth full month back', () => {
@@ -34,9 +34,8 @@ describe('remediationPaceHorizon', () => {
 describe('buildRemediationPace', () => {
   it('counts a reopened finding as open again and never as new', () => {
     const pace = build(
-      [created(null, 5), created('2026-08-05', 3), created('2026-10-02', 2)],
+      [created(null, 5, undefined, 1), created('2026-08-05', 3), created('2026-10-02', 2)],
       [
-        closed(null, 2),
         closed('2026-08-20', 2),
         { band: 'high', day: '2026-09-03', kind: 'reopened', count: 1 },
         closed('2026-10-05', 1),
@@ -106,7 +105,7 @@ describe('buildRemediationPace', () => {
   });
 
   it('counts an unscored finding in the total and in no band', () => {
-    const pace = build([{ band: 'unscored', day: '2026-09-01', count: 4, firstDay: '2026-09-01' }], []);
+    const pace = build([{ band: 'unscored', day: '2026-09-01', count: 4, open: 4, firstDay: '2026-09-01' }], []);
 
     expect(pace.total.openCount).toBe(4);
     expect(pace.bands.reduce((sum, band) => sum + band.openCount, 0)).toBe(0);
@@ -124,9 +123,10 @@ describe('buildRemediationPace', () => {
     const transitions: Array<FindingTransitionBucket> = [];
     for (let daysAgo = 0; daysAgo < 400; daysAgo += 1) {
       const createdAt = new Date(NOW.getTime() - daysAgo * DAY_MS);
-      creations.push(created(bucketOf(createdAt), 1, '2025-09-05'));
-      if (daysAgo >= DAYS_OPEN) {
-        transitions.push(closed(bucketOf(new Date(createdAt.getTime() + DAYS_OPEN * DAY_MS)), 1));
+      creations.push(created(bucketOf(createdAt), 1, '2025-09-05', daysAgo < DAYS_OPEN ? 1 : 0));
+      const closedDay = bucketOf(new Date(createdAt.getTime() + DAYS_OPEN * DAY_MS));
+      if (daysAgo >= DAYS_OPEN && closedDay !== null) {
+        transitions.push(closed(closedDay, 1));
       }
     }
 

@@ -1,8 +1,9 @@
 import type { AssetCriticality, EventOrigin, SeverityBand } from '@app/module';
 import {
-  assetEvidence, assetEvidenceHistory, cve, DAYS_PER_MONTH, findingScores, mitreTechniquesData, SEVERITY_BAND_MINIMUMS,
+  assetEvidence, assetEvidenceHistory, assetEvidenceTransitions, cve, DAYS_PER_MONTH, findingScores, mitreTechniquesData, SEVERITY_BAND_MINIMUMS,
   supportingAssets,
 } from '@app/module';
+import { asc, eq, inArray, sql } from 'drizzle-orm';
 import { uuidv7 } from 'uuidv7';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createTenant, createTenantUser, createTenantWithAdmin } from '../../helpers/factories';
@@ -15,6 +16,8 @@ const services = createTestServices(db);
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 const daysAgo = (days: number): Date => new Date(Date.now() - days * DAY_MS);
+
+const BASE_MS = Date.now();
 
 const TECHNIQUE_BY_EXTERNAL_ID = new Map(mitreTechniquesData.map((technique) => [technique.externalId, technique]));
 
@@ -235,16 +238,30 @@ describe('Dashboard Findings Service', () => {
       const asset = await createSupportingAsset('Asset');
       const cveUuid = await insertCve('CVE-DUP', { cvss: 7.5 });
       await attachEvidence(asset, cveUuid, { createdAt: daysAgo(10) });
-      const newerEvidence = await attachEvidence(asset, cveUuid, {
-        createdAt: daysAgo(2),
-        userId: null,
-        sourceScenarioId: 'scenario-duplicate-2',
-      });
-      await insertHistory(newerEvidence, 'dismissed', daysAgo(1));
+      await attachEvidence(asset, cveUuid, { createdAt: daysAgo(2), userId: null, sourceScenarioId: 'scenario-duplicate-2' });
 
       const overview = await services.withOrigin(adminOrigin).dashboard.getFindingsOverview();
 
-      expect(overview.summary.activeCount).toBe(0);
+      expect(overview.summary.activeCount).toBe(1);
+      expect(overview.topCves).toEqual([
+        { cveId: 'CVE-DUP', cvss: 7.5, epss: null, kev: false, impactedAssetCount: 1 },
+      ]);
+    });
+
+    it('should keep a pair open while an older source still reports what a newer one dismissed', async () => {
+      const asset = await createSupportingAsset('Asset');
+      const cveUuid = await insertCve('CVE-STILL-OPEN', { cvss: 7.5 });
+      const older = await attachEvidence(asset, cveUuid, { createdAt: daysAgo(10) });
+      const newer = await attachEvidence(asset, cveUuid, { createdAt: daysAgo(2), sourceScenarioId: 'later-source' });
+      await insertHistory(newer, 'dismissed', daysAgo(1));
+
+      const overview = await services.withOrigin(adminOrigin).dashboard.getFindingsOverview();
+
+      expect(overview.summary.activeCount).toBe(1);
+      expect(overview.topFindings.map((finding) => finding.evidenceId)).toEqual([older]);
+      expect((await services.withOrigin(adminOrigin).dashboard.getAssetsOverview()).topAssets).toEqual([
+        expect.objectContaining({ id: asset, applicableCount: 1 }),
+      ]);
     });
 
     it('should scope to an organization through direct and transitive asset links', async () => {
@@ -349,7 +366,7 @@ describe('Dashboard Findings Service', () => {
       ]);
     });
 
-    it('should count a pair once when a newer applicable finding supersedes an older dismissed one', async () => {
+    it('should list a pair through its open finding when an older source\'s finding is dismissed', async () => {
       const asset = await createSupportingAsset('Asset');
       const cveUuid = await insertCve('CVE-REOPENED', { cvss: 7.5 });
       const older = await attachEvidence(asset, cveUuid, { createdAt: daysAgo(10) });
@@ -365,75 +382,76 @@ describe('Dashboard Findings Service', () => {
       ]);
     });
 
-    it('should let a newer dismissed spelling of a CVE supersede an older applicable one on the same asset', async () => {
-      const superseded = await createSupportingAsset('Superseded');
-      const reopened = await createSupportingAsset('Reopened');
-      const other = await createSupportingAsset('Other');
+    it('should keep a pair open while any spelling of its CVE is not dismissed, rated by its open findings only', async () => {
+      const cleanOpen = await createSupportingAsset('Clean open');
+      const paddedOpen = await createSupportingAsset('Padded open');
+      const closed = await createSupportingAsset('Closed');
       const clean = await insertCve('CVE-VARIANT', { cvss: 5.0 });
       const padded = await insertCve(' cve-variant\t', { cvss: 8.0 });
-      await attachEvidence(superseded, clean, { createdAt: daysAgo(10) });
-      const dismissedVariant = await attachEvidence(superseded, padded, { createdAt: daysAgo(4), sourceScenarioId: 'variant' });
-      await insertHistory(dismissedVariant, 'dismissed', daysAgo(3));
-      const dismissedClean = await attachEvidence(reopened, clean, { createdAt: daysAgo(10) });
-      await insertHistory(dismissedClean, 'dismissed', daysAgo(6));
-      await attachEvidence(reopened, padded, { createdAt: daysAgo(4), sourceScenarioId: 'variant' });
-      await attachEvidence(other, clean);
+      await attachEvidence(cleanOpen, clean, { createdAt: daysAgo(10) });
+      await insertHistory(await attachEvidence(cleanOpen, padded, { createdAt: daysAgo(4), sourceScenarioId: 'variant' }), 'dismissed', daysAgo(3));
+      await insertHistory(await attachEvidence(paddedOpen, clean, { createdAt: daysAgo(10) }), 'dismissed', daysAgo(6));
+      await attachEvidence(paddedOpen, padded, { createdAt: daysAgo(4), sourceScenarioId: 'variant' });
+      await insertHistory(await attachEvidence(closed, clean, { createdAt: daysAgo(10) }), 'dismissed', daysAgo(6));
+      await insertHistory(await attachEvidence(closed, padded, { createdAt: daysAgo(4), sourceScenarioId: 'variant' }), 'dismissed', daysAgo(3));
 
       const overview = await services.withOrigin(adminOrigin).dashboard.getFindingsOverview();
 
       expect(overview.summary.activeCount).toBe(2);
+      expect(overview.topFindings.map((finding) => [finding.supportingAssetId, finding.cveId, finding.cvss])).toEqual([
+        [paddedOpen, 'CVE-VARIANT', 8.0], [cleanOpen, 'CVE-VARIANT', 5.0],
+      ]);
       expect(overview.topCves).toEqual([
         { cveId: 'CVE-VARIANT', cvss: 8.0, epss: null, kev: false, impactedAssetCount: 2 },
       ]);
       const assets = await services.withOrigin(adminOrigin).dashboard.getAssetsOverview();
-      expect(assets.topAssets.map((asset) => asset.id).sort()).toEqual([reopened, other].sort());
+      expect(assets.topAssets.map((asset) => asset.id).sort()).toEqual([cleanOpen, paddedOpen].sort());
     });
 
-    it('should let a member see only the older finding of a pair when its newer finding is hidden by a marking', async () => {
+    it('should not count for a member a pair whose only open finding a marking hides from them', async () => {
       const asset = await createSupportingAsset('Asset');
       const cveUuid = await insertCve('CVE-HIDDEN', { cvss: 7.5 });
-      await attachEvidence(asset, cveUuid, { createdAt: daysAgo(10) });
-      const newer = await attachEvidence(asset, cveUuid, {
+      await insertHistory(await attachEvidence(asset, cveUuid, { createdAt: daysAgo(10) }), 'dismissed', daysAgo(5));
+      await attachEvidence(asset, cveUuid, {
         createdAt: daysAgo(4), sourceScenarioId: 'marked-source', markingRefs: ['marking-definition--5e57c739-391a-4eb3-b6be-7d15ca92d5ed'],
       });
-      await insertHistory(newer, 'dismissed', daysAgo(3));
       const { origin: member } = await createTenantUser(services, db, adminOrigin);
       const job: EventOrigin = { type: 'job', tenantId: adminTenantId, jobKind: 'finding-score', interactive: false };
 
-      expect((await services.withOrigin(job).dashboard.getFindingsOverview()).summary.activeCount).toBe(0);
-      expect((await services.withOrigin(member).dashboard.getFindingsOverview()).summary.activeCount).toBe(1);
-      expect((await services.withOrigin(job).dashboard.getAssetsOverview()).topAssets).toEqual([]);
-      expect((await services.withOrigin(member).dashboard.getAssetsOverview()).topAssets).toEqual([
+      expect((await services.withOrigin(job).dashboard.getFindingsOverview()).summary.activeCount).toBe(1);
+      expect((await services.withOrigin(member).dashboard.getFindingsOverview()).summary.activeCount).toBe(0);
+      expect((await services.withOrigin(job).dashboard.getAssetsOverview()).topAssets).toEqual([
         expect.objectContaining({ id: asset, applicableCount: 1 }),
       ]);
+      expect((await services.withOrigin(member).dashboard.getAssetsOverview()).topAssets).toEqual([]);
     });
 
-    it('should break a recency tie between two sources on the higher evidence id', async () => {
+    it('should break a recency tie between two open sources on the higher evidence id', async () => {
       const asset = await createSupportingAsset('Asset');
       const cveUuid = await insertCve('CVE-TIE', { cvss: 7.5 });
       const sameInstant = daysAgo(10);
       await attachEvidence(asset, cveUuid, { createdAt: sameInstant });
       const higher = await attachEvidence(asset, cveUuid, { createdAt: sameInstant, sourceScenarioId: 'later-source' });
-      await insertHistory(higher, 'dismissed', sameInstant);
 
       const overview = await services.withOrigin(adminOrigin).dashboard.getFindingsOverview();
 
-      expect(overview.summary.activeCount).toBe(0);
+      expect(overview.topFindings.map((finding) => finding.evidenceId)).toEqual([higher]);
     });
 
-    it('should keep, of two sources of one CVE on an asset, the one whose state changed last', async () => {
+    it('should list a pair through its open finding whose state changed last', async () => {
       const asset = await createSupportingAsset('Asset');
       const cveUuid = await insertCve('CVE-RECENT', { cvss: 7.5 });
-      const dismissedLater = await attachEvidence(asset, cveUuid, { createdAt: daysAgo(10) });
+      const reaffirmedLater = await attachEvidence(asset, cveUuid, { createdAt: daysAgo(10) });
       await attachEvidence(asset, cveUuid, { createdAt: daysAgo(5), sourceScenarioId: 'later-source' });
-      await insertHistory(dismissedLater, 'dismissed', daysAgo(1));
+      await insertHistory(reaffirmedLater, 'applicable', daysAgo(1));
+      await insertHistory(await attachEvidence(asset, cveUuid, { createdAt: daysAgo(1), sourceScenarioId: 'dismissing-source' }), 'dismissed', daysAgo(0));
 
       const overview = await services.withOrigin(adminOrigin).dashboard.getFindingsOverview();
 
-      expect(overview.summary.activeCount).toBe(0);
+      expect(overview.topFindings.map((finding) => finding.evidenceId)).toEqual([reaffirmedLater]);
     });
 
-    it('should break a full score tie on the CVE id then the evidence id', async () => {
+    it('should break a full score tie on the CVE id then the asset id', async () => {
       const asset1 = await createSupportingAsset('Asset 1');
       const asset2 = await createSupportingAsset('Asset 2');
       const cveB = await insertCve('CVE-B', { cvss: 5.0, epss: 0.2 });
@@ -511,6 +529,24 @@ describe('Dashboard Findings Service', () => {
       expect(overview.topFindings).toContainEqual(
         expect.objectContaining({ cveId: 'CVE-NEG', cvss: null, epss: null }),
       );
+    });
+
+    it('should rate a pair and a CVE on the CVSS scale before a score off it', async () => {
+      const asset1 = await createSupportingAsset('Asset 1');
+      const asset2 = await createSupportingAsset('Asset 2');
+      const onScale = await insertCve('CVE-OFF-SCALE', { cvss: 8.0 });
+      const offScale = await insertCve(' cve-off-scale', { cvss: 11 });
+      await attachEvidence(asset1, onScale);
+      await attachEvidence(asset1, offScale, { sourceScenarioId: 'variant' });
+      await attachEvidence(asset2, offScale);
+
+      const overview = await services.withOrigin(adminOrigin).dashboard.getFindingsOverview();
+
+      expect(overview.summary.severityDistribution).toMatchObject({ high: 1, unscored: 1 });
+      expect(overview.topFindings.map((finding) => [finding.supportingAssetId, finding.cvss])).toEqual([[asset2, 11], [asset1, 8.0]]);
+      expect(overview.topCves).toEqual([
+        { cveId: 'CVE-OFF-SCALE', cvss: 8.0, epss: null, kev: false, impactedAssetCount: 2 },
+      ]);
     });
 
     it('should cap the top lists instead of growing with the finding count', async () => {
@@ -680,6 +716,176 @@ describe('Dashboard Findings Service', () => {
       expect(total.openCount).toBe(10);
       expect(total.meanDaysOpen).toBeCloseTo(daysOpen);
       expect(total.newPerMonth * (total.meanDaysOpen! / DAYS_PER_MONTH)).toBeCloseTo(total.openCount, 0);
+    });
+
+    describe('stored transitions', () => {
+      const at = (daysBefore: number): Date => new Date(BASE_MS - daysBefore * DAY_MS);
+
+      const insertAt = async (evidenceId: string, state: 'applicable' | 'dismissed', daysBefore: number): Promise<void> => {
+        await insertHistory(evidenceId, state, at(daysBefore));
+      };
+
+      /** Each row as `[day it was dated, kind, day of the reopening before it]`, in days before the test started. */
+      const storedTransitions = async (evidenceId: string) => {
+        const rows = await db
+          .select({ stateChangedAt: assetEvidenceTransitions.stateChangedAt, transition: assetEvidenceTransitions.transition, lastReopenedAt: assetEvidenceTransitions.lastReopenedAt })
+          .from(assetEvidenceTransitions)
+          .where(eq(assetEvidenceTransitions.assetEvidenceId, evidenceId))
+          .orderBy(asc(assetEvidenceTransitions.stateChangedAt), asc(assetEvidenceTransitions.id));
+        const daysBefore = (date: Date | null) => (date === null ? null : Math.round((BASE_MS - date.getTime()) / DAY_MS));
+        return rows.map((row) => [daysBefore(row.stateChangedAt), row.transition, daysBefore(row.lastReopenedAt)]);
+      };
+
+      const attachScored = async (cveTextId: string, createdDaysBefore: number, band: SeverityBand) => {
+        const evidenceId = await attachEvidence(await createSupportingAsset(`Asset ${cveTextId}`), await insertCve(cveTextId), { createdAt: at(createdDaysBefore) });
+        await scoreFinding(evidenceId, band);
+        return evidenceId;
+      };
+
+      const getPace = () => services.withOrigin(adminOrigin).dashboard.getRemediationPace({ windowDays: 90 });
+
+      it('should store a closing for a first row that is already dismissed', async () => {
+        const evidenceId = await attachScored('CVE-T0', 30, 'high');
+        await insertAt(evidenceId, 'dismissed', 12);
+
+        expect(await storedTransitions(evidenceId)).toEqual([[12, 'closed', null]]);
+        expect((await getPace()).total.medianDaysOpen).toBeCloseTo(18);
+      });
+
+      it('should not store a repeated state, nor count a repeated dismissal as a second closing', async () => {
+        const evidenceId = await attachScored('CVE-T3', 30, 'high');
+        await insertAt(evidenceId, 'applicable', 20);
+        await insertConnectorHistory(evidenceId, 'dismissed', at(5));
+        await insertConnectorHistory(evidenceId, 'dismissed', at(3));
+
+        expect(await storedTransitions(evidenceId)).toEqual([[5, 'closed', null]]);
+        expect((await getPace()).total.closedInWindow).toBe(1);
+      });
+
+      it('should store a closing with the reopening before it, and with none when there is none', async () => {
+        const reopened = await attachScored('CVE-T4', 50, 'high');
+        await insertAt(reopened, 'dismissed', 40);
+        await insertAt(reopened, 'applicable', 30);
+        await insertAt(reopened, 'dismissed', 10);
+        const neverReopened = await attachScored('CVE-T5', 25, 'critical');
+        await insertAt(neverReopened, 'dismissed', 5);
+
+        expect(await storedTransitions(reopened)).toEqual([[40, 'closed', null], [30, 'reopened', null], [10, 'closed', 30]]);
+        expect(await storedTransitions(neverReopened)).toEqual([[5, 'closed', null]]);
+        const pace = await getPace();
+        const band = (name: SeverityBand) => pace.bands.find((row) => row.band === name)!;
+        expect(band('high').closedInWindow).toBe(2);
+        expect(band('high').medianDaysOpen).toBeCloseTo(15);
+        expect(band('critical').medianDaysOpen).toBeCloseTo(20);
+      });
+
+      it('should move the closing to a back-dated row, and the figures with it', async () => {
+        const evidenceId = await attachScored('CVE-T1', 40, 'high');
+        await insertAt(evidenceId, 'dismissed', 20);
+        await insertAt(evidenceId, 'applicable', 5);
+        const before = await getPace();
+        expect(before.total.closedInWindow).toBe(1);
+        expect(before.total.medianDaysOpen).toBeCloseTo(20);
+
+        await insertAt(evidenceId, 'dismissed', 30);
+
+        expect(await storedTransitions(evidenceId)).toEqual([[30, 'closed', null], [5, 'reopened', null]]);
+        const after = await getPace();
+        expect(after.total.closedInWindow).toBe(1);
+        expect(after.total.medianDaysOpen).toBeCloseTo(10);
+      });
+
+      it('should rewrite the closing that follows a back-dated reopening', async () => {
+        const evidenceId = await attachScored('CVE-T8', 60, 'high');
+        await insertAt(evidenceId, 'dismissed', 40);
+        await insertAt(evidenceId, 'applicable', 30);
+        await insertAt(evidenceId, 'dismissed', 10);
+        expect(await storedTransitions(evidenceId)).toEqual([[40, 'closed', null], [30, 'reopened', null], [10, 'closed', 30]]);
+
+        await insertAt(evidenceId, 'applicable', 35);
+
+        expect(await storedTransitions(evidenceId)).toEqual([[40, 'closed', null], [35, 'reopened', null], [10, 'closed', 35]]);
+      });
+
+      it('should neither write nor lock the stored transitions when rows are appended in order', async () => {
+        const evidenceId = await attachScored('CVE-T9', 60, 'high');
+        await insertAt(evidenceId, 'dismissed', 40);
+        await insertAt(evidenceId, 'applicable', 30);
+        const versionOf = async () => (await db.execute<{ id: string, xmin: string, xmax: string }>(sql`select id, xmin::text as xmin, xmax::text as xmax from asset_evidence_transitions order by state_changed_at`)).rows;
+        const before = await versionOf();
+
+        await insertAt(evidenceId, 'dismissed', 10);
+
+        const after = await versionOf();
+        expect(after).toHaveLength(3);
+        expect(after.slice(0, 2)).toEqual(before);
+        expect(after.slice(0, 2).map((row) => row.xmax)).toEqual(['0', '0']);
+      });
+
+      it('should drop the transitions of a deleted history row', async () => {
+        const evidenceId = await attachScored('CVE-T2', 50, 'high');
+        await insertAt(evidenceId, 'applicable', 30);
+        await insertAt(evidenceId, 'dismissed', 20);
+        await insertAt(evidenceId, 'applicable', 10);
+        await insertAt(evidenceId, 'dismissed', 5);
+        expect(await storedTransitions(evidenceId)).toEqual([[20, 'closed', null], [10, 'reopened', null], [5, 'closed', 10]]);
+
+        await db.delete(assetEvidenceHistory).where(eq(assetEvidenceHistory.stateChangedAt, at(20)));
+
+        expect(await storedTransitions(evidenceId)).toEqual([[5, 'closed', null]]);
+        const pace = await getPace();
+        expect(pace.total.closedInWindow).toBe(1);
+        expect(pace.total.medianDaysOpen).toBeCloseTo(45);
+      });
+
+      it('should drop the transitions of a deleted finding', async () => {
+        const kept = await attachScored('CVE-T10', 50, 'high');
+        await insertAt(kept, 'dismissed', 20);
+        const deleted = await attachScored('CVE-T11', 50, 'high');
+        await insertAt(deleted, 'dismissed', 20);
+
+        await db.delete(assetEvidence).where(eq(assetEvidence.id, deleted));
+
+        expect(await storedTransitions(deleted)).toEqual([]);
+        expect(await storedTransitions(kept)).toEqual([[20, 'closed', null]]);
+      });
+
+      it('should store the transitions of every finding a bulk insert touches', async () => {
+        const first = await attachScored('CVE-B1', 60, 'high');
+        const second = await attachScored('CVE-B2', 60, 'low');
+        const third = await attachScored('CVE-B3', 60, 'medium');
+        const row = (evidenceId: string, state: 'applicable' | 'dismissed', daysBefore: number) => ({
+          id: uuidv7(), tenantId: adminTenantId, assetEvidenceId: evidenceId, state, stateChangedAt: at(daysBefore), changedByUserId: adminUserId, origin: 'user' as const,
+        });
+
+        await db.insert(assetEvidenceHistory).values([
+          row(first, 'dismissed', 30), row(second, 'applicable', 50), row(first, 'applicable', 20), row(third, 'dismissed', 15),
+          row(second, 'dismissed', 25), row(first, 'dismissed', 10), row(second, 'dismissed', 12), row(second, 'applicable', 8),
+        ]);
+
+        expect(await storedTransitions(first)).toEqual([[30, 'closed', null], [20, 'reopened', null], [10, 'closed', 20]]);
+        expect(await storedTransitions(second)).toEqual([[25, 'closed', null], [8, 'reopened', null]]);
+        expect(await storedTransitions(third)).toEqual([[15, 'closed', null]]);
+        const stored = await db.select({ id: assetEvidenceTransitions.id }).from(assetEvidenceTransitions);
+        const history = await db.select({ id: assetEvidenceHistory.id }).from(assetEvidenceHistory).where(inArray(assetEvidenceHistory.id, stored.map((transition) => transition.id)));
+        expect(history).toHaveLength(stored.length);
+      });
+
+      it('should still open the window at the right count when every transition lies before the horizon', async () => {
+        const stillClosed = await attachScored('CVE-H1', 450, 'high');
+        await insertAt(stillClosed, 'dismissed', 420);
+        const reopened = await attachScored('CVE-H2', 450, 'high');
+        await insertAt(reopened, 'dismissed', 430);
+        await insertAt(reopened, 'applicable', 410);
+        await attachScored('CVE-H3', 450, 'high');
+        const recent = await attachScored('CVE-H4', 30, 'high');
+        await insertAt(recent, 'dismissed', 10);
+
+        const { total } = await getPace();
+
+        expect(total).toMatchObject({ openCount: 2, openAtWindowStart: 2, newInWindow: 1, closedInWindow: 1 });
+        expect(total.months[0].openAtEnd).toBe(2);
+      });
     });
 
     it('should not be measurable before two months of history', async () => {

@@ -13,7 +13,7 @@ __metadata:
     "@app/utils": "workspace:*"
     "@aws-sdk/client-s3": "npm:3.1189.0"
     "@aws-sdk/lib-storage": "npm:3.1189.0"
-    "@fastify/compress": "npm:9.3.1"
+    "@fastify/compress": "npm:9.4.2"
     "@fastify/cookie": "npm:11.1.5"
     "@fastify/cors": "npm:11.4.3"
     "@fastify/helmet": "npm:13.2.1"
@@ -35,7 +35,7 @@ __metadata:
     "@opentelemetry/winston-transport": "npm:0.35.0"
     "@pyroscope/nodejs": "npm:0.7.2"
     "@smithy/node-http-handler": "npm:4.14.2"
-    "@trpc/server": "npm:11.36.13"
+    "@trpc/server": "npm:11.36.14"
     "@types/nconf": "npm:0.10.7"
     "@types/pg": "npm:8.23.1"
     drizzle-orm: "npm:0.45.4"
@@ -47,7 +47,7 @@ __metadata:
     pg: "npm:8.23.1"
     pg-pool: "npm:3.14.0"
     ts-deepmerge: "npm:8.0.0"
-    tsx: "npm:4.23.15"
+    tsx: "npm:4.23.16"
     typescript: "npm:6.0.3"
     uuidv7: "npm:1.2.1"
     vitest: "npm:5.1.2"
@@ -73,7 +73,7 @@ __metadata:
     "@fontsource-variable/geologica": "npm:5.3.1"
     "@fontsource-variable/ibm-plex-sans": "npm:5.3.1"
     "@fontsource/ibm-plex-mono": "npm:5.3.2"
-    "@hookform/resolvers": "npm:7.0.14"
+    "@hookform/resolvers": "npm:7.0.15"
     "@lingui/babel-plugin-lingui-macro": "npm:6.13.0"
     "@lingui/cli": "npm:6.13.0"
     "@lingui/core": "npm:6.13.0"
@@ -97,9 +97,9 @@ __metadata:
     "@testing-library/dom": "npm:10.4.2"
     "@testing-library/react": "npm:16.3.3"
     "@testing-library/user-event": "npm:14.6.15"
-    "@trpc/client": "npm:11.36.13"
-    "@trpc/server": "npm:11.36.13"
-    "@trpc/tanstack-react-query": "npm:11.36.13"
+    "@trpc/client": "npm:11.36.14"
+    "@trpc/server": "npm:11.36.14"
+    "@trpc/tanstack-react-query": "npm:11.36.14"
     "@types/babel__core": "npm:7.20.5"
     "@types/nconf": "npm:0.10.7"
     "@types/node": "npm:26.6.12"
@@ -125,7 +125,7 @@ __metadata:
     remark-gfm: "npm:4.0.1"
     tailwind-merge: "npm:3.7.3"
     tailwindcss: "npm:4.3.5"
-    tsx: "npm:4.23.15"
+    tsx: "npm:4.23.16"
     tw-animate-css: "npm:1.4.0"
     use-debounce: "npm:10.1.1"
     uuidv7: "npm:1.2.1"
@@ -143,7 +143,7 @@ __metadata:
     "@app/module": "workspace:*"
     "@app/utils": "workspace:*"
     "@fastify/cookie": "npm:11.1.5"
-    "@trpc/server": "npm:11.36.13"
+    "@trpc/server": "npm:11.36.14"
     "@types/nconf": "npm:0.10.7"
     "@types/pg": "npm:8.23.1"
     drizzle-orm: "npm:0.45.4"
@@ -166,7 +166,7 @@ __metadata:
     drizzle-kit: "npm:0.31.11"
     drizzle-orm: "npm:0.45.4"
     pg: "npm:8.23.1"
-    tsx: "npm:4.23.15"
+    tsx: "npm:4.23.16"
     typescript: "npm:6.0.3"
     uuid: "npm:14.0.3"
     uuidv7: "npm:1.2.1"
@@ -1487,14 +1487,14 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@fastify/compress@npm:9.3.1":
-  version: 9.3.1
-  resolution: "@fastify/compress@npm:9.3.1"
+"@fastify/compress@npm:9.4.2":
+  version: 9.4.2
+  resolution: "@fastify/compress@npm:9.4.2"
   dependencies:
     "@fastify/accept-negotiator": "npm:^2.0.0"
     fastify-plugin: "npm:^6.0.0"
     mime-db: "npm:^1.52.0"
-  checksum: 10c0/e76b55d6454f27d988a9b050bedd59e7fbfa7a5419467e4fd2aa6f8c7ed1daf7970cf59d31f990ec0daf91fbc1c7ded5f2efbbda9c5bb8a74bbba01a9d55690a
+  checksum: 10c0/8dfb98733a1d10e908e5c9be087177223204d32dc731a9710c338d080a023a5d4f2f64d061fb2038a8a90d7319939519ac30307a7ed2ce5d60ecf05a787543b7
   languageName: node
   linkType: hard
 
@@ -1765,9 +1765,9 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@hookform/resolvers@npm:7.0.14":
-  version: 7.0.14
-  resolution: "@hookform/resolvers@npm:7.0.14"
+"@hookform/resolvers@npm:7.0.15":
+  version: 7.0.15
+  resolution: "@hookform/resolvers@npm:7.0.15"
   dependencies:
     "@standard-schema/utils": "npm:^0.3.0"
   peerDependencies:
@@ -1842,7 +1842,7 @@ __metadata:
       optional: true
     zod:
       optional: true
-  checksum: 10c0/f7933f1e914ba2babc5cfc42d2727edda30c6a034c482552e8ba52ceab69712e876ee1c206ae2e1a92ece528895510bf093c976ca63affbb946e1b970ab185f7
+  checksum: 10c0/15be51fb23159497a576484e3e8819df8f26b245b6f65a36d6a46b1f9578eaf0515297007fee11aa85f343c8c38824bbdb9852e7834ea858502ce10a7db4e228
   languageName: node
   linkType: hard
 
@@ -6009,19 +6009,19 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@trpc/client@npm:11.36.13":
-  version: 11.36.13
-  resolution: "@trpc/client@npm:11.36.13"
+"@trpc/client@npm:11.36.14":
+  version: 11.36.14
+  resolution: "@trpc/client@npm:11.36.14"
   peerDependencies:
-    "@trpc/server": 11.36.13
+    "@trpc/server": 11.36.14
     typescript: ">=5.7.2"
-  checksum: 10c0/8e0370452f23883308fc0d6a00d932ab6c75d263c7b7b0f4c380f2607ed510f6b688b21e953a1fce6657717c357efff8a991364645600394805395d05d305804
+  checksum: 10c0/e318b230660b56f5f0784035025acf53c35f1cb9487de72812a4db48fa6f5ef19decdca3180bd67463691a493e16612ed9a12648e5058bde3cc11b7456943c96
   languageName: node
   linkType: hard
 
-"@trpc/server@npm:11.36.13":
-  version: 11.36.13
-  resolution: "@trpc/server@npm:11.36.13"
+"@trpc/server@npm:11.36.14":
+  version: 11.36.14
+  resolution: "@trpc/server@npm:11.36.14"
   peerDependencies:
     "@types/aws-lambda": "*"
     "@types/express": "*"
@@ -6040,20 +6040,20 @@ __metadata:
       optional: true
     next:
       optional: true
-  checksum: 10c0/c254e4ff86fa035e8a65cde009b85aaf88d9cbfc9166ce06fd345df4ca363bcd5a1575219e2e9fe52b63d6f4ce2c6f860d488cbb5e37fe11a348543ed2781987
+  checksum: 10c0/8d1d7fa910b6825218b5ae02f28261ace3d9eb4b35dac191ce8eeaa3788fc809124761268eb3ed0117560fa0410b75949f03a7cacb212bd4295c97538ee33995
   languageName: node
   linkType: hard
 
-"@trpc/tanstack-react-query@npm:11.36.13":
-  version: 11.36.13
-  resolution: "@trpc/tanstack-react-query@npm:11.36.13"
+"@trpc/tanstack-react-query@npm:11.36.14":
+  version: 11.36.14
+  resolution: "@trpc/tanstack-react-query@npm:11.36.14"
   peerDependencies:
     "@tanstack/react-query": ^5.106.0
-    "@trpc/client": 11.36.13
-    "@trpc/server": 11.36.13
+    "@trpc/client": 11.36.14
+    "@trpc/server": 11.36.14
     react: ">=18.2.0"
     typescript: ">=5.7.2"
-  checksum: 10c0/e64ae2ccb4345523cd0699b7a4c82d0a913b0446a289ced330ca0ec68b2f29189d4c7994050efa73cbebec4b5110a3d680eed58db07f80fbb5d7d45f67727c49
+  checksum: 10c0/8b653e3277d6d52f0389bb18d3a636b3ecc028f17eb592b25f6879b12d0d7c2b3ac2554eb3d9a63f12b60a27df2e32b29e54425761a16d692817b8a58785a1d0
   languageName: node
   linkType: hard
 
@@ -13707,9 +13707,9 @@ __metadata:
   languageName: node
   linkType: hard
 
-"tsx@npm:4.23.15, tsx@npm:^4.21.0":
-  version: 4.23.15
-  resolution: "tsx@npm:4.23.15"
+"tsx@npm:4.23.16, tsx@npm:^4.21.0":
+  version: 4.23.16
+  resolution: "tsx@npm:4.23.16"
   dependencies:
     esbuild: "npm:~0.28.0"
     fsevents: "npm:~2.3.3"
@@ -13718,7 +13718,7 @@ __metadata:
       optional: true
   bin:
     tsx: dist/cli.mjs
-  checksum: 10c0/3c5fc53e578da87d3a63565286b1ecbb0e01b9bb646daec1957294ef890d14f22cc67bb4b09b5daffab0e7ce0217b1e7645393feb0f524b1ddf26ae9595d7e75
+  checksum: 10c0/6ed1322e3ddcf7bbed66c8a70ae80fb7408a70611ac2b92211b6de0e23fc1c4baed1c82af5aac8b88541faa0a4961bd51c6b57582d6dac65e9c40cfe5a8fdfad
   languageName: node
   linkType: hard
 

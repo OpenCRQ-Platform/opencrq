@@ -114,7 +114,7 @@ msgstr "{0, plural, one {# ligne de travaux} other {# lignes de travaux}}"
 msgid "{0, plural, one {# campaign} other {# campaigns}}"
 msgstr "{0, plural, one {# campagne} other {# campagnes}}"
 
-#. placeholder {0}: cases.length
+#. placeholder {0}: safe.length
 msgid "{0, plural, one {# case} other {# cases}}"
 msgstr "{0, plural, one {# cas} other {# cas}}"
 
@@ -2319,8 +2319,8 @@ msgstr "Acteurs actifs"
 msgid "Active Directory"
 msgstr "Active Directory"
 
-msgid "Active findings grouped by CVE and ranked by how many distinct assets carry it, so the figure is the number of findings one patch would close. Where the same CVE reaches an asset from several sources the most recent record wins, so an asset is counted once. Severity chips show the highest CVSS and EPSS recorded for that CVE across the estate."
-msgstr "Les findings actifs regroupés par CVE et classés selon le nombre d'actifs distincts qui la portent : le chiffre correspond donc au nombre de findings qu'un seul correctif fermerait. Quand la même CVE atteint un actif via plusieurs sources, l'enregistrement le plus récent l'emporte, et l'actif n'est compté qu'une fois. Les puces de sévérité affichent le CVSS et l'EPSS les plus élevés enregistrés pour cette CVE sur l'ensemble du parc."
+msgid "Active findings grouped by CVE and ranked by how many distinct assets carry it, so the figure is the number of assets one patch would fix. A CVE counts once on an asset, as long as any source still reports it there. Severity chips show the highest CVSS and EPSS among the CVE's active findings."
+msgstr "Les findings actifs regroupés par CVE et classés selon le nombre d'actifs distincts qui la portent : le chiffre correspond donc au nombre d'actifs qu'un seul correctif corrigerait. Une CVE compte une fois par actif, tant qu'une source au moins l'y signale encore. Les puces de sévérité affichent le CVSS et l'EPSS les plus élevés parmi les findings actifs de cette CVE."
 
 msgid "Active plans"
 msgstr "Plans actifs"
@@ -2993,6 +2993,9 @@ msgstr "Croissant"
 
 msgid "Ask an administrator to connect {name}."
 msgstr "Demandez à un administrateur de connecter {name}."
+
+msgid "Ask an administrator to install the Filigran license in XTM One to switch this instance to Enterprise Edition and create more than one tenant."
+msgstr "Demandez à un administrateur d'installer la licence Filigran dans XTM One pour passer cette instance en Enterprise Edition et créer plus d'un tenant."
 
 msgid "Ask an administrator to install the Filigran license in XTM One to switch this instance to Enterprise Edition."
 msgstr "Demandez à un administrateur d'installer la licence Filigran dans XTM One pour passer cette instance en Enterprise Edition."
@@ -7124,6 +7127,9 @@ msgstr "Technique d'accès initial"
 msgid "Initial import from the OpenCTI Live Stream"
 msgstr "Import initial depuis le flux en direct OpenCTI"
 
+msgid "Install the Filigran license in XTM One to switch this instance to Enterprise Edition and create more than one tenant."
+msgstr "Installez la licence Filigran dans XTM One pour passer cette instance en Enterprise Edition et créer plus d'un tenant."
+
 msgid "Install the Filigran license in XTM One to switch this instance to Enterprise Edition."
 msgstr "Installez la licence Filigran dans XTM One pour passer cette instance en Enterprise Edition."
 
@@ -8369,6 +8375,9 @@ msgstr "Multimodal"
 
 msgid "multiple"
 msgstr "multiple"
+
+msgid "Multiple tenants are an Enterprise Edition feature"
+msgstr "Gérer plusieurs tenants est une fonctionnalité Enterprise Edition"
 
 msgid "Multipliers the finding score applies by exposure type, to how reachable a flaw is and to how relevant an asset is for each technique. Internet-facing assets typically carry more weight than internal ones. An asset of unknown exposure takes the weight of the exposure set under “Unknown exposure” below."
 msgstr "Multiplicateurs que le score des findings applique par type d'exposition, à l'accessibilité d'une faille et à la pertinence d'un actif pour chaque technique. Les actifs exposés à Internet ont généralement plus de poids que les actifs internes. Un actif d'exposition inconnue prend le poids de l'exposition choisie sous « Exposition inconnue » ci-dessous."
@@ -9876,9 +9885,6 @@ msgstr "Ouvrir dans OpenAEV"
 
 msgid "Open in OpenCTI"
 msgstr "Ouvrir dans OpenCTI"
-
-msgid "Open in XTM One"
-msgstr "Ouvrir dans XTM One"
 
 msgid "Open its page"
 msgstr "Ouvrir la fiche"
@@ -11411,6 +11417,9 @@ msgstr "Exigence {code}"
 
 msgid "Requirements"
 msgstr "Exigences"
+
+msgid "Requires the Enterprise Edition"
+msgstr "Nécessite l'Enterprise Edition"
 
 msgid "Reset"
 msgstr "Réinitialiser"

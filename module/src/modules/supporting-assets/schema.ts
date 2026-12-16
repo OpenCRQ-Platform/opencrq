@@ -1,7 +1,7 @@
 import type { AnyPgColumn } from 'drizzle-orm/pg-core';
 import { boolean, check, foreignKey, index, integer, pgTable, primaryKey, text, timestamp, unique, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 import { sql } from 'drizzle-orm';
-import type { AiTargetModality, AiTargetProvider, AssetCategory, AssetCriticality, AssetCriticalityRule, AssetIdentityProvider, AssetManualAttribute, AssetRelationKind, AssetRelationSource, AssetSourceOrigin, AssetSubcategory, CloudProvider, DismissalReasonCode, DismissalType, EndpointArch, EvidenceHistoryOrigin, EvidenceSourceOrigin, EvidenceState, ExpectationType, MisconfigurationCheck, MisconfigurationKind } from './constants';
+import type { AiTargetModality, AiTargetProvider, AssetCategory, AssetCriticality, AssetCriticalityRule, AssetIdentityProvider, AssetManualAttribute, AssetRelationKind, AssetRelationSource, AssetSourceOrigin, AssetSubcategory, CloudProvider, DismissalReasonCode, DismissalType, EndpointArch, EvidenceHistoryOrigin, EvidenceHistoryTransition, EvidenceSourceOrigin, EvidenceState, ExpectationType, MisconfigurationCheck, MisconfigurationKind } from './constants';
 import type { AssetOwnerSource } from './owner-resolution';
 import { defineSecurityPolicies, nativeMarkingPolicy, supportingAssetMarkingPolicy, tenantIsolationPolicy } from '../../security';
 import { supportingAssetTenantIsolationPolicy } from '../../security/policies/tenant-policies';
@@ -801,6 +801,37 @@ export const assetEvidenceHistory = pgTable('asset_evidence_history', {
 ]);
 
 defineSecurityPolicies(assetEvidenceHistory, tenantIsolationPolicy);
+
+/**
+ * The history rows that close or reopen a finding, one row each under the history row's own id,
+ * derived from the finding's whole history in `(state_changed_at, id)` order by
+ * `asset_evidence_history_transitions` and kept by `asset_evidence_history_refresh_state`: a writer
+ * never touches it. `closed` is a row entering `dismissed` (a first row included), `reopened` one
+ * leaving it; a row repeating the side of the previous one is no transition and has no row here.
+ */
+export const assetEvidenceTransitions = pgTable('asset_evidence_transitions', {
+  id: uuid('id').primaryKey(),
+  tenantId: uuid('tenant_id').notNull().references(() => tenants.id, { onDelete: 'cascade' }),
+  assetEvidenceId: uuid('asset_evidence_id').notNull(),
+  stateChangedAt: timestamp('state_changed_at', { withTimezone: true }).notNull(),
+  transition: text('transition').notNull().$type<EvidenceHistoryTransition>(),
+  /** On a `closed` row, the `state_changed_at` of the latest `reopened` row before it, null when the finding was never reopened. */
+  lastReopenedAt: timestamp('last_reopened_at', { withTimezone: true }),
+}, (table) => [
+  check('asset_evidence_transitions_transition_chk', sql`${table.transition} IN ('closed', 'reopened')`),
+  foreignKey({
+    name: 'asset_evidence_transitions_evidence_tenant_fk',
+    columns: [table.assetEvidenceId, table.tenantId],
+    foreignColumns: [assetEvidence.id, assetEvidence.tenantId],
+  }).onDelete('cascade'),
+  // Serves the key's lookup and the trigger's reconciliation of one finding.
+  index('asset_evidence_transitions_tenant_evidence_idx').on(table.tenantId, table.assetEvidenceId),
+  // The remediation pace reads a tenant's transitions since a date, with all it needs from the row.
+  index('asset_evidence_transitions_tenant_changed_idx')
+    .on(table.tenantId, table.stateChangedAt, table.transition, table.assetEvidenceId, table.lastReopenedAt),
+]);
+
+defineSecurityPolicies(assetEvidenceTransitions, tenantIsolationPolicy);
 
 /**
  * The test results behind a finding, one row each time one of its sources changed verdict: what

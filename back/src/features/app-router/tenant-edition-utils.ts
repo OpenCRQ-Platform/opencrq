@@ -16,6 +16,7 @@ WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 import { TRPCError } from '@trpc/server';
 import type { EventOrigin } from '@app/module';
 import { requireEnterpriseEdition } from '../edition';
+import { memoizePerRequest } from './per-request-memo';
 import { isOriginAuthorizedForItsTenant } from './tenant-access-utils';
 
 /**
@@ -58,29 +59,17 @@ export const isTenantReachable = async (
   return tenantId === communityEditionTenantId(await listTenantIds());
 };
 
-const reachabilityPerRequest = new WeakMap<object, Map<string, Promise<boolean>>>();
+const reachabilityOnce = memoizePerRequest<boolean>();
 
 /**
- * `isTenantReachable`, answered once per `request`. A tRPC middleware runs once per call a batched
- * request carries, and on a Community platform each run lists the caller's tenants again for an
- * answer that cannot differ within one request. The memo hangs off the request object, so it dies
- * with it and a membership change lands on the next one.
+ * `isTenantReachable`, answered once per `request` (see `memoizePerRequest`): on a Community
+ * platform each call of a batched request would otherwise list the caller's tenants again.
  */
 export const isTenantReachableOnce = (
   request: object,
   tenantId: string,
   listTenantIds: () => Promise<Array<string>>,
-): Promise<boolean> => {
-  const perTenant = reachabilityPerRequest.get(request) ?? new Map<string, Promise<boolean>>();
-  reachabilityPerRequest.set(request, perTenant);
-  const answered = perTenant.get(tenantId);
-  if (answered) {
-    return answered;
-  }
-  const pending = isTenantReachable(tenantId, listTenantIds);
-  perTenant.set(tenantId, pending);
-  return pending;
-};
+): Promise<boolean> => reachabilityOnce(request, tenantId, () => isTenantReachable(tenantId, listTenantIds));
 
 /**
  * Throws `FORBIDDEN` unless `origin` is a client authenticated for `tenantId` on a platform that

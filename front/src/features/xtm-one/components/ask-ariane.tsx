@@ -19,12 +19,6 @@ import '@filigran/chatbot/styles.css';
 import {
   Button,
   Chip,
-  Dialog,
-  DialogClose,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogTitle,
   Icon,
   IconButton,
 } from '@filigran/design-system';
@@ -36,9 +30,7 @@ import { createPortal } from 'react-dom';
 import { FDS_HEADER_HEIGHT } from '../../../components/ui/fds-header-height';
 import { TooltipHint, TooltipHintProvider } from '../../../components/shared';
 import { useTheme } from '../../../providers';
-import { useCanManagePlatform } from '../../../hooks/utils/use-can-manage-platform';
-import { useEnterpriseEdition } from '../../edition';
-import { xtmOneLicenseSettingsUrl } from '../../edition/filigran-license-utils';
+import { EnterpriseEditionDialog, useEnterpriseEdition } from '../../edition';
 import { useXtmOneSettings } from '../hooks/use-xtm-one-settings';
 import { toHttpUrl } from '../utils/to-http-url';
 import { useAskArianeLayout } from './ask-ariane-layout';
@@ -213,65 +205,20 @@ const AskArianeButton: FunctionComponent<AskArianeButtonProps> = ({ isEnterprise
   );
 };
 
-interface EnterpriseEditionDialogProps {
-  open: boolean,
-  onOpenChange: (open: boolean) => void,
-  onCloseAutoFocus: (event: Event) => void,
-  canManagePlatform: boolean,
-  xtmOneUrl: string | null,
-}
-
-const EnterpriseEditionDialog: FunctionComponent<EnterpriseEditionDialogProps> = ({
-  open,
-  onOpenChange,
-  onCloseAutoFocus,
-  canManagePlatform,
-  xtmOneUrl,
-}) => (
-  <Dialog open={open} onOpenChange={onOpenChange}>
-    <DialogContent size="sm" onCloseAutoFocus={onCloseAutoFocus}>
-      <DialogTitle>{t`Ask Ariane is an Enterprise Edition feature`}</DialogTitle>
-      <DialogDescription>
-        {canManagePlatform
-          ? t`Install the Filigran license in XTM One to switch this instance to Enterprise Edition.`
-          : t`Ask an administrator to install the Filigran license in XTM One to switch this instance to Enterprise Edition.`}
-      </DialogDescription>
-      <DialogFooter>
-        <DialogClose asChild>
-          <Button priority="secondary">{t`Close`}</Button>
-        </DialogClose>
-        {canManagePlatform && xtmOneUrl !== null && (
-          <Button asChild>
-            <a href={xtmOneLicenseSettingsUrl(xtmOneUrl)} target="_blank" rel="noopener noreferrer">
-              {t`Install the license in XTM One`}
-              <Icon name="external-link" size={16} />
-            </a>
-          </Button>
-        )}
-      </DialogFooter>
-    </DialogContent>
-  </Dialog>
-);
-
 /** Never mounts the chat panel: every chat route refuses a Community platform. */
-const CommunityEditionLauncher: FunctionComponent<{ xtmOneUrl: string | null, compact?: boolean }> = ({ xtmOneUrl, compact }) => {
+const CommunityEditionLauncher: FunctionComponent<{ compact?: boolean }> = ({ compact }) => {
   const [open, setOpen] = useState(false);
-  // Radix gives the focus back to a `DialogTrigger` only, and the launcher sits outside the dialog.
   const launcherRef = useRef<HTMLButtonElement>(null);
-  // Read before the click, so the dialog never opens on the wrong audience's text.
-  const canManagePlatform = useCanManagePlatform();
   return (
     <>
       <AskArianeButton ref={launcherRef} isEnterpriseEdition={false} compact={compact} onClick={() => setOpen(true)} />
       <EnterpriseEditionDialog
+        title={t`Ask Ariane is an Enterprise Edition feature`}
+        adminDescription={t`Install the Filigran license in XTM One to switch this instance to Enterprise Edition.`}
+        memberDescription={t`Ask an administrator to install the Filigran license in XTM One to switch this instance to Enterprise Edition.`}
         open={open}
         onOpenChange={setOpen}
-        onCloseAutoFocus={(event) => {
-          event.preventDefault();
-          launcherRef.current?.focus();
-        }}
-        canManagePlatform={canManagePlatform}
-        xtmOneUrl={xtmOneUrl}
+        returnFocusRef={launcherRef}
       />
     </>
   );
@@ -330,7 +277,7 @@ export const AskArianeAction: FunctionComponent = () => {
     return null;
   }
   if (!eeEnabled) {
-    return <CommunityEditionLauncher xtmOneUrl={toHttpUrl(settings.url)} compact />;
+    return <CommunityEditionLauncher compact />;
   }
   if (layout === null) {
     return null;
@@ -362,7 +309,7 @@ export const AskAriane: FunctionComponent<{ firstName: string }> = ({ firstName 
   }
 
   if (!eeEnabled) {
-    return <CommunityEditionLauncher xtmOneUrl={toHttpUrl(settings.url)} />;
+    return <CommunityEditionLauncher />;
   }
 
   return (

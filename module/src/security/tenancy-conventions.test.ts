@@ -144,9 +144,10 @@ const PARENT_SCOPED_TABLES = [
  */
 const ASSET_CHILDREN_WITHOUT_MARKING_POLICY: Record<string, string> = {
   asset_enumerations: 'Read only by findEvidenceSourceVerdicts (supporting-assets repository), beside its inner join on views.assetEvidence.',
-  asset_evidence_history: 'Every member read joins views.assetEvidence (findApplicableSpans, latestEvidenceState, findEvidenceStateChanges, the dashboard\'s findingTransitions, ale-change-explain) or takes its finding ids from findEvidenceById (getEvidenceDetail, resetEvidenceState).',
+  asset_evidence_history: 'Every member read joins views.assetEvidence (findApplicableSpans, latestEvidenceState, findEvidenceStateChanges, ale-change-explain) or takes its finding ids from findEvidenceById (getEvidenceDetail, resetEvidenceState).',
   asset_evidence_source_software: 'Its one member read, findEvidenceSoftwareByEvidenceIds, takes its finding id from findEvidenceById in getEvidenceDetail, which joins views.assetEvidence; the held rows writeEvidenceSourceSoftware reads are a connector\'s alone.',
   asset_evidence_sources: 'Every member read returning rows joins views.assetEvidence or takes its ids from a read that did, and countIngestedRecords counts every finding: a marking policy here made the finding reads 1.4 to 3.3 times slower on the large estate.',
+  asset_evidence_transitions: 'Read only by the dashboard\'s findFindingTransitionsByDay and findTimeOpenOfClosuresSince, each with an inner join on views.assetEvidence, and only to count or average over many findings.',
   asset_evidence_verdicts: 'Read only by latestVerdictsOf (latest-evidence-state.ts) and findValidationEvidenceTimeline (control-validation repository), each with an inner join on views.assetEvidence.',
   asset_group_members: 'buildAssetGroupFilter only narrows a read of views.supportingAssets, findGroupsByAssetIds takes its asset ids from the asset page, and countAssetsByGroup counts every asset.',
   asset_posture_history: 'Figures the recompute computes; findAssetPostureHistory joins views.supportingAssets on the asset and takes the worst finding\'s id and name from views.assetEvidence.',
