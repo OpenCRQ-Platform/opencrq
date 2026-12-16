@@ -25,3 +25,26 @@ export const rederiveFindingStates = sql`
     LIMIT 1
   ) lv ON true
   WHERE e.id = t.asset_evidence_id AND e.tenant_id = t.tenant_id`;
+
+/**
+ * Rewrites every finding's stored transitions from its history in one pass, with the function the
+ * history trigger calls: what the triggered writes and the bulk seed must agree with.
+ */
+export const rederiveFindingTransitions = sql`
+  WITH derived AS MATERIALIZED (
+    SELECT f.tenant_id, f.asset_evidence_id, d.id, d.state_changed_at, d.transition, d.last_reopened_at
+    FROM (
+      SELECT h.tenant_id, h.asset_evidence_id, array_agg(h ORDER BY h.state_changed_at, h.id) AS history
+      FROM asset_evidence_history h
+      GROUP BY h.tenant_id, h.asset_evidence_id
+    ) f
+    CROSS JOIN LATERAL asset_evidence_history_transitions(f.history) d
+  ), removed AS (
+    DELETE FROM asset_evidence_transitions x WHERE NOT EXISTS (SELECT 1 FROM derived d WHERE d.id = x.id)
+  )
+  INSERT INTO asset_evidence_transitions (id, tenant_id, asset_evidence_id, state_changed_at, transition, last_reopened_at)
+  SELECT d.id, d.tenant_id, d.asset_evidence_id, d.state_changed_at, d.transition, d.last_reopened_at FROM derived d
+  ON CONFLICT (id) DO UPDATE SET
+    state_changed_at = EXCLUDED.state_changed_at,
+    transition = EXCLUDED.transition,
+    last_reopened_at = EXCLUDED.last_reopened_at`;

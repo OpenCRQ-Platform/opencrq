@@ -1,8 +1,9 @@
 import type { AssetCriticality, EventOrigin, SeverityBand } from '@app/module';
 import {
-  assetEvidence, assetEvidenceHistory, cve, DAYS_PER_MONTH, findingScores, mitreTechniquesData, SEVERITY_BAND_MINIMUMS,
+  assetEvidence, assetEvidenceHistory, assetEvidenceTransitions, cve, DAYS_PER_MONTH, findingScores, mitreTechniquesData, SEVERITY_BAND_MINIMUMS,
   supportingAssets,
 } from '@app/module';
+import { asc, eq, inArray, sql } from 'drizzle-orm';
 import { uuidv7 } from 'uuidv7';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createTenant, createTenantUser, createTenantWithAdmin } from '../../helpers/factories';
@@ -15,6 +16,8 @@ const services = createTestServices(db);
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 const daysAgo = (days: number): Date => new Date(Date.now() - days * DAY_MS);
+
+const BASE_MS = Date.now();
 
 const TECHNIQUE_BY_EXTERNAL_ID = new Map(mitreTechniquesData.map((technique) => [technique.externalId, technique]));
 
@@ -713,6 +716,176 @@ describe('Dashboard Findings Service', () => {
       expect(total.openCount).toBe(10);
       expect(total.meanDaysOpen).toBeCloseTo(daysOpen);
       expect(total.newPerMonth * (total.meanDaysOpen! / DAYS_PER_MONTH)).toBeCloseTo(total.openCount, 0);
+    });
+
+    describe('stored transitions', () => {
+      const at = (daysBefore: number): Date => new Date(BASE_MS - daysBefore * DAY_MS);
+
+      const insertAt = async (evidenceId: string, state: 'applicable' | 'dismissed', daysBefore: number): Promise<void> => {
+        await insertHistory(evidenceId, state, at(daysBefore));
+      };
+
+      /** Each row as `[day it was dated, kind, day of the reopening before it]`, in days before the test started. */
+      const storedTransitions = async (evidenceId: string) => {
+        const rows = await db
+          .select({ stateChangedAt: assetEvidenceTransitions.stateChangedAt, transition: assetEvidenceTransitions.transition, lastReopenedAt: assetEvidenceTransitions.lastReopenedAt })
+          .from(assetEvidenceTransitions)
+          .where(eq(assetEvidenceTransitions.assetEvidenceId, evidenceId))
+          .orderBy(asc(assetEvidenceTransitions.stateChangedAt), asc(assetEvidenceTransitions.id));
+        const daysBefore = (date: Date | null) => (date === null ? null : Math.round((BASE_MS - date.getTime()) / DAY_MS));
+        return rows.map((row) => [daysBefore(row.stateChangedAt), row.transition, daysBefore(row.lastReopenedAt)]);
+      };
+
+      const attachScored = async (cveTextId: string, createdDaysBefore: number, band: SeverityBand) => {
+        const evidenceId = await attachEvidence(await createSupportingAsset(`Asset ${cveTextId}`), await insertCve(cveTextId), { createdAt: at(createdDaysBefore) });
+        await scoreFinding(evidenceId, band);
+        return evidenceId;
+      };
+
+      const getPace = () => services.withOrigin(adminOrigin).dashboard.getRemediationPace({ windowDays: 90 });
+
+      it('should store a closing for a first row that is already dismissed', async () => {
+        const evidenceId = await attachScored('CVE-T0', 30, 'high');
+        await insertAt(evidenceId, 'dismissed', 12);
+
+        expect(await storedTransitions(evidenceId)).toEqual([[12, 'closed', null]]);
+        expect((await getPace()).total.medianDaysOpen).toBeCloseTo(18);
+      });
+
+      it('should not store a repeated state, nor count a repeated dismissal as a second closing', async () => {
+        const evidenceId = await attachScored('CVE-T3', 30, 'high');
+        await insertAt(evidenceId, 'applicable', 20);
+        await insertConnectorHistory(evidenceId, 'dismissed', at(5));
+        await insertConnectorHistory(evidenceId, 'dismissed', at(3));
+
+        expect(await storedTransitions(evidenceId)).toEqual([[5, 'closed', null]]);
+        expect((await getPace()).total.closedInWindow).toBe(1);
+      });
+
+      it('should store a closing with the reopening before it, and with none when there is none', async () => {
+        const reopened = await attachScored('CVE-T4', 50, 'high');
+        await insertAt(reopened, 'dismissed', 40);
+        await insertAt(reopened, 'applicable', 30);
+        await insertAt(reopened, 'dismissed', 10);
+        const neverReopened = await attachScored('CVE-T5', 25, 'critical');
+        await insertAt(neverReopened, 'dismissed', 5);
+
+        expect(await storedTransitions(reopened)).toEqual([[40, 'closed', null], [30, 'reopened', null], [10, 'closed', 30]]);
+        expect(await storedTransitions(neverReopened)).toEqual([[5, 'closed', null]]);
+        const pace = await getPace();
+        const band = (name: SeverityBand) => pace.bands.find((row) => row.band === name)!;
+        expect(band('high').closedInWindow).toBe(2);
+        expect(band('high').medianDaysOpen).toBeCloseTo(15);
+        expect(band('critical').medianDaysOpen).toBeCloseTo(20);
+      });
+
+      it('should move the closing to a back-dated row, and the figures with it', async () => {
+        const evidenceId = await attachScored('CVE-T1', 40, 'high');
+        await insertAt(evidenceId, 'dismissed', 20);
+        await insertAt(evidenceId, 'applicable', 5);
+        const before = await getPace();
+        expect(before.total.closedInWindow).toBe(1);
+        expect(before.total.medianDaysOpen).toBeCloseTo(20);
+
+        await insertAt(evidenceId, 'dismissed', 30);
+
+        expect(await storedTransitions(evidenceId)).toEqual([[30, 'closed', null], [5, 'reopened', null]]);
+        const after = await getPace();
+        expect(after.total.closedInWindow).toBe(1);
+        expect(after.total.medianDaysOpen).toBeCloseTo(10);
+      });
+
+      it('should rewrite the closing that follows a back-dated reopening', async () => {
+        const evidenceId = await attachScored('CVE-T8', 60, 'high');
+        await insertAt(evidenceId, 'dismissed', 40);
+        await insertAt(evidenceId, 'applicable', 30);
+        await insertAt(evidenceId, 'dismissed', 10);
+        expect(await storedTransitions(evidenceId)).toEqual([[40, 'closed', null], [30, 'reopened', null], [10, 'closed', 30]]);
+
+        await insertAt(evidenceId, 'applicable', 35);
+
+        expect(await storedTransitions(evidenceId)).toEqual([[40, 'closed', null], [35, 'reopened', null], [10, 'closed', 35]]);
+      });
+
+      it('should neither write nor lock the stored transitions when rows are appended in order', async () => {
+        const evidenceId = await attachScored('CVE-T9', 60, 'high');
+        await insertAt(evidenceId, 'dismissed', 40);
+        await insertAt(evidenceId, 'applicable', 30);
+        const versionOf = async () => (await db.execute<{ id: string, xmin: string, xmax: string }>(sql`select id, xmin::text as xmin, xmax::text as xmax from asset_evidence_transitions order by state_changed_at`)).rows;
+        const before = await versionOf();
+
+        await insertAt(evidenceId, 'dismissed', 10);
+
+        const after = await versionOf();
+        expect(after).toHaveLength(3);
+        expect(after.slice(0, 2)).toEqual(before);
+        expect(after.slice(0, 2).map((row) => row.xmax)).toEqual(['0', '0']);
+      });
+
+      it('should drop the transitions of a deleted history row', async () => {
+        const evidenceId = await attachScored('CVE-T2', 50, 'high');
+        await insertAt(evidenceId, 'applicable', 30);
+        await insertAt(evidenceId, 'dismissed', 20);
+        await insertAt(evidenceId, 'applicable', 10);
+        await insertAt(evidenceId, 'dismissed', 5);
+        expect(await storedTransitions(evidenceId)).toEqual([[20, 'closed', null], [10, 'reopened', null], [5, 'closed', 10]]);
+
+        await db.delete(assetEvidenceHistory).where(eq(assetEvidenceHistory.stateChangedAt, at(20)));
+
+        expect(await storedTransitions(evidenceId)).toEqual([[5, 'closed', null]]);
+        const pace = await getPace();
+        expect(pace.total.closedInWindow).toBe(1);
+        expect(pace.total.medianDaysOpen).toBeCloseTo(45);
+      });
+
+      it('should drop the transitions of a deleted finding', async () => {
+        const kept = await attachScored('CVE-T10', 50, 'high');
+        await insertAt(kept, 'dismissed', 20);
+        const deleted = await attachScored('CVE-T11', 50, 'high');
+        await insertAt(deleted, 'dismissed', 20);
+
+        await db.delete(assetEvidence).where(eq(assetEvidence.id, deleted));
+
+        expect(await storedTransitions(deleted)).toEqual([]);
+        expect(await storedTransitions(kept)).toEqual([[20, 'closed', null]]);
+      });
+
+      it('should store the transitions of every finding a bulk insert touches', async () => {
+        const first = await attachScored('CVE-B1', 60, 'high');
+        const second = await attachScored('CVE-B2', 60, 'low');
+        const third = await attachScored('CVE-B3', 60, 'medium');
+        const row = (evidenceId: string, state: 'applicable' | 'dismissed', daysBefore: number) => ({
+          id: uuidv7(), tenantId: adminTenantId, assetEvidenceId: evidenceId, state, stateChangedAt: at(daysBefore), changedByUserId: adminUserId, origin: 'user' as const,
+        });
+
+        await db.insert(assetEvidenceHistory).values([
+          row(first, 'dismissed', 30), row(second, 'applicable', 50), row(first, 'applicable', 20), row(third, 'dismissed', 15),
+          row(second, 'dismissed', 25), row(first, 'dismissed', 10), row(second, 'dismissed', 12), row(second, 'applicable', 8),
+        ]);
+
+        expect(await storedTransitions(first)).toEqual([[30, 'closed', null], [20, 'reopened', null], [10, 'closed', 20]]);
+        expect(await storedTransitions(second)).toEqual([[25, 'closed', null], [8, 'reopened', null]]);
+        expect(await storedTransitions(third)).toEqual([[15, 'closed', null]]);
+        const stored = await db.select({ id: assetEvidenceTransitions.id }).from(assetEvidenceTransitions);
+        const history = await db.select({ id: assetEvidenceHistory.id }).from(assetEvidenceHistory).where(inArray(assetEvidenceHistory.id, stored.map((transition) => transition.id)));
+        expect(history).toHaveLength(stored.length);
+      });
+
+      it('should still open the window at the right count when every transition lies before the horizon', async () => {
+        const stillClosed = await attachScored('CVE-H1', 450, 'high');
+        await insertAt(stillClosed, 'dismissed', 420);
+        const reopened = await attachScored('CVE-H2', 450, 'high');
+        await insertAt(reopened, 'dismissed', 430);
+        await insertAt(reopened, 'applicable', 410);
+        await attachScored('CVE-H3', 450, 'high');
+        const recent = await attachScored('CVE-H4', 30, 'high');
+        await insertAt(recent, 'dismissed', 10);
+
+        const { total } = await getPace();
+
+        expect(total).toMatchObject({ openCount: 2, openAtWindowStart: 2, newInWindow: 1, closedInWindow: 1 });
+        expect(total.months[0].openAtEnd).toBe(2);
+      });
     });
 
     it('should not be measurable before two months of history', async () => {
