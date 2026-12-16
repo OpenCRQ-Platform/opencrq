@@ -15,7 +15,7 @@ export interface UploadJobRouteOptions {
   idempotencyKeyPrefix: string,
   featureKey: string,
   uploadFailedMessage: string,
-  /** Lower-case extensions with their dot (e.g. `.json`) the route accepts; any file when omitted. */
+  /** Extensions with their dot (e.g. `.json`) the route accepts, matched case-insensitively; any file when omitted. */
   acceptedExtensions?: ReadonlyArray<string>,
   /** Type stored for the file in place of the one the client declared. */
   storedMimeType?: string,
