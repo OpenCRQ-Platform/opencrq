@@ -206,9 +206,13 @@ export interface PushedEvidenceInput {
   cveId?: string,
   /**
    * The scanner's name of a defect no CVE names (`codeql: js/sql-injection`), filed as an
-   * `xtm-one-weakness` misconfiguration finding on its asset, one per asset and weakness.
+   * `xtm-one-weakness` misconfiguration finding on its asset, one per asset and name.
    */
   weakness?: string,
+  /** The readable name of a weakness, which names and keys its finding in place of `weakness`. */
+  name?: string | null,
+  /** What the finding is, a CVE's as well as a weakness's. */
+  description?: string | null,
   /** The tool XTM One read it from (`tenable`, `defender_tvm`, `dependabot`). */
   source: string,
   /** The finding's id in XTM One, stable across pushes. */

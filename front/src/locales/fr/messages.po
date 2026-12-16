@@ -7928,9 +7928,6 @@ msgstr "Ses indices sont trop faibles pour désigner un actif : envoyez un nom p
 msgid "Its hints match several assets"
 msgstr "Ses indices correspondent à plusieurs actifs"
 
-msgid "Its id was first sent for another finding"
-msgstr "Son identifiant a d'abord été envoyé pour un autre finding"
-
 msgid "Its id was first sent on another asset"
 msgstr "Son identifiant a d'abord été envoyé sur un autre actif"
 

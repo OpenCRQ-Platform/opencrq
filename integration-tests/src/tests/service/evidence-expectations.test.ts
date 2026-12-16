@@ -124,12 +124,19 @@ describe('a test a connector sends as an expectation', () => {
     expect(await runsOf(techniqueId())).toEqual([{ isExposed: true, observedAt: day(1) }]);
   });
 
-  it('refuses an expectation id that comes back on another subject', async () => {
+  it('follows an id that comes back on another subject: the old observation retires and the new subject opens', async () => {
     await send([checkMessage(true, day(1)), techniqueTestMessage(true, day(1))]);
 
-    expect((await send([checkMessage(true, day(2), 'weak_certificate'), techniqueTestMessage(true, day(2), 'SIEM')])).map(({ answer }) => answer)).toEqual([
-      { outcome: 'refused', reason: 'moved_subject' },
-      { outcome: 'refused', reason: 'moved_subject' },
+    expect((await send([checkMessage(true, day(2), 'weak_certificate'), techniqueTestMessage(true, day(2), 'SIEM')])).map(({ answer }) => answer.outcome))
+      .toEqual(['accepted', 'accepted']);
+
+    const held = await observations();
+    expect(held.map(({ sourceFindingId, status }) => [sourceFindingId, status]).toSorted()).toEqual([
+      [techniqueId(), 'open'],
+      [techniqueId(), 'retired'],
+      [CHECK_ID, 'open'],
+      [CHECK_ID, 'retired'],
     ]);
+    expect(new Set(held.map(({ assetEvidenceId }) => assetEvidenceId)).size).toBe(4);
   });
 });

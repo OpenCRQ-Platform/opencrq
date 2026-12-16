@@ -42,7 +42,7 @@ describe('xtmOnePushMessages', () => {
       status: 'open',
       asset: { sourceAssetId: 'xtm-asset-1' },
       kind: 'vulnerability',
-      subject: { code: 'CVE-2024-38063', cwe: ['CWE-787'] },
+      subject: { code: 'CVE-2024-38063', description: null, cwe: ['CWE-787'] },
       subSource: 'tenable',
       scope: 'tenable',
       provenance: { link: 'https://tenable.example/f-1' },
@@ -60,11 +60,39 @@ describe('xtmOnePushMessages', () => {
       status: 'fixed',
       asset: { assetId: ASSET_ID },
       kind: 'misconfiguration',
-      subject: { name: 'codeql: js/sql-injection', cwe: null },
+      subject: { name: 'codeql: js/sql-injection', description: null, cwe: null },
       subSource: 'github',
       versions: { installed: null, fixed: null, fixAvailable: null, read: false },
     });
     expect(parseObservationMessage(message)).toHaveProperty('message');
+  });
+});
+
+describe('xtmOnePushMessages, name and description', () => {
+  it('names a weakness by its name when it has one, and by its own text when the name is blank or null', () => {
+    const named = (name: string | null | undefined) => xtmOnePushMessages([{ ...weakness, weakness: 'rule-1f0c', name }])[0].subject;
+
+    expect(named(' Storage account allows public access ')).toMatchObject({ name: 'Storage account allows public access' });
+    expect(named('   ')).toMatchObject({ name: 'rule-1f0c' });
+    expect(named(null)).toMatchObject({ name: 'rule-1f0c' });
+    expect(named(undefined)).toMatchObject({ name: 'rule-1f0c' });
+  });
+
+  it('carries the description of a CVE and of a weakness trimmed, null when it is blank or absent', () => {
+    const subjects = xtmOnePushMessages([
+      { ...cve, description: '  Remote code execution.  ' },
+      { ...weakness, description: 'Public bucket.' },
+      { ...weakness, description: '  ' },
+      { ...weakness, description: null },
+      weakness,
+    ]).map((message) => message.subject.description);
+
+    expect(subjects).toEqual(['Remote code execution.', 'Public bucket.', null, null, null]);
+  });
+
+  it('never names a CVE by a name', () => {
+    expect(xtmOnePushMessages([{ ...cve, name: 'Windows RCE' }])[0].subject).toMatchObject({ code: 'CVE-2024-38063' });
+    expect(xtmOnePushMessages([{ ...cve, name: 'Windows RCE' }])[0].subject).not.toHaveProperty('name');
   });
 });
 

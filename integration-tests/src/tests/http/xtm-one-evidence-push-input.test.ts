@@ -73,4 +73,18 @@ describe('XTM One evidence push, input (HTTP/tRPC)', () => {
       fixedVersion: assetEvidenceSources.fixedVersion,
     }).from(assetEvidenceSources)).toEqual([{ reportedCweIds: ['CWE-89'], installedVersion: null, fixedVersion: null }]);
   });
+
+  it('refuses a name beside a CVE, and takes a name and a description beside a weakness', async () => {
+    const [weaknessItem] = pushed(['CWE-89']).findings;
+    const withCve = { ...pushed(['CWE-89']), findings: [{ ...weaknessItem, weakness: undefined, cveId: 'CVE-2026-1234', name: 'Windows RCE' }] };
+
+    expect((await client.mutation('supportingAssets.upsertPushedEvidence', withCve, { tenantId })).json.error.data.code).toBe('BAD_REQUEST');
+    expect(await db.select({ id: assetEvidence.id }).from(assetEvidence)).toHaveLength(0);
+
+    const named = { ...pushed(['CWE-89']), findings: [{ ...weaknessItem, name: 'SQL injection', description: 'User input reaches a query.' }] };
+    expect((await client.mutation('supportingAssets.upsertPushedEvidence', named, { tenantId })).json.result.data.items).toMatchObject([{ outcome: 'created' }]);
+
+    const cveWithDescription = { ...pushed(['CWE-89']), findings: [{ ...weaknessItem, externalId: 'cs-2', weakness: undefined, cveId: 'CVE-2026-1234', name: null, description: null }] };
+    expect((await client.mutation('supportingAssets.upsertPushedEvidence', cveWithDescription, { tenantId })).json.result.data.items).toMatchObject([{ outcome: 'created' }]);
+  });
 });

@@ -3,6 +3,7 @@ import { uuidv7 } from 'uuidv7';
 import type { CapabilityFunction, CatalogueEdgeFunction, CoverageBucket, StrengthRung } from '../controls/capability/constants';
 import type { AssetCategory, AssetCriticality, DismissalType, ExpectationType, FindingDefinitionKind, FindingListState, MisconfigurationCheck, MisconfigurationKind } from '../supporting-assets/constants';
 import type { EvidenceHistoryOrigin, EvidenceState, SupportingAssetExposure } from '../supporting-assets/schema';
+import type { DefinitionDescription } from '../supporting-assets/definition-descriptions';
 import type { ExposureCounts } from '../crq-indicators/engine/asset-relevance';
 import type { MappingRole } from '../technique-mapping/data/curated-technique-mappings';
 import type {
@@ -255,6 +256,7 @@ export interface UniqueCveFinding {
   nvdRecordMissing: boolean,
   affectedAssetCount: number,
   sources: Array<string>,
+  descriptions: Array<DefinitionDescription>,
   firstSeenAt: Date | null,
   /** Read from the members as they stand, which the stored score catches up with at the next run. */
   composition: UniqueScoreComposition | null,
@@ -2200,9 +2202,10 @@ export const findingScoreService = defineService(
     if (row === undefined) {
       return undefined;
     }
-    const [sources, levels] = await Promise.all([
+    const [sources, levels, descriptions] = await Promise.all([
       repo.findUniqueCveFindingSources(params),
       repo.findUniqueCveFindingLevels(params),
+      repo.findUniqueCveFindingDescriptions(row.cveRef),
     ]);
     const score = row.uniqueScore === null ? null : truncateScore(row.uniqueScore);
     const worstScore = row.worstScore === null ? null : truncateScore(row.worstScore);
@@ -2219,6 +2222,7 @@ export const findingScoreService = defineService(
       nvdRecordMissing: row.nvdRecordMissing,
       affectedAssetCount: row.affectedAssetCount ?? 0,
       sources,
+      descriptions,
       firstSeenAt: row.firstSeenAt,
       composition: explainUniqueScore(levels),
     };

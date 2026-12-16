@@ -604,6 +604,31 @@ export const findingDefinitions = pgTable('finding_definitions', {
 // No marking policy: a definition carries none, and is read beside the findings that carry theirs.
 defineSecurityPolicies(findingDefinitions, tenantIsolationPolicy);
 
+/**
+ * What a source last said a definition is: one row per source and tool behind it, replaced by that
+ * source's latest message. A definition's own `description` stays what its first message said.
+ */
+export const findingDefinitionDescriptions = pgTable('finding_definition_descriptions', {
+  id: uuid('id').primaryKey(),
+  tenantId: uuid('tenant_id').notNull().references(() => tenants.id, { onDelete: 'cascade' }),
+  definitionId: uuid('definition_id').notNull(),
+  source: text('source').notNull().$type<ObservationSource>(),
+  subSource: text('sub_source'),
+  description: text('description').notNull(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+}, (table) => [
+  unique('finding_definition_descriptions_uq').on(table.definitionId, table.source, table.subSource).nullsNotDistinct(),
+  check('finding_definition_descriptions_description_ck', sql`char_length(${table.description}) <= ${sql.raw(String(FINDING_DEFINITION_DESCRIPTION_MAX_LENGTH))}`),
+  foreignKey({
+    name: 'finding_definition_descriptions_definition_fk',
+    columns: [table.definitionId, table.tenantId],
+    foreignColumns: [findingDefinitions.id, findingDefinitions.tenantId],
+  }).onDelete('cascade'),
+]);
+
+// Read through the definition a caller already reads (`views.findingDefinitions`), never alone.
+defineSecurityPolicies(findingDefinitionDescriptions, tenantIsolationPolicy);
+
 export const assetEvidence = pgTable('asset_evidence', {
   id: uuid('id').primaryKey(),
   supportingAssetId: uuid('supporting_asset_id').notNull(),
@@ -777,6 +802,7 @@ export const assetEvidenceSources = pgTable('asset_evidence_sources', {
   runId: text('run_id'),
   runName: text('run_name'),
   injectId: text('inject_id'),
+  reportedDescription: text('reported_description'),
   reportedSeverity: text('reported_severity'),
   severityLevel: text('severity_level').$type<ObservationSeverityLevel>(),
   cvssScore: doublePrecision('cvss_score'),
@@ -812,6 +838,7 @@ export const assetEvidenceSources = pgTable('asset_evidence_sources', {
   check('asset_evidence_sources_pushed_ck', sql`${table.origin} = 'connector' OR ${table.connectorId} IS NULL`),
   check('asset_evidence_sources_status_ck', sql`${table.status} IN (${literals(OBSERVATION_STATUS_VALUES)})`),
   check('asset_evidence_sources_result_ck', sql`${table.result} IN (${literals(OBSERVATION_RESULT_VALUES)})`),
+  check('asset_evidence_sources_reported_description_ck', sql`char_length(${table.reportedDescription}) <= ${sql.raw(String(FINDING_DEFINITION_DESCRIPTION_MAX_LENGTH))}`),
   check('asset_evidence_sources_reported_cwe_ids_ck', sql`cardinality(${table.reportedCweIds}) <= ${sql.raw(String(REPORTED_CWE_IDS_MAX))}`),
   check('asset_evidence_sources_severity_level_ck', sql`${table.severityLevel} IN (${literals(OBSERVATION_SEVERITY_LEVELS)})`),
   check('asset_evidence_sources_cvss_score_ck', sql`${table.cvssScore} BETWEEN 0 AND ${sql.raw(String(OBSERVATION_CVSS_MAX))}`),

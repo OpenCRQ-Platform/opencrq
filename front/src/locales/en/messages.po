@@ -7928,9 +7928,6 @@ msgstr "Its hints are too weak to name an asset: send a fully qualified name or 
 msgid "Its hints match several assets"
 msgstr "Its hints match several assets"
 
-msgid "Its id was first sent for another finding"
-msgstr "Its id was first sent for another finding"
-
 msgid "Its id was first sent on another asset"
 msgstr "Its id was first sent on another asset"
 

@@ -36,7 +36,7 @@ import {
   UNIQUE_FINDING_PAGE_SORT_KEYS,
   UNKNOWN_EXPOSURE_COUNTS_AS_VALUES,
 } from '@app/module';
-import type { FindingDefinitionKind, FindingListState, StaleTest, TestResultValidity } from '@app/module';
+import type { FindingDefinitionKind, FindingListState, ObservationSource, StaleTest, TestResultValidity } from '@app/module';
 import { TRPCError } from '@trpc/server';
 import { z } from 'zod';
 import type { TenantProcedure } from '../app-router-router';
@@ -537,6 +537,12 @@ const UniqueTechniqueFindingSchema = z.object({
   lastSeenAt: z.date().nullable(),
 });
 
+const DefinitionDescriptionSchema = z.object({
+  source: z.custom<ObservationSource>((value) => typeof value === 'string'),
+  subSource: z.string().nullable(),
+  description: z.string(),
+});
+
 const UniqueMisconfigurationFindingSchema = z.object({
   check: z.enum(MISCONFIGURATION_CHECK_VALUES),
   kind: z.enum(MISCONFIGURATION_KIND_VALUES),
@@ -546,6 +552,7 @@ const UniqueMisconfigurationFindingSchema = z.object({
   thirdPartyAssetCount: z.number().int(),
   ports: z.array(z.number().int()),
   sources: z.array(z.string()),
+  descriptions: z.array(DefinitionDescriptionSchema),
   firstSeenAt: z.date().nullable(),
   lastSeenAt: z.date().nullable(),
   latestEvidenceId: z.uuid().nullable(),
@@ -613,6 +620,7 @@ const UniqueCveFindingSchema = z.object({
   nvdRecordMissing: z.boolean(),
   affectedAssetCount: z.number().int(),
   sources: z.array(z.string()),
+  descriptions: z.array(DefinitionDescriptionSchema),
   firstSeenAt: z.date().nullable(),
   composition: z.object({
     worst: z.number(),

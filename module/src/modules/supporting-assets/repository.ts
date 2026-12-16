@@ -33,6 +33,7 @@ import { enabledIdentitiesOf } from './enabled-identities';
 import { findingAsset } from './finding-asset';
 import { findingDefinitionKind } from './finding-kind';
 import { pushedSubSourceName, reportedObservation, reportedSourceName } from './reported-observation';
+import { definitionDescriptions } from './definition-descriptions';
 import { compareFindingDefinitionKeys, findingLockOrder } from './finding-lock-order';
 import { historyRowEnteredAt, latestEvidenceState } from './latest-evidence-state';
 import { ASSET_CRITICALITY_SEVERITY, DEFAULT_EVIDENCE_STATE, FINDING_SOURCE_PUSH_IDENTITY_VALUES, NO_SOURCE_NAMES } from './constants';
@@ -49,6 +50,7 @@ import {
   assetEvidenceVerdicts,
   assetGroupMembers,
   assetGroups,
+  findingDefinitionDescriptions,
   findingDefinitions,
   findingSourceAssetPairings,
   findingSourceRegistrations,
@@ -2477,6 +2479,7 @@ export const supportingAssetsRepository = defineRepository({
         misconfigurationKind: views.assetEvidence.misconfigurationKind,
         misconfigurationPort: views.assetEvidence.misconfigurationPort,
         misconfigurationDetail: views.assetEvidence.misconfigurationDetail,
+        definitionId: views.assetEvidence.definitionId,
         definitionKind: findingDefinitionKind(views),
         securityPlatformType: views.assetEvidence.securityPlatformType,
         evaluatedAt: views.assetEvidence.evaluatedAt,
@@ -2502,6 +2505,7 @@ export const supportingAssetsRepository = defineRepository({
       .limit(1)
       .then((r) => r.at(0) ?? null);
   },
+  findDefinitionDescriptions: (ctx, definitionId: string) => definitionDescriptions(ctx, definitionId),
   /** One row per reporting source, for the finding's Sources card and the list's icon stack. */
   findEvidenceSourcesByEvidenceIds: ({ db, views }, evidenceIds: Array<string>) => {
     if (evidenceIds.length === 0) {
@@ -3512,6 +3516,7 @@ export const supportingAssetsRepository = defineRepository({
       runId: newerOr('run_id'),
       runName: newerOr('run_name'),
       injectId: newerOr('inject_id'),
+      reportedDescription: newerOr('reported_description'),
       reportedSeverity: newerOr('reported_severity'),
       severityLevel: newerOr('severity_level'),
       cvssScore: newerOr('cvss_score'),
@@ -3548,6 +3553,25 @@ export const supportingAssetsRepository = defineRepository({
       setWhere: valuesChange(assetEvidenceSources, { ...written, ...sighted }),
     });
     await writeObservationJournal({ db }, journal.actor, journal.entries);
+  },
+  /** Written in the order of the key, so two syncs never lock the rows crosswise. */
+  upsertFindingDefinitionDescriptions: async (
+    { db },
+    tenantId: string,
+    rows: ReadonlyArray<{ definitionId: string, source: ObservationSource, subSource: string | null, description: string }>,
+  ) => {
+    if (rows.length === 0) {
+      return;
+    }
+    const set = { description: sql`excluded.description` };
+    const ordered = rows.toSorted((a, b) => a.definitionId.localeCompare(b.definitionId) || a.source.localeCompare(b.source) || (a.subSource ?? '').localeCompare(b.subSource ?? ''));
+    await db.insert(findingDefinitionDescriptions)
+      .values(ordered.map((row) => ({ ...row, id: uuidv7(), tenantId })))
+      .onConflictDoUpdate({
+        target: [findingDefinitionDescriptions.definitionId, findingDefinitionDescriptions.source, findingDefinitionDescriptions.subSource],
+        set: { ...set, updatedAt: updatedAtOnDataChange(findingDefinitionDescriptions, set) },
+        setWhere: valuesChange(findingDefinitionDescriptions, set),
+      });
   },
   /** With the asset and the finding each is bound to, which a message for its id must not move. */
   findObservationsBySourceIds: ({ db, views }, source: ObservationSource, sourceFindingIds: ReadonlyArray<string>) => {

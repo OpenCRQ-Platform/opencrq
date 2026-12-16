@@ -185,7 +185,6 @@ export type ObservationRefusal =
   | 'subject_not_cve'
   | 'location_invalid'
   | 'moved_asset'
-  | 'moved_subject'
   | 'closing_not_allowed';
 
 /** Why a message's hints named no asset when they named some: too many, or too weak to name one alone. */

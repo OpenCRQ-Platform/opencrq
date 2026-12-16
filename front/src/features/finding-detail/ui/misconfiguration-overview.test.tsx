@@ -1,5 +1,6 @@
 /** @vitest-environment jsdom */
 import { i18n } from '@lingui/core';
+import type { ObservationSource } from '@app/module/client';
 import { cleanup, fireEvent, screen, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -85,6 +86,7 @@ const FINDING = {
     evaluatedAt: new Date('2026-12-06T02:14:00Z'),
   }],
   observationSources: ['openaev'],
+  descriptions: [] as Array<{ source: ObservationSource, subSource: string | null, description: string }>,
   userName: null,
 };
 
@@ -121,6 +123,7 @@ const POSTED_FINDING = {
   sourceInjectId: null,
   sources: [{ source: null, connectorId: null, sourceFindingId: 'acme-scanner:m-smb', externalReference: null, openaevTenantId: null, reason: null }],
   observationSources: ['acme-scanner'],
+  descriptions: [] as Array<{ source: ObservationSource, subSource: string | null, description: string }>,
 };
 
 const renderPosted = () => renderWithTrpc(
@@ -152,6 +155,18 @@ describe('MisconfigurationOverview', () => {
 
     expect(await screen.findByText(FINDING.sources[0].reason)).toBeTruthy();
     expect(screen.queryByText('Hybrid key exchange on port 443')).toBeNull();
+  });
+
+  it('should list what each source said the misconfiguration is in place of the observation\'s reason', async () => {
+    renderOverview({
+      'supportingAssets.getEvidenceDetail': {
+        ...FINDING,
+        descriptions: [{ source: 'xtm_one', subSource: 'wiz', description: 'The load balancer accepts weak ciphers.' }],
+      },
+    });
+
+    expect(await screen.findByText('The load balancer accepts weak ciphers.')).toBeTruthy();
+    expect(screen.queryByText(FINDING.sources[0].reason)).toBeNull();
   });
 
   it('should leave the description out of a passed check', async () => {

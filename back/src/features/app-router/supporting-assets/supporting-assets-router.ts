@@ -21,6 +21,7 @@ import {
   EVIDENCE_STATES,
   EvidenceAlreadyExistsError,
   EXPECTATION_TYPE_VALUES,
+  FINDING_DEFINITION_DESCRIPTION_MAX_LENGTH,
   FINDING_DEFINITION_KIND_VALUES,
   INTEGRATION_SOURCES,
   InvalidAssetClassificationError,
@@ -252,6 +253,8 @@ const PUSHED_EVIDENCE_SCHEMA = PUSHED_FINDING_KEY_SCHEMA.extend({
   ]),
   cveId: z.string().regex(/^CVE-\d{4}-\d{4,}$/i).optional(),
   weakness: z.string().trim().min(1).max(MISCONFIGURATION_DETAIL_MAX_LENGTH).optional(),
+  name: z.string().trim().max(MISCONFIGURATION_DETAIL_MAX_LENGTH).nullable().optional(),
+  description: z.string().max(FINDING_DEFINITION_DESCRIPTION_MAX_LENGTH).nullable().optional(),
   status: z.enum(['open', 'fixed']),
   observedAt: z.coerce.date(),
   severity: z.string().max(32).nullable().optional(),
@@ -264,6 +267,8 @@ const PUSHED_EVIDENCE_SCHEMA = PUSHED_FINDING_KEY_SCHEMA.extend({
   fixAvailable: z.boolean().nullable().optional(),
 }).refine((finding) => (finding.cveId === undefined) !== (finding.weakness === undefined), {
   error: 'A pushed finding names exactly one of cveId and weakness',
+}).refine((finding) => finding.cveId === undefined || !finding.name, {
+  error: 'A CVE is named by its id: name goes with a weakness',
 });
 
 const closeEvidenceEntryProcedure = (procedure: TenantProcedure) => procedure
