@@ -490,7 +490,7 @@ describe('OpenCTI connector (HTTP/tRPC)', () => {
     expect(res.json.result.data).toMatchObject({ mirroredObjectCount: 2, isCatchingUp: true });
   });
 
-  it('getBackfillProgress tells a user who is not a member of the tenant nothing of its import', async () => {
+  it('getBackfillProgress refuses a user who is not a member of the tenant', async () => {
     await client.mutation('opencti.configure', { streamId: 'live-stream-1', serviceAccountId }, { tenantId });
     await services.withOrigin({ type: 'client', userId: adminId, tenantId })
       .openctiConnector.upsertStreamObject(tenantId, 'intrusion-set--a', 'intrusion-set', { id: 'intrusion-set--a' });
@@ -499,7 +499,9 @@ describe('OpenCTI connector (HTTP/tRPC)', () => {
 
     const res = await outsiderClient.query('opencti.getBackfillProgress', undefined, { tenantId });
 
-    expect(res.json.result.data).toEqual({ isCatchingUp: false, progressPercent: null });
+    expect(res.json.error.data.code).toBe('FORBIDDEN');
+    expect(res.json.error.data.reason).toBe('TENANT_ACCESS_DENIED');
+    expect(res.json).not.toHaveProperty('result');
   });
 
   it('getBackfillProgress runs no count once the connector is not catching up', async () => {
