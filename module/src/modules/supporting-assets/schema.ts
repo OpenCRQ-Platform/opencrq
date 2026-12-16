@@ -862,7 +862,7 @@ export const assetEvidenceSourceEvents = pgTable('asset_evidence_source_events',
   id: uuid('id').primaryKey(),
   tenantId: uuid('tenant_id').notNull().references(() => tenants.id, { onDelete: 'cascade' }),
   assetEvidenceSourceId: uuid('asset_evidence_source_id').notNull(),
-  /** Null on the line of the first message. */
+  /** Null on a line naming only its sender (`SENDER_LINE`). */
   field: text('field').$type<ObservationJournalField>(),
   oldValue: text('old_value'),
   newValue: text('new_value'),
@@ -870,7 +870,7 @@ export const assetEvidenceSourceEvents = pgTable('asset_evidence_source_events',
   serviceAccountId: uuid('service_account_id'),
   /** The date of the message, or of the closing, reopening or merge that wrote the line. */
   observedAt: timestamp('observed_at', { withTimezone: true }).notNull(),
-  /** The observation a merge of two assets folded into this one, whose line it was. */
+  /** The observation a fold handed this line over from, the one it was written for. */
   handedOverFrom: uuid('handed_over_from'),
   createdAt: journalCreatedAt(),
 }, (table) => [
@@ -882,7 +882,7 @@ export const assetEvidenceSourceEvents = pgTable('asset_evidence_source_events',
   index('asset_evidence_source_events_source_idx').on(table.assetEvidenceSourceId, table.createdAt, table.id),
   check('asset_evidence_source_events_one_actor_ck', sql`num_nonnulls(${table.userId}, ${table.serviceAccountId}) = 1`),
   check('asset_evidence_source_events_field_ck', sql`${table.field} IN (${literals(OBSERVATION_JOURNAL_FIELD_VALUES)})`),
-  check('asset_evidence_source_events_first_line_ck', sql`${table.field} IS NOT NULL OR (${table.oldValue} IS NULL AND ${table.newValue} IS NULL)`),
+  check('asset_evidence_source_events_sender_line_ck', sql`${table.field} IS NOT NULL OR (${table.oldValue} IS NULL AND ${table.newValue} IS NULL)`),
 ]);
 
 defineSecurityPolicies(assetEvidenceSourceEvents, tenantIsolationPolicy);

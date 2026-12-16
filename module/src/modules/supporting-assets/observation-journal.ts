@@ -75,25 +75,32 @@ export const journalChanges = (held: JournaledObservation, now: JournaledObserva
     return oldValue === newValue ? [] : [{ field: OBSERVATION_JOURNAL_FIELDS[property], oldValue, newValue }];
   });
 
-export const FIRST_MESSAGE_LINE: ObservationJournalLine = { field: null, oldValue: null, newValue: null };
+/** A line naming its sender and no field: an observation's first message, or a person taking over another's entry. */
+export const SENDER_LINE: ObservationJournalLine = { field: null, oldValue: null, newValue: null };
 
 export interface HeldObservation extends JournaledObservation {
   origin: EvidenceSourceOrigin,
   observedAt: Date,
+  createdBy: string | null,
 }
 
 /**
  * Applies in memory the rule the source upsert (`upsertAssetEvidenceSourceBatch`) applies in SQL, and
- * must stay in step with it: a message naming no injector contract keeps the one held.
+ * must stay in step with it: a message naming no injector contract keeps the one held, and a newer
+ * message of a person moves `created_by` to them, which a sender line keeps when nothing else changed.
  */
-export const journalOfMessage = (held: HeldObservation | undefined, sent: JournaledObservation & { observedAt: Date }): Array<ObservationJournalLine> => {
+export const journalOfMessage = (
+  held: HeldObservation | undefined,
+  sent: JournaledObservation & { observedAt: Date, createdBy: string | null },
+): Array<ObservationJournalLine> => {
   if (held === undefined) {
-    return [FIRST_MESSAGE_LINE];
+    return [SENDER_LINE];
   }
   if (!supersedesObservation(sent, held)) {
     return [];
   }
-  return journalChanges(held, { ...sent, sourceInjectorContractId: sent.sourceInjectorContractId ?? held.sourceInjectorContractId });
+  const changes = journalChanges(held, { ...sent, sourceInjectorContractId: sent.sourceInjectorContractId ?? held.sourceInjectorContractId });
+  return changes.length === 0 && sent.createdBy !== null && sent.createdBy !== held.createdBy ? [SENDER_LINE] : changes;
 };
 
 export const statusLine = (held: ObservationStatus, now: ObservationStatus): ObservationJournalLine =>

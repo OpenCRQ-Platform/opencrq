@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { EventOrigin, ObservationMessage, PushedEvidenceInput } from '@app/module';
-import { assetEvidence, assetEvidenceSourceEvents, assetEvidenceSources, cve, decodeJournalValue, supportingAssetSources } from '@app/module';
+import { assetEvidence, assetEvidenceHistory, assetEvidenceSourceEvents, assetEvidenceSources, cve, decodeJournalValue, supportingAssetSources } from '@app/module';
 import { and, asc, count, eq, sql } from 'drizzle-orm';
 import { fastify } from 'fastify';
 import { uuidv7 } from 'uuidv7';
@@ -11,7 +11,7 @@ import { OBSERVATIONS_PATH, registerObservationsRoutes } from '@app/back/src/fea
 import { createTenantUser, createTenantWithAdmin } from '../../helpers/factories';
 import { cveMessage, fileObservations, techniqueMessage } from '../../helpers/finding-messages';
 import { expectMappingDerived } from '../../helpers/mapping-derivation';
-import { db } from '../../setup/db';
+import { db, pool } from '../../setup/db';
 import { createTestServices, truncateAllTables } from '../../setup/test-context';
 
 const services = createTestServices(db);
@@ -232,6 +232,40 @@ describe('The journal of what an observation said', () => {
         { field: 'status', newValue: '"not_reported"', account: serviceAccountId },
       ]);
     });
+
+    it('should chain the values before of two closings of one observation sent at once', async () => {
+      await send(cveMessage({ id: 'vuln-1', assetId, observedAt: at(1), cve: CVE_ID }));
+      const observation = await observationOf('vuln-1');
+      const waitingOnLocks = async (wanted: number) => {
+        for (let tries = 0; tries < 200; tries += 1) {
+          const { rows: [{ waiting }] } = await pool.query<{ waiting: number }>(
+            'select count(*)::int as waiting from pg_stat_activity where datname = current_database() and wait_event_type = \'Lock\' and pid <> pg_backend_pid()',
+          );
+          if (waiting >= wanted) {
+            return;
+          }
+          await new Promise((resolve) => setTimeout(resolve, 25));
+        }
+        throw new Error(`fewer than ${wanted} closings waiting`);
+      };
+      // The first closing waits, its observation closed, on the history its finding's state is derived into.
+      const gate = await pool.connect();
+      await gate.query('begin');
+      await gate.query('lock table asset_evidence_history in exclusive mode');
+      const first = send({ ...cveMessage({ id: 'vuln-1', assetId, observedAt: at(2), cve: CVE_ID }), status: 'not_reported' });
+      await waitingOnLocks(1);
+      const second = send({ ...cveMessage({ id: 'vuln-1', assetId, observedAt: at(3), cve: CVE_ID }), status: 'withdrawn' });
+      await waitingOnLocks(2);
+      await gate.query('commit');
+      gate.release();
+      await Promise.all([first, second]);
+
+      expect((await journalOf(observation.id)).map(({ field, oldValue, newValue }) => ({ field, oldValue, newValue }))).toEqual([
+        { field: null, oldValue: null, newValue: null },
+        { field: 'status', oldValue: '"open"', newValue: '"not_reported"' },
+        { field: 'status', oldValue: '"not_reported"', newValue: '"withdrawn"' },
+      ]);
+    });
   });
 
   describe('a finding entered by hand', () => {
@@ -249,22 +283,61 @@ describe('The journal of what an observation said', () => {
       ]);
     });
 
-    it('should name, after the upgrade, the author its observation holds as the first line of a hand entry, and none on any other observation', async () => {
+    it('should keep a line for each person who enters it again while it is open, and none for its author saying it again', async () => {
+      const other = await createTenantUser(services, db, adminOrigin);
       const evidenceId = uuidv7();
-      await services.withOrigin(adminOrigin).supportingAssets.createEvidence({ id: evidenceId, supportingAssetId: assetId, cve: { publishedId: CVE_ID }, userId: adminUserId });
-      await send(cveMessage({ id: 'vuln-1', assetId, observedAt: at(1), cve: CVE_ID }));
+      const enter = (by: { origin: EventOrigin, userId: string }) => services.withOrigin(by.origin).supportingAssets.createEvidence({ id: evidenceId, supportingAssetId: assetId, cve: { publishedId: CVE_ID }, userId: by.userId });
+      const author = { origin: adminOrigin, userId: adminUserId };
+
+      await enter(author);
+      await enter(other);
+      await enter(other);
+      await enter(author);
+
       const [entry] = await db.select().from(assetEvidenceSources).where(eq(assetEvidenceSources.origin, 'manual'));
-      const connectorObservation = await observationOf('vuln-1');
-      const upgrade = readFileSync(join(import.meta.dirname, '../../../../module/src/db/migrations/0081_observation_journal.sql'), 'utf8')
-        .split('--> statement-breakpoint')
-        .filter((statement) => statement.includes('INSERT INTO asset_evidence_source_events'));
-      expect(upgrade).toHaveLength(1);
+      expect((await journalOf(entry.id)).map(({ field, userId }) => ({ field, userId }))).toEqual([
+        { field: null, userId: adminUserId },
+        { field: null, userId: other.userId },
+        { field: null, userId: adminUserId },
+      ]);
+    });
 
-      await db.delete(assetEvidenceSourceEvents);
-      await db.execute(sql.raw(upgrade[0]));
+    describe('after the upgrade', () => {
+      const upgrade = () => {
+        const statements = readFileSync(join(import.meta.dirname, '../../../../module/src/db/migrations/0081_observation_journal.sql'), 'utf8')
+          .split('--> statement-breakpoint')
+          .filter((statement) => statement.includes('INSERT INTO asset_evidence_source_events'));
+        expect(statements).toHaveLength(1);
+        return db.execute(sql.raw(statements[0]));
+      };
 
-      expect(await journalOf(entry.id)).toEqual([{ field: null, oldValue: null, newValue: null, userId: adminUserId, serviceAccountId: null, observedAt: entry.createdAt, handedOverFrom: null }]);
-      expect(await journalOf(connectorObservation.id)).toEqual([]);
+      it('should name as the first line of a hand entry the person who entered it, though another closed it, and give no other observation one', async () => {
+        const closer = await createTenantUser(services, db, adminOrigin);
+        const evidenceId = uuidv7();
+        await services.withOrigin(adminOrigin).supportingAssets.createEvidence({ id: evidenceId, supportingAssetId: assetId, cve: { publishedId: CVE_ID }, userId: adminUserId });
+        await services.withOrigin(closer.origin).supportingAssets.closeEvidenceEntry({ evidenceId, userId: closer.userId });
+        await send(cveMessage({ id: 'vuln-1', assetId, observedAt: at(1), cve: CVE_ID }));
+        const [entry] = await db.select().from(assetEvidenceSources).where(eq(assetEvidenceSources.origin, 'manual'));
+        expect(entry.createdBy).toBe(closer.userId);
+        const [entered] = await db.select().from(assetEvidenceHistory).where(and(eq(assetEvidenceHistory.assetEvidenceId, evidenceId), eq(assetEvidenceHistory.origin, 'entered')));
+
+        await db.delete(assetEvidenceSourceEvents);
+        await upgrade();
+
+        expect(await journalOf(entry.id)).toEqual([{ field: null, oldValue: null, newValue: null, userId: adminUserId, serviceAccountId: null, observedAt: entered.observedAt, handedOverFrom: null }]);
+        expect(await journalOf((await observationOf('vuln-1')).id)).toEqual([]);
+      });
+
+      it('should give no line to a hand entry whose entry names nobody', async () => {
+        const evidenceId = uuidv7();
+        await services.withOrigin(adminOrigin).supportingAssets.createEvidence({ id: evidenceId, supportingAssetId: assetId, cve: { publishedId: CVE_ID }, userId: adminUserId });
+        await db.update(assetEvidenceHistory).set({ changedByUserId: null }).where(eq(assetEvidenceHistory.assetEvidenceId, evidenceId));
+
+        await db.delete(assetEvidenceSourceEvents);
+        await upgrade();
+
+        expect(await lineCount()).toBe(0);
+      });
     });
   });
 
@@ -313,31 +386,91 @@ describe('The journal of what an observation said', () => {
     });
   });
 
-  it('should hand the journal of an observation a merge of two assets folds over to the one kept, every line as it was', async () => {
-    const openaevIds = await services.withOrigin(connectorOrigin).supportingAssets.bulkUpsertAssets([{
-      sourceAssetId: 'oaev-dmz', categoryId: 'host', connectorId, source: 'openaev', name: 'air-dmz.dev.example', properties: { family: 'machine', hostname: 'air-dmz.dev.example', platform: 'linux' },
-    }]);
-    const survivorId = openaevIds.get('oaev-dmz')!;
-    const duplicateId = uuidv7();
-    await services.withOrigin(adminOrigin).supportingAssets.createSupportingAsset({ id: duplicateId, name: 'air-dmz.dev.example', categoryId: 'host', exposure: 'unknown' });
-    await db.insert(supportingAssetSources).values({
-      id: uuidv7(), supportingAssetId: duplicateId, tenantId, connectorId: null, origin: 'xtm_one', sourceAssetId: 'xtm_one:dmz-1',
-      reportedName: 'air-dmz.dev.example', reportedCategoryId: 'host', reportedExposure: 'unknown', reportedCriticality: 'unknown',
+  describe('a closing from outside', () => {
+    it('should write a status line naming the outside source for a closing of a scope', async () => {
+      const server = fastify();
+      registerObservationsRoutes(server, createObservationsRouteDeps(db, () => undefined));
+      const { plainToken, serviceAccountId: outsideAccount } = await services.withOrigin(adminOrigin).findingSources.registerOutsideSource({ sourceType: 'scanner', closesItself: false });
+      const post = (messages: Array<unknown>) => server.inject({
+        method: 'POST',
+        url: OBSERVATIONS_PATH,
+        headers: { 'content-type': 'application/json', authorization: `Bearer ${plainToken}` },
+        payload: JSON.stringify({ messages }),
+      });
+      await post([{ ...cveMessage({ id: 'm-1', assetId, observedAt: at(1), cve: CVE_ID }), scope: 'web' }]);
+      const closedAt = new Date(Date.now() + 1000);
+
+      expect((await post([{ asset: { assetId }, scope: 'web', asOf: closedAt.toISOString() }])).json()).toEqual({ answers: [{ id: null, outcome: 'accepted' }] });
+
+      expect((await journalOf((await observationOf('scanner:m-1')).id)).map(({ field, oldValue, newValue, userId, serviceAccountId: account, observedAt }) => ({ field, oldValue, newValue, userId, account, observedAt }))).toEqual([
+        { field: null, oldValue: null, newValue: null, userId: null, account: outsideAccount, observedAt: at(1) },
+        { field: 'status', oldValue: '"open"', newValue: '"not_reported"', userId: null, account: outsideAccount, observedAt: closedAt },
+      ]);
     });
-    await services.withOrigin(adminOrigin).supportingAssets.upsertPushedAssets([{ sourceAssetId: 'dmz-1', categoryId: 'host', name: 'air-dmz.dev.example', properties: { hostname: 'air-dmz.dev.example' } }]);
-    // One id of the connector on the duplicate, then on the survivor: two observations of one id, one closed.
-    await send(cveMessage({ id: 'vuln-1', assetId: duplicateId, observedAt: at(1), cve: CVE_ID }));
-    await send(cveMessage({ id: 'vuln-1', assetId: survivorId, observedAt: at(2), cve: CVE_ID, severity: { level: 'high' } }));
-    const both = await db.select({ id: assetEvidenceSources.id }).from(assetEvidenceSources).where(eq(assetEvidenceSources.sourceFindingId, 'vuln-1'));
-    const journals = new Map(await Promise.all(both.map(async ({ id }) => [id, await journalOf(id)] as const)));
-    expect([...journals.values()].flat()).toHaveLength(3);
 
-    await services.withOrigin(adminOrigin).supportingAssets.dedupeTenantAssets({ dryRun: false });
+    it('should write a status line naming the person who withdrew an XTM One finding', async () => {
+      const withdrawer = await createTenantUser(services, db, adminOrigin);
+      await services.withOrigin(adminOrigin).supportingAssets.upsertPushedAssets([{ sourceAssetId: 'xtm-host-1', categoryId: 'host', name: 'xtm host', criticality: 'high', properties: { hostname: 'xtm-host-1.corp.example' } }]);
+      await services.withOrigin(adminOrigin).supportingAssets.upsertPushedEvidence([{ source: 'tenable', externalId: 'f-1', asset: { sourceAssetId: 'xtm-host-1' }, cveId: CVE_ID, status: 'open', observedAt: at(1), readsVersion: true }]);
 
-    const [kept] = await db.select({ id: assetEvidenceSources.id }).from(assetEvidenceSources).where(eq(assetEvidenceSources.sourceFindingId, 'vuln-1'));
-    const [foldedId, foldedLines] = [...journals].find(([id]) => id !== kept.id)!;
-    const after = await journalOf(kept.id);
-    expect(after.map(({ handedOverFrom, ...line }) => line).toSorted(byDate)).toEqual([...journals.values()].flat().map(({ handedOverFrom, ...line }) => line).toSorted(byDate));
-    expect(after.filter((line) => line.handedOverFrom === foldedId)).toHaveLength(foldedLines.length);
+      await services.withOrigin(withdrawer.origin).supportingAssets.withdrawPushedEvidence([{ source: 'tenable', externalId: 'f-1' }]);
+
+      const [pushed] = await db.select({ id: assetEvidenceSources.id }).from(assetEvidenceSources).where(eq(assetEvidenceSources.origin, 'xtm_one'));
+      expect((await journalOf(pushed.id)).map(({ field, oldValue, newValue, userId }) => ({ field, oldValue, newValue, userId }))).toEqual([
+        { field: null, oldValue: null, newValue: null, userId: adminUserId },
+        { field: 'status', oldValue: '"open"', newValue: '"withdrawn"', userId: withdrawer.userId },
+      ]);
+    });
+  });
+
+  describe('a merge of two assets', () => {
+    const fieldOf = (property: string) => Object.entries(JOURNALED).find(([, field]) => field === property)?.[0];
+
+    /** Walks an observation's own lines back from what it holds now: each line's value now must be what the next one replaced. */
+    const walkBack = (now: typeof assetEvidenceSources.$inferSelect, lines: ReadonlyArray<{ field: string | null, oldValue: string | null, newValue: string | null }>) => {
+      const current: Record<string, unknown> = Object.fromEntries(Object.entries(now).filter(([property]) => Object.hasOwn(JOURNALED, property)));
+      for (const line of lines.toReversed().filter((one) => one.field !== null)) {
+        const property = fieldOf(line.field!)!;
+        expect(decodeJournalValue(line.newValue), line.field!).toEqual(current[property]);
+        current[property] = decodeJournalValue(line.oldValue);
+      }
+      expect(lines[0]?.field).toBeNull();
+    };
+
+    it.each([
+      ['a person', () => adminOrigin],
+      ['a service account', () => connectorOrigin],
+    ])('should hand, called by %s, the lines of the observation it folds over to the one kept, read apart from its own by the observation they were written for', async (_caller, callerOrigin) => {
+      const openaevIds = await services.withOrigin(connectorOrigin).supportingAssets.bulkUpsertAssets([{
+        sourceAssetId: 'oaev-dmz', categoryId: 'host', connectorId, source: 'openaev', name: 'air-dmz.dev.example', properties: { family: 'machine', hostname: 'air-dmz.dev.example', platform: 'linux' },
+      }]);
+      const survivorId = openaevIds.get('oaev-dmz')!;
+      const duplicateId = uuidv7();
+      await services.withOrigin(adminOrigin).supportingAssets.createSupportingAsset({ id: duplicateId, name: 'air-dmz.dev.example', categoryId: 'host', exposure: 'unknown' });
+      await db.insert(supportingAssetSources).values({
+        id: uuidv7(), supportingAssetId: duplicateId, tenantId, connectorId: null, origin: 'xtm_one', sourceAssetId: 'xtm_one:dmz-1',
+        reportedName: 'air-dmz.dev.example', reportedCategoryId: 'host', reportedExposure: 'unknown', reportedCriticality: 'unknown',
+      });
+      await services.withOrigin(adminOrigin).supportingAssets.upsertPushedAssets([{ sourceAssetId: 'dmz-1', categoryId: 'host', name: 'air-dmz.dev.example', properties: { hostname: 'air-dmz.dev.example' } }]);
+      // One id of the connector on the duplicate, then on the survivor: two observations of one id, one closed.
+      await send(cveMessage({ id: 'vuln-1', assetId: duplicateId, observedAt: at(1), cve: CVE_ID }));
+      await send(cveMessage({ id: 'vuln-1', assetId: survivorId, observedAt: at(2), cve: CVE_ID, severity: { level: 'high' } }));
+      await send(cveMessage({ id: 'vuln-1', assetId: survivorId, observedAt: at(3), cve: CVE_ID, severity: { level: 'high', cvss: 9.8 } }));
+      const both = await db.select({ id: assetEvidenceSources.id }).from(assetEvidenceSources).where(eq(assetEvidenceSources.sourceFindingId, 'vuln-1'));
+      const journals = new Map(await Promise.all(both.map(async ({ id }) => [id, await journalOf(id)] as const)));
+      expect([...journals.values()].flat()).toHaveLength(4);
+
+      await services.withOrigin(callerOrigin()).supportingAssets.dedupeTenantAssets({ dryRun: false });
+
+      const [kept] = await db.select().from(assetEvidenceSources).where(eq(assetEvidenceSources.sourceFindingId, 'vuln-1'));
+      const [foldedId] = [...journals.keys()].filter((id) => id !== kept.id);
+      const after = await journalOf(kept.id);
+      const own = after.filter((line) => line.handedOverFrom === null);
+      const handedOver = after.filter((line) => line.handedOverFrom !== null);
+      expect(own).toEqual(journals.get(kept.id));
+      expect(handedOver).toEqual(journals.get(foldedId)!.map((line) => ({ ...line, handedOverFrom: foldedId })));
+      walkBack(kept, own);
+      expect(() => walkBack(kept, after.toSorted(byDate))).toThrow();
+    });
   });
 });
