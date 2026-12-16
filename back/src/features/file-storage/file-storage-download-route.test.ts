@@ -121,4 +121,60 @@ describe('the file download route', () => {
     expect(reply.code).toHaveBeenCalledWith(401);
     expect(mockGetTenants).not.toHaveBeenCalled();
   });
+
+  describe('the response headers', () => {
+    const download = async (file: { originalName: string, mimeType: string }) => {
+      mockReadFile.mockResolvedValue({ ...file, stream: Readable.from(['{}']) });
+      const reply = makeReply();
+      // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion -- minimal Fastify reply stub for unit test
+      await registerHandler()(makeReq(), reply as unknown as FastifyReply);
+      return Object.fromEntries(reply.header.mock.calls.map(([name, value]) => [name, String(value)]));
+    };
+
+    it('serves any stored type as application/octet-stream', async () => {
+      const headers = await download({ originalName: 'page.html', mimeType: 'text/html' });
+
+      expect(headers['Content-Type']).toBe('application/octet-stream');
+    });
+
+    it('forbids sniffing and sandboxes the response', async () => {
+      const headers = await download({ originalName: 'bundle.json', mimeType: 'application/json' });
+
+      expect(headers['X-Content-Type-Options']).toBe('nosniff');
+      expect(headers['Content-Security-Policy']).toBe('sandbox');
+    });
+
+    it('offers a name outside Latin-1 under filename* with an ASCII fallback', async () => {
+      const headers = await download({ originalName: '脅威.json', mimeType: 'application/json' });
+
+      expect(headers['Content-Disposition']).toBe(
+        'attachment; filename="__.json"; filename*=UTF-8\'\'%E8%84%85%E5%A8%81.json',
+      );
+    });
+
+    it('writes a name holding a control character in a form Node accepts', async () => {
+      const headers = await download({ originalName: 'a\u0001b.json', mimeType: 'application/json' });
+
+      expect(headers['Content-Disposition']).toBe('attachment; filename="a_b.json"; filename*=UTF-8\'\'a%01b.json');
+      expect(() => new Headers({ 'Content-Disposition': headers['Content-Disposition'] })).not.toThrow();
+    });
+
+    it('keeps quotes, backslashes and line breaks out of the ASCII fallback', async () => {
+      const headers = await download({ originalName: 'a"b\\c\r\nd.json', mimeType: 'application/json' });
+
+      expect(headers['Content-Disposition']).toMatch(/^attachment; filename="a_b_c__d\.json"; filename\*=UTF-8''a%22b%5Cc%0D%0Ad\.json$/);
+    });
+
+    it('encodes the characters filename* does not allow', async () => {
+      const headers = await download({ originalName: "it's (1)*.json", mimeType: 'application/json' });
+
+      expect(headers['Content-Disposition']).toContain('filename*=UTF-8\'\'it%27s%20%281%29%2A.json');
+    });
+
+    it('does not fail on a stored name holding a lone surrogate', async () => {
+      const headers = await download({ originalName: 'a\uD800.json', mimeType: 'application/json' });
+
+      expect(headers['Content-Disposition']).toContain('filename*=UTF-8\'\'a%EF%BF%BD.json');
+    });
+  });
 });

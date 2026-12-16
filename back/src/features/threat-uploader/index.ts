@@ -16,6 +16,8 @@ registerFeature({
           idempotencyKeyPrefix: 'threat-bundle',
           featureKey: 'threat-uploader',
           uploadFailedMessage: 'STIX bundle upload failed',
+          acceptedExtensions: ['.json'],
+          storedMimeType: 'application/json',
         });
       });
     }

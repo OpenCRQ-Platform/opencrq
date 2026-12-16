@@ -4,6 +4,7 @@ import type { FastifyInstance } from 'fastify';
 import { resolveRequestAuth, XTM_ONE_SESSION_ID } from '../../trpc';
 import { isTenantReachable } from '../app-router/tenant-edition-utils';
 import { FileNotFoundError, fileStorageOperations } from '../../services/file-storage';
+import { attachmentContentDisposition } from './content-disposition';
 
 /**
  * Registers `GET /api/file-storage/:id/download`: a plain (non-tRPC) route so the file content
@@ -65,10 +66,12 @@ export const registerFileStorageDownloadRoute = (server: FastifyInstance, db: Dr
     // with `undefined` right after `.send(stream)` synchronously kicks off the pipe (the stream
     // itself flows asynchronously) and treats that as "send an empty reply", terminating the
     // response before any stream data has flushed: a 200 OK with `Content-Length: 0`.
-    const safeFilename = file.originalName.replaceAll(/[\r\n"]/g, '');
+    // The stored type is whatever the uploader declared, so it is never echoed back.
     return reply
-      .header('Content-Type', file.mimeType)
-      .header('Content-Disposition', `attachment; filename="${safeFilename || 'download'}"`)
+      .header('Content-Type', 'application/octet-stream')
+      .header('X-Content-Type-Options', 'nosniff')
+      .header('Content-Security-Policy', 'sandbox')
+      .header('Content-Disposition', attachmentContentDisposition(file.originalName))
       .send(file.stream);
   });
 };

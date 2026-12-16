@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { DrizzleDB } from '@app/module';
 import type * as AppModule from '@app/module';
+import type { UploadJobRouteOptions } from './upload-job-route';
 
 // ── Stubs ────────────────────────────────────────────────────────────────────────────
 
@@ -219,5 +220,99 @@ describe('registerUploadJobRoute', () => {
     expect(mockLogFromError).toHaveBeenCalledWith(error, options.uploadFailedMessage, { tenantId: 'tenant-1', userId: 'user-1' });
     expect(reply.code).toHaveBeenCalledWith(500);
     expect(reply.send).toHaveBeenCalledWith({ error: 'Upload failed' });
+  });
+
+  describe('the stored name and type', () => {
+    const uploadAs = async (filename: string, mimetype: string, extra: Partial<UploadJobRouteOptions> = {}): Promise<{ reply: FastifyReply }> => {
+      const server = { post: vi.fn() };
+      // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion -- minimal Fastify server stub for unit test
+      registerUploadJobRoute(server as unknown as FastifyInstance, {} as unknown as DrizzleDB, { ...options, ...extra });
+      // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion -- minimal Fastify server stub for unit test
+      const handler = server.post.mock.calls[0][1] as (req: FastifyRequest, reply: FastifyReply) => Promise<void>;
+      const reply = makeReply();
+      const file = Readable.from(['contents']);
+      await handler(makeReq({ file: vi.fn().mockResolvedValue({ file, filename, mimetype }) }), reply);
+      // A FastifyReply is thenable, so it cannot be the resolved value of an async helper.
+      return { reply };
+    };
+
+    const storedInput = (): { originalName: string, mimeType: string } => mockWriteFile.mock.calls[0][2];
+
+    it('strips control characters from the name', async () => {
+      await uploadAs('a\u0001b\r\n.json', 'application/json');
+
+      expect(storedInput().originalName).toBe('ab.json');
+    });
+
+    it('caps the name at 255 characters without splitting a surrogate pair', async () => {
+      await uploadAs(`${'a'.repeat(254)}😀😀`, 'application/json');
+
+      expect(storedInput().originalName).toBe(`${'a'.repeat(254)}😀`);
+    });
+
+    it('keeps a name of exactly 255 characters whole', async () => {
+      const name = 'a'.repeat(255);
+      await uploadAs(name, 'application/json');
+
+      expect(storedInput().originalName).toBe(name);
+    });
+
+    it('falls back to a default name when nothing is left', async () => {
+      await uploadAs('\u0001\u0002', 'application/json');
+
+      expect(storedInput().originalName).toBe('upload');
+    });
+
+    it('stores a neutral type whatever the client declared', async () => {
+      await uploadAs('page.html', 'text/html');
+
+      expect(storedInput().mimeType).toBe('application/octet-stream');
+    });
+
+    it('stores the type the route is configured with', async () => {
+      await uploadAs('bundle.json', 'text/plain', { acceptedExtensions: ['.json'], storedMimeType: 'application/json' });
+
+      expect(storedInput().mimeType).toBe('application/json');
+    });
+
+    it('accepts a .json file whatever its case or declared type', async () => {
+      const { reply } = await uploadAs('BUNDLE.JSON', 'application/octet-stream', { acceptedExtensions: ['.json'] });
+
+      expect(reply.send).toHaveBeenCalledWith({ jobId: 'job-1' });
+    });
+
+    it('refuses a .txt file on a route accepting .json only, storing nothing', async () => {
+      const { reply } = await uploadAs('notes.txt', 'application/json', { acceptedExtensions: ['.json'] });
+
+      expect(reply.code).toHaveBeenCalledWith(400);
+      expect(mockWriteFile).not.toHaveBeenCalled();
+      expect(mockEnqueueJob).not.toHaveBeenCalled();
+    });
+
+    it('keeps the extension of a name it cuts', async () => {
+      await uploadAs(`${'a'.repeat(300)}.json`, 'application/json');
+
+      expect(storedInput().originalName).toBe(`${'a'.repeat(250)}.json`);
+    });
+
+    it('accepts a .json file whose name is cut, and stores it under its extension', async () => {
+      const { reply } = await uploadAs(`${'a'.repeat(251)}.json`, 'application/json', { acceptedExtensions: ['.json'] });
+
+      expect(reply.send).toHaveBeenCalledWith({ jobId: 'job-1' });
+      expect(storedInput().originalName).toBe(`${'a'.repeat(250)}.json`);
+    });
+
+    it('refuses a name whose .json is an inner extension, even where a cut would end on it', async () => {
+      const { reply } = await uploadAs(`${'a'.repeat(250)}.json.txt`, 'application/json', { acceptedExtensions: ['.json'] });
+
+      expect(reply.code).toHaveBeenCalledWith(400);
+      expect(mockWriteFile).not.toHaveBeenCalled();
+    });
+
+    it('accepts any extension when the route sets none', async () => {
+      const { reply } = await uploadAs('notes.txt', 'text/plain');
+
+      expect(reply.send).toHaveBeenCalledWith({ jobId: 'job-1' });
+    });
   });
 });
