@@ -169,7 +169,7 @@ const reportsUnavailableText = (issue: ReaderAccessIssue): string => {
     case 'not_linked':
       return t`OpenCTI is not linked to this platform's XTM One, so OpenCRQ cannot read the reports that name this organization as you. Ask an administrator to link OpenCTI to XTM One.`;
     case 'no_account':
-      return t`OpenCTI did not recognise you, most likely because it has no account for your email, so the reports that name this organization cannot be read. Ask an OpenCTI administrator to create an account with the same email.`;
+      return t`OpenCTI did not recognise you, so the reports that name this organization cannot be read: either it has no account for your email, or it does not trust this platform's XTM One. Ask an OpenCTI administrator to create an account with the same email, or to make OpenCTI trust XTM One.`;
     case 'platform_refused':
       return t`This platform's registration with XTM One is refused, so OpenCRQ cannot read the reports that name this organization as you. Ask an administrator to check this platform's registration with XTM One.`;
     case 'unavailable':

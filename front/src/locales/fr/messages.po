@@ -10871,11 +10871,11 @@ msgstr "OpenCTI n'a pas pu être lu : les rapports qui citent cette organisation
 msgid "OpenCTI did not answer, so the filter of the stream in use could not be read."
 msgstr "OpenCTI n'a pas répondu, le filtre du flux utilisé n'a donc pas pu être lu."
 
-msgid "OpenCTI did not recognise you, most likely because it has no account for your email, so OpenCRQ shows threats from OpenCTI only when they carry no marking and no sharing restriction. Ask an OpenCTI administrator to create an account with the same email."
-msgstr "OpenCTI ne vous a pas reconnu, probablement faute de compte pour votre e-mail : OpenCRQ n'affiche donc les menaces provenant d'OpenCTI que si elles ne portent aucun marquage ni restriction de partage. Demandez à un administrateur d'OpenCTI de créer un compte avec le même e-mail."
+msgid "OpenCTI did not recognise you, so the reports that name this organization cannot be read: either it has no account for your email, or it does not trust this platform's XTM One. Ask an OpenCTI administrator to create an account with the same email, or to make OpenCTI trust XTM One."
+msgstr "OpenCTI ne vous a pas reconnu : les rapports qui citent cette organisation ne peuvent donc pas être lus. Soit il n'a pas de compte pour votre e-mail, soit il ne fait pas confiance au XTM One de cette plateforme. Demandez à un administrateur d'OpenCTI de créer un compte avec le même e-mail, ou de faire en sorte qu'OpenCTI fasse confiance à XTM One."
 
-msgid "OpenCTI did not recognise you, most likely because it has no account for your email, so the reports that name this organization cannot be read. Ask an OpenCTI administrator to create an account with the same email."
-msgstr "OpenCTI ne vous a pas reconnu, probablement faute de compte pour votre e-mail : les rapports qui citent cette organisation ne peuvent donc pas être lus. Demandez à un administrateur d'OpenCTI de créer un compte avec le même e-mail."
+msgid "OpenCTI did not recognise you: either it has no account for your email, or it does not trust this platform's XTM One. OpenCRQ shows threats from OpenCTI only when they carry no marking and no sharing restriction. Ask an OpenCTI administrator to create an account with the same email, or to make OpenCTI trust XTM One."
+msgstr "OpenCTI ne vous a pas reconnu : soit il n'a pas de compte pour votre e-mail, soit il ne fait pas confiance au XTM One de cette plateforme. OpenCRQ n'affiche les menaces provenant d'OpenCTI que si elles ne portent aucun marquage ni restriction de partage. Demandez à un administrateur d'OpenCTI de créer un compte avec le même e-mail, ou de faire en sorte qu'OpenCTI fasse confiance à XTM One."
 
 msgid "OpenCTI does not let you read this threat."
 msgstr "OpenCTI ne vous autorise pas à lire cette menace."
@@ -13908,11 +13908,11 @@ msgstr "Solide"
 msgid "Some of the XTM Platform could not be read"
 msgstr "Une partie de la plateforme XTM n'a pas pu être lue"
 
+msgid "Some threats are hidden because OpenCTI did not recognise you."
+msgstr "Certaines menaces sont masquées car OpenCTI ne vous a pas reconnu."
+
 msgid "Some threats are hidden because OpenCTI is no longer connected."
 msgstr "Certaines menaces sont masquées, car OpenCTI n'est plus connecté."
-
-msgid "Some threats are hidden because you have no OpenCTI account."
-msgstr "Certaines menaces sont masquées, car vous n'avez pas de compte OpenCTI."
 
 msgid "Some threats are hidden for now."
 msgstr "Certaines menaces sont masquées pour le moment."

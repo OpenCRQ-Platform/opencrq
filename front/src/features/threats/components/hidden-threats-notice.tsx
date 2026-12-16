@@ -14,8 +14,8 @@ const noticeText = (issue: ThreatAccessIssue): { title: string, description: str
       };
     case 'no_account':
       return {
-        title: t`Some threats are hidden because you have no OpenCTI account.`,
-        description: t`OpenCTI did not recognise you, most likely because it has no account for your email, so OpenCRQ shows threats from OpenCTI only when they carry no marking and no sharing restriction. Ask an OpenCTI administrator to create an account with the same email.`,
+        title: t`Some threats are hidden because OpenCTI did not recognise you.`,
+        description: t`OpenCTI did not recognise you: either it has no account for your email, or it does not trust this platform's XTM One. OpenCRQ shows threats from OpenCTI only when they carry no marking and no sharing restriction. Ask an OpenCTI administrator to create an account with the same email, or to make OpenCTI trust XTM One.`,
       };
     case 'platform_refused':
       return {

@@ -95,7 +95,7 @@ describe('ThirdPartyThreatIntelligenceTab', () => {
   });
 
   it.each([
-    ['does not recognise the reader', 'no_account', /OpenCTI did not recognise you.*Ask an OpenCTI administrator/],
+    ['does not recognise the reader', 'no_account', /OpenCTI did not recognise you.*no account for your email, or it does not trust this platform's XTM One.*Ask an OpenCTI administrator/],
     ['is not linked to XTM One', 'not_linked', /OpenCTI is not linked to this platform's XTM One.*Ask an administrator/],
     ['cannot be asked because XTM One refuses this platform', 'platform_refused', /registration with XTM One is refused.*Ask an administrator/],
   ])('should say an administrator has to act, never to try again later, when OpenCTI %s', async (_case, issue, wording) => {

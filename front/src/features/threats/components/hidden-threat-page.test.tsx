@@ -65,7 +65,7 @@ describe('HiddenThreatPage', () => {
   it('says why OpenCRQ could not tell what the reader may read, by the category, in place of that line', async () => {
     renderWithTrpc(<HiddenThreatPage />, { answers: access('no_account') });
 
-    expect(await screen.findByText('Some threats are hidden because you have no OpenCTI account.')).toBeTruthy();
+    expect(await screen.findByText('Some threats are hidden because OpenCTI did not recognise you.')).toBeTruthy();
     expect(screen.queryByText('You cannot read this threat.')).toBeNull();
   });
 

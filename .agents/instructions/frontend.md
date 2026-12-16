@@ -289,8 +289,9 @@ notice already sits above, a smaller number never read as a fact. Both render no
 neither is fed a flag by the screen's own procedure: the backend names a category only while the
 tenant holds a mirrored threat the reader cannot read (`hasThreatHiddenFromUnresolvedReader`), so a
 tenant with nothing mirrored yet, or only unmarked threats, is told nothing. An OpenCTI that runs a
-token XTM One signed for the reader as nobody (`AUTH_REQUIRED`) is `no_account`: it cannot tell a
-missing account from another way of not recognising the token, and the former is far likelier. An
+token XTM One signed for the reader as nobody (`AUTH_REQUIRED`) is `no_account`: OpenCTI answers it
+both for a reader with no account and when it does not trust this platform's XTM One, and cannot
+tell them apart, so the notice names both causes and both actions for an OpenCTI administrator. An
 XTM One that refuses this platform's own token for the exchange (HTTP 401) is `platform_refused`,
 which asks an administrator to check the platform's registration, never the member. In a
 tenant that shows every member what the connector reads, an unresolved scope is the connector's own
