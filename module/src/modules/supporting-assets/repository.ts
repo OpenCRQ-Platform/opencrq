@@ -36,6 +36,7 @@ import { compareFindingDefinitionKeys, findingLockOrder } from './finding-lock-o
 import { historyRowEnteredAt, latestEvidenceState } from './latest-evidence-state';
 import { ASSET_CRITICALITY_SEVERITY, DEFAULT_EVIDENCE_STATE } from './constants';
 import { OBSERVATION_JOURNAL_FIELDS, statusLine } from './observation-journal';
+import { isReportSql, reopensSilenceSql, standingOrderSql, supersedesObservationSql } from './observation-ordering';
 import {
   ASSET_EVIDENCE_KEY,
   assetEvidence,
@@ -526,8 +527,9 @@ const idsOf = async (raw: Executor, query: SQL): Promise<Array<string>> =>
 /**
  * The fold of colliding observations: of the observations a merge gathers on one finding, those of
  * one connector and source finding id, or those a person made by hand, would break
- * `asset_evidence_sources_uq` (finding, connector, source finding id, nulls not distinct). The latest
- * observed stands, widened to the dates of the others, which go with their software and effects.
+ * `asset_evidence_sources_uq` (finding, connector, source finding id, nulls not distinct). The one a
+ * message would keep stands (`standingOrderSql`), widened to the dates of the others, which go with
+ * their software and effects.
  * `groups` pairs each finding of the merge with its survivor, the survivor with itself.
  *
  * Returns how many observations it folded, and how many of them said something the one kept does
@@ -537,14 +539,20 @@ const foldCollidingObservations = async (raw: Executor, groups: SQL): Promise<Fo
   const folds = (await raw.execute<{ folded_id: string, keeper_id: string }>(sql`
     select r.id as folded_id, r.keeper_id
     from (
-      select src.id, first_value(src.id) over w as keeper_id, row_number() over w as rank
-      from asset_evidence_sources src
-      join ${groups} on g.finding_id = src.asset_evidence_id
+      select c.id, first_value(c.id) over w as keeper_id, row_number() over w as rank
+      from (
+        select k.*, bool_or(${isReportSql('k')}) over (partition by k.survivor_id, k.by_hand, k.connector_key, k.source_key) as reported
+        from (
+          select src.id, src.origin, src.status, src.result, src.observed_at, g.survivor_id, src.origin = 'manual' as by_hand,
+            case when src.origin <> 'manual' then src.connector_id end as connector_key,
+            case when src.origin <> 'manual' then src.source_finding_id end as source_key
+          from asset_evidence_sources src
+          join ${groups} on g.finding_id = src.asset_evidence_id
+        ) k
+      ) c
       window w as (
-        partition by g.survivor_id, src.origin = 'manual',
-          case when src.origin <> 'manual' then src.connector_id end,
-          case when src.origin <> 'manual' then src.source_finding_id end
-        order by src.observed_at desc, src.id desc
+        partition by c.survivor_id, c.by_hand, c.connector_key, c.source_key
+        order by ${standingOrderSql('c', sql`c.reported`)}, c.id desc
       )
     ) r
     where r.rank > 1
@@ -614,7 +622,8 @@ const foldCollidingObservations = async (raw: Executor, groups: SQL): Promise<Fo
  * The call is refused when a finding left out of the merge already holds that definition there.
  *
  * The upgrade to one finding per asset and definition ran these statements in its own SQL, before an
- * entry by hand held a finding: the merge tests run both, and only this one reads entries.
+ * entry by hand held a finding: the merge tests run both, and only this one reads entries and keeps
+ * a report over a closing of silence dated later.
  */
 export const mergeFindings = async (
   raw: Executor,
@@ -3281,11 +3290,8 @@ export const supportingAssetsRepository = defineRepository({
     if (rows.length === 0) {
       return;
     }
-    const weight = (row: string) => sql.raw(`CASE WHEN ${row}.status <> 'open' THEN 0 WHEN ${row}.result = 'pass' THEN 1 ELSE 2 END`);
-    const reopensSilence = sql`(asset_evidence_sources.origin = 'connector' AND asset_evidence_sources.status IN ('not_reported', 'retired')
-      AND excluded.status IN ('open', 'fixed'))`;
-    const isNewer = sql`(${reopensSilence} OR excluded.observed_at > asset_evidence_sources.observed_at
-      OR (excluded.observed_at = asset_evidence_sources.observed_at AND ${weight('excluded')} >= ${weight('asset_evidence_sources')}))`;
+    const reopensSilence = reopensSilenceSql('excluded', 'asset_evidence_sources');
+    const isNewer = supersedesObservationSql('excluded', 'asset_evidence_sources');
     const newerOr = (column: string) => sql`CASE WHEN ${isNewer} THEN ${sql.raw(`excluded.${column}`)} ELSE ${sql.raw(`asset_evidence_sources.${column}`)} END`;
     const written = {
       scope: newerOr('scope'),

@@ -1,3 +1,5 @@
+import type { SQL } from 'drizzle-orm';
+import { sql } from 'drizzle-orm';
 import type { EvidenceSourceOrigin, ObservationResult, ObservationStatus } from './constants';
 
 export interface OrderedObservation {
@@ -7,6 +9,14 @@ export interface OrderedObservation {
   /** Who holds it: only a connector's observation is closed by a statement. */
   origin?: EvidenceSourceOrigin,
 }
+
+/** The closings a statement writes on a connector's observation when its source stops reporting it. */
+const SILENCE_CLOSINGS: ReadonlyArray<ObservationStatus> = ['not_reported', 'retired'];
+
+const REPORTS: ReadonlyArray<ObservationStatus> = ['open', 'fixed'];
+
+const closesSilence = (observation: OrderedObservation): boolean =>
+  observation.origin === 'connector' && SILENCE_CLOSINGS.includes(observation.status);
 
 // At one instant one failing test of a run is enough, and a source still reporting outweighs its closing.
 const weightAtOneInstant = (observation: OrderedObservation): number => {
@@ -22,12 +32,11 @@ const weightAtOneInstant = (observation: OrderedObservation): number => {
  * the source's silence, while a report is dated by the source's own clock, which can lag behind.
  */
 export const reopensSilence = (next: OrderedObservation, held: OrderedObservation): boolean =>
-  held.origin === 'connector' && (held.status === 'not_reported' || held.status === 'retired') && (next.status === 'open' || next.status === 'fixed');
+  closesSilence(held) && REPORTS.includes(next.status);
 
 /**
  * Whether `next`, received after `held`, replaces it: a later observation does, and one of the same
- * instant unless it weighs less. The source upsert (`upsertAssetEvidenceSourceBatch`) applies the
- * same rule in SQL.
+ * instant unless it weighs less. SQL reads the same rule through `supersedesObservationSql`.
  */
 export const supersedesObservation = (next: OrderedObservation, held: OrderedObservation): boolean => {
   if (reopensSilence(next, held)) {
@@ -48,3 +57,30 @@ export const latestObservation = <T extends OrderedObservation>(observations: Re
  */
 export const observationEffect = (next: OrderedObservation, held: OrderedObservation | undefined): 'apply' | 'refresh' =>
   held === undefined || supersedesObservation(next, held) ? 'apply' : 'refresh';
+
+const statusIn = (statuses: ReadonlyArray<ObservationStatus>): SQL => sql.raw(statuses.map((status) => `'${status}'`).join(', '));
+
+const rowOf = (row: string) => {
+  const column = (name: string) => sql`${sql.identifier(row)}.${sql.identifier(name)}`;
+  return {
+    observedAt: column('observed_at'),
+    closesSilence: sql`(${column('origin')} = 'connector' AND ${column('status')} IN (${statusIn(SILENCE_CLOSINGS)}))`,
+    isReport: sql`(${column('status')} IN (${statusIn(REPORTS)}))`,
+    weight: sql`(CASE WHEN ${column('status')} <> 'open' THEN 0 WHEN ${column('result')} = 'pass' THEN 1 ELSE 2 END)`,
+  };
+};
+
+export const reopensSilenceSql = (next: string, held: string): SQL => sql`(${rowOf(held).closesSilence} AND ${rowOf(next).isReport})`;
+
+export const supersedesObservationSql = (next: string, held: string): SQL =>
+  sql`(${reopensSilenceSql(next, held)} OR (${rowOf(next).observedAt}, ${rowOf(next).weight}) >= (${rowOf(held).observedAt}, ${rowOf(held).weight}))`;
+
+export const isReportSql = (row: string): SQL => rowOf(row).isReport;
+
+/**
+ * The order, the one that stands first, of observations of one id with no order of receipt between
+ * them, as `supersedesObservation` ranks two: a report outweighs a closing of silence whatever their
+ * dates, otherwise the later, then the heavier. `reported` says whether a report is among them.
+ */
+export const standingOrderSql = (row: string, reported: SQL): SQL =>
+  sql`(${rowOf(row).closesSilence} AND ${reported}), ${rowOf(row).observedAt} DESC, ${rowOf(row).weight} DESC`;
