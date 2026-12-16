@@ -37,7 +37,7 @@ const { logFromError, logWarn } = createLogger({ feature: 'xtm-sign-in' });
 const flowCookieName = (state: string): string => `${getSessionCookieName()}::xtm_sign_in.${state.slice(0, 16)}`;
 const STATE_PATTERN = /^[A-Za-z0-9_-]{16,128}$/;
 
-/** Lax, not the session cookie's None: XTM One sends the browser back with a top-level GET. */
+/** Lax: XTM One sends the browser back with a top-level GET, which Lax cookies ride on. */
 const FLOW_COOKIE_OPTIONS = {
   path: CALLBACK_PATH,
   secure: COOKIE_OPTIONS.secure,
