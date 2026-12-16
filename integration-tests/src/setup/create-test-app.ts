@@ -11,6 +11,7 @@ import { fastifyTRPCPlugin } from '@trpc/server/adapters/fastify';
 import { fastify } from 'fastify';
 import type { ActivityHooks } from '@app/back/src/services/usage-telemetry/usage-hooks';
 import { appRouter } from '@app/back/src/features/app-router/app-router-router';
+import { registerApiNoStore } from '@app/back/src/engines/http-server/cache-control';
 import { createServedProcedureManifest } from '@app/back/src/features/app-router/procedure-manifest';
 import { authServiceRouter } from '@app/back/src/features/auth-service/auth-service-router';
 import { getEdition, grantRemoteEntitlement, whenEditionResolved } from '@app/back/src/features/edition';
@@ -33,6 +34,8 @@ export const createTestApp = async (db: DrizzleDB, telemetry?: ActivityHooks) =>
   await server.register(cookie, {
     hook: 'onRequest',
   });
+
+  registerApiNoStore(server);
 
   const authServices = createServices([authService, notificationsService, tenantsService], db);
   setTestEdition('ee');

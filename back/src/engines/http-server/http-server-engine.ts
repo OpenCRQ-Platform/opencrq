@@ -14,6 +14,7 @@ import { createLogger } from '../../utils/logger';
 import { HTTP_CLOSE_GRACE_MS } from '../../utils/shutdown-budget';
 import { dbEngine } from '../db';
 import { registerEngine } from '../engines-manager';
+import { registerApiNoStore } from './cache-control';
 import { registerClientErrorsRoute } from './client-errors-route';
 import { loadHttpsCredentials } from './https-credentials';
 import { redirectPlainHttpOnHttpsPort } from './plain-http-redirect';
@@ -118,6 +119,8 @@ const startHttpServerEngine = async () => {
     reply.header('X-Robots-Tag', 'noindex, nofollow, noarchive, nosnippet, noimageindex');
     done();
   });
+
+  registerApiNoStore(server);
 
   server.get('/robots.txt', (_req, reply) => {
     reply.type('text/plain');
