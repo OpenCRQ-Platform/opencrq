@@ -72,6 +72,25 @@ describe('Platform Seed - harvest now, decrypt later profile', { timeout: 120_00
     await expectMappingDerived();
   });
 
+  it('should name, on every line its replayed syncs journal, the account the connector runs under, or the person who entered a finding by hand', async () => {
+    const { rows: [journal] } = await db.execute<{ lines: number, misnamed: number, withoutFirstLine: number }>(sql`
+      select
+        (select count(*)::int from asset_evidence_source_events) as lines,
+        (select count(*)::int
+          from asset_evidence_source_events j
+          join asset_evidence_sources s on s.id = j.asset_evidence_source_id
+          left join integration_settings i on i.id = s.connector_id
+          where not coalesce((s.origin = 'connector' and j.user_id is null and j.service_account_id = i.service_account_id)
+            or (s.origin = 'manual' and j.service_account_id is null), false)) as misnamed,
+        (select count(*)::int
+          from asset_evidence_sources s
+          where not exists (select 1 from asset_evidence_source_events j where j.asset_evidence_source_id = s.id and j.field is null)) as "withoutFirstLine"
+    `);
+    expect(journal.lines).toBeGreaterThan(0);
+    expect(journal.misnamed).toBe(0);
+    expect(journal.withoutFirstLine).toBe(0);
+  });
+
   it('should give the customer data and the research models their sensitivity lifetimes', async () => {
     const rows = await db.select({ name: primaryAssets.name, lifetime: primaryAssets.sensitivityLifetimeYears }).from(primaryAssets)
       .where(inArray(primaryAssets.name, ['Digital Banking Customer Data', 'Quantitative Research Models']));

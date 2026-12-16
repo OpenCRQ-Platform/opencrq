@@ -8,9 +8,8 @@ import { originActor } from '../../security';
 import { supersedesObservation } from './observation-ordering';
 
 /**
- * What an observation says that its journal keeps, by property of the observation row, each with
- * the name a line stores. The dates of sighting and of reporting, and the run, its name, the inject
- * and the tool's reference of a test, move at every run and are left out.
+ * What the journal keeps of an observation, with the name a line stores. The dates, and the run, its
+ * name, the inject and the tool's reference of a test, move at every run and are left out.
  */
 export const OBSERVATION_JOURNAL_FIELDS = {
   status: 'status',
@@ -42,17 +41,14 @@ export type ObservationJournalField = (typeof OBSERVATION_JOURNAL_FIELDS)[Journa
 
 export const OBSERVATION_JOURNAL_FIELD_VALUES: ReadonlyArray<ObservationJournalField> = Object.values(OBSERVATION_JOURNAL_FIELDS);
 
-const JOURNALED_PROPERTIES = Object.keys(OBSERVATION_JOURNAL_FIELDS) as ReadonlyArray<JournaledProperty>;
+const JOURNALED_PROPERTIES = Object.keys(OBSERVATION_JOURNAL_FIELDS).filter((key): key is JournaledProperty => Object.hasOwn(OBSERVATION_JOURNAL_FIELDS, key));
 
-/** What an observation says, as its row holds it. */
 export type JournaledObservation = Pick<typeof assetEvidenceSources.$inferSelect, JournaledProperty>;
 
-/** Who sent what a line records: a person or a service account, never both and never neither. */
 export type ObservationActor = { userId: string, serviceAccountId: null } | { userId: null, serviceAccountId: string };
 
 export const personActor = (userId: string): ObservationActor => ({ userId, serviceAccountId: null });
 
-/** Who authenticated the call: a write under an origin naming neither a person nor a service account is refused. */
 export const observationActorOf = (origin: EventOrigin): ObservationActor => {
   const { userId, serviceAccountId } = originActor(origin);
   if (userId !== null && serviceAccountId === null) {
@@ -72,7 +68,6 @@ export interface ObservationJournalLine {
 
 const encoded = (value: JournalValue | undefined): string | null => encodeJournalValue(value ?? null);
 
-/** One line per property whose value `now` changes from `held`, the value of each as its encoding. */
 export const journalChanges = (held: JournaledObservation, now: JournaledObservation): Array<ObservationJournalLine> =>
   JOURNALED_PROPERTIES.flatMap((property) => {
     const oldValue = encoded(held[property]);
@@ -80,7 +75,6 @@ export const journalChanges = (held: JournaledObservation, now: JournaledObserva
     return oldValue === newValue ? [] : [{ field: OBSERVATION_JOURNAL_FIELDS[property], oldValue, newValue }];
   });
 
-/** The line an observation's first message writes: its sender, and no field. */
 export const FIRST_MESSAGE_LINE: ObservationJournalLine = { field: null, oldValue: null, newValue: null };
 
 export interface HeldObservation extends JournaledObservation {
@@ -89,9 +83,8 @@ export interface HeldObservation extends JournaledObservation {
 }
 
 /**
- * The lines a message writes on the observation it is filed under, as the source upsert
- * (`upsertAssetEvidenceSourceBatch`) applies it: the first message writes its line, a newer one a line
- * per property it changes, an older one none. A message naming no injector contract keeps the one held.
+ * Applies in memory the rule the source upsert (`upsertAssetEvidenceSourceBatch`) applies in SQL, and
+ * must stay in step with it: a message naming no injector contract keeps the one held.
  */
 export const journalOfMessage = (held: HeldObservation | undefined, sent: JournaledObservation & { observedAt: Date }): Array<ObservationJournalLine> => {
   if (held === undefined) {
@@ -103,6 +96,5 @@ export const journalOfMessage = (held: HeldObservation | undefined, sent: Journa
   return journalChanges(held, { ...sent, sourceInjectorContractId: sent.sourceInjectorContractId ?? held.sourceInjectorContractId });
 };
 
-/** A status written over the one held, by a closing or a reopening that reads nothing else. */
 export const statusLine = (held: ObservationStatus, now: ObservationStatus): ObservationJournalLine =>
   ({ field: OBSERVATION_JOURNAL_FIELDS.status, oldValue: encodeJournalValue(held), newValue: encodeJournalValue(now) });

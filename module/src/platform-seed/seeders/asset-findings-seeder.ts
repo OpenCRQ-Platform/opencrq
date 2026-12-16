@@ -30,7 +30,6 @@ const LAST_SYNC_DAYS_AGO = 1;
 
 const DEFENDER_STATEMENT_REASON = 'No longer reported by Microsoft Defender';
 
-/** A connector's sync, played under the service account the seeded connector runs under. */
 const acmeSyncOrigin = (jobKind: 'microsoft-graph-sync' | 'openaev-findings-sync') =>
   ({ type: 'connector', serviceAccountId: ServiceAccount_CveSyncAcme, tenantId: Tenant_Acme, job: { jobKind, interactive: false } } as const);
 const acmeAdminOrigin = { type: 'client', userId: User_Admin, tenantId: Tenant_Acme } as const;

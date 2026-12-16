@@ -8,6 +8,7 @@ import { config } from '../../config';
 import { dbEngine } from '../../engines/db';
 import { sleep } from '../../utils';
 import { createLogger } from '../../utils/logger';
+import { connectorSyncOrigin } from '../connector-sync-origin';
 import { acquireToken, isTokenExpired } from './graph-auth';
 import {
   buildIdentityQuery,
@@ -41,7 +42,6 @@ import {
   shrinkPageSize,
 } from './graph-paging-utils';
 import { deviceIdSchema, optionalText } from './graph-types';
-import { connectorSyncOrigin } from '../connector-sync-origin';
 
 const { logTrace, logTraceFromError } = createLogger({ feature: 'microsoft-graph-sync' });
 /** Devices per transaction: a whole page of dense devices is a hundred thousand findings, minutes in one. */

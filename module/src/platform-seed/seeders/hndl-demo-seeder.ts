@@ -70,7 +70,6 @@ const capabilityIdOf = (externalId: string): string => {
   return capability.id;
 };
 const acmeMirrorOrigin = { type: 'job', tenantId: Tenant_Acme, jobKind: 'opencti-mirror-rebuild', interactive: false } as const;
-/** The OpenAEV sync, played under the service account the seeded connector runs under. */
 const acmeOpenaevOrigin = {
   type: 'connector',
   serviceAccountId: ServiceAccount_CveSyncAcme,

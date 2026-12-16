@@ -20,6 +20,7 @@ import { diffRows } from '../../db/row-diff';
 import { inUuids } from '../../db/uuid-array';
 import { foldedLike, orderByFolded } from '../../db/fold-text';
 import { updatedAtOnDataChange, valuesChange } from '../../db/write-guards';
+import { encodeJournalValue } from '../../db/journal-value';
 import { isIntegrationSource } from '../integration-settings/schema';
 import { MAPPING_RULES_LOCK_CLASS } from '../control-points/constants';
 import { findingDefinitionMappingCalls } from '../control-points/schema';
@@ -35,7 +36,6 @@ import { compareFindingDefinitionKeys, findingLockOrder } from './finding-lock-o
 import { historyRowEnteredAt, latestEvidenceState } from './latest-evidence-state';
 import { ASSET_CRITICALITY_SEVERITY, DEFAULT_EVIDENCE_STATE } from './constants';
 import { OBSERVATION_JOURNAL_FIELDS, statusLine } from './observation-journal';
-import { encodeJournalValue } from '../../db/journal-value';
 import {
   ASSET_EVIDENCE_KEY,
   assetEvidence,
@@ -69,7 +69,6 @@ const MAPPING_CALL_CHUNK = 5000;
 /** A line binds ten parameters: a chunk stays far below the 65,535 one statement takes. */
 const JOURNAL_CHUNK_SIZE = 2000;
 
-/** A line of an observation's journal, with the observation and the date it is written for. */
 export interface ObservationJournalEntry extends ObservationJournalLine {
   tenantId: string,
   assetEvidenceSourceId: string,
@@ -92,7 +91,6 @@ const writeObservationJournal = async ({ db }: Pick<RepositoryContext, 'db'>, ac
   }
 };
 
-/** What the journal records a change of, read from an observation table or its view. */
 const journaledColumns = <T extends Pick<typeof assetEvidenceSources, JournaledProperty>>(table: T): Pick<T, JournaledProperty> => ({
   status: table.status,
   result: table.result,
@@ -118,7 +116,6 @@ const journaledColumns = <T extends Pick<typeof assetEvidenceSources, JournaledP
   scenarioName: table.scenarioName,
 });
 
-/** The status each of these observations holds, read before a closing or a reopening writes over it. */
 const heldStatuses = async ({ db, views }: Pick<RepositoryContext, 'db' | 'views'>, ids: ReadonlyArray<string>) =>
   new Map((await db.select({ id: views.assetEvidenceSources.id, status: views.assetEvidenceSources.status })
     .from(views.assetEvidenceSources)
@@ -563,7 +560,7 @@ const foldCollidingObservations = async (raw: Executor, groups: SQL): Promise<Fo
     from ${foldPairs}
     where h.asset_evidence_source_id = f.folded_id
   `);
-  // The journal of the folded observation goes to the one kept, every line saying what it said.
+  // The folded observation's journal moves to the one kept, its lines unchanged.
   await raw.execute(sql`
     update asset_evidence_source_events j set asset_evidence_source_id = f.keeper_id, handed_over_from = coalesce(j.handed_over_from, f.folded_id)
     from ${foldPairs}
@@ -2818,7 +2815,7 @@ export const supportingAssetsRepository = defineRepository({
         sql`${views.assetEvidenceSources.lastReportedAt} < ${asOf.toISOString()}::timestamptz`,
       ));
   },
-  /** Closes these observations at `asOf` with `status`, those still open or fixed and not reported since, each writing its line. */
+  /** Closes these observations at `asOf` with `status`, those still open or fixed and not reported since. */
   closeUnreportedObservations: async ({ db, views }, ids: ReadonlyArray<string>, status: ObservationStatus, asOf: Date, actor: ObservationActor) => {
     if (ids.length === 0) {
       return 0;
@@ -3254,10 +3251,7 @@ export const supportingAssetsRepository = defineRepository({
       cveId: row.cveId,
     }));
   },
-  /**
-   * Files these observations, then the lines of their journal the caller derived from what they held
-   * before (`journalOfMessage`), which applies the rule of this upsert.
-   */
+  /** The journal's lines are derived by the caller (`journalOfMessage`), which applies the rule of this upsert in memory. */
   upsertAssetEvidenceSourceBatch: async (
     { db },
     rows: Array<typeof assetEvidenceSources.$inferInsert>,
