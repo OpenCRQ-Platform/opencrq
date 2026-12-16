@@ -21,7 +21,7 @@ describe('FindingDescriptionCard', () => {
   it('lists one description per source with its mark and the tool behind it', () => {
     const { container } = render(
       <FindingDescriptionCard
-        description="Reported by wiz through XTM One"
+        description={null}
         descriptions={[
           { source: 'xtm_one', subSource: 'wiz', description: 'Anyone can read the bucket.' },
           { source: 'xtm_one', subSource: 'github', description: 'The repository is public.' },
@@ -33,9 +33,20 @@ describe('FindingDescriptionCard', () => {
       expect.stringContaining('Anyone can read the bucket.'),
       expect.stringContaining('The repository is public.'),
     ]);
-    expect(screen.queryByText('Reported by wiz through XTM One')).toBeNull();
     expect(container.textContent).toContain('wiz');
     expect(container.textContent).toContain('github');
+  });
+
+  it('keeps the finding\'s own text above what the sources said', () => {
+    render(
+      <FindingDescriptionCard
+        description="A race condition in the signal handler."
+        descriptions={[{ source: 'xtm_one', subSource: 'wiz', description: 'OpenSSH is exposed.' }]}
+      />,
+    );
+
+    expect(screen.getByText('A race condition in the signal handler.')).toBeTruthy();
+    expect(screen.getAllByRole('listitem')).toHaveLength(1);
   });
 
   it('keeps the text it was given when no source sent a description', () => {
