@@ -18,7 +18,7 @@ afterEach(() => {
 });
 
 describe('FindingDescriptionCard', () => {
-  it('lists one description per source with its mark and the tool behind it', () => {
+  it('names the tool and the source behind each of several descriptions', () => {
     const { container } = render(
       <FindingDescriptionCard
         description={null}
@@ -33,8 +33,18 @@ describe('FindingDescriptionCard', () => {
       expect.stringContaining('Anyone can read the bucket.'),
       expect.stringContaining('The repository is public.'),
     ]);
-    expect(container.textContent).toContain('wiz');
-    expect(container.textContent).toContain('github');
+    expect(container.textContent?.toLowerCase()).toContain('wiz via xtm one');
+    expect(container.textContent?.toLowerCase()).toContain('github via xtm one');
+  });
+
+  it('shows a single description alone, without its source', () => {
+    const { container } = render(
+      <FindingDescriptionCard description={null} descriptions={[{ source: 'xtm_one', subSource: 'wiz', description: 'Anyone can read the bucket.' }]} />,
+    );
+
+    expect(screen.getByText('Anyone can read the bucket.')).toBeTruthy();
+    expect(container.textContent?.toLowerCase()).not.toContain('wiz');
+    expect(screen.queryAllByRole('listitem')).toHaveLength(0);
   });
 
   it('keeps the finding\'s own text above what the sources said', () => {
@@ -46,7 +56,7 @@ describe('FindingDescriptionCard', () => {
     );
 
     expect(screen.getByText('A race condition in the signal handler.')).toBeTruthy();
-    expect(screen.getAllByRole('listitem')).toHaveLength(1);
+    expect(screen.getByText('OpenSSH is exposed.')).toBeTruthy();
   });
 
   it('keeps the text it was given when no source sent a description', () => {

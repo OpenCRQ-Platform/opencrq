@@ -3,7 +3,7 @@ import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import type { ObservationSource } from '@app/module/client';
 import type { FunctionComponent } from 'react';
-import { ReportingSourceLabel } from '../../integrations/components/source-stack';
+import { reportingSourceName } from '../../integrations/components/source-stack';
 import { observationSourceSlug } from '../observations-utils';
 import { DossierCard } from './dossier-card';
 
@@ -13,27 +13,34 @@ export interface SourceDescription {
   description: string,
 }
 
-const SourceDescriptionLine: FunctionComponent<{ entry: SourceDescription }> = ({ entry }) => {
+const SourceCaption: FunctionComponent<{ entry: SourceDescription }> = ({ entry }) => {
   const slug = observationSourceSlug(entry.source);
+  const sender = slug === null ? null : reportingSourceName(slug);
+  const tool = entry.subSource === null ? null : reportingSourceName(entry.subSource);
   return (
-    <li className="flex flex-col gap-1 sm:flex-row sm:gap-4">
-      <span className="flex shrink-0 flex-wrap items-center gap-2 sm:w-56">
-        {slug !== null && <ReportingSourceLabel source={slug} />}
-        {entry.subSource !== null && <ReportingSourceLabel source={entry.subSource} />}
-      </span>
-      <Text variant="content-base" className="min-w-0 whitespace-pre-line">{entry.description}</Text>
-    </li>
+    <Text as="span" variant="content-caption" className="text-default-secondary">
+      {tool !== null && sender !== null ? <Trans>{tool} via {sender}</Trans> : (tool ?? sender)}
+    </Text>
   );
 };
 
-/** `description`, the finding's own text (a CVE's record), above what each source said the finding is. */
+/**
+ * `description`, the finding's own text (a CVE's record), above what the sources said the finding is.
+ * A single source's text stands alone; the sources are named only to tell several texts apart.
+ */
 export const FindingDescriptionCard: FunctionComponent<{ description: string | null, descriptions: ReadonlyArray<SourceDescription> }> = ({ description, descriptions }) => (
   <DossierCard label={t`Description`}>
     <div className="flex flex-col gap-3">
       {description !== null && <Text variant="content-base">{description}</Text>}
-      {descriptions.length > 0 && (
+      {descriptions.length === 1 && <Text variant="content-base" className="whitespace-pre-line">{descriptions[0].description}</Text>}
+      {descriptions.length > 1 && (
         <ul className="flex flex-col gap-3">
-          {descriptions.map((entry) => <SourceDescriptionLine key={`${entry.source}:${entry.subSource ?? ''}`} entry={entry} />)}
+          {descriptions.map((entry) => (
+            <li key={`${entry.source}:${entry.subSource ?? ''}`} className="flex flex-col gap-0.5">
+              <Text variant="content-base" className="whitespace-pre-line">{entry.description}</Text>
+              <SourceCaption entry={entry} />
+            </li>
+          ))}
         </ul>
       )}
       {description === null && descriptions.length === 0 && (
