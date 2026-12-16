@@ -31,8 +31,10 @@ interface AssetHeaderPanelProps {
   exposure: 'internet_facing' | 'internal' | 'unknown',
   applicableEvidenceCount: number,
   ttpCount: number,
-  /** Every connector reporting this asset; empty when a person created it by hand. */
+  /** The names of the sources observing the asset itself. */
   sources: Array<string>,
+  /** The names of the sources reporting its applicable findings, `user` for one entered by hand. */
+  findingSources: Array<string>,
   /** OpenAEV's raw SUCCESS/FAILED counts, read live; `null` while loading or when OpenAEV has none to give — no tile then. */
   postureCounts: PostureCounts | null,
   crqPosture: CrqPosture | null | undefined,
@@ -89,10 +91,13 @@ export const AssetHeaderPanel: FunctionComponent<AssetHeaderPanelProps> = ({
   applicableEvidenceCount,
   ttpCount,
   sources,
+  findingSources,
   postureCounts,
   crqPosture,
   actions,
 }) => {
+  // A hand entry keeps its person mark but is no source to count.
+  const reportingFindingSources = findingSources.filter((name) => name !== 'user');
   const categoryLabel = getAssetCategoryLabel(categoryId);
   const postureScore = resolvePostureScore(postureCounts);
 
@@ -142,11 +147,17 @@ export const AssetHeaderPanel: FunctionComponent<AssetHeaderPanelProps> = ({
         )
         : <HeroStat icon="custom/target" value={formatNumber(ttpCount)} label={t`Category TTPs`} />}
       <KpiTile
-        isLast
         mark={<SourceStack sources={sources} />}
         caption={sources.length === 0
-          ? t`Asset reported by no connector`
-          : plural(sources.length, { one: 'Asset reported by # connector', other: 'Asset reported by # connectors' })}
+          ? t`Asset reported by no source`
+          : plural(sources.length, { one: 'Asset reported by # source', other: 'Asset reported by # sources' })}
+      />
+      <KpiTile
+        isLast
+        mark={findingSources.length === 0 ? undefined : <SourceStack sources={findingSources} />}
+        caption={reportingFindingSources.length === 0
+          ? t`Findings reported by no source`
+          : plural(reportingFindingSources.length, { one: 'Findings reported by # source', other: 'Findings reported by # sources' })}
       />
     </EntityHero>
   );

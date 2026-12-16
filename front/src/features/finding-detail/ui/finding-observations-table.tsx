@@ -12,7 +12,7 @@ import { EmptyValue } from '../../../components/ui/empty-value';
 import { GapIcon } from '../../../components/ui/gap-icon';
 import { cn } from '../../../utils';
 import { LastSeenCell } from '../../findings-home/ui/last-seen-cell';
-import { SourceStack } from '../../integrations/components/source-stack';
+import { ReportingSourceLabel } from '../../integrations/components/source-stack';
 import { buildLinks } from '../../supporting-assets/connectors-utils';
 import { testLinkOf } from '../misconfiguration-reading-utils';
 import {
@@ -75,7 +75,7 @@ const ObservationSourceMark: FunctionComponent<{ source: ObservationSource }> = 
       </span>
     );
   }
-  return <SourceStack sources={[slug]} />;
+  return <ReportingSourceLabel source={slug} />;
 };
 
 const valueCell = (value: string | null, closed: boolean): ReactElement => (
@@ -87,7 +87,7 @@ const observationColumns = (): Array<ColumnDefWithOptionsHeader<ObservationRow, 
     id: 'source',
     accessorKey: 'source',
     header: t`Source`,
-    size: 90,
+    size: 170,
     cell: ({ row }) => <Muted closed={isClosedObservation(row.original.status)}><ObservationSourceMark source={row.original.source} /></Muted>,
   },
   {
@@ -95,8 +95,12 @@ const observationColumns = (): Array<ColumnDefWithOptionsHeader<ObservationRow, 
     accessorFn: (row) => row.subSource ?? undefined,
     sortUndefined: 'last',
     header: t`Sub-source`,
-    size: 130,
-    cell: ({ row }) => valueCell(row.original.subSource, isClosedObservation(row.original.status)),
+    size: 150,
+    cell: ({ row }) => (
+      <Muted closed={isClosedObservation(row.original.status)}>
+        {row.original.subSource === null ? <EmptyValue /> : <ReportingSourceLabel source={row.original.subSource} />}
+      </Muted>
+    ),
   },
   {
     id: 'where',

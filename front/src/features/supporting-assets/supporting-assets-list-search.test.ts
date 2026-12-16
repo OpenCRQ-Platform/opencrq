@@ -37,19 +37,19 @@ describe('supportingAssetsListSearchSchema', () => {
   it('should carry a source the tenant may no longer have, for resolveOptionFilter to drop at render', async () => {
     const router = await at('/assets?source=drata');
 
-    expect(router.state.matches.at(-1)?.search).toEqual({ search: '', source: 'drata', category: 'all', categoryMode: 'only', group: 'all' });
+    expect(router.state.matches.at(-1)?.search).toEqual({ search: '', source: 'drata', findingSource: 'all', category: 'all', categoryMode: 'only', group: 'all' });
   });
 
-  it('should fall back to no source filter for a value that names no source at all', async () => {
-    const router = await at('/assets?source=a-source-that-never-existed');
+  it('should fall back to no source filter for a value that cannot name a source', async () => {
+    const router = await at('/assets?source=Not%20A%20Source!');
 
-    expect(router.state.matches.at(-1)?.search).toEqual({ search: '', source: 'all', category: 'all', categoryMode: 'only', group: 'all' });
+    expect(router.state.matches.at(-1)?.search).toEqual({ search: '', source: 'all', findingSource: 'all', category: 'all', categoryMode: 'only', group: 'all' });
   });
 
   it('should read a search term from the address', async () => {
     const router = await at('/assets?search=vpn');
 
-    expect(router.state.matches.at(-1)?.search).toEqual({ search: 'vpn', source: 'all', category: 'all', categoryMode: 'only', group: 'all' });
+    expect(router.state.matches.at(-1)?.search).toEqual({ search: 'vpn', source: 'all', findingSource: 'all', category: 'all', categoryMode: 'only', group: 'all' });
   });
 
   it('should coerce a numeric search term to a string rather than dropping it', async () => {
@@ -57,49 +57,57 @@ describe('supportingAssetsListSearchSchema', () => {
     // numeric search term arrives as a number rather than a string.
     const router = await at('/assets?search=3389');
 
-    expect(router.state.matches.at(-1)?.search).toEqual({ search: '3389', source: 'all', category: 'all', categoryMode: 'only', group: 'all' });
+    expect(router.state.matches.at(-1)?.search).toEqual({ search: '3389', source: 'all', findingSource: 'all', category: 'all', categoryMode: 'only', group: 'all' });
   });
 
   it('should coerce a boolean-shaped search term to a string rather than dropping it', async () => {
     const router = await at('/assets?search=true');
 
-    expect(router.state.matches.at(-1)?.search).toEqual({ search: 'true', source: 'all', category: 'all', categoryMode: 'only', group: 'all' });
+    expect(router.state.matches.at(-1)?.search).toEqual({ search: 'true', source: 'all', findingSource: 'all', category: 'all', categoryMode: 'only', group: 'all' });
   });
 
   it('should fall back to no source filter for a numeric source value', async () => {
     const router = await at('/assets?source=3389');
 
-    expect(router.state.matches.at(-1)?.search).toEqual({ search: '', source: 'all', category: 'all', categoryMode: 'only', group: 'all' });
+    expect(router.state.matches.at(-1)?.search).toEqual({ search: '', source: 'all', findingSource: 'all', category: 'all', categoryMode: 'only', group: 'all' });
+  });
+
+  it('should read a findings source from the address and drop one that names nothing', async () => {
+    const router = await at('/assets?findingSource=wiz');
+    expect(router.state.matches.at(-1)?.search).toMatchObject({ findingSource: 'wiz' });
+
+    const invalid = await at('/assets?findingSource=3389');
+    expect(invalid.state.matches.at(-1)?.search).toMatchObject({ findingSource: 'all' });
   });
 
   it('should read a category filter and its direction from the address', async () => {
     const router = await at('/assets?category=identity&categoryMode=except');
 
-    expect(router.state.matches.at(-1)?.search).toEqual({ search: '', source: 'all', category: 'identity', categoryMode: 'except', group: 'all' });
+    expect(router.state.matches.at(-1)?.search).toEqual({ search: '', source: 'all', findingSource: 'all', category: 'identity', categoryMode: 'except', group: 'all' });
   });
 
   it('should fall back to no category filter for a value that names no category at all', async () => {
     const router = await at('/assets?category=a-category-that-never-existed');
 
-    expect(router.state.matches.at(-1)?.search).toEqual({ search: '', source: 'all', category: 'all', categoryMode: 'only', group: 'all' });
+    expect(router.state.matches.at(-1)?.search).toEqual({ search: '', source: 'all', findingSource: 'all', category: 'all', categoryMode: 'only', group: 'all' });
   });
 
   it('should fall back to the including direction for a mode it does not know', async () => {
     const router = await at('/assets?category=identity&categoryMode=sideways');
 
-    expect(router.state.matches.at(-1)?.search).toEqual({ search: '', source: 'all', category: 'identity', categoryMode: 'only', group: 'all' });
+    expect(router.state.matches.at(-1)?.search).toEqual({ search: '', source: 'all', findingSource: 'all', category: 'identity', categoryMode: 'only', group: 'all' });
   });
 
   it('should read a group filter from the address', async () => {
     const groupId = '0190f2b4-6c1e-7a3b-8d4f-2e5a6b7c8d9e';
     const router = await at(`/assets?group=${groupId}`);
 
-    expect(router.state.matches.at(-1)?.search).toEqual({ search: '', source: 'all', category: 'all', categoryMode: 'only', group: groupId });
+    expect(router.state.matches.at(-1)?.search).toEqual({ search: '', source: 'all', findingSource: 'all', category: 'all', categoryMode: 'only', group: groupId });
   });
 
   it('should fall back to no group filter for a value that is no group id', async () => {
     const router = await at('/assets?group=not-a-group');
 
-    expect(router.state.matches.at(-1)?.search).toEqual({ search: '', source: 'all', category: 'all', categoryMode: 'only', group: 'all' });
+    expect(router.state.matches.at(-1)?.search).toEqual({ search: '', source: 'all', findingSource: 'all', category: 'all', categoryMode: 'only', group: 'all' });
   });
 });

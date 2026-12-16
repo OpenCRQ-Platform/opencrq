@@ -21,8 +21,9 @@ import { inUuids } from '../../db/uuid-array';
 import { foldedLike, orderByFolded } from '../../db/fold-text';
 import { updatedAtOnDataChange, valuesChange } from '../../db/write-guards';
 import { encodeJournalValue } from '../../db/journal-value';
-import { isIntegrationSource } from '../integration-settings/schema';
 import { MAPPING_RULES_LOCK_CLASS } from '../control-points/constants';
+import { sourceLogo } from '../finding-sources/constants';
+import { knownSources } from '../finding-sources/schema';
 import { findingDefinitionMappingCalls } from '../control-points/schema';
 import { openaevTenantOfAsset } from '../openaev-connector/openaev-tenant-of-asset';
 import { defineRepository } from '../../registry';
@@ -31,10 +32,10 @@ import { assetReadable } from './asset-readable';
 import { enabledIdentitiesOf } from './enabled-identities';
 import { findingAsset } from './finding-asset';
 import { findingDefinitionKind } from './finding-kind';
-import { reportedObservation } from './reported-observation';
+import { pushedSubSourceName, reportedObservation, reportedSourceName } from './reported-observation';
 import { compareFindingDefinitionKeys, findingLockOrder } from './finding-lock-order';
 import { historyRowEnteredAt, latestEvidenceState } from './latest-evidence-state';
-import { ASSET_CRITICALITY_SEVERITY, DEFAULT_EVIDENCE_STATE } from './constants';
+import { ASSET_CRITICALITY_SEVERITY, DEFAULT_EVIDENCE_STATE, FINDING_SOURCE_PUSH_IDENTITY_VALUES, NO_SOURCE_NAMES } from './constants';
 import { effectJournalValue, journalChanges, journalSetChanges, OBSERVATION_JOURNAL_FIELDS, OBSERVATION_JOURNAL_SET_FIELDS, softwareJournalValue, statusLine } from './observation-journal';
 import { isReportSql, reopensSilenceSql, standingOrderSql, supersedesObservationSql } from './observation-ordering';
 import {
@@ -336,6 +337,47 @@ const selectAssetObservations = ({ db, views }: Pick<RepositoryContext, 'db' | '
 const NO_SOURCE = 'user';
 
 /**
+ * The name of the source behind an asset's observation joined, left, to its connector: a
+ * connector's source, or the push identity that pushed it, which no connector carries.
+ */
+const assetSourceName = (views: RepositoryContext['views']) => sql<string | null>`coalesce(
+  ${views.integrationSettings.source},
+  case when ${inArray(views.supportingAssetSources.origin, [...FINDING_SOURCE_PUSH_IDENTITY_VALUES])} then ${views.supportingAssetSources.origin} end
+)`;
+
+/**
+ * Every name the applicable findings of an asset answer to as a source, one row per asset and name,
+ * any name repeated: what reports each finding, the tool a pushed one names behind its sender, the
+ * outside sources paired with the asset, and `user` for a finding no source reports. The asset's own
+ * source is not one of them, unless it also reports a finding.
+ */
+const findingSourceNamesOfAssets = ({ db, views }: Pick<RepositoryContext, 'db' | 'views'>, assetIds?: Array<string>) => {
+  const pairings = views.findingSourceAssetPairings;
+  // Inside each branch: a filter on the union's output is not pushed through the secured views.
+  const ofAssets = (column: PgColumn) => (assetIds === undefined ? undefined : inUuids(column, assetIds));
+  const applicable = and(eq(views.assetEvidence.currentState, DEFAULT_EVIDENCE_STATE), ofAssets(views.assetEvidence.supportingAssetId));
+  const observedAs = (name: SQL<string | null>) => db
+    .select({ supportingAssetId: views.assetEvidence.supportingAssetId, name: sql<string>`${name}`.as('name') })
+    .from(views.assetEvidenceSources)
+    .innerJoin(views.assetEvidence, eq(views.assetEvidence.id, views.assetEvidenceSources.assetEvidenceId))
+    .leftJoin(views.integrationSettings, eq(views.integrationSettings.id, views.assetEvidenceSources.connectorId))
+    .where(and(applicable, sql`${name} is not null`));
+  return unionAll(
+    observedAs(reportedSourceName(views)),
+    observedAs(pushedSubSourceName(views)),
+    db.select({ supportingAssetId: pairings.supportingAssetId, name: sql<string>`${views.findingSourceRegistrations.source}`.as('name') })
+      .from(pairings)
+      .innerJoin(views.findingSourceRegistrations, eq(views.findingSourceRegistrations.id, pairings.registrationId))
+      .where(ofAssets(pairings.supportingAssetId)),
+    db.select({ supportingAssetId: views.assetEvidence.supportingAssetId, name: sql<string>`${NO_SOURCE}`.as('name') })
+      .from(views.assetEvidence)
+      .where(and(applicable, notExists(db.select({ reported: sql`1` })
+        .from(views.assetEvidenceSources)
+        .where(and(eq(views.assetEvidenceSources.assetEvidenceId, views.assetEvidence.id), reportedObservation(views)))))),
+  ).as('finding_source_name');
+};
+
+/**
  * An asset no connector observes — a manual observation does not count, so an asset a person only
  * typed properties onto still reads as `user` here, same as one with no source row at all.
  * Correlated on the row under test rather than tested against the set of observed ids, because a
@@ -354,21 +396,29 @@ const buildNoObservationFilter = ({ db, views }: Pick<RepositoryContext, 'db' | 
 
 /**
  * The `source` select's own filter, shared by the page query, its count and the tenant-wide
- * observation count. `user` is checked before `isIntegrationSource`, which otherwise silently
- * drops any value it does not recognise — `user` names no connector and would vanish there.
+ * observation count. `user` names no source of its own: it selects the assets no source observes.
  */
 const buildAssetSourceFilter = ({ db, views }: Pick<RepositoryContext, 'db' | 'views'>, source: string | null) => {
   if (source === NO_SOURCE) {
     return buildNoObservationFilter({ db, views });
   }
-  if (source === null || !isIntegrationSource(source)) {
+  if (source === null || NO_SOURCE_NAMES.includes(source)) {
     return undefined;
   }
   const sourceFilterSq = db.select({ supportingAssetId: views.supportingAssetSources.supportingAssetId })
     .from(views.supportingAssetSources)
-    .innerJoin(views.integrationSettings, eq(views.supportingAssetSources.connectorId, views.integrationSettings.id))
-    .where(eq(views.integrationSettings.source, source));
+    .leftJoin(views.integrationSettings, eq(views.supportingAssetSources.connectorId, views.integrationSettings.id))
+    .where(sql`${assetSourceName(views)} = ${source}`);
   return inArray(views.supportingAssets.id, sourceFilterSq);
+};
+
+/** The assets with an applicable finding one source reports, under any name `findingSourceNamesOfAssets` gives it. */
+const buildAssetFindingSourceFilter = ({ db, views }: Pick<RepositoryContext, 'db' | 'views'>, source: string | null | undefined) => {
+  if (source == null) {
+    return undefined;
+  }
+  const named = findingSourceNamesOfAssets({ db, views });
+  return inArray(views.supportingAssets.id, db.select({ supportingAssetId: named.supportingAssetId }).from(named).where(eq(named.name, source)));
 };
 
 /** `null` for a scope measured over the whole tenant estate: the caller resolves the mode. */
@@ -466,6 +516,7 @@ const buildAssetListFilters = (
   params: {
     search: string | null,
     source: string | null,
+    findingSource?: string | null,
     categoryId?: AssetCategory | null,
     categoryMode?: 'only' | 'except',
     groupId?: string | null,
@@ -475,6 +526,7 @@ const buildAssetListFilters = (
 ) => [
   params.search ? foldedLike(views.supportingAssets.displayNameFolded, params.search, 'contains') : undefined,
   buildAssetSourceFilter({ db, views }, params.source),
+  buildAssetFindingSourceFilter({ db, views }, params.findingSource),
   buildAssetCategoryFilter({ views }, params.categoryId ?? null, params.categoryMode ?? 'only'),
   buildAssetGroupFilter({ db, views }, params.groupId ?? null),
   buildEstateFilter({ db, views }, params.mappedToOrganizationId ?? null),
@@ -1059,6 +1111,7 @@ export const supportingAssetsRepository = defineRepository({
     params: {
       search: string | null,
       source: string | null,
+      findingSource?: string | null,
       categoryId?: AssetCategory | null,
       categoryMode?: 'only' | 'except',
       groupId?: string | null,
@@ -1225,6 +1278,7 @@ export const supportingAssetsRepository = defineRepository({
   countSupportingAssets: async ({ db, views }, params: {
     search: string | null,
     source: string | null,
+    findingSource?: string | null,
     categoryId: AssetCategory | null,
     categoryMode: 'only' | 'except',
     groupId?: string | null,
@@ -1243,7 +1297,7 @@ export const supportingAssetsRepository = defineRepository({
    * toolbar's `M observations` must not move when the page changes, and a hand-typed block is no
    * observation.
    */
-  countObservationsForFilter: async ({ db, views }, params: { search: string | null, source: string | null, categoryId: AssetCategory | null, categoryMode: 'only' | 'except', groupId?: string | null, mappedToOrganizationId: string | null }) => {
+  countObservationsForFilter: async ({ db, views }, params: { search: string | null, source: string | null, findingSource?: string | null, categoryId: AssetCategory | null, categoryMode: 'only' | 'except', groupId?: string | null, mappedToOrganizationId: string | null }) => {
     const whereClauses = buildAssetListFilters({ db, views }, params);
     const matchingAssetIdsSq = db.select({ id: views.supportingAssets.id })
       .from(views.supportingAssets)
@@ -1266,16 +1320,15 @@ export const supportingAssetsRepository = defineRepository({
    * it named is gone.
    */
   getAssetCountsBySource: async ({ db, views }, mappedToOrganizationId: string | null = null) => {
+    const name = assetSourceName(views);
     const bySource = await db
-      .select({
-        source: views.integrationSettings.source,
-        assetCount: countDistinct(views.supportingAssetSources.supportingAssetId),
-      })
+      .select({ source: sql<string>`${name}`.as('source_name'), assetCount: countDistinct(views.supportingAssetSources.supportingAssetId) })
       .from(views.supportingAssetSources)
-      .innerJoin(views.integrationSettings, eq(views.supportingAssetSources.connectorId, views.integrationSettings.id))
+      .leftJoin(views.integrationSettings, eq(views.supportingAssetSources.connectorId, views.integrationSettings.id))
       // No join to views.supportingAssets: a marking hides an asset, not a count (domain-modules deep-dive).
-      .where(buildEstateFilter({ db, views }, mappedToOrganizationId, views.supportingAssetSources.supportingAssetId))
-      .groupBy(views.integrationSettings.source);
+      .where(and(buildEstateFilter({ db, views }, mappedToOrganizationId, views.supportingAssetSources.supportingAssetId), sql`${name} is not null`))
+      .groupBy(sql`source_name`)
+      .orderBy(sql`source_name`);
 
     // The asset view is the only read of a hand-made asset, so its markings narrow this bucket.
     const userRows = await db
@@ -1310,7 +1363,7 @@ export const supportingAssetsRepository = defineRepository({
         supportingAssetId: views.supportingAssetSources.supportingAssetId,
         connectorId: views.supportingAssetSources.connectorId,
         origin: views.supportingAssetSources.origin,
-        source: views.integrationSettings.source,
+        source: assetSourceName(views),
         sourceAssetId: views.supportingAssetSources.sourceAssetId,
         firstSeenAt: views.supportingAssetSources.firstSeenAt,
         lastSeenAt: views.supportingAssetSources.lastSeenAt,
@@ -1401,7 +1454,7 @@ export const supportingAssetsRepository = defineRepository({
       .select({
         supportingAssetId: views.supportingAssetSources.supportingAssetId,
         connectorId: views.supportingAssetSources.connectorId,
-        source: views.integrationSettings.source,
+        source: assetSourceName(views),
         sourceAssetId: views.supportingAssetSources.sourceAssetId,
         firstSeenAt: views.supportingAssetSources.firstSeenAt,
         lastSeenAt: views.supportingAssetSources.lastSeenAt,
@@ -1422,6 +1475,31 @@ export const supportingAssetsRepository = defineRepository({
       ))
       .where(inArray(views.supportingAssetSources.supportingAssetId, assetIds))
       .orderBy(asc(views.supportingAssetSources.firstSeenAt), asc(views.supportingAssetSources.id));
+  },
+  /**
+   * Every source the applicable findings of an asset answer to, with how many assets each names, in
+   * name order. `user` counts the assets holding a finding no source reports.
+   */
+  getAssetCountsByFindingSource: async ({ db, views }, mappedToOrganizationId: string | null = null) => {
+    const named = findingSourceNamesOfAssets({ db, views });
+    return db
+      .select({ source: named.name, assetCount: countDistinct(named.supportingAssetId) })
+      .from(named)
+      // No join to views.supportingAssets: a marking hides an asset, not a count (domain-modules deep-dive).
+      .where(buildEstateFilter({ db, views }, mappedToOrganizationId, named.supportingAssetId))
+      .groupBy(named.name)
+      .orderBy(asc(named.name));
+  },
+  /** Every name the applicable findings of each of these assets answer to as a source, once, in name order. */
+  findFindingSourceNamesByAssetIds: async ({ db, views }, assetIds: Array<string>) => {
+    if (assetIds.length === 0) {
+      return [];
+    }
+    const named = findingSourceNamesOfAssets({ db, views }, assetIds);
+    return db
+      .selectDistinct({ supportingAssetId: named.supportingAssetId, name: named.name })
+      .from(named)
+      .orderBy(asc(named.supportingAssetId), asc(named.name));
   },
   /** The asset's one manual observation row, if a person has ever typed a family block onto it. */
   findManualSourceByAssetId: async ({ db, views }, supportingAssetId: string) => {
@@ -2434,6 +2512,9 @@ export const supportingAssetsRepository = defineRepository({
         assetEvidenceId: views.assetEvidenceSources.assetEvidenceId,
         connectorId: views.assetEvidenceSources.connectorId,
         source: views.integrationSettings.source,
+        /** The connector's source or the source that pushed it, the name the lists show it under. */
+        sourceName: reportedSourceName(views),
+        subSourceName: pushedSubSourceName(views),
         sourceFindingId: views.assetEvidenceSources.sourceFindingId,
         externalReference: views.assetEvidenceSources.externalReference,
         openaevTenantId: openaevTenantOfAsset({ db, views }, views.assetEvidence.supportingAssetId, views.assetEvidenceSources.connectorId),
@@ -3603,6 +3684,24 @@ export const supportingAssetsRepository = defineRepository({
         notExists(db.select({ one: sql`1` }).from(views.assetEvidence).where(eq(views.assetEvidence.definitionId, findingDefinitions.id))),
       ))
       .returning()).length),
+  /** Adds the names a tenant has not been reported under yet, and gives a held one the logo it now has. */
+  ensureSources: async ({ db, views }, tenantId: string, names: ReadonlyArray<string>): Promise<void> => {
+    const unique = [...new Set(names)].toSorted();
+    if (unique.length === 0) {
+      return;
+    }
+    // Every push of a tenant names the same sources: an upsert would lock their rows for the length of
+    // each push's transaction, so only a new name is inserted and only a changed logo written.
+    await db.insert(knownSources)
+      .values(unique.map((name) => ({ id: uuidv7(), tenantId, name, logo: sourceLogo(name) })))
+      .onConflictDoNothing({ target: [knownSources.tenantId, knownSources.name] });
+    const held = await db.select({ id: views.knownSources.id, name: views.knownSources.name, logo: views.knownSources.logo })
+      .from(views.knownSources)
+      .where(inArray(views.knownSources.name, unique));
+    for (const { id, name, logo } of held.filter((row) => row.logo !== sourceLogo(row.name))) {
+      await db.update(knownSources).set({ logo: sourceLogo(name) }).where(and(eq(knownSources.id, id), logo === null ? isNull(knownSources.logo) : eq(knownSources.logo, logo)));
+    }
+  },
   registerPushIdentity: async ({ db }, row: typeof findingSourceRegistrations.$inferInsert & { pushIdentity: FindingSourcePushIdentity }): Promise<void> => {
     await db.insert(findingSourceRegistrations).values(row).onConflictDoNothing({
       target: [findingSourceRegistrations.tenantId, findingSourceRegistrations.pushIdentity],

@@ -7,6 +7,7 @@ import {
   observationSourceSlug,
   observationStackSources,
   observationWhere,
+  reportingSourceNamesOf,
 } from './observations-utils';
 
 const location = { locationUrl: null, locationPort: null, locationProtocol: null, locationPath: null };
@@ -18,6 +19,17 @@ describe('observationWhere', () => {
     expect(observationWhere({ ...location, locationPort: 22 })).toBe('22');
     expect(observationWhere({ ...location, locationPath: 'package-lock.json' })).toBe('package-lock.json');
     expect(observationWhere(location)).toBeNull();
+  });
+});
+
+describe('reportingSourceNamesOf', () => {
+  it('should name each sender once, then each tool a pushed observation names', () => {
+    expect(reportingSourceNamesOf([
+      { sourceName: 'xtm_one', subSourceName: 'wiz' },
+      { sourceName: 'microsoft_graph', subSourceName: null },
+      { sourceName: 'xtm_one', subSourceName: 'github' },
+      { sourceName: null, subSourceName: null },
+    ])).toEqual(['xtm_one', 'microsoft_graph', 'wiz', 'github']);
   });
 });
 

@@ -1,4 +1,6 @@
+import type { ConnectorSource } from '../connectors/inventory';
 import type { ConnectorState } from '../connectors/status';
+import xtmOneLogos from './xtm-one-logos.json';
 
 /** Why a pushed source's call was refused whole, before any of its messages was read. */
 export const FINDING_SOURCE_CALL_REFUSAL_VALUES = ['rate_limited', 'too_many_at_once', 'body_too_large', 'not_json', 'too_many_messages', 'invalid_request'] as const;
@@ -48,3 +50,20 @@ export const derivePushedSourceState = ({ lastCall, lastMessageAt, now }: Pushed
   }
   return now.getTime() - lastMessageAt.getTime() > FINDING_SOURCE_ACTIVITY_RETENTION_DAYS * DAY_MS ? 'silent' : 'healthy';
 };
+
+const CONNECTOR_SOURCE_LOGOS: Partial<Record<ConnectorSource, string>> = {
+  first: '/img/icon-first.png',
+  nist: '/img/icon-nist.png',
+  cisa: '/img/icon-cisa.png',
+  microsoft_graph: '/img/icon-microsoft-defender.png',
+  openaev: '/img/icon-openaev.png',
+  opencti: '/img/icon-opencti.png',
+};
+
+const SOURCE_LOGOS: ReadonlyMap<string, string> = new Map([
+  ...Object.entries(xtmOneLogos.logos).map(([name, file]): [string, string] => [name, `/img/sources/${file}`]),
+  ...Object.entries(CONNECTOR_SOURCE_LOGOS),
+]);
+
+/** A source's logo: a connector's own, else the one XTM One shows for its integration of that name. */
+export const sourceLogo = (name: string): string | null => SOURCE_LOGOS.get(name) ?? null;

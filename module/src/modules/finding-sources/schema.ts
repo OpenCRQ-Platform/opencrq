@@ -1,6 +1,6 @@
 import type { FindingSourceCallRefusal, UnappliedObservationOutcome } from './constants';
 import { sql } from 'drizzle-orm';
-import { check, foreignKey, index, integer, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core';
+import { check, foreignKey, index, integer, pgTable, text, timestamp, unique, uuid } from 'drizzle-orm/pg-core';
 import { defineSecurityPolicies, tenantIsolationPolicy } from '../../security';
 import { findingSourceRegistrations } from '../supporting-assets/schema';
 import { tenants } from '../tenants';
@@ -62,3 +62,21 @@ export const findingSourceUnappliedMessages = pgTable('finding_source_unapplied_
 ]);
 
 defineSecurityPolicies(findingSourceUnappliedMessages, tenantIsolationPolicy);
+
+/**
+ * Every name a tenant's findings or assets were reported under: a connector, a sender that
+ * authenticated, or the tool a sender relays. A row is added by the first message naming it and is
+ * never edited by hand.
+ */
+export const knownSources = pgTable('sources', {
+  id: uuid('id').primaryKey(),
+  tenantId: uuid('tenant_id').notNull().references(() => tenants.id, { onDelete: 'cascade' }),
+  name: text('name').notNull(),
+  /** Null for a name with no logo of its own: it is shown with the generic mark. */
+  logo: text('logo'),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+}, (table) => [
+  unique('sources_tenant_name_uq').on(table.tenantId, table.name),
+]);
+
+defineSecurityPolicies(knownSources, tenantIsolationPolicy);

@@ -175,9 +175,19 @@ export const FINDING_SOURCE_TYPE_PATTERN = /^[a-z][a-z0-9_-]{1,31}$/;
  */
 export const RESERVED_FINDING_SOURCE_TYPES: ReadonlyArray<string> = [...CONNECTOR_SOURCES, 'xtm_one', 'xtmone', 'manual', 'unknown', 'user'];
 
+/** A person, a deleted connector, and the findings filter's `user`: a name no source, and no sub-source, answers to. */
+export const NO_SOURCE_NAMES: ReadonlyArray<string> = ['manual', 'unknown', 'user'];
+
 /** A sender that is no connector of this instance: it registers at its first message. */
 export const FINDING_SOURCE_PUSH_IDENTITY_VALUES = ['xtm_one'] as const;
 export type FindingSourcePushIdentity = (typeof FINDING_SOURCE_PUSH_IDENTITY_VALUES)[number];
+
+/**
+ * The source types a connector-less observation carries when nothing pushed it: a deleted
+ * connector's, a person's. Every other one is a push identity's or an outside source's.
+ */
+export const UNPUSHED_SOURCE_TYPES: ReadonlyArray<string> = RESERVED_FINDING_SOURCE_TYPES
+  .filter((type) => !FINDING_SOURCE_PUSH_IDENTITY_VALUES.some((identity) => identity === type));
 
 /**
  * A typed link a connector observes between two assets, read from its first end to its second.

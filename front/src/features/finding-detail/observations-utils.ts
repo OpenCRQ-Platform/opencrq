@@ -71,6 +71,12 @@ export const byObservationReading = <T extends ChipReadable & { observedAt: stri
   || observationResultRank(a.result) - observationResultRank(b.result)
   || new Date(b.observedAt).getTime() - new Date(a.observedAt).getTime();
 
+/** The names a finding's reporting sources show under: each sender, then each tool a pushed one names. */
+export const reportingSourceNamesOf = (sources: ReadonlyArray<{ sourceName: string | null, subSourceName: string | null }>): Array<string> => [...new Set([
+  ...sources.flatMap((s) => (s.sourceName === null ? [] : [s.sourceName])),
+  ...sources.flatMap((s) => (s.subSourceName === null ? [] : [s.subSourceName])),
+])];
+
 /** The connectors the header's stack draws, each once, from one source per observation. */
 export const observationStackSources = (sources: ReadonlyArray<ObservationSource>): Array<string> =>
   [...new Set(sources.flatMap((source) => {

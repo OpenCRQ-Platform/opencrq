@@ -159,6 +159,8 @@ const SUPPORTING_ASSET_LIST_ROW_SCHEMA = z.object({
   owner: z.object({ id: z.uuid().nullable(), name: z.string().nullable() }).nullable(),
   applicableEvidenceCount: z.number().int(),
   sources: z.array(SUPPORTING_ASSET_SOURCE_SCHEMA),
+  /** What reports its applicable findings, the tools behind a pushed one and `user` for one no source reports included. */
+  findingSourceNames: z.array(z.string()),
   /** The groups the asset belongs to, whoever asserted the membership, by name. */
   groups: z.array(z.object({ id: z.uuid(), name: z.string() })),
   /** Whether the row is mapped into the scope named by `membershipOrganizationId`, `false` without one. */
@@ -503,9 +505,11 @@ export const supportingAssetsRouter = (procedure: TenantProcedure, securityProce
   listSupportingAssets: procedure
     .input(pagedInput(ASSET_SORT_KEYS).extend(estateInput.shape).extend({
       search: z.string().nullable().default(null),
-      // 'user' names an asset with no connector observation, not a connector: a real sentinel, not
-      // a hole in the vocabulary.
-      source: z.enum([...INTEGRATION_SOURCES, 'user']).nullable().default(null),
+      // The connector or push identity that reports the asset, by name; 'user' names an asset with
+      // no observation of either.
+      source: z.string().min(1).max(64).regex(/^[a-z0-9_.-]+$/).nullable().default(null),
+      /** The assets with an applicable finding this source reports, a tool a pushed finding names included. */
+      findingSource: z.string().min(1).max(64).regex(/^[a-z0-9_.-]+$/).nullable().default(null),
       categoryId: z.enum(ASSET_CATEGORY_VALUES).nullable().default(null),
       /** `except` is what brings the machines back once the identities have buried them. */
       categoryMode: z.enum(['only', 'except']).default('only'),
@@ -527,6 +531,7 @@ export const supportingAssetsRouter = (procedure: TenantProcedure, securityProce
         limit: input.limit,
         search: input.search,
         source: input.source,
+        findingSource: input.findingSource,
         categoryId: input.categoryId,
         categoryMode: input.categoryMode,
         groupId: input.groupId,
@@ -538,13 +543,23 @@ export const supportingAssetsRouter = (procedure: TenantProcedure, securityProce
     }),
 
   /** Every source that has written an asset in the estate the page reads, with its own count — never a hardcoded connector list. */
-  // bounded-by: INTEGRATION_SOURCES, one row per connector plus one for assets no connector wrote
+  // bounded-by: the connectors and the push identities, one row per source plus one for assets none of them wrote
   getAssetCountsBySource: procedure
     .input(estateInput)
     .output(z.array(z.object({ source: z.string(), assetCount: z.number().int() })))
     .query(async ({ input, ctx: { services, origin } }) => {
       const svc = services.withOrigin(origin);
       return svc.supportingAssets.getAssetCountsBySource(await resolveMappedOrganizationId(svc, input.organizationId));
+    }),
+
+  /** Every source the applicable findings of the estate's assets answer to, with how many assets each names. */
+  // bounded-by: the sources and the tools behind them, one row per name
+  getAssetCountsByFindingSource: procedure
+    .input(estateInput)
+    .output(z.array(z.object({ source: z.string(), assetCount: z.number().int() })))
+    .query(async ({ input, ctx: { services, origin } }) => {
+      const svc = services.withOrigin(origin);
+      return svc.supportingAssets.getAssetCountsByFindingSource(await resolveMappedOrganizationId(svc, input.organizationId));
     }),
 
   /** The tenant's asset groups with their distinct asset count, for the group filter and column. */

@@ -256,12 +256,16 @@ msgid "{0, plural, one {Ask {thirdPartyName} to fix its failing endpoint} other 
 msgstr "{0, plural, one {Ask {thirdPartyName} to fix its failing endpoint} other {Ask {thirdPartyName} to fix its failing endpoints (#)}}"
 
 #. placeholder {0}: sources.length
-msgid "{0, plural, one {Asset reported by # connector} other {Asset reported by # connectors}}"
-msgstr "{0, plural, one {Asset reported by # connector} other {Asset reported by # connectors}}"
+msgid "{0, plural, one {Asset reported by # source} other {Asset reported by # sources}}"
+msgstr "{0, plural, one {Asset reported by # source} other {Asset reported by # sources}}"
 
 #. placeholder {0}: dimensions.length
 msgid "{0, plural, one {carries} other {carry}}"
 msgstr "{0, plural, one {carries} other {carry}}"
+
+#. placeholder {0}: reportingFindingSources.length
+msgid "{0, plural, one {Findings reported by # source} other {Findings reported by # sources}}"
+msgstr "{0, plural, one {Findings reported by # source} other {Findings reported by # sources}}"
 
 #. placeholder {0}: staleTest.days
 msgid "{0, plural, one {First seen # day ago} other {First seen # days ago}}"
@@ -3385,8 +3389,8 @@ msgstr "Asset detail"
 msgid "Asset linked to the data."
 msgstr "Asset linked to the data."
 
-msgid "Asset reported by no connector"
-msgstr "Asset reported by no connector"
+msgid "Asset reported by no source"
+msgstr "Asset reported by no source"
 
 msgid "Asset resynced with its connectors successfully."
 msgstr "Asset resynced with its connectors successfully."
@@ -6860,8 +6864,17 @@ msgstr "Findings read"
 msgid "Findings removed"
 msgstr "Findings removed"
 
+msgid "Findings reported by no source"
+msgstr "Findings reported by no source"
+
 msgid "Findings skipped"
 msgstr "Findings skipped"
+
+msgid "Findings source"
+msgstr "Findings source"
+
+msgid "Findings sources"
+msgstr "Findings sources"
 
 msgid "Findings the scanners connected to XTM One push to OpenCRQ."
 msgstr "Findings the scanners connected to XTM One push to OpenCRQ."

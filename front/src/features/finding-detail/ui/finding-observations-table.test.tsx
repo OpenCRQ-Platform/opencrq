@@ -92,7 +92,7 @@ describe('FindingObservationsTable', () => {
     expect(rowIds()).toEqual(['port-443', 'port-8443']);
     expect(cell('port-443', 'where').textContent).toBe('443/tcp');
     expect(cell('port-8443', 'where').textContent).toBe('8443/tcp');
-    expect(cell('port-443', 'subSource').textContent).toBe('tls-pqc');
+    expect(cell('port-443', 'subSource').textContent).toContain('tls-pqc');
     expect(layoutProps.current?.initialPageSize).toBe(10);
   });
 
@@ -110,8 +110,8 @@ describe('FindingObservationsTable', () => {
   it('names an XTM One observation and the tool behind it, never an unknown source', () => {
     renderTable(data('vulnerability', [observation('xtm', { origin: 'xtm_one', source: 'xtm_one', subSource: 'github', scope: 'github', locationPath: 'package-lock.json' })]));
 
-    expect(within(cell('xtm', 'source')).getByTitle('XTM One')).toBeTruthy();
-    expect(cell('xtm', 'subSource').textContent).toBe('github');
+    expect(within(cell('xtm', 'source')).getByText('XTM One')).toBeTruthy();
+    expect(cell('xtm', 'subSource').textContent).toContain('github');
     expect(screen.queryByText('Unknown source')).toBeNull();
   });
 

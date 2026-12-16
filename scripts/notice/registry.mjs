@@ -6,7 +6,12 @@
  * file added beside it through unread.
  */
 
+import fs from 'node:fs';
+
 const MODULES = 'module/src/modules';
+/** The logos copied from XTM One by `scripts/xtm-one-logos.mjs`, each file the pin names. */
+const XTM_ONE_LOGOS = [...new Set(Object.values(JSON.parse(fs.readFileSync(new URL('../../module/src/modules/finding-sources/xtm-one-logos.json', import.meta.url), 'utf8')).logos))]
+  .map((file) => `front/public/img/sources/${file}`);
 const TECHNIQUES = `${MODULES}/mitre-attack/data/mitre-techniques.ts`;
 const CWE_PROVENANCE = `${MODULES}/cwe/data/cwe-technique-link-provenance.ts`;
 const CTID_PROVENANCE = `${MODULES}/technique-mapping/data/technique-tables-provenance.ts`;
@@ -184,6 +189,7 @@ export const REVIEWED = [
       'front/public/img/icon-first.png',
       'front/public/img/icon-microsoft-defender.png',
       'front/public/img/icon-nist.png',
+      ...XTM_ONE_LOGOS,
     ],
   },
   {

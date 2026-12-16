@@ -1,7 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { connectionComesFirst, exampleCall, observationsEndpoint, unappliedOutcomeOf } from './pushed-source-utils';
+import { connectionComesFirst, exampleCall, observationsEndpoint, sourceInitial, unappliedOutcomeOf } from './pushed-source-utils';
 
 describe('pushed source utils', () => {
+  it('marks a source with no logo by the first letter of its name, in capitals', () => {
+    expect(sourceInitial('wiz')).toBe('W');
+    expect(sourceInitial(' qualys')).toBe('Q');
+  });
+
   it('leads with the connection only until a message arrived', () => {
     expect(connectionComesFirst('never_received')).toBe(true);
     expect(connectionComesFirst('healthy')).toBe(false);

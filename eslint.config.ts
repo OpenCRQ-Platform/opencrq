@@ -116,7 +116,7 @@ export default (async () => {
       },
     },
     {
-      files: ['.github/**/scripts/**', 'scripts/xtm-one-contract.mjs'],
+      files: ['.github/**/scripts/**', 'scripts/xtm-one-contract.mjs', 'scripts/xtm-one-logos.mjs'],
       rules: {
         'no-console': 'off',
       },

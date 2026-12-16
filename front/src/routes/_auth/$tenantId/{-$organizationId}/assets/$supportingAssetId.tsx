@@ -8,7 +8,7 @@ import { EntityUnavailable } from '../../../../../components/layout';
 import { RouteTabs } from '../../../../../components/shared';
 import { AssetActionsMenu, AssetHeaderPanel, assetManualAttributeLabel, AssetResyncAction, manualPropertyFieldLabels } from '../../../../../features/supporting-assets';
 import { SupportingAssetUpdateSheet } from '../../../../../features';
-import { canResyncWithConnectors } from '../../../../../features/supporting-assets/connectors-utils';
+import { canResyncWithConnectors, ownSourceNames } from '../../../../../features/supporting-assets/connectors-utils';
 import { assetSourcedCounterparts } from '../../../../../features/supporting-assets/asset-sourced-counterparts';
 import { readByAddress, trpcClient, useTRPC } from '../../../../../lib';
 import { assetNameText } from '../../../../../utils/asset-name-utils';
@@ -62,7 +62,7 @@ export const Route = createFileRoute('/_auth/$tenantId/{-$organizationId}/assets
 
     // Techniques are attached to the category, not to the asset: the tile is labelled accordingly.
     const ttpCount = (techniqueCounts ?? []).find((r) => r.categoryId === supportingAsset.categoryId)?.techniqueCount ?? 0;
-    const sources = supportingAsset.sources.flatMap((s) => (s.source ? [s.source] : []));
+    const sources = ownSourceNames(supportingAsset.sources);
     const hostname = assetHostname(supportingAsset.properties);
     // Every key another product may hold: a web application has no hostname, its name and source reference find it.
     const counterpartKeys = assetCounterpartKeys(supportingAsset);
@@ -125,6 +125,7 @@ export const Route = createFileRoute('/_auth/$tenantId/{-$organizationId}/assets
             applicableEvidenceCount={supportingAsset.applicableEvidenceCount}
             ttpCount={ttpCount}
             sources={sources}
+            findingSources={supportingAsset.findingSourceNames}
             postureCounts={openaevPosture ?? null}
             crqPosture={crqPosture}
             actions={
