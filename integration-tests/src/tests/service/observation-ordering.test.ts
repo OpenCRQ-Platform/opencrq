@@ -11,6 +11,7 @@ const t1 = new Date('2026-12-01T09:01:00Z');
 const SAID: ReadonlyArray<Pick<Required<OrderedObservation>, 'status' | 'result'>> = [
   { status: 'open', result: 'fail' },
   { status: 'open', result: 'pass' },
+  { status: 'open', result: null },
   { status: 'fixed', result: null },
   { status: 'withdrawn', result: null },
   { status: 'not_reported', result: null },

@@ -4,7 +4,7 @@ import type { EventOrigin } from '@app/module';
 import {
   assetEvidence, assetEvidenceHistory, assetEvidenceSourceEffects, assetEvidenceSourceEvents, assetEvidenceSources, assetEvidenceVerdicts, assetTechniqueScores,
   controlCapabilities, cve, entryOpenings, findingDefinitionMappingChanges, findingDefinitionMappings, findingScoreHistory, mergeFindings,
-  mitreTechniques, supportingAssetSources,
+  mitreTechniques, supportingAssetManualValues, supportingAssetSources,
 } from '@app/module';
 import { and, asc, count, desc, eq, inArray, sql } from 'drizzle-orm';
 import { uuidv7 } from 'uuidv7';
@@ -635,17 +635,37 @@ describe('a merge of assets one connector moved an id between', () => {
     survivorId = (await services.withOrigin(origin).supportingAssets.bulkUpsertAssets([{
       sourceAssetId: 'oaev-dmz', categoryId: 'host', connectorId: openaev.id, source: 'openaev', name: 'air-dmz.dev.example', properties: { family: 'machine', hostname: 'air-dmz.dev.example', platform: 'linux' },
     }])).get('oaev-dmz')!;
-    duplicateId = uuidv7();
-    await services.withOrigin(adminOrigin).supportingAssets.createSupportingAsset({ id: duplicateId, name: 'air-dmz.dev.example', categoryId: 'host', exposure: 'unknown' });
+    duplicateId = await pushedCopy('dmz-1');
+  });
+
+  const pushedCopy = async (sourceAssetId: string) => {
+    const id = uuidv7();
+    await services.withOrigin(adminOrigin).supportingAssets.createSupportingAsset({ id, name: 'air-dmz.dev.example', categoryId: 'host', exposure: 'unknown' });
     await db.insert(supportingAssetSources).values({
-      id: uuidv7(), supportingAssetId: duplicateId, tenantId, connectorId: null, origin: 'xtm_one', sourceAssetId: 'xtm_one:dmz-1',
+      id: uuidv7(), supportingAssetId: id, tenantId, connectorId: null, origin: 'xtm_one', sourceAssetId: `xtm_one:${sourceAssetId}`,
       reportedName: 'air-dmz.dev.example', reportedCategoryId: 'host', reportedExposure: 'unknown', reportedCriticality: 'unknown',
     });
-    await services.withOrigin(adminOrigin).supportingAssets.upsertPushedAssets([{ sourceAssetId: 'dmz-1', categoryId: 'host', name: 'air-dmz.dev.example', properties: { hostname: 'air-dmz.dev.example' } }]);
-  });
+    await services.withOrigin(adminOrigin).supportingAssets.upsertPushedAssets([{ sourceAssetId, categoryId: 'host', name: 'air-dmz.dev.example', properties: { hostname: 'air-dmz.dev.example' } }]);
+    return id;
+  };
 
   const send = (assetId: string, observedAt: Date, fixed = false) =>
     fileObservations(services.withOrigin(openaev.origin), openaev.id, [cveMessage({ id: 'vuln-1', assetId, observedAt, cve: CVE_ID, fixed })]);
+
+  const say = (id: string, assetId: string, observedAt: Date, status: 'open' | 'fixed' | 'withdrawn' | 'not_reported') =>
+    fileObservations(services.withOrigin(openaev.origin), openaev.id, [{ ...cveMessage({ id, assetId, observedAt, cve: CVE_ID }), status }]);
+
+  /** One id held on three assets, which no message can leave: each observation is sent under an id of its own, then given `vuln-1`. */
+  const oneIdOnThreeAssets = async (thirdId: string, said: Record<'survivor' | 'duplicate' | 'third', Array<[Date, 'open' | 'fixed' | 'withdrawn' | 'not_reported']>>) => {
+    // A merge moves a manual value of each duplicate the survivor lacks, so two duplicates both naming the host by hand collide.
+    await db.delete(supportingAssetManualValues).where(eq(supportingAssetManualValues.supportingAssetId, thirdId));
+    for (const [holder, assetId] of [['survivor', survivorId], ['duplicate', duplicateId], ['third', thirdId]] as const) {
+      for (const [observedAt, status] of said[holder]) {
+        await say(holder, assetId, observedAt, status);
+      }
+    }
+    await db.update(assetEvidenceSources).set({ sourceFindingId: 'vuln-1' }).where(inArray(assetEvidenceSources.sourceFindingId, ['survivor', 'duplicate', 'third']));
+  };
 
   const findingOn = async (supportingAssetId: string) => {
     const [finding] = await db.select({ currentState: assetEvidence.currentState, currentStateOrigin: assetEvidence.currentStateOrigin })
@@ -672,5 +692,37 @@ describe('a merge of assets one connector moved an id between', () => {
 
     expect(await observationsOfTheId()).toEqual([{ status, observedAt: lastReport }]);
     expect(await findingOn(survivorId)).toEqual(reported);
+  });
+
+  it('keeps of three a withdrawal later than a report over a closing of silence later than both', async () => {
+    const thirdId = await pushedCopy('dmz-2');
+    await oneIdOnThreeAssets(thirdId, {
+      survivor: [[at(1), 'open']],
+      duplicate: [[at(1), 'open'], [at(2), 'withdrawn']],
+      third: [[at(1), 'open'], [at(3), 'not_reported']],
+    });
+    const withdrawn = await findingOn(duplicateId);
+    expect(withdrawn).not.toEqual(await findingOn(survivorId));
+
+    await services.withOrigin(adminOrigin).supportingAssets.dedupeTenantAssets({ dryRun: false });
+
+    expect(await observationsOfTheId()).toEqual([{ status: 'withdrawn', observedAt: at(2) }]);
+    expect(await findingOn(survivorId)).toEqual(withdrawn);
+  });
+
+  it('keeps of two reports and a closing of silence later than both the later report', async () => {
+    const thirdId = await pushedCopy('dmz-2');
+    await oneIdOnThreeAssets(thirdId, {
+      survivor: [[at(1), 'open']],
+      duplicate: [[at(1), 'open'], [at(2), 'fixed']],
+      third: [[at(1), 'open'], [at(3), 'not_reported']],
+    });
+    const fixed = await findingOn(duplicateId);
+    expect(fixed).not.toEqual(await findingOn(survivorId));
+
+    await services.withOrigin(adminOrigin).supportingAssets.dedupeTenantAssets({ dryRun: false });
+
+    expect(await observationsOfTheId()).toEqual([{ status: 'fixed', observedAt: at(2) }]);
+    expect(await findingOn(survivorId)).toEqual(fixed);
   });
 });
