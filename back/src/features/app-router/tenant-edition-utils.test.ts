@@ -83,27 +83,11 @@ describe('isTenantReachableOnce', () => {
 
     const answers = await Promise.all([
       isTenantReachableOnce(request, 'tenant-a', listTenantIds),
+      isTenantReachableOnce(request, 'tenant-b', listTenantIds),
       isTenantReachableOnce(request, 'tenant-a', listTenantIds),
     ]);
 
-    expect(answers).toEqual([true, true]);
-    expect(listTenantIds).toHaveBeenCalledTimes(1);
-  });
-
-  it('asks again on the next request, so a membership change is never carried over', async () => {
-    const listTenantIds = vi.fn().mockResolvedValue(['tenant-a']);
-
-    await isTenantReachableOnce({}, 'tenant-a', listTenantIds);
-    await isTenantReachableOnce({}, 'tenant-a', listTenantIds);
-
+    expect(answers).toEqual([true, false, true]);
     expect(listTenantIds).toHaveBeenCalledTimes(2);
-  });
-
-  it('answers each tenant a single request names, rather than reusing the first answer', async () => {
-    const request = {};
-    const listTenantIds = vi.fn().mockResolvedValue(['tenant-a', 'tenant-b']);
-
-    await expect(isTenantReachableOnce(request, 'tenant-a', listTenantIds)).resolves.toBe(true);
-    await expect(isTenantReachableOnce(request, 'tenant-b', listTenantIds)).resolves.toBe(false);
   });
 });

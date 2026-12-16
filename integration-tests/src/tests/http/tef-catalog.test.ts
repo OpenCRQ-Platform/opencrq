@@ -109,18 +109,19 @@ describe('Open-data TEF catalogue (HTTP/tRPC)', () => {
     expect(res.json.error.message).toBe(`The TEF catalogue profile names an unknown ${field}`);
   });
 
-  it('should serve a member of another tenant none of this tenant\'s rows', async () => {
+  it.each([
+    ['crqIndicators.getTefCatalog', undefined],
+    ['crqIndicators.getTefCatalogReading', { countryIds: [], sectorId: null, employeeCount: null, revenueBand: null }],
+    ['crqIndicators.getTefCatalogScopeReadings', undefined],
+  ])('should refuse %s to a member of another tenant', async (procedure, input) => {
     await services.withOrigin({ type: 'client', userId: adminId, tenantId }).organizations.createOrganizations([{ id: uuidv7(), name: 'Scope' }]);
     await logInAsMemberOfAnotherTenant();
 
-    const catalog = await client.query('crqIndicators.getTefCatalog', undefined, { tenantId });
-    const reading = await client.query('crqIndicators.getTefCatalogReading', { countryIds: [], sectorId: null, employeeCount: null, revenueBand: null }, { tenantId });
+    const res = await client.query(procedure, input, { tenantId });
 
-    const scopes = await client.query('crqIndicators.getTefCatalogScopeReadings', undefined, { tenantId });
-
-    expect(catalog.json.result.data).toMatchObject({ outcomes: [], sectors: [], countries: [] });
-    expect(reading.json.result.data).toEqual({ outcomes: [], total: { low: 0, likely: 0, high: 0 } });
-    expect(scopes.json.result.data).toEqual([]);
+    expect(res.json.error.data.code).toBe('FORBIDDEN');
+    expect(res.json.error.data.reason).toBe('TENANT_ACCESS_DENIED');
+    expect(res.json).not.toHaveProperty('result');
   });
 
   it('should refuse a call that names no tenant', async () => {

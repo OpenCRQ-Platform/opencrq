@@ -145,10 +145,11 @@ describe('supportingAssets.getOpenaevPosture (HTTP/tRPC)', () => {
       expect(fake.requests).toHaveLength(0);
     });
 
-    it('gets no count for an asset of a tenant it does not belong to', async () => {
+    it('is refused an asset of a tenant it does not belong to', async () => {
       const res = await posture(assetId, tenantId);
 
-      expect(res.json.result.data).toBeNull();
+      expect(res.json.error.data.code).toBe('FORBIDDEN');
+      expect(res.json.error.data.reason).toBe('TENANT_ACCESS_DENIED');
       expect(fake.requests).toHaveLength(0);
     });
   });

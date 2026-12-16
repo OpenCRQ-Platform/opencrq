@@ -338,6 +338,9 @@ export const installQueryDependencyIndex = (index: QueryDependencyIndex | null):
   installed = index;
 };
 
+/** Runs `read` outside any query call's observation, so its statements subscribe no procedure. */
+export const unobserved = <T>(read: () => Promise<T>): Promise<T> => currentCall.exit(read);
+
 export const observeQueryProcedure = <R extends { ok: boolean }>(
   procedure: string,
   invoke: () => Promise<R>,

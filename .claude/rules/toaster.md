@@ -71,5 +71,6 @@ raised while a drawer is open stays visible and clickable.
 - The global success/error toasts are handled in `src/providers/trpc-provider.tsx` via `MutationCache` and `QueryCache`.
 - Use `meta: { skipSuccessToast: true }` on the `mutationOptions()` options to suppress the automatic success toast.
 - Use `meta: { skipErrorToast: true }` to suppress the automatic error toast (rare — only when custom error handling is needed).
+- A query refused with the `TENANT_ACCESS_DENIED` reason raises no error toast (`shouldToastQueryError`): removed from a tenant, the reader sees every query of the page fail at once, and the tenant route already sends them where they land.
 - Use `meta: { successMessage: msg`...` }` to customize the success message (uses Lingui `MessageDescriptor`).
 - Success toast messages use **sentence case with a period** at the end (e.g. `'Tenant created successfully.'`).
