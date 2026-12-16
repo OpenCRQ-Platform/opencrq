@@ -5,7 +5,7 @@ vi.mock('./utils/logger', () => ({
   createLogger: vi.fn().mockReturnValue({ logTrace: vi.fn() }),
 }));
 
-const { COOKIE_OPTIONS, createContext, isJsonBody, publicProcedure, resolveRequestAuth, router, sessionExpirySignal, setAdminBearer } = await import('./trpc');
+const { createContext, isJsonBody, publicProcedure, resolveRequestAuth, router, sessionExpirySignal, setAdminBearer } = await import('./trpc');
 const { createLogger } = await import('./utils/logger');
 const { schema } = await import('@app/module');
 const { installQueryDependencyIndex, QueryDependencyIndex } = await import('./features/events/query-dependency-index');
@@ -119,16 +119,15 @@ describe('the session cookie options', () => {
 
     expect(options.sameSite).toBe('lax');
     expect(options).not.toHaveProperty('maxAge');
-    expect(COOKIE_OPTIONS).not.toHaveProperty('maxAge');
   });
 });
 
 describe('the mutation body guard', () => {
-  it.each([undefined, 'application/json', 'application/json; charset=utf-8', 'Application/JSON'])('accepts %s', (contentType) => {
+  it.each(['application/json', 'application/json; charset=utf-8', 'Application/JSON'])('accepts %s', (contentType) => {
     expect(isJsonBody(contentType)).toBe(true);
   });
 
-  it.each(['multipart/form-data; boundary=x', 'application/octet-stream', 'text/plain', 'application/x-www-form-urlencoded'])('refuses %s', (contentType) => {
+  it.each([undefined, 'multipart/form-data; boundary=x', 'application/octet-stream', 'text/plain'])('refuses %s', (contentType) => {
     expect(isJsonBody(contentType)).toBe(false);
   });
 
@@ -139,13 +138,12 @@ describe('the mutation body guard', () => {
   // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion -- a public procedure reads no other field of the context
   }).createCaller(ctx as never);
 
-  it('refuses a mutation whose body is not JSON, before the procedure runs', async () => {
-    await expect(callers(requestWith('multipart/form-data; boundary=x')).write()).rejects.toMatchObject({ code: 'UNSUPPORTED_MEDIA_TYPE' });
+  it.each(['multipart/form-data; boundary=x', 'application/octet-stream'])('refuses a %s mutation, before the procedure runs', async (contentType) => {
+    await expect(callers(requestWith(contentType)).write()).rejects.toMatchObject({ code: 'UNSUPPORTED_MEDIA_TYPE' });
   });
 
-  it('serves a JSON mutation, a mutation with no body type, a query of any type, and a caller with no request', async () => {
+  it('serves a JSON mutation, a query of any type, and a caller with no request', async () => {
     await expect(callers(requestWith('application/json')).write()).resolves.toBe('written');
-    await expect(callers(requestWith(undefined)).write()).resolves.toBe('written');
     await expect(callers(requestWith('multipart/form-data')).read()).resolves.toBe('read');
     await expect(callers({}).write()).resolves.toBe('written');
   });

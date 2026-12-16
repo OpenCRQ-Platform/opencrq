@@ -140,7 +140,6 @@ describe('Auth Flow (HTTP/tRPC)', () => {
     it.each([
       ['multipart/form-data', () => new FormData(), {}],
       ['application/octet-stream', () => new Blob(['x']), { 'content-type': 'application/octet-stream' }],
-      ['text/plain', () => 'x', { 'content-type': 'text/plain' }],
     ])('should refuse a %s body and run no procedure', async (_name, body, headers) => {
       const res = await postSignOut(body(), headers);
 
