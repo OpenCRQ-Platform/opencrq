@@ -3,6 +3,8 @@ import {
   assetDependenciesRepository,
   assetEvidence,
   assetEvidenceHistory,
+  assetEvidenceSourceEvents,
+  assetEvidenceSources,
   assetGroupMembers,
   assetGroups,
   assetPostureHistory,
@@ -271,6 +273,18 @@ describe('Reads of the tables hanging off an asset or a finding follow its marki
 
       expect(cleared).toHaveLength(1);
       expect(uncleared).toEqual([]);
+    });
+
+    it('should give no line of the journal of an observation of a hidden finding', async () => {
+      const observationId = uuidv7();
+      const observedAt = new Date();
+      await db.insert(assetEvidenceSources).values({ id: observationId, tenantId, assetEvidenceId: redFinding, connectorId, sourceFindingId: 'vuln-red', source: 'openaev', observedAt });
+      await db.insert(assetEvidenceSourceEvents).values({ id: uuidv7(), tenantId, assetEvidenceSourceId: observationId, userId: adminId, observedAt });
+
+      const { cleared, uncleared } = await asBoth((origin) => services.withOrigin(origin).supportingAssets.listObservationJournal({ observationId, page: 1, limit: 50 }));
+
+      expect(cleared?.items).toHaveLength(1);
+      expect(uncleared).toBeNull();
     });
 
     it('should give no score history of a hidden finding and no posture history of a hidden asset', async () => {

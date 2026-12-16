@@ -26,8 +26,10 @@ import {
   InvalidAssetClassificationError,
   MISCONFIGURATION_DETAIL_MAX_LENGTH,
   NoOpenHandEntryError,
+  OBSERVATION_JOURNAL_FIELD_VALUES,
   OBSERVATION_RESULT_VALUES,
   OBSERVATION_STATUS_VALUES,
+  observationJournalValueSchema,
   REPORTED_CWE_IDS_MAX,
   RiskScopeNotFoundError,
   staleTest,
@@ -44,7 +46,7 @@ import type { TenantProcedure, TenantSecurityProcedure } from '../app-router-rou
 import { CweExternalId } from '../cwe/cwe-router';
 import { requestFindingScoreRecompute } from '../../finding-score/finding-score-recompute-queue';
 import { estateInput, resolveMappedOrganizationId } from '../estate';
-import { pagedInput, pagedOutput } from '../pagination';
+import { DEFAULT_PAGE_LIMIT, MAX_PAGE_LIMIT, pagedInput, pagedOutput } from '../pagination';
 import { TIME_ZONE_INPUT } from '../time-zone';
 import { router } from '../../../trpc';
 import { withBadRequestOn, withConflictOn, withNotFoundOn } from '../structured-error-conflict';
@@ -754,6 +756,33 @@ export const supportingAssetsRouter = (procedure: TenantProcedure, securityProce
     })))
     .query(({ input, ctx: { services, origin } }) =>
       services.withOrigin(origin).supportingAssets.listEvidenceRuns(input)),
+
+  /** What an observation said, a line per change, oldest first; null when the reader may not see its finding. */
+  // eslint-disable-next-line app/no-unused-router-endpoint -- read through the API alone until a screen shows the journal
+  listObservationJournal: procedure
+    .input(z.object({
+      observationId: z.uuid(),
+      page: z.number().int().min(1).default(1),
+      limit: z.number().int().min(1).max(MAX_PAGE_LIMIT).default(DEFAULT_PAGE_LIMIT),
+    }))
+    .output(pagedOutput(z.object({
+      id: z.uuid(),
+      /** Null on a line naming only its sender: an observation's first message, or a person taking over another's entry. */
+      field: z.enum(OBSERVATION_JOURNAL_FIELD_VALUES).nullable(),
+      before: observationJournalValueSchema,
+      after: observationJournalValueSchema,
+      /** The date of the message, or of the closing, reopening or merge that wrote the line. */
+      observedAt: z.date(),
+      recordedAt: z.date(),
+      /** The observation a merge of assets folded into this one, which the line was written for. */
+      handedOverFrom: z.uuid().nullable(),
+      userId: z.uuid().nullable(),
+      userName: z.string().nullable(),
+      serviceAccountId: z.uuid().nullable(),
+      serviceAccountName: z.string().nullable(),
+    })).nullable())
+    .query(async ({ input, ctx: { services, origin } }) =>
+      await services.withOrigin(origin).supportingAssets.listObservationJournal(input) ?? null),
 
   // bounded-by: the ATT&CK catalogue, each technique once whatever number of results it has
   getApplicableTechniquesForAsset: procedure
