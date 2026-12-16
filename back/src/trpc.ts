@@ -48,8 +48,7 @@ export const COOKIE_OPTIONS = {
   path: '/',
   secure: IS_PROD,
   httpOnly: true,
-  sameSite: IS_PROD ? ('none' as const) : ('lax' as const),
-  maxAge: 60 * 60 * 24 * 30,
+  sameSite: 'lax' as const,
 };
 
 export const authenticateSession = (db: DrizzleDB, sessionId: string) => createServices([authService], db)
@@ -218,8 +217,18 @@ export const trpcInstance = initTRPC.context<TRPCContext>().meta<ProcedureMeta>(
 
 export const router = trpcInstance.router;
 
+/** Every tRPC call of the front is JSON, so a mutation in any other encoding is not one of its calls. */
+export const isJsonBody = (contentType: string | undefined): boolean =>
+  contentType === undefined || contentType.split(';')[0].trim().toLowerCase() === 'application/json';
+
 // Only queries are observed: a mutation's reads decide nothing a client caches.
-const instrumentedProcedure = trpcInstance.procedure.use(({ path, type, meta, next }) =>
+const instrumentedProcedure = trpcInstance.procedure.use(({ ctx, type, next }) => {
+  // `ctx.req` is absent for a server-side caller, which has no body.
+  if (type === 'mutation' && !isJsonBody(ctx.req?.headers['content-type'])) {
+    throw new TRPCError({ code: 'UNSUPPORTED_MEDIA_TYPE', message: 'A mutation body must be application/json' });
+  }
+  return next();
+}).use(({ path, type, meta, next }) =>
   instrumentTrpcCall(path, type, type === 'query' ? () => observeQueryProcedure(path, next, meta?.reads?.map((table) => getTableName(table))) : next, { maxResponseItems }));
 
 export const publicProcedure = instrumentedProcedure.use(({ ctx, next }) => next({ ctx: { user: ctx.user } }));

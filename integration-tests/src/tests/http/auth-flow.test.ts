@@ -1,3 +1,4 @@
+import { getSessionCookieName } from '@app/back/src/trpc';
 import { uuidv7 } from 'uuidv7';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createUser } from '../../helpers/factories';
@@ -88,6 +89,71 @@ describe('Auth Flow (HTTP/tRPC)', () => {
 
       const afterRes = await client.query('getMe');
       expect(afterRes.json.error.data.code).toBe('UNAUTHORIZED');
+    });
+
+    it('should refuse the session cookie replayed after signOut', async () => {
+      const cookies = client.getCookies();
+      expect((await client.mutation('signOut')).status).toBe(200);
+
+      client.setCookies(cookies);
+      const replayed = await client.query('getMe');
+
+      expect(replayed.json.error.data.code).toBe('UNAUTHORIZED');
+    });
+  });
+
+  describe('session cookie', () => {
+    it('should end with the session: an Expires date, no Max-Age, same-site only', async () => {
+      await signInAsFirstAdmin(client, { id: uuidv7(), email: ADMIN_EMAIL });
+      const server = await getTestServer();
+
+      const res = await server.inject({ method: 'GET', url: '/trpc/getMe', headers: { cookie: client.getCookies().join('; ') } });
+
+      const setCookie = [res.headers['set-cookie']].flat().find((value) => value?.startsWith(getSessionCookieName()));
+      expect(setCookie).toMatch(/; Expires=/);
+      expect(setCookie).not.toMatch(/Max-Age/i);
+      expect(setCookie).toMatch(/SameSite=Lax/);
+      expect(setCookie).toMatch(/HttpOnly/);
+    });
+  });
+
+  describe('mutation body', () => {
+    beforeEach(async () => {
+      await signInAsFirstAdmin(client, { id: uuidv7(), email: ADMIN_EMAIL });
+    });
+
+    // Over a socket: `server.inject` cannot carry these bodies through the tRPC adapter.
+    const postSignOut = async (body: string | FormData | Blob, headers: Record<string, string> = {}) => {
+      const server = await getTestServer();
+      if (!server.server.listening) {
+        await server.listen({ port: 0, host: '127.0.0.1' });
+      }
+      const address = server.server.address();
+      const port = typeof address === 'object' && address ? address.port : 0;
+      return fetch(`http://127.0.0.1:${port}/trpc/signOut`, {
+        method: 'POST',
+        body,
+        headers: { cookie: client.getCookies().join('; '), ...headers },
+      });
+    };
+
+    it.each([
+      ['multipart/form-data', () => new FormData(), {}],
+      ['application/octet-stream', () => new Blob(['x']), { 'content-type': 'application/octet-stream' }],
+      ['text/plain', () => 'x', { 'content-type': 'text/plain' }],
+    ])('should refuse a %s body and run no procedure', async (_name, body, headers) => {
+      const res = await postSignOut(body(), headers);
+
+      expect(res.status).toBe(415);
+      expect(await res.json()).toMatchObject({ error: { data: { code: 'UNSUPPORTED_MEDIA_TYPE' } } });
+      expect((await client.query('getMe')).status).toBe(200);
+    });
+
+    it('should still serve a JSON mutation', async () => {
+      const res = await client.mutation('signOut');
+
+      expect(res.status).toBe(200);
+      expect(res.json.result.data).toEqual({ success: true });
     });
   });
 

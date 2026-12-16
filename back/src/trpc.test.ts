@@ -5,7 +5,7 @@ vi.mock('./utils/logger', () => ({
   createLogger: vi.fn().mockReturnValue({ logTrace: vi.fn() }),
 }));
 
-const { createContext, publicProcedure, resolveRequestAuth, router, sessionExpirySignal, setAdminBearer } = await import('./trpc');
+const { COOKIE_OPTIONS, createContext, isJsonBody, publicProcedure, resolveRequestAuth, router, sessionExpirySignal, setAdminBearer } = await import('./trpc');
 const { createLogger } = await import('./utils/logger');
 const { schema } = await import('@app/module');
 const { installQueryDependencyIndex, QueryDependencyIndex } = await import('./features/events/query-dependency-index');
@@ -102,5 +102,51 @@ describe('sessionExpirySignal', () => {
     dispose();
     vi.advanceTimersByTime(60_000);
     expect(signal.aborted).toBe(false);
+  });
+});
+
+describe('the session cookie options', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.resetModules();
+  });
+
+  it.each(['production', 'development'])('keeps the cookie to same-site requests and gives it no Max-Age in %s', async (env) => {
+    vi.stubEnv('NODE_ENV', env);
+    vi.resetModules();
+
+    const { COOKIE_OPTIONS: options } = await import('./trpc');
+
+    expect(options.sameSite).toBe('lax');
+    expect(options).not.toHaveProperty('maxAge');
+    expect(COOKIE_OPTIONS).not.toHaveProperty('maxAge');
+  });
+});
+
+describe('the mutation body guard', () => {
+  it.each([undefined, 'application/json', 'application/json; charset=utf-8', 'Application/JSON'])('accepts %s', (contentType) => {
+    expect(isJsonBody(contentType)).toBe(true);
+  });
+
+  it.each(['multipart/form-data; boundary=x', 'application/octet-stream', 'text/plain', 'application/x-www-form-urlencoded'])('refuses %s', (contentType) => {
+    expect(isJsonBody(contentType)).toBe(false);
+  });
+
+  const requestWith = (contentType: string | undefined) => ({ req: { headers: { 'content-type': contentType } } });
+  const callers = (ctx: object) => router({
+    write: publicProcedure.mutation(() => 'written'),
+    read: publicProcedure.query(() => 'read'),
+  // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion -- a public procedure reads no other field of the context
+  }).createCaller(ctx as never);
+
+  it('refuses a mutation whose body is not JSON, before the procedure runs', async () => {
+    await expect(callers(requestWith('multipart/form-data; boundary=x')).write()).rejects.toMatchObject({ code: 'UNSUPPORTED_MEDIA_TYPE' });
+  });
+
+  it('serves a JSON mutation, a mutation with no body type, a query of any type, and a caller with no request', async () => {
+    await expect(callers(requestWith('application/json')).write()).resolves.toBe('written');
+    await expect(callers(requestWith(undefined)).write()).resolves.toBe('written');
+    await expect(callers(requestWith('multipart/form-data')).read()).resolves.toBe('read');
+    await expect(callers({}).write()).resolves.toBe('written');
   });
 });

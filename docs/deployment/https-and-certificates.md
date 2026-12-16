@@ -27,7 +27,7 @@ Three things make plain HTTP fail on any other host than `localhost`, `127.0.0.1
   `XTM_ONE__PLATFORM_URL`, OpenCRQ sends no callback, logs a warning, and nobody can sign in (see
   [Sign in with XTM One](configuration.md#xtm-one-ai-assistant)).
 - **The session cookie is `Secure`.** In production the cookie is sent with `Secure` and
-  `SameSite=None`, so a browser on plain HTTP never stores it and no session survives a request.
+  `SameSite=Lax`, so a browser on plain HTTP never stores it and no session survives a request.
 - **The Content Security Policy upgrades every request.** OpenCRQ sends `upgrade-insecure-requests`,
   so over plain HTTP the browser rewrites every script, stylesheet and API request of the page to
   `https://`. Nothing answers TLS on that port, the requests fail, and the page stays blank (a dark
