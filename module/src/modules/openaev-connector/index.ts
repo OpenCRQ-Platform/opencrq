@@ -5,6 +5,7 @@ export type {
   ObservationPair,
   OpenaevAssetInput,
   ScanMeasurementInput,
+  TlsPqcReadingState,
 } from './repository';
 export { openaevConnectorRepository } from './repository';
 export { openaevConnectorService } from './service';

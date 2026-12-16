@@ -398,11 +398,15 @@ export const openaevSyncHandler: JobHandler<OpenaevSyncPayload, OpenaevSyncState
     }),
   });
 
-  // A tenant whose checks cannot be read keeps its checks and cursor as they
+  // A tenant whose checks cannot be read keeps its checks and reading state as they
   // are, without taking the rest of the run down: the next run reads the same window again.
-  const syncTenantTlsPqcChecks = async (openaevTenantId: string, assetIdMap: ReadonlyMap<string, string>): Promise<void> => {
+  const syncTenantTlsPqcChecks = async (
+    openaevTenantId: string,
+    assetIdMap: ReadonlyMap<string, string>,
+    ensureInventory: () => Promise<ReadonlyMap<string, string> | null>,
+  ): Promise<void> => {
     try {
-      const { written } = await syncTlsPqcChecks({ client: tlsPqcClient, svc, connectorId, openaevTenantId, assetIdMap, signal: ctx.signal, now: () => new Date() });
+      const { written } = await syncTlsPqcChecks({ client: tlsPqcClient, svc, connectorId, openaevTenantId, assetIdMap, ensureInventory, signal: ctx.signal, now: () => new Date() });
       findingCounts.written += written;
     } catch (err) {
       logFromError(err, 'OpenAEV tls-pqc checks could not be read, leaving the checks of this tenant untouched', { openaevTenantId });
@@ -420,7 +424,9 @@ export const openaevSyncHandler: JobHandler<OpenaevSyncPayload, OpenaevSyncState
       const probedTenantId = openaevTenants[0].tenant_id;
       if (await legacyClient.probeSnapshotExport(probedTenantId) === 'unavailable') {
         logWarn('OpenAEV answers 404 on the snapshot routes, its BULK_SNAPSHOT_EXPORT preview feature is off: reading exercises and findings instead', { openaevTenantId: probedTenantId });
-        await runLegacySync({ ctx, svc, inCveFindingsTransaction, connectorId, client: legacyClient, openaevTenants, buildTenantInventory, syncTenantDescriptions, syncTenantTlsPqcChecks });
+        // The legacy path runs the inventory of every tenant before its checks, so none is left to ask for.
+        const syncLegacyTlsPqcChecks = (openaevTenantId: string, assetIdMap: ReadonlyMap<string, string>) => syncTenantTlsPqcChecks(openaevTenantId, assetIdMap, () => Promise.resolve(null));
+        await runLegacySync({ ctx, svc, inCveFindingsTransaction, connectorId, client: legacyClient, openaevTenants, buildTenantInventory, syncTenantDescriptions, syncTenantTlsPqcChecks: syncLegacyTlsPqcChecks });
         return;
       }
     }
@@ -486,6 +492,9 @@ export const openaevSyncHandler: JobHandler<OpenaevSyncPayload, OpenaevSyncState
         return;
       }
       const received = { attack: 0, vulnerability: 0 };
+      // One inventory of the tenant in a run, whichever phase meets an asset it does not know first.
+      let tenantInventory: Promise<Map<string, string>> | null = null;
+      const ensureInventory = () => (inventoryRanInThisRun ? Promise.resolve(null) : (tenantInventory ??= buildTenantInventory(openaevTenantId)));
       const result = await syncObservationStreams({
         client: {
           searchAttackObservations: client.searchAttackObservations,
@@ -498,7 +507,7 @@ export const openaevSyncHandler: JobHandler<OpenaevSyncPayload, OpenaevSyncState
         openaevTenantId,
         runStartedAt,
         assetIdMap: assetIdMapByTenant.get(openaevTenantId) ?? new Map<string, string>(),
-        ensureInventory: inventoryRanInThisRun ? () => Promise.resolve(null) : () => buildTenantInventory(openaevTenantId),
+        ensureInventory,
         signal: ctx.signal,
         now: () => new Date(),
         onProgress: async ({ stream, pages, observations }) => {
@@ -598,7 +607,7 @@ export const openaevSyncHandler: JobHandler<OpenaevSyncPayload, OpenaevSyncState
 
       // 4. The `tls-pqc` checks, which no snapshot stream carries.
       await ctx.updateProgress({ message: `Reading OpenAEV tls-pqc checks of tenant ${openaevTenantId}` });
-      await syncTenantTlsPqcChecks(openaevTenantId, assetIdMapByTenant.get(openaevTenantId) ?? new Map<string, string>());
+      await syncTenantTlsPqcChecks(openaevTenantId, assetIdMapByTenant.get(openaevTenantId) ?? new Map<string, string>(), ensureInventory);
       if (ctx.signal.aborted) {
         return;
       }

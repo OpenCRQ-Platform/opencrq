@@ -85,13 +85,24 @@ describe('ThirdPartyThreatIntelligenceTab', () => {
   });
 
   it.each([
-    ['OpenCTI could not be read', { available: false }],
+    ['OpenCTI could not be read', { available: false, issue: 'unavailable' }],
     ['the call failed', FAILED],
   ])('should say the reports are unknown when %s, never that none names the organization', async (_case, answer) => {
     renderWithTrpc(<ThirdPartyThreatIntelligenceTab thirdParty={THIRD_PARTY} />, { answers: { ...ANSWERS, 'thirdParties.getThirdPartyReports': answer } });
 
-    expect(await screen.findByText(/OpenCTI could not be read/)).toBeTruthy();
+    expect(await screen.findByText(/OpenCTI could not be read.*Try again later/)).toBeTruthy();
     expect(screen.queryByText(/No report you may read/)).toBeNull();
+  });
+
+  it.each([
+    ['does not recognise the reader', 'no_account', /OpenCTI did not recognise you.*no account for your email, or it does not trust this platform's XTM One.*Ask an OpenCTI administrator/],
+    ['is not linked to XTM One', 'not_linked', /OpenCTI is not linked to this platform's XTM One.*Ask an administrator/],
+    ['cannot be asked because XTM One refuses this platform', 'platform_refused', /registration with XTM One is refused.*Ask an administrator/],
+  ])('should say an administrator has to act, never to try again later, when OpenCTI %s', async (_case, issue, wording) => {
+    renderWithTrpc(<ThirdPartyThreatIntelligenceTab thirdParty={THIRD_PARTY} />, { answers: { ...ANSWERS, 'thirdParties.getThirdPartyReports': { available: false, issue } } });
+
+    expect(await screen.findByText(wording)).toBeTruthy();
+    expect(screen.queryByText(/Try again later/)).toBeNull();
   });
 
   it('should open the OpenCRQ page of a threat OpenCRQ admitted, and link each targeting relationship to OpenCTI', async () => {

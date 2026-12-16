@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { checkVerdictTestLink, openaevLink } from './openaev-link-utils';
+import { checkVerdictTestLink, injectHasFindingsTab, openaevLink } from './openaev-link-utils';
 
 const BASE = 'https://openaev.example.com';
 const TENANT = '2cffad3a-0001-4078-b0e2-ef74274022c3';
@@ -16,13 +16,20 @@ describe('openaevLink', () => {
   });
 
   it('opens an inject outside any simulation as an atomic testing, on its findings', () => {
-    expect(openaevLink(BASE, TENANT, { kind: 'inject', injectId: 'inject-1', simulationId: null }))
+    expect(openaevLink(BASE, TENANT, { kind: 'inject', injectId: 'inject-1', simulationId: null, findingsTab: true }))
       .toBe(`${BASE}/${TENANT}/admin/atomic_testings/inject-1/findings`);
   });
 
   it('opens an inject of a simulation within that simulation, on its findings', () => {
-    expect(openaevLink(BASE, TENANT, { kind: 'inject', injectId: 'inject-1', simulationId: 'simulation-1' }))
+    expect(openaevLink(BASE, TENANT, { kind: 'inject', injectId: 'inject-1', simulationId: 'simulation-1', findingsTab: true }))
       .toBe(`${BASE}/${TENANT}/admin/simulations/simulation-1/injects/inject-1/findings`);
+  });
+
+  it('opens an inject with no Findings tab on its own page, as an atomic testing and within its simulation', () => {
+    expect(openaevLink(BASE, TENANT, { kind: 'inject', injectId: 'inject-1', simulationId: null, findingsTab: false }))
+      .toBe(`${BASE}/${TENANT}/admin/atomic_testings/inject-1`);
+    expect(openaevLink(BASE, TENANT, { kind: 'inject', injectId: 'inject-1', simulationId: 'simulation-1', findingsTab: false }))
+      .toBe(`${BASE}/${TENANT}/admin/simulations/simulation-1/injects/inject-1`);
   });
 
   it('opens a finding in the findings list, with that finding open', () => {
@@ -63,10 +70,10 @@ describe('checkVerdictTestLink', () => {
     injectGone: false,
   };
 
-  it('opens the test that produced the verdict', () => {
-    expect(checkVerdictTestLink(BASE, verdict)).toBe(`${BASE}/${TENANT}/admin/atomic_testings/inject-1/findings`);
+  it('opens the page of the test that produced the verdict, which has no Findings tab', () => {
+    expect(checkVerdictTestLink(BASE, verdict)).toBe(`${BASE}/${TENANT}/admin/atomic_testings/inject-1`);
     expect(checkVerdictTestLink(BASE, { ...verdict, simulationId: 'simulation-1' }))
-      .toBe(`${BASE}/${TENANT}/admin/simulations/simulation-1/injects/inject-1/findings`);
+      .toBe(`${BASE}/${TENANT}/admin/simulations/simulation-1/injects/inject-1`);
   });
 
   it('opens the asset once the test is gone', () => {
@@ -75,5 +82,13 @@ describe('checkVerdictTestLink', () => {
 
   it('builds nothing once the test is gone and the asset has no page of its own', () => {
     expect(checkVerdictTestLink(BASE, { ...verdict, injectGone: true, openaevAssetIsEndpoint: false })).toBeNull();
+  });
+});
+
+describe('injectHasFindingsTab', () => {
+  it('gives the post-quantum TLS check\'s inject no Findings tab, and every other one its tab', () => {
+    expect(injectHasFindingsTab('tls-pqc')).toBe(false);
+    expect(injectHasFindingsTab(null)).toBe(true);
+    expect(injectHasFindingsTab('scanner')).toBe(true);
   });
 });

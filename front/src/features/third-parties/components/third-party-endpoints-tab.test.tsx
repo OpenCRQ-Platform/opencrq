@@ -128,7 +128,7 @@ describe('ThirdPartyEndpointsTab', () => {
     const test = row.getByRole('link', { name: testedOn });
 
     expect(asset.getAttribute('href')).toBe(`${OPENAEV_URL}/${OPENAEV_TENANT}/admin/assets/endpoints/asset-1`);
-    expect(test.getAttribute('href')).toBe(`${OPENAEV_URL}/${OPENAEV_TENANT}/admin/simulations/simulation-1/injects/inject-1/findings`);
+    expect(test.getAttribute('href')).toBe(`${OPENAEV_URL}/${OPENAEV_TENANT}/admin/simulations/simulation-1/injects/inject-1`);
     for (const link of [asset, test]) {
       expect(link.getAttribute('target')).toBe('_blank');
       expect(link.getAttribute('rel')).toBe('noreferrer noopener');

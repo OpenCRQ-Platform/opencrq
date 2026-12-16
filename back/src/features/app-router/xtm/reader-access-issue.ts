@@ -4,10 +4,11 @@ import { ReaderTokenUnavailable } from '../../xtm-one/xtm-one-token-exchange';
 /**
  * Why a member cannot be read as in a sibling product, in the one category each case calls for a
  * different action by: an administrator links the product to XTM One (`not_linked`), the product's
- * administrator creates the member's account (`no_account`), or nobody can for now (`unavailable`).
+ * administrator creates the member's account (`no_account`), an administrator restores this platform's
+ * registration with XTM One (`platform_refused`), or nobody can for now (`unavailable`).
  * Never carries the failure's own text, which can hold upstream output.
  */
-export const READER_ACCESS_ISSUES = ['not_linked', 'no_account', 'unavailable'] as const;
+export const READER_ACCESS_ISSUES = ['not_linked', 'no_account', 'platform_refused', 'unavailable'] as const;
 export type ReaderAccessIssue = typeof READER_ACCESS_ISSUES[number];
 
 /**
@@ -27,6 +28,9 @@ export const issueOfTokenFailure = (err: unknown): ReaderAccessIssue => {
     }
     if (err.refusal === 'user') {
       return 'no_account';
+    }
+    if (err.refusal === 'caller') {
+      return 'platform_refused';
     }
   }
   return 'unavailable';

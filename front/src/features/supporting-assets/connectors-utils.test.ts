@@ -67,6 +67,13 @@ describe('buildLinks', () => {
     expect(links).toEqual({ inject: 'https://openaev.example.com/oa-tenant-1/admin/atomic_testings/inj-1/findings' });
   });
 
+  it('opens the page of a post-quantum TLS check\'s inject, which OpenAEV gives no Findings tab, in a simulation and as an atomic testing', () => {
+    const check = { connectorSource: 'openaev', openaevUrl: 'https://openaev.example.com', openaevTenantId: 'oa-tenant-1', sourceInjectId: 'inj-1', sourceFindingId: null, subSource: 'tls-pqc' };
+
+    expect(buildLinks({ ...check, sourceSimulationId: 'sim-1' }).inject).toBe('https://openaev.example.com/oa-tenant-1/admin/simulations/sim-1/injects/inj-1');
+    expect(buildLinks({ ...check, sourceSimulationId: null }).inject).toBe('https://openaev.example.com/oa-tenant-1/admin/atomic_testings/inj-1');
+  });
+
   it('builds no OpenAEV finding link from our own provenance key', () => {
     const links = buildLinks({
       connectorSource: 'openaev',

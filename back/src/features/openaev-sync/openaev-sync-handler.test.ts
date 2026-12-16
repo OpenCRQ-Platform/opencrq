@@ -1637,6 +1637,45 @@ describe('openaevSyncHandler', () => {
         expect(refreshed).toBeNull();
         expect(mockSearchAssets).not.toHaveBeenCalled();
       });
+
+      it('runs the tenant\'s inventory once for the observations and the tls-pqc checks, which both get its map', async () => {
+        inventorySyncedHoursAgo(2);
+        mockBulkUpsertAssets.mockResolvedValueOnce(new Map([['asset-new', 'sa-uuid-new']]));
+        mockSearchAssets.mockResolvedValueOnce({
+          content: [{ asset_id: 'asset-new', asset_type: 'endpoint', asset_name: 'new', asset_category: 'host' }],
+          last: true,
+          totalElements: 1,
+          number: 0,
+          size: 100,
+        });
+        const refreshed: Array<ReadonlyMap<string, string> | null> = [];
+        mockSyncObservationStreams.mockImplementationOnce(async (deps: ObservationPhaseDeps) => {
+          refreshed.push(await deps.ensureInventory());
+          return quietPhase(deps);
+        });
+        mockSyncTlsPqcChecks.mockImplementationOnce(async ({ ensureInventory }: { ensureInventory: () => Promise<ReadonlyMap<string, string> | null> }) => {
+          refreshed.push(await ensureInventory());
+          return { written: 0, assets: 0 };
+        });
+
+        await openaevSyncHandler(makeCtx());
+
+        expect(mockSearchAssets).toHaveBeenCalledOnce();
+        expect(refreshed).toEqual([new Map([['asset-new', 'sa-uuid-new']]), new Map([['asset-new', 'sa-uuid-new']])]);
+      });
+
+      it('hands the tls-pqc checks nothing to run when the inventory already ran in this run', async () => {
+        let refreshed: ReadonlyMap<string, string> | null | undefined;
+        mockSyncTlsPqcChecks.mockImplementationOnce(async ({ ensureInventory }: { ensureInventory: () => Promise<ReadonlyMap<string, string> | null> }) => {
+          refreshed = await ensureInventory();
+          return { written: 0, assets: 0 };
+        });
+
+        await openaevSyncHandler(makeCtx());
+
+        expect(refreshed).toBeNull();
+        expect(mockSearchAssets).toHaveBeenCalledOnce();
+      });
     });
 
     describe('reconciliation after a differential read', () => {

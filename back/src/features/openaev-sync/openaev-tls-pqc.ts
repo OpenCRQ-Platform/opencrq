@@ -503,7 +503,15 @@ const tlsPqcCheckMessage = (
     evidence: exposure?.reason ?? null,
   };
   if (isTlsPqcCheckKind(kind)) {
-    return { ...base, kind: 'expectation', subject: { code: TLS_PQC_CHECK_CODES[kind], name: TLS_PQC_CHECK_NAMES[kind] }, result: exposure === null ? 'pass' : 'fail', effects: tlsPqcCheckEffects(kind) };
+    return {
+      ...base,
+      kind: 'expectation',
+      subject: { code: TLS_PQC_CHECK_CODES[kind], name: TLS_PQC_CHECK_NAMES[kind] },
+      result: exposure === null ? 'pass' : 'fail',
+      // The finding's history line is worded from it: without one, a pass names no run.
+      evidence: exposure?.reason ?? (port === null ? TLS_PQC_CHECK_NAMES[kind] : `${TLS_PQC_CHECK_NAMES[kind]} on port ${port}`),
+      effects: tlsPqcCheckEffects(kind),
+    };
   }
   return { ...base, kind: 'misconfiguration', subject: kind === UNRECOGNISED_LINE_KIND ? { code: UNRECOGNISED_LINE_KIND, name: UNRECOGNISED_LINE_NAME } : {} };
 };

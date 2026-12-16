@@ -1,5 +1,5 @@
 import type { OpenaevObject } from '../../utils';
-import { openaevLink } from '../../utils';
+import { injectHasFindingsTab, openaevLink } from '../../utils';
 
 export interface ExternalFindingLinks {
   scenario?: string,
@@ -20,6 +20,8 @@ export interface LinkableFinding {
   openaevUrl?: string | null,
   /** The OpenAEV tenant the finding was synchronised from. */
   openaevTenantId?: string | null,
+  /** What the result was reported under, which tells whether its inject has a Findings tab in OpenAEV (`injectHasFindingsTab`). */
+  subSource?: string | null,
 }
 
 const MICROSOFT_DEFENDER_BASE_URL = 'https://security.microsoft.com';
@@ -41,7 +43,9 @@ const buildOpenAevLinks = (finding: LinkableFinding): ExternalFindingLinks => {
   const links: ExternalFindingLinks = {
     scenario: finding.sourceScenarioId ? link({ kind: 'scenario', scenarioId: finding.sourceScenarioId }) : undefined,
     simulation: finding.sourceSimulationId ? link({ kind: 'simulation', simulationId: finding.sourceSimulationId }) : undefined,
-    inject: finding.sourceInjectId ? link({ kind: 'inject', injectId: finding.sourceInjectId, simulationId: finding.sourceSimulationId }) : undefined,
+    inject: finding.sourceInjectId
+      ? link({ kind: 'inject', injectId: finding.sourceInjectId, simulationId: finding.sourceSimulationId, findingsTab: injectHasFindingsTab(finding.subSource) })
+      : undefined,
     // Our own provenance key is stable across replays and means nothing to OpenAEV; only the id it
     // issued itself resolves, and expectation rows never get one since they have no finding page.
     finding: finding.externalReference ? link({ kind: 'finding', findingId: finding.externalReference }) : undefined,

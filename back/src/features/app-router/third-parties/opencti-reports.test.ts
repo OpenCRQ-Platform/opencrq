@@ -96,17 +96,27 @@ describe('readThirdPartyReports', () => {
   ])('should say OpenCTI is unavailable on %s, never that no report names the organization', async (_case, fetchImpl) => {
     logWarn.mockClear();
 
-    expect(await readThirdPartyReports(CONNECTION, READER, ORGANIZATION, fetchImpl)).toEqual({ available: false });
+    expect(await readThirdPartyReports(CONNECTION, READER, ORGANIZATION, fetchImpl)).toEqual({ available: false, issue: 'unavailable' });
     expect(logWarn).toHaveBeenCalled();
   });
 
-  it('should say OpenCTI is unavailable when the reader has no token for it, without asking it', async () => {
-    const fetchImpl = answering(FOUND);
-    const refused: ReaderAuthorization = () => Promise.reject(new ReaderTokenUnavailable('refused', 'user'));
+  it.each([
+    ['the organization lookup', answering([200, { errors: [{ message: 'You must be logged in', extensions: { code: 'AUTH_REQUIRED' } }], data: null }])],
+    ['the reports query', answering(FOUND, [200, { errors: [{ message: 'You must be logged in', extensions: { code: 'AUTH_REQUIRED' } }], data: null }])],
+  ])('should say OpenCTI does not recognise the reader when it refuses %s as nobody\'s', async (_case, fetchImpl) => {
+    expect(await readThirdPartyReports(CONNECTION, READER, ORGANIZATION, fetchImpl)).toEqual({ available: false, issue: 'no_account' });
+  });
 
-    expect(await readThirdPartyReports(CONNECTION, refused, ORGANIZATION, fetchImpl)).toEqual({ available: false });
-    expect(await readThirdPartyReports(CONNECTION, () => Promise.resolve(null), ORGANIZATION, fetchImpl)).toEqual({ available: false });
-    expect(await readThirdPartyReports(undefined, READER, ORGANIZATION, fetchImpl)).toEqual({ available: false });
+  it('should say why the reader has no token for OpenCTI, without asking it', async () => {
+    const fetchImpl = answering(FOUND);
+    const refusedBy = (refusal: 'user' | 'audience' | 'caller'): ReaderAuthorization => () => Promise.reject(new ReaderTokenUnavailable('refused', refusal));
+
+    expect(await readThirdPartyReports(CONNECTION, refusedBy('user'), ORGANIZATION, fetchImpl)).toEqual({ available: false, issue: 'no_account' });
+    expect(await readThirdPartyReports(CONNECTION, refusedBy('audience'), ORGANIZATION, fetchImpl)).toEqual({ available: false, issue: 'not_linked' });
+    expect(await readThirdPartyReports(CONNECTION, refusedBy('caller'), ORGANIZATION, fetchImpl)).toEqual({ available: false, issue: 'platform_refused' });
+    expect(logWarn).toHaveBeenCalledWith('OpenCTI reports of a third party unreadable', { issue: 'platform_refused', reason: 'refused' });
+    expect(await readThirdPartyReports(CONNECTION, () => Promise.resolve(null), ORGANIZATION, fetchImpl)).toEqual({ available: false, issue: 'unavailable' });
+    expect(await readThirdPartyReports(undefined, READER, ORGANIZATION, fetchImpl)).toEqual({ available: false, issue: 'unavailable' });
     expect(fetchImpl).not.toHaveBeenCalled();
   });
 });

@@ -352,7 +352,19 @@ describe('buildTlsPqcMessages', () => {
       'key_below_transition_floor:443:passed',
       'weak_certificate:443:passed',
     ]);
-    expect(rows[1]).toEqual(expect.objectContaining({ evidence: null, provenance: expect.objectContaining({ link: null }), scope: 'tls-pqc:asset-a:443', id: 'asset-a:tls-pqc:no_hybrid_key_exchange:443', result: 'pass' }));
+    expect(rows[1]).toEqual(expect.objectContaining({ provenance: expect.objectContaining({ link: null }), scope: 'tls-pqc:asset-a:443', id: 'asset-a:tls-pqc:no_hybrid_key_exchange:443', result: 'pass' }));
+  });
+
+  it('words a passed check as its name on its port, which the history line of its finding then reads, as a failed one reads the injector\'s line', () => {
+    const rows = build([finding('example.com:443: TLS 1.3 not supported', ['asset-a'], 'n-1')], [endpoint(443)]);
+
+    expect(rows.map((row) => row.evidence).slice(0, 2)).toEqual(['example.com:443: TLS 1.3 not supported', 'Hybrid key exchange on port 443']);
+  });
+
+  it('words a check that names no port, on an OpenAEV that exposes no report, with no port and the injector\'s own line', () => {
+    const rows = build([{ finding_id: 'e-1', finding_type: 'cve', finding_value: 'TLS-PQC-CLASSICAL-KEY-EXCHANGE', finding_asset: { asset_id: 'asset-a' } }]);
+
+    expect(rows.map((row) => [row.id, row.location ?? null, row.evidence])).toEqual([['asset-a:tls-pqc:no_hybrid_key_exchange:', null, 'TLS-PQC-CLASSICAL-KEY-EXCHANGE']]);
   });
 
   it('passes nothing on a port the run did not reach, nor on another asset port', () => {

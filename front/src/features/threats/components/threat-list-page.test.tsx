@@ -88,7 +88,7 @@ describe('ThreatListPage', () => {
   it('says why some threats are hidden, by the reader\'s issue, above the list', () => {
     renderPage({ readerAccessIssue: 'no_account' });
 
-    expect(screen.getByText('Some threats are hidden because you have no OpenCTI account.')).toBeTruthy();
+    expect(screen.getByText('Some threats are hidden because OpenCTI did not recognise you.')).toBeTruthy();
     expect(screen.getByText('threat table')).toBeTruthy();
   });
 

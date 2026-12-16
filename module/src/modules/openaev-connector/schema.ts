@@ -1,3 +1,4 @@
+import { sql } from 'drizzle-orm';
 import { boolean, foreignKey, index, pgTable, primaryKey, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 import { defineSecurityPolicies, tenantIsolationPolicy } from '../../security';
 import { integrationSettings } from '../integration-settings/schema';
@@ -38,6 +39,10 @@ export const openaevSyncStreams = pgTable('openaev_sync_streams', {
   // Start of the oldest run whose reads of this stream have not been reconciled into evidence yet;
   // null once everything read has been.
   unreconciledSince: timestamp('unreconciled_since', { withTimezone: true, mode: 'date' }),
+  // The tls-pqc stream only.
+  leftOutInjectIds: text('left_out_inject_ids').array().notNull().default(sql`'{}'`),
+  refusedAssetIds: text('refused_asset_ids').array().notNull().default(sql`'{}'`),
+  inventoryAskedAt: timestamp('inventory_asked_at', { withTimezone: true, mode: 'date' }),
   updatedAt: timestamp('updated_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
 }, (table) => [
   uniqueIndex('openaev_sync_streams_connector_tenant_stream_idx').on(table.connectorId, table.openaevTenantId, table.stream),

@@ -80,6 +80,9 @@ const FINDING = {
     externalReference: 'finding-1',
     openaevTenantId: 'oaev-tenant',
     reason: 'portal.example:443: key exchange negotiated X25519 only, X25519MLKEM768 not offered',
+    firstSeenAt: new Date('2026-11-15T16:40:00Z'),
+    lastSeenAt: new Date('2026-12-06T02:14:00Z'),
+    evaluatedAt: new Date('2026-12-06T02:14:00Z'),
   }],
   observationSources: ['openaev'],
   userName: null,
@@ -143,6 +146,14 @@ describe('MisconfigurationOverview', () => {
     expect(await screen.findByText('portal.example:443: key exchange negotiated X25519 only, X25519MLKEM768 not offered')).toBeTruthy();
   });
 
+  it('should give the sentence of the source that tested last, not of the oldest one', async () => {
+    const passedEarlier = { ...FINDING.sources[0], sourceFindingId: 'oaev-portal-2:tls-pqc:no_hybrid_key_exchange:443', reason: 'Hybrid key exchange on port 443', lastSeenAt: new Date('2026-11-29T02:11:00Z'), evaluatedAt: new Date('2026-11-29T02:11:00Z') };
+    renderOverview({ 'supportingAssets.getEvidenceDetail': { ...FINDING, sources: [passedEarlier, FINDING.sources[0]] } });
+
+    expect(await screen.findByText(FINDING.sources[0].reason)).toBeTruthy();
+    expect(screen.queryByText('Hybrid key exchange on port 443')).toBeNull();
+  });
+
   it('should leave the description out of a passed check', async () => {
     renderOverview({ 'supportingAssets.listEvidenceRuns': [run('r4', false, '2026-12-06T02:14:00Z'), ...FAILED_RUNS] });
 
@@ -159,7 +170,7 @@ describe('MisconfigurationOverview', () => {
     expect(name?.dataset.to).toBe('/$tenantId/{-$organizationId}/findings/$findingType/$check/$kind/overview');
     expect(screen.getByText('Tested on')).toBeTruthy();
     expect(screen.getByText('Open the test in OpenAEV').closest('a')?.getAttribute('href'))
-      .toBe('https://openaev.example/oaev-tenant/admin/simulations/simulation-1/injects/inject-1/findings');
+      .toBe('https://openaev.example/oaev-tenant/admin/simulations/simulation-1/injects/inject-1');
   });
 
   it('should read each run against the one before it, newest first', async () => {

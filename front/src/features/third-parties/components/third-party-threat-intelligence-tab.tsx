@@ -8,6 +8,7 @@ import { useNavigate } from '@tanstack/react-router';
 import type { FunctionComponent, ReactElement } from 'react';
 import { useState } from 'react';
 import type { ColumnDefWithOptionsHeader } from '../../../components/ui/data-table-types';
+import type { ReaderAccessIssue } from '../../xtm/use-reader-access';
 import type { ThirdParty, ThirdPartyReport, ThirdPartyTargetingThreat } from './third-party-types';
 import { CutText, SectionCard, TooltipHintProvider } from '../../../components/shared';
 import { DataPageLayout } from '../../../components/ui/data-page-layout';
@@ -162,12 +163,24 @@ const TargetingThreatsCard: FunctionComponent<{ thirdPartyId: string, openctiUrl
   );
 };
 
-const ReportsUnavailable: FunctionComponent = () => (
+/** Why OpenCTI's reports are unknown, worded for the one who can act: time for an outage, an administrator for a refusal. */
+const reportsUnavailableText = (issue: ReaderAccessIssue): string => {
+  switch (issue) {
+    case 'not_linked':
+      return t`OpenCTI is not linked to this platform's XTM One, so OpenCRQ cannot read the reports that name this organization as you. Ask an administrator to link OpenCTI to XTM One.`;
+    case 'no_account':
+      return t`OpenCTI did not recognise you, so the reports that name this organization cannot be read: either it has no account for your email, or it does not trust this platform's XTM One. Ask an OpenCTI administrator to create an account with the same email, or to make OpenCTI trust XTM One.`;
+    case 'platform_refused':
+      return t`This platform's registration with XTM One is refused, so OpenCRQ cannot read the reports that name this organization as you. Ask an administrator to check this platform's registration with XTM One.`;
+    case 'unavailable':
+      return t`OpenCTI could not be read, so the reports that name this organization are unknown. Try again later.`;
+  }
+};
+
+const ReportsUnavailable: FunctionComponent<{ issue: ReaderAccessIssue }> = ({ issue }) => (
   <div className="flex items-center gap-3 py-2">
-    <GapIcon name="server-off" size={20} className="shrink-0 text-default-secondary" />
-    <Text variant="content-base" className="text-default-secondary">
-      <Trans>OpenCTI could not be read, so the reports that name this organization are unknown. Try again later.</Trans>
-    </Text>
+    <GapIcon name={issue === 'unavailable' ? 'server-off' : 'shield-x'} size={20} className="shrink-0 text-default-secondary" />
+    <Text variant="content-base" className="text-default-secondary">{reportsUnavailableText(issue)}</Text>
   </div>
 );
 
@@ -225,7 +238,7 @@ const ReportsCard: FunctionComponent<{ thirdPartyId: string, openctiUrl: string 
   return (
     <SectionCard title={t`Reports that name it`} titleVariant="inside">
       {isError || data?.available === false
-        ? <ReportsUnavailable />
+        ? <ReportsUnavailable issue={data?.available === false ? data.issue : 'unavailable'} />
         : (
           <>
             {data?.truncated === true && <TruncatedReportsNotice count={data.reports.length} />}

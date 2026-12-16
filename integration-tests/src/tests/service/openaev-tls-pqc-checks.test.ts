@@ -2,6 +2,7 @@ import type { EventOrigin, MisconfigurationKind } from '@app/module';
 import { assetEvidence, assetEvidenceSources, assetEvidenceVerdicts, supportingAssetSources } from '@app/module';
 import type { OpenaevExecutionTrace, OpenaevInjectDetail, OpenaevInjectFinding, OpenaevInjectStatus } from '@app/back/src/features/openaev-sync/openaev-tls-pqc';
 import type { OpenaevTlsPqcClient } from '@app/back/src/features/openaev-sync/openaev-tls-pqc-client';
+import { OpenaevNotFoundError } from '@app/back/src/features/openaev-sync/openaev-api-client';
 import { syncTlsPqcChecks } from '@app/back/src/features/openaev-sync/openaev-tls-pqc-phase';
 import { and, asc, eq, isNotNull } from 'drizzle-orm';
 import { uuidv7 } from 'uuidv7';
@@ -24,16 +25,33 @@ interface FakeCheck {
   traces?: Record<string, Array<OpenaevExecutionTrace>>,
   /** The endpoints its structured report names; none for an OpenAEV that exposes no structured output. */
   endpoints?: Array<Record<string, unknown>>,
+  /** The date its listing carries; the instant of each read when absent, so that every reading lists it. */
+  listedAt?: Date,
+  /** The simulation it ran in; an atomic testing when absent. */
+  simulation?: { id: string, name: string },
 }
 
 /** One OpenAEV tenant holding finished `tls-pqc` atomic testings, with their findings and traces. */
 const fakeOpenaev = (checks: Array<FakeCheck>, groups: Record<string, Array<string>> = {}): OpenaevTlsPqcClient => {
   const byId = (injectId: string): FakeCheck => checks.find(({ inject }) => inject.inject_id === injectId)!;
   return {
-    searchAtomicTestings: () => Promise.resolve(page(checks.map(({ inject }) => ({ inject_id: inject.inject_id, inject_type: 'openaev_tls_pqc', inject_updated_at: new Date().toISOString() })))),
-    searchFinishedSimulations: () => Promise.resolve(page([])),
-    searchSimulationInjects: () => Promise.resolve(page([])),
-    getInject: (_tenantId: string, injectId: string) => Promise.resolve(byId(injectId).inject),
+    searchAtomicTestings: () => Promise.resolve(page(checks.filter(({ simulation }) => simulation === undefined).map((check) => ({
+      inject_id: check.inject.inject_id, inject_type: 'openaev_tls_pqc', inject_updated_at: (check.listedAt ?? new Date()).toISOString(),
+    })))),
+    searchFinishedSimulations: () => Promise.resolve(page(checks.flatMap(({ simulation, listedAt }) => (simulation === undefined ? [] : [{
+      exercise_id: simulation.id, exercise_name: simulation.name, exercise_updated_at: (listedAt ?? new Date()).toISOString(),
+    }])))),
+    searchSimulationInjects: (_tenantId: string, simulationId: string) => Promise.resolve(page(checks
+      .filter(({ simulation }) => simulation?.id === simulationId)
+      .map(({ inject }) => ({ inject_id: inject.inject_id, inject_type: 'openaev_tls_pqc' })))),
+    getSimulation: (_tenantId: string, simulationId: string) => {
+      const simulation = checks.find((candidate) => candidate.simulation?.id === simulationId)?.simulation;
+      return simulation ? Promise.resolve({ exercise_id: simulation.id, exercise_name: simulation.name }) : Promise.reject(new OpenaevNotFoundError(simulationId));
+    },
+    getInject: (_tenantId: string, injectId: string) => {
+      const found = checks.find(({ inject }) => inject.inject_id === injectId);
+      return found ? Promise.resolve(found.inject) : Promise.reject(new OpenaevNotFoundError(injectId));
+    },
     injectExists: (_tenantId: string, injectId: string) => Promise.resolve(checks.some(({ inject }) => inject.inject_id === injectId)),
     searchInjectFindings: (_tenantId: string, injectId: string) => Promise.resolve(page(byId(injectId).findings)),
     getAssetExecutionTraces: (_tenantId: string, injectId: string, assetId: string) => Promise.resolve(byId(injectId).traces?.[assetId] ?? []),
@@ -109,13 +127,16 @@ describe('OpenAEV tls-pqc checks', () => {
   let backofficeId: string;
   let mailId: string;
 
-  const sync = async (client: OpenaevTlsPqcClient) =>
+  const knownAssets = () => new Map([['oaev-portal', portalId], ['oaev-backoffice', backofficeId], ['oaev-mail', mailId]]);
+
+  const sync = async (client: OpenaevTlsPqcClient, inventory: { assetIdMap?: Map<string, string>, ensureInventory?: () => Promise<ReadonlyMap<string, string> | null> } = {}) =>
     syncTlsPqcChecks({
       client,
       svc: services.withOrigin(connectorOrigin),
       connectorId,
       openaevTenantId: 'oaev-tenant',
-      assetIdMap: new Map([['oaev-portal', portalId], ['oaev-backoffice', backofficeId], ['oaev-mail', mailId]]),
+      assetIdMap: inventory.assetIdMap ?? knownAssets(),
+      ensureInventory: inventory.ensureInventory ?? (() => Promise.resolve(null)),
       signal: new AbortController().signal,
       now: () => new Date(),
     });
@@ -375,5 +396,98 @@ describe('OpenAEV tls-pqc checks', () => {
 
     expect(events.filter(({ table }) => table.startsWith('asset_evidence') || table.startsWith('finding_definition_mapping'))).toEqual([]);
     expect(await definitionMappingState()).toEqual(mapping);
+  });
+
+  it('should name the simulation in the history line of a check, passed or failed, as a technique test does', async () => {
+    const inject = check('inject-1', hoursAgo(1), { assets: ['oaev-portal'] }, [finding(['oaev-portal'], NO_TLS13)], undefined, [endpoint('oaev-portal', 443, { accepted_versions: ['TLSv1.2'] })]);
+    await sync(fakeOpenaev([{ ...inject, inject: { ...inject.inject, inject_exercise: 'simulation-1' }, simulation: { id: 'simulation-1', name: 'Weekly TLS run' } }]));
+    const lineOf = async (kind: MisconfigurationKind) => (await services.withOrigin(adminOrigin).supportingAssets.getEvidenceDetail(await findingOf(portalId, kind)))?.history.at(-1)?.reason;
+
+    expect(await lineOf('no_tls13')).toBe('portal.example:443: TLS 1.3 not supported in simulation Weekly TLS run');
+    expect(await lineOf('no_hybrid_key_exchange')).toBe('Hybrid key exchange on port 443 in simulation Weekly TLS run');
+  });
+
+  describe('an asset OpenCRQ does not know', () => {
+    const withoutMail = () => new Map([['oaev-portal', portalId], ['oaev-backoffice', backofficeId]]);
+    const readingState = async () => (await services.withOrigin(connectorOrigin).openaevConnector.getTlsPqcState(connectorId, 'oaev-tenant'))!;
+    const portalAndMail = (listedAt: Date): FakeCheck => ({
+      ...check('inject-1', listedAt, { assets: ['oaev-portal', 'oaev-mail'] }, [], undefined, [endpoint('oaev-portal', 443), endpoint('oaev-mail', 443)]),
+      listedAt,
+    });
+
+    it('should file the result once the inventory it runs knows the asset', async () => {
+      let inventories = 0;
+      await sync(fakeOpenaev([portalAndMail(hoursAgo(1))]), {
+        assetIdMap: withoutMail(),
+        ensureInventory: () => {
+          inventories += 1;
+          return Promise.resolve(knownAssets());
+        },
+      });
+
+      expect(inventories).toBe(1);
+      expect(await runsOf(mailId, 'no_tls13', 443)).toEqual([{ injectId: 'inject-1', isExposed: false }]);
+    });
+
+    it('should file a run left out at the next reading once its asset is known, filing nothing twice on the others', async () => {
+      const openaev = fakeOpenaev([portalAndMail(hoursAgo(1))]);
+      await sync(openaev, { assetIdMap: withoutMail() });
+      expect(await runsOf(portalId, 'no_tls13', 443)).toEqual([{ injectId: 'inject-1', isExposed: false }]);
+      expect(await checksOf(mailId)).toEqual([]);
+
+      await sync(openaev);
+
+      expect(await runsOf(mailId, 'no_tls13', 443)).toEqual([{ injectId: 'inject-1', isExposed: false }]);
+      expect(await runsOf(portalId, 'no_tls13', 443)).toEqual([{ injectId: 'inject-1', isExposed: false }]);
+    });
+
+    it('should file once a run left out at one reading, its asset still unknown at the next, known three readings later', async () => {
+      const openaev = fakeOpenaev([portalAndMail(hoursAgo(1))]);
+      let inventories = 0;
+      const inventoryWithoutMail = () => {
+        inventories += 1;
+        return Promise.resolve(withoutMail());
+      };
+
+      await sync(openaev, { assetIdMap: withoutMail(), ensureInventory: inventoryWithoutMail });
+      expect(await readingState()).toMatchObject({ leftOutInjectIds: ['inject-1'], refusedAssetIds: ['oaev-mail'] });
+      await sync(openaev, { assetIdMap: withoutMail(), ensureInventory: inventoryWithoutMail });
+      await sync(openaev, { assetIdMap: withoutMail(), ensureInventory: inventoryWithoutMail });
+      expect(inventories).toBe(1);
+      expect(await checksOf(mailId)).toEqual([]);
+
+      await sync(openaev);
+
+      expect(await runsOf(mailId, 'no_tls13', 443)).toEqual([{ injectId: 'inject-1', isExposed: false }]);
+      expect(await runsOf(portalId, 'no_tls13', 443)).toEqual([{ injectId: 'inject-1', isExposed: false }]);
+      expect(await readingState()).toMatchObject({ leftOutInjectIds: [], refusedAssetIds: [] });
+    });
+
+    it('should file the known assets when the inventory fails, and the rest once it succeeds', async () => {
+      const openaev = fakeOpenaev([portalAndMail(hoursAgo(1))]);
+
+      await sync(openaev, { assetIdMap: withoutMail(), ensureInventory: () => Promise.reject(new Error('OpenAEV answered 502')) });
+      expect(await runsOf(portalId, 'no_tls13', 443)).toEqual([{ injectId: 'inject-1', isExposed: false }]);
+      expect(await readingState()).toMatchObject({ leftOutInjectIds: ['inject-1'], refusedAssetIds: [], inventoryAskedAt: null });
+
+      await sync(openaev, { assetIdMap: withoutMail(), ensureInventory: () => Promise.resolve(knownAssets()) });
+      expect(await runsOf(mailId, 'no_tls13', 443)).toEqual([{ injectId: 'inject-1', isExposed: false }]);
+    });
+  });
+
+  it('should file once a run that finishes after a reading listed it unfinished', async () => {
+    const running = check('inject-1', hoursAgo(0), { assets: ['oaev-portal'] }, [], undefined, [endpoint('oaev-portal', 443)]);
+    const run: FakeCheck = { ...running, inject: { ...running.inject, inject_status: { status_name: 'EXECUTING', tracking_end_date: null } }, listedAt: hoursAgo(0.01) };
+    const openaev = fakeOpenaev([run]);
+
+    await sync(openaev);
+    expect(await checksOf(portalId)).toEqual([]);
+
+    run.inject = running.inject;
+    run.listedAt = undefined;
+    await sync(openaev);
+    await sync(openaev);
+
+    expect(await runsOf(portalId, 'no_tls13', 443)).toEqual([{ injectId: 'inject-1', isExposed: false }]);
   });
 });

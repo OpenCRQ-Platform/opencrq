@@ -158,6 +158,20 @@ describe('XtmPivotEmblems (single XTM One emblem, parity with opencti #20153)', 
     expect(emblem.getAttribute('aria-label')).toBe('Some of the XTM Platform could not be read');
   });
 
+  it('says a platform XTM One refuses cannot look anything up as the reader, and who has to act', async () => {
+    renderWithTrpc(<XtmPivotEmblems kind="VULNERABILITY" objectKey={CVE} />, {
+      answers: {
+        'xtm.connections': BOTH,
+        'xtm.counterparts': { counterparts: [], unavailable: [] },
+        'xtm.readerAccess': { threats: null, counterparts: { opencti: 'platform_refused', openaev: 'platform_refused' } },
+      },
+    });
+    const { surface } = await openSurface();
+
+    await waitFor(() => expect(within(surface).getByTestId('xtm-section-opencti').getAttribute('data-status')).toBe('no-access'));
+    expect(within(surface).getByText(/cannot look this object up in OpenCTI as you\. Ask an administrator to check this platform's registration with XTM One/)).toBeTruthy();
+  });
+
   it('says a lookup that failed for one product is unavailable there, and keeps what the other found', async () => {
     renderWithTrpc(<XtmPivotEmblems kind="VULNERABILITY" objectKey={CVE} />, {
       answers: { 'xtm.connections': BOTH, 'xtm.counterparts': { counterparts: [MATCH], unavailable: ['openaev'] } },

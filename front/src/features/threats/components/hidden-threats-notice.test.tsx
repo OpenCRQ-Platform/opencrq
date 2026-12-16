@@ -27,11 +27,19 @@ describe('ReaderAccessNotice', () => {
     expect(screen.getByText(/Ask an administrator to link OpenCTI to XTM One/)).toBeTruthy();
   });
 
-  it('tells a member with no OpenCTI account to ask for one with the same email', () => {
+  it('tells a member OpenCTI does not recognise both causes, and both actions for an OpenCTI administrator', () => {
     render(<ReaderAccessNotice issue="no_account" />, { wrapper });
 
-    expect(screen.getByText('Some threats are hidden because you have no OpenCTI account.')).toBeTruthy();
-    expect(screen.getByText(/Ask an OpenCTI administrator to create an account with the same email/)).toBeTruthy();
+    expect(screen.getByText('Some threats are hidden because OpenCTI did not recognise you.')).toBeTruthy();
+    expect(screen.getByText(/either it has no account for your email, or it does not trust this platform's XTM One.*create an account with the same email, or to make OpenCTI trust XTM One/)).toBeTruthy();
+  });
+
+  it('tells a platform XTM One refuses to ask an administrator to check its registration, never to try again', () => {
+    render(<ReaderAccessNotice issue="platform_refused" />, { wrapper });
+
+    expect(screen.getByText('Some threats are hidden until XTM One accepts this platform.')).toBeTruthy();
+    expect(screen.getByText(/Ask an administrator to check this platform's registration with XTM One/)).toBeTruthy();
+    expect(screen.queryByText(/come back|your email/)).toBeNull();
   });
 
   it('says an outage is temporary and asks nobody to act unless it lasts', () => {
@@ -65,7 +73,7 @@ describe('HiddenThreatsAlert', () => {
   it('shows the notice of the reader\'s issue on a screen that lists threats', async () => {
     renderWithTrpc(<HiddenThreatsAlert />, { answers: access('no_account') });
 
-    expect(await screen.findByText('Some threats are hidden because you have no OpenCTI account.')).toBeTruthy();
+    expect(await screen.findByText('Some threats are hidden because OpenCTI did not recognise you.')).toBeTruthy();
   });
 
   it('shows nothing while the reader misses no threat', async () => {
@@ -85,7 +93,7 @@ describe('HiddenThreatsHint', () => {
   it('shows its explanation when pressed, so a touch reader, who cannot hover, can read it', async () => {
     renderWithTrpc(<p>12 <HiddenThreatsHint /></p>, { answers: access('no_account') });
 
-    await userEvent.click(await screen.findByRole('button', { name: 'Some threats are hidden because you have no OpenCTI account.' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Some threats are hidden because OpenCTI did not recognise you.' }));
 
     expect((await screen.findAllByText(/Ask an OpenCTI administrator to create an account/)).length).toBeGreaterThan(0);
   });

@@ -102,4 +102,14 @@ describe('createReaderTokenExchange', () => {
     expect(await refusalOf('Forbidden for reader@example.com')).toEqual(['XTM One refused the token exchange: HTTP 403', null]);
     expect(await refusalOf({ audience: 'nested' })).toEqual(['XTM One refused the token exchange: HTTP 403', null]);
   });
+
+  it('should tell a 401, this platform refused as a caller, from an outage', async () => {
+    const err: unknown = await createReaderTokenExchange(vi.fn(() => Promise.resolve(new Response(JSON.stringify({ detail: 'Caller refused' }), { status: 401 }))))
+      .exchange(SETTINGS, HEADERS, 'user-1', 'http://opencti.example')
+      .catch((caught: unknown) => caught);
+
+    expect(err).toBeInstanceOf(ReaderTokenUnavailable);
+    expect(err instanceof ReaderTokenUnavailable ? [err.failure, err.refusal] : null)
+      .toEqual(['XTM One refused the token exchange: HTTP 401, this platform is not an active registration there', 'caller']);
+  });
 });
