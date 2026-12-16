@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { QueryDependencyIndex } from '../events/query-dependency-index';
 import { memoizePerRequest } from './per-request-memo';
 
 describe('memoizePerRequest', () => {
@@ -43,5 +44,29 @@ describe('memoizePerRequest', () => {
     await first(request, 'tenant-a', () => Promise.resolve(true));
 
     await expect(second(request, 'tenant-a', () => Promise.resolve(false))).resolves.toBe(false);
+  });
+
+  it('subscribes none of the calls sharing the answer to what it reads, whichever runs first', async () => {
+    const plans: Record<string, Array<string>> = { 'select membership': ['tenant_users'], 'select risks': ['risks'], 'select assets': ['assets'] };
+    const index = new QueryDependencyIndex({
+      explain: (sqlText) => Promise.resolve([{ Plan: { 'Node Type': 'Seq Scan', 'Relation Name': plans[sqlText.replace('EXPLAIN (GENERIC_PLAN, FORMAT JSON) ', '')][0] } }]),
+      attributionDeadlineMs: null,
+    });
+    const once = memoizePerRequest<boolean>();
+    const request = {};
+    const call = (procedure: string, statement: string) => index.observe(procedure, async () => {
+      await once(request, 'tenant-a', async () => {
+        await Promise.resolve();
+        index.logQuery('select membership');
+        return true;
+      });
+      index.logQuery(statement);
+      return { ok: true };
+    });
+
+    await Promise.all([call('risks.list', 'select risks'), call('assets.list', 'select assets')]);
+
+    expect(index.readsOf('risks.list')).toEqual(['risks']);
+    expect(index.readsOf('assets.list')).toEqual(['assets']);
   });
 });

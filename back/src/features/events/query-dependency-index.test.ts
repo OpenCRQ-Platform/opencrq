@@ -3,7 +3,7 @@ import type { DbCallProfile } from '../../utils/db-call-profile';
 import type { Widening } from './query-dependency-index';
 import { createDbCallProfile, currentDbCallProfile, runWithDbCallProfile } from '../../utils/db-call-profile';
 import { EVERY_TABLE } from './data-changed-hub';
-import { ATTRIBUTION_DEADLINE_MS, installQueryDependencyIndex, observeQueryProcedure, QueryDependencyIndex } from './query-dependency-index';
+import { ATTRIBUTION_DEADLINE_MS, installQueryDependencyIndex, observeQueryProcedure, QueryDependencyIndex, unobserved } from './query-dependency-index';
 
 const scan = (...tables: Array<string>) => [{
   Plan: { 'Node Type': 'Append', Plans: tables.map((table) => ({ 'Node Type': 'Seq Scan', 'Relation Name': table })) },
@@ -54,6 +54,22 @@ describe('QueryDependencyIndex', () => {
     expect(index.readsOf('notifications.getNotifications')).toEqual(['notifications', 'users']);
     expect(index.targetsOf(['organizations'])).toEqual({ procedures: ['organizations.getOrganizations'], all: false });
     expect(index.targetsOf(['users'])).toEqual({ procedures: ['notifications.getNotifications'], all: false });
+  });
+
+  it('attributes no statement read through unobserved, even after an await', async () => {
+    const index = new QueryDependencyIndex({ explain: explainFrom({ 'select tenants': ['tenants'], 'select orgs': ['organizations'] }) });
+
+    await index.observe('organizations.getOrganizations', async () => {
+      await unobserved(async () => {
+        await tick();
+        index.logQuery('select tenants');
+      });
+      index.logQuery('select orgs');
+      return ok;
+    });
+
+    expect(index.readsOf('organizations.getOrganizations')).toEqual(['organizations']);
+    expect(index.targetsOf(['tenants'])).toEqual({ procedures: [], all: false });
   });
 
   it('runs one EXPLAIN per statement text, whatever the procedure or the number of calls', async () => {
