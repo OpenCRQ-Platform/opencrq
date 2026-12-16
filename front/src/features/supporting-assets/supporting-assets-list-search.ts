@@ -1,15 +1,14 @@
-import { ASSET_CATEGORY_VALUES, INTEGRATION_SOURCES } from '@app/module/client';
+import { ASSET_CATEGORY_VALUES } from '@app/module/client';
 import { z } from 'zod';
 import { urlSearchText } from '../../utils';
 
-export const SUPPORTING_ASSETS_LIST_SEARCH_DEFAULTS = { search: '', source: 'all', category: 'all', categoryMode: 'only', group: 'all' } as const;
+export const SUPPORTING_ASSETS_LIST_SEARCH_DEFAULTS = { search: '', source: 'all', findingSource: 'all', category: 'all', categoryMode: 'only', group: 'all' } as const;
 
 export const supportingAssetsListSearchSchema = z.object({
   search: urlSearchText,
-  // Which sources a tenant actually has is data, resolved by `resolveOptionFilter`; which strings
-  // name a source at all is a fixed enumeration, and the same one the server validates against.
-  // Reading it here is what keeps an invented `?source=` from reaching the list query.
-  source: z.enum([...INTEGRATION_SOURCES, 'user', 'all']).catch('all').default('all'),
+  // Source names are tenant data: shape-checked only, `resolveOptionFilter` drops one the tenant lacks.
+  source: z.string().min(1).max(64).regex(/^[a-z0-9_.-]+$/).catch('all').default('all'),
+  findingSource: z.string().min(1).max(64).regex(/^[a-z0-9_.-]+$/).catch('all').default('all'),
   // The eleven categories are a fixed enumeration on both sides, so this needs no option
   // resolution: a category a tenant happens to hold none of is still a category.
   category: z.enum([...ASSET_CATEGORY_VALUES, 'all']).catch('all').default('all'),

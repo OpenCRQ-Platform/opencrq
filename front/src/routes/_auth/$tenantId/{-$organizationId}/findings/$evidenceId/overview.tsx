@@ -12,6 +12,7 @@ import {
   MisconfigurationOverview,
   VulnerabilityRecordCard,
 } from '../../../../../../features/finding-detail';
+import { reportingSourceNamesOf } from '../../../../../../features/finding-detail/observations-utils';
 import { stateDurationLabel } from '../../../../../../features/finding-score';
 import { buildLinks } from '../../../../../../features/supporting-assets/connectors-utils';
 import { useTRPC } from '../../../../../../lib';
@@ -79,7 +80,7 @@ const CveOverviewTab = () => {
           assetName={{ name: scored.assetName, derivedName: scored.assetDerivedName }}
           assetCategoryId={scored.assetCategoryId}
           software={finding.software}
-          sources={finding.sources.flatMap((s) => (s.source ? [s.source] : []))}
+          sources={reportingSourceNamesOf(finding.sources)}
           reportedBy={finding.userName}
           firstSeen={scored.firstSeenAt}
           lastSeen={scored.lastEvaluatedAt}

@@ -3,6 +3,9 @@ import type { ConnectorState } from '@app/module/client';
 /** The source type XTM One pushes under, which is also the address of its page. */
 export const XTM_ONE_SOURCE_TYPE = 'xtm_one';
 
+/** The letter a source with no logo of its own is marked with. */
+export const sourceInitial = (name: string): string => name.trim().charAt(0).toLocaleUpperCase();
+
 export const OBSERVATIONS_PATH = '/api/observations';
 
 export const UNAPPLIED_FILTERS = ['all', 'refused', 'asset_unknown'] as const;

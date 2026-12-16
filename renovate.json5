@@ -55,6 +55,16 @@
       packageNameTemplate: 'https://github.com/{{{packageName}}}',
       currentValueTemplate: 'main',
     },
+    {
+      // The XTM One commit the logos of its integrations were copied from.
+      customType: 'regex',
+      managerFilePatterns: ['/^module/src/modules/finding-sources/xtm-one-logos\\.json$/'],
+      matchStrings: ['"repository": "(?<packageName>[^"]+)",\\s*"commit": "(?<currentDigest>[0-9a-f]{40})"'],
+      datasourceTemplate: 'git-refs',
+      depNameTemplate: 'xtm-one-logos',
+      packageNameTemplate: 'https://github.com/{{{packageName}}}',
+      currentValueTemplate: 'main',
+    },
   ],
   lockFileMaintenance: {
     schedule: [

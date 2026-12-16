@@ -15,7 +15,8 @@ import { ConfirmDialog } from '../../../components/shared/confirm-dialog';
 import { DebouncedSearchField } from '../../../components/shared/debounced-search-field';
 import { DeleteConfirmDialog } from '../../../components/shared/delete-confirm-dialog';
 import { IconActions, IconActionsItem } from '../../../components/shared/icon-actions';
-import { SourceStack } from '../../integrations/components/source-stack';
+import { ReportingSourceIcon, reportingSourceName, SourceStack } from '../../integrations/components/source-stack';
+import { ownSourceNames } from '../connectors-utils';
 import { BadgeCellList } from '../../../components/ui/badge-cell-list';
 import { DataPageLayout } from '../../../components/ui/data-page-layout';
 import { EmptyValue } from '../../../components/ui/empty-value';
@@ -25,10 +26,9 @@ import { ListNoResults } from '../../../components/ui/list-no-results';
 import { useConfirmationDialog, usePersistedPageSize, usePersistedSorting, useUrlListFilters } from '../../../hooks';
 import { DeclaredEstateComparisonCard, declaredEstateComparisonChartOf } from '../../declared-estate';
 import { ScoreGaugeMark } from '../../finding-score';
-import { getConnectorIconBySource, getConnectorNameBySource } from '../../integrations';
 import { ManageScopeAssetsButton, useOpenScopeDrawer } from '../../organizations';
 import { useTRPC } from '../../../lib';
-import { formatDate, getAssetCategoryLabel, getAssetCriticalityLabel, getAssetSubcategoryLabel, resolveOptionFilter } from '../../../utils';
+import { formatDate, getAssetCategoryLabel, getAssetSubcategoryLabel, resolveOptionFilter } from '../../../utils';
 import { resolveAssetsEmptyState } from '../assets-empty-state-utils';
 import { exposureIsNotApplicable } from '../exposure-utils';
 import { identityGlanceOf } from '../identity-glance-utils';
@@ -38,6 +38,7 @@ import { assetCounterpartKeys } from '../../xtm/asset-counterpart-keys';
 import { rowCounterparts, useCounterparts, XtmRowMarks } from '../../xtm/xtm-counterparts';
 import { assetSourcedCounterparts } from '../asset-sourced-counterparts';
 import { postureBandWord } from './posture-band-word';
+import { AssetCriticalityChip } from './asset-chips';
 import { SupportingAssetCreateSheet } from './supporting-asset-create-sheet';
 
 interface SupportingAsset {
@@ -54,9 +55,9 @@ interface SupportingAsset {
   lastSeenAt: Date | string | null,
   applicableEvidenceCount: number,
   posture: number | null,
-  techniqueCount: number,
   owner: { id: string | null, name: string | null } | null,
   sources: Array<string>,
+  findingSourceNames: Array<string>,
   groups: Array<{ id: string, name: string }>,
   /** Every key XTM One, OpenCTI or OpenAEV may hold for the asset, as its hero looks it up. */
   counterpartKeys: Array<string>,
@@ -73,7 +74,7 @@ const DEFAULT_SORTING = [{ id: 'name', desc: false }];
 /** The sentinel the `source` filter takes for an asset with no observation at all. */
 const NO_SOURCE = 'user';
 
-const sourceFilterLabel = (source: string): string => (source === NO_SOURCE ? t`Set by user` : (getConnectorNameBySource(source) ?? source));
+const sourceFilterLabel = (source: string): string => (source === NO_SOURCE ? t`Set by user` : reportingSourceName(source));
 
 /** Only the columns the server can order on: the others are marked `enableSorting: false`. */
 const SORT_KEY_BY_COLUMN: Record<string, AssetSortKey | undefined> = {
@@ -113,6 +114,8 @@ export const SupportingAssetsDataTable: FunctionComponent = () => {
   // sources: that distinction is what tells a still-loading options list apart from a source a
   // shared link points to that no longer exists.
   const resolvedSource = resolveOptionFilter(filters.source, sourceCounts?.map((c) => c.source), 'all');
+  const { data: findingSourceCounts } = useQuery(trpc.supportingAssets.getAssetCountsByFindingSource.queryOptions({ organizationId: organizationId ?? null }));
+  const resolvedFindingSource = resolveOptionFilter(filters.findingSource, findingSourceCounts?.map((c) => c.source), 'all');
   const { data: assetGroups } = useQuery(trpc.supportingAssets.listAssetGroups.queryOptions());
   // Same rule as the source: a group a shared link names that the tenant no longer has drops out.
   const resolvedGroup = resolveOptionFilter(filters.group, assetGroups?.map((g) => g.id), 'all');
@@ -123,6 +126,7 @@ export const SupportingAssetsDataTable: FunctionComponent = () => {
       limit: pageSize,
       search: filters.search.trim() === '' ? null : filters.search.trim(),
       source: resolvedSource === 'all' ? null : resolvedSource,
+      findingSource: resolvedFindingSource === 'all' ? null : resolvedFindingSource,
       categoryId: filters.category === 'all' ? null : filters.category,
       categoryMode: filters.categoryMode,
       groupId: resolvedGroup === 'all' ? null : resolvedGroup,
@@ -138,15 +142,10 @@ export const SupportingAssetsDataTable: FunctionComponent = () => {
     { enabled: organizationId !== undefined },
   ));
   const { data: comparison } = useQuery(trpc.declaredEstate.comparison.queryOptions({ organizationId: organizationId ?? null }));
-  const { data: techniqueCounts } = useQuery(trpc.supportingAssets.getTechniqueCountPerCategory.queryOptions());
   const { data: connectors } = useQuery(trpc.connectors.listConnectors.queryOptions());
-  const countByCategory = new Map<string, number>(
-    (techniqueCounts ?? []).map((r) => [r.categoryId, r.techniqueCount]),
-  );
   const enrichedData: Array<SupportingAsset> = (data?.items ?? []).map((asset) => ({
     ...asset,
-    techniqueCount: countByCategory.get(asset.categoryId) ?? 0,
-    sources: asset.sources.flatMap((s) => (s.source ? [s.source] : [])),
+    sources: ownSourceNames(asset.sources),
     counterpartKeys: assetCounterpartKeys(asset),
     // A repository, a package or a web application OpenAEV reported has no hostname its lookup matches:
     // the product it came from is marked from its source link first.
@@ -194,6 +193,13 @@ export const SupportingAssetsDataTable: FunctionComponent = () => {
       },
     },
     {
+      id: 'criticality',
+      accessorKey: 'criticality',
+      header: t`Criticality`,
+      size: 120,
+      cell: ({ row }): ReactElement => <AssetCriticalityChip criticality={row.original.criticality} />,
+    },
+    {
       id: 'posture',
       accessorKey: 'posture',
       header: t`Score`,
@@ -215,20 +221,54 @@ export const SupportingAssetsDataTable: FunctionComponent = () => {
       },
     },
     {
-      id: 'sources',
-      accessorFn: (row) => row.sources.join(','),
-      enableSorting: false,
-      header: t`Sources`,
-      size: 100,
-      cell: ({ row }): ReactElement => <SourceStack sources={row.original.sources} />,
-    },
-    {
       id: 'categoryId',
       accessorKey: 'categoryId',
       header: t`Category`,
       size: 180,
       cell: ({ row }): ReactElement => (
         <Chip label={getAssetCategoryLabel(row.original.categoryId)} />
+      ),
+    },
+    {
+      id: 'sources',
+      accessorFn: (row) => row.sources.join(','),
+      enableSorting: false,
+      header: t`Source`,
+      size: 100,
+      cell: ({ row }): ReactElement => <SourceStack sources={row.original.sources} />,
+    },
+    {
+      id: 'evidenceCount',
+      header: t`Findings`,
+      enableSorting: false,
+      size: 100,
+      cell: ({ row }): ReactElement => {
+        if (row.original.applicableEvidenceCount === 0) {
+          return <EmptyValue />;
+        }
+        return (
+          <Chip
+            label={String(row.original.applicableEvidenceCount)}
+            onClick={(e) => {
+              e.stopPropagation();
+              void navigate({
+                from: '/$tenantId/{-$organizationId}/assets',
+                to: '$supportingAssetId/findings',
+                params: { supportingAssetId: row.original.id },
+              });
+            }}
+          />
+        );
+      },
+    },
+    {
+      id: 'findingSources',
+      accessorFn: (row) => row.findingSourceNames.join(','),
+      enableSorting: false,
+      header: t`Findings sources`,
+      size: 140,
+      cell: ({ row }): ReactElement => (
+        row.original.findingSourceNames.length === 0 ? <EmptyValue /> : <SourceStack sources={row.original.findingSourceNames} />
       ),
     },
     {
@@ -277,13 +317,6 @@ export const SupportingAssetsDataTable: FunctionComponent = () => {
       },
     },
     {
-      id: 'criticality',
-      accessorKey: 'criticality',
-      header: t`Criticality`,
-      size: 120,
-      cell: ({ row }): ReactElement => <Chip label={getAssetCriticalityLabel(row.original.criticality)} />,
-    },
-    {
       id: 'lastSeenAt',
       accessorKey: 'lastSeenAt',
       header: t`Last seen`,
@@ -291,42 +324,6 @@ export const SupportingAssetsDataTable: FunctionComponent = () => {
       cell: ({ row }): ReactElement => (
         row.original.lastSeenAt === null ? <EmptyValue /> : <span>{formatDate(row.original.lastSeenAt)}</span>
       ),
-    },
-    {
-      id: 'techniqueCount',
-      header: t`Category TTPs`,
-      enableSorting: false,
-      size: 80,
-      cell: ({ row }): ReactElement => {
-        if (row.original.techniqueCount === 0) {
-          return <EmptyValue />;
-        }
-        return <Chip label={String(row.original.techniqueCount)} />;
-      },
-    },
-    {
-      id: 'evidenceCount',
-      header: t`Findings`,
-      enableSorting: false,
-      size: 100,
-      cell: ({ row }): ReactElement => {
-        if (row.original.applicableEvidenceCount === 0) {
-          return <EmptyValue />;
-        }
-        return (
-          <Chip
-            label={String(row.original.applicableEvidenceCount)}
-            onClick={(e) => {
-              e.stopPropagation();
-              void navigate({
-                from: '/$tenantId/{-$organizationId}/assets',
-                to: '$supportingAssetId/findings',
-                params: { supportingAssetId: row.original.id },
-              });
-            }}
-          />
-        );
-      },
     },
     {
       id: 'description',
@@ -369,6 +366,7 @@ export const SupportingAssetsDataTable: FunctionComponent = () => {
     total,
     search: filters.search,
     source: resolvedSource,
+    findingSource: resolvedFindingSource,
     category: filters.category,
     group: resolvedGroup,
     estateMode: scope?.estateMode,
@@ -380,7 +378,7 @@ export const SupportingAssetsDataTable: FunctionComponent = () => {
     setPage(1);
   };
   // The search counts as a filter: Clear all lifts it with the others, as Clear filters does.
-  const activeFilterCount = [filters.search.trim() !== '', resolvedSource !== 'all', filters.category !== 'all', resolvedGroup !== 'all'].filter(Boolean).length;
+  const activeFilterCount = [filters.search.trim() !== '', resolvedSource !== 'all', resolvedFindingSource !== 'all', filters.category !== 'all', resolvedGroup !== 'all'].filter(Boolean).length;
   const categoryLabel = filters.category === 'all' ? '' : getAssetCategoryLabel(filters.category);
 
   const estimateEstate = organizationId === undefined ? undefined : () => setAskingEstimate(true);
@@ -480,23 +478,40 @@ export const SupportingAssetsDataTable: FunctionComponent = () => {
               <FilterPillItem selected={resolvedSource === 'all'} onSelect={() => applyFilters({ source: 'all' })}>
                 <Trans>All sources</Trans>
               </FilterPillItem>
-              {(sourceCounts ?? []).map(({ source, assetCount }) => {
-                const icon = source === NO_SOURCE ? null : getConnectorIconBySource(source);
-                return (
-                  <FilterPillItem
-                    key={source}
-                    selected={resolvedSource === source}
-                    onSelect={() => applyFilters({ source: supportingAssetsListSearchSchema.shape.source.parse(source) })}
-                  >
-                    <span className="flex items-center gap-1.5">
-                      {source === NO_SOURCE && <GapIcon name="user-round" size={16} />}
-                      {icon !== null && <img src={icon} alt="" className="h-3.5 w-3.5 rounded-full object-contain" />}
-                      {sourceFilterLabel(source)}
-                      <span className="text-default-secondary">({assetCount})</span>
-                    </span>
-                  </FilterPillItem>
-                );
-              })}
+              {(sourceCounts ?? []).map(({ source, assetCount }) => (
+                <FilterPillItem
+                  key={source}
+                  selected={resolvedSource === source}
+                  onSelect={() => applyFilters({ source: supportingAssetsListSearchSchema.shape.source.parse(source) })}
+                >
+                  <span className="flex items-center gap-1.5">
+                    {source === NO_SOURCE ? <GapIcon name="user-round" size={16} /> : <ReportingSourceIcon source={source} size={14} />}
+                    {sourceFilterLabel(source)}
+                    <span className="text-default-secondary">({assetCount})</span>
+                  </span>
+                </FilterPillItem>
+              ))}
+            </FilterPill>
+            <FilterPill
+              label={t`Findings source`}
+              valueLabel={resolvedFindingSource === 'all' ? undefined : sourceFilterLabel(resolvedFindingSource)}
+            >
+              <FilterPillItem selected={resolvedFindingSource === 'all'} onSelect={() => applyFilters({ findingSource: 'all' })}>
+                <Trans>All sources</Trans>
+              </FilterPillItem>
+              {(findingSourceCounts ?? []).map(({ source, assetCount }) => (
+                <FilterPillItem
+                  key={source}
+                  selected={resolvedFindingSource === source}
+                  onSelect={() => applyFilters({ findingSource: supportingAssetsListSearchSchema.shape.findingSource.parse(source) })}
+                >
+                  <span className="flex items-center gap-1.5">
+                    {source === NO_SOURCE ? <GapIcon name="user-round" size={16} /> : <ReportingSourceIcon source={source} size={14} />}
+                    {sourceFilterLabel(source)}
+                    <span className="text-default-secondary">({assetCount})</span>
+                  </span>
+                </FilterPillItem>
+              ))}
             </FilterPill>
             <FilterPill
               label={t`Category`}

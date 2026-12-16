@@ -46,7 +46,7 @@ import { techniqueMappingService } from '../technique-mapping/service';
 import { identityFamilyOf } from './identity-families';
 import { planAssetDedupe } from './dedupe-plan';
 import { normalizeApplicationName, normalizeApplicationUrl } from './matchers/application';
-import { DISMISSAL_REASON_CODES_BY_TYPE, EVIDENCE_ACTIVITY_DAYS, isTlsPqcCheckKind, SUBCATEGORY_TO_CATEGORY, UNRECOGNISED_LINE_KIND } from './constants';
+import { DISMISSAL_REASON_CODES_BY_TYPE, EVIDENCE_ACTIVITY_DAYS, isTlsPqcCheckKind, NO_SOURCE_NAMES, SUBCATEGORY_TO_CATEGORY, UNPUSHED_SOURCE_TYPES, UNRECOGNISED_LINE_KIND } from './constants';
 import { calendarDayIn, countSpansByDay, daysEndingOn } from './evidence-activity';
 import { supportingAssetsRepository } from './repository';
 import { ASSET_EVIDENCE_KEY, ASSET_EVIDENCE_UNIQUE, MANUAL_OBSERVATION_UNIQUE, TAG_NAME_UNIQUE } from './schema';
@@ -590,6 +590,11 @@ const upsertEvidenceBatch = async (
   if (derives) {
     await repo.beginMappingCall(eventOrigin.tenantId, [...new Set(sourceReports.map((report) => heldOf(report)?.id ?? report.row.id))]);
   }
+  await repo.ensureSources(eventOrigin.tenantId, sourceReports.flatMap(({ row }) => {
+    const pushed = row.connectorId === null && !UNPUSHED_SOURCE_TYPES.includes(row.source);
+    return [row.source, ...(pushed && row.subSource !== null ? [row.subSource] : [])]
+      .filter((name) => !NO_SOURCE_NAMES.includes(name));
+  }));
   await writeEffects(heldWrites);
   for (let i = 0; i < sourceReports.length; i += BATCH_CHUNK_SIZE) {
     const chunk = sourceReports.slice(i, i + BATCH_CHUNK_SIZE);
@@ -2490,8 +2495,9 @@ export const supportingAssetsService = defineService(
     if (!asset) {
       return null;
     }
-    const [sources, outsideSources, manualValues, linkedTags, manualTagLinks, pointers, relations, lift] = await Promise.all([
+    const [sources, findingSourceNames, outsideSources, manualValues, linkedTags, manualTagLinks, pointers, relations, lift] = await Promise.all([
       repo.findSourcesByAssetIds([id]),
+      repo.findFindingSourceNamesByAssetIds([id]),
       repo.findOutsideSourcePairingsByAssetId(id),
       repo.findManualValuesByAssetIds([id]),
       repo.findTagsByAssetIds([id]),
@@ -2511,6 +2517,7 @@ export const supportingAssetsService = defineService(
     return {
       ...asset,
       sources: sources.map(toSourceSummary),
+      findingSourceNames: findingSourceNames.map((row) => row.name),
       /** The external connectors paired with the asset, which report nothing of it but its findings. */
       outsideSources,
       properties: resolveAssetProperties(sources, family),
@@ -2552,6 +2559,7 @@ export const supportingAssetsService = defineService(
     limit: number,
     search: string | null,
     source: string | null,
+    findingSource?: string | null,
     categoryId?: AssetCategory | null,
     categoryMode?: 'only' | 'except',
     /** The assets of this group only, whoever asserted the membership. */
@@ -2565,13 +2573,14 @@ export const supportingAssetsService = defineService(
     const filters = {
       search: params.search,
       source: params.source,
+      findingSource: params.findingSource ?? null,
       categoryId: params.categoryId ?? null,
       categoryMode: params.categoryMode ?? 'only',
       groupId: params.groupId ?? null,
       mappedToOrganizationId: params.mappedToOrganizationId,
     };
     // With nothing narrowing the page, `total` already counts the estate, and asking twice counts it twice.
-    const narrowed = params.search !== null || params.source !== null || (params.categoryId ?? null) !== null || (params.groupId ?? null) !== null;
+    const narrowed = params.search !== null || params.source !== null || (params.findingSource ?? null) !== null || (params.categoryId ?? null) !== null || (params.groupId ?? null) !== null;
     const [items, total, narrowedEstateTotal] = await Promise.all([
       repo.findSupportingAssetsPage({ ...params, offset }),
       repo.countSupportingAssets(filters),
@@ -2583,11 +2592,13 @@ export const supportingAssetsService = defineService(
     ]);
     const estateTotal = narrowedEstateTotal ?? total;
     const pageIds = items.map((a) => a.id);
-    const [sources, groupRows] = await Promise.all([
+    const [sources, findingSourceNames, groupRows] = await Promise.all([
       repo.findSourceSummariesByAssetIds(pageIds),
+      repo.findFindingSourceNamesByAssetIds(pageIds),
       repo.findGroupsByAssetIds(pageIds),
     ]);
     const sourcesByAssetId = groupBy(sources, (s) => s.supportingAssetId);
+    const findingSourceNamesByAssetId = groupBy(findingSourceNames, (s) => s.supportingAssetId);
     const groupsByAssetId = groupBy(groupRows, (g) => g.supportingAssetId);
     // Every observation behind the matching assets, not just the page's own: the toolbar's own
     // count must not move when the page changes.
@@ -2596,6 +2607,7 @@ export const supportingAssetsService = defineService(
       items: items.map((asset) => ({
         ...asset,
         sources: sourcesByAssetId.get(asset.id) ?? [],
+        findingSourceNames: (findingSourceNamesByAssetId.get(asset.id) ?? []).map((row) => row.name),
         groups: (groupsByAssetId.get(asset.id) ?? []).map(({ id, name }) => ({ id, name })),
       })),
       total,
@@ -2647,6 +2659,7 @@ export const supportingAssetsService = defineService(
     };
   },
   getAssetCountsBySource: async ({ repo }, mappedToOrganizationId: string | null = null) => repo.getAssetCountsBySource(mappedToOrganizationId),
+  getAssetCountsByFindingSource: async ({ repo }, mappedToOrganizationId: string | null = null) => repo.getAssetCountsByFindingSource(mappedToOrganizationId),
 
   /**
    * Says a finding is there on an asset, by hand, through the message every source sends. A CVE is
@@ -3031,10 +3044,14 @@ export const supportingAssetsService = defineService(
     }
     // The last entry of an asset listed twice wins, as a connector's page dedup keeps its last row.
     const bySourceAssetId = new Map(assets.map((a) => [a.sourceAssetId, a]));
+    // A push carries no date of its own: an asset is seen when XTM One pushes it.
+    const pushedAt = new Date();
     const deduped: Array<ObservationInput> = [...bySourceAssetId.values()].map((a) => ({
       sourceAssetId: xtmOneObservationId(a.sourceAssetId),
       connectorId: null,
       source: XTM_ONE_SOURCE,
+      firstSeenAt: pushedAt,
+      lastSeenAt: pushedAt,
       categoryId: a.categoryId,
       subcategoryId: a.subcategoryId ?? null,
       name: a.name ?? null,
@@ -3048,6 +3065,7 @@ export const supportingAssetsService = defineService(
       sameAs: a.sameAs ?? [],
     }));
     return atomic(async ({ repo: atomicRepo }) => {
+      await atomicRepo.ensureSources(tenantId, [XTM_ONE_SOURCE]);
       const { sourceAssetIdToAssetId, outcomes } = await writeAssetObservations(atomicRepo, tenantId, deduped, new Map(), 'xtm_one');
       const items: Array<{ sourceAssetId: string, supportingAssetId: string, outcome: PushOutcome }> = [];
       for (const a of bySourceAssetId.values()) {

@@ -1,7 +1,7 @@
 import type { SQL } from 'drizzle-orm';
 import type { PgColumn } from 'drizzle-orm/pg-core';
 import { and, asc, count, countDistinct, desc, eq, exists, gt, gte, ilike, inArray, isNotNull, isNull, lt, max, ne, not, notExists, notInArray, or, sql } from 'drizzle-orm';
-import { alias } from 'drizzle-orm/pg-core';
+import { alias, unionAll } from 'drizzle-orm/pg-core';
 import type { EvidenceState, SupportingAssetExposure } from '../supporting-assets/schema';
 import type { AssetCategory, ExpectationType, FindingDefinitionKind, FindingListState, MisconfigurationCheck, MisconfigurationKind } from '../supporting-assets/constants';
 import type { CatalogueEdgeFunction } from '../controls/capability/constants';
@@ -22,11 +22,11 @@ import { defineRepository } from '../../registry';
 import { estateFilter, estateOfMappedScope } from '../organizations/estate-filter';
 import { assetReadable } from '../supporting-assets/asset-readable';
 import { EXPECTATION_TYPE_TO_FUNCTION } from '../control-validation/constants';
-import { DEFAULT_EVIDENCE_STATE, isTlsPqcCheckKind, RESERVED_FINDING_SOURCE_TYPES, TESTED_MISCONFIGURATION_CHECK, UNRECOGNISED_LINE_KIND } from '../supporting-assets/constants';
+import { DEFAULT_EVIDENCE_STATE, isTlsPqcCheckKind, NO_SOURCE_NAMES, TESTED_MISCONFIGURATION_CHECK, UNRECOGNISED_LINE_KIND } from '../supporting-assets/constants';
 import { assetEvidence } from '../supporting-assets/schema';
 import { enabledIdentitiesOf } from '../supporting-assets/enabled-identities';
 import { findingAsset } from '../supporting-assets/finding-asset';
-import { reportedObservation } from '../supporting-assets/reported-observation';
+import { pushedObservation, pushedSubSourceName, reportedObservation, reportedSourceName } from '../supporting-assets/reported-observation';
 import { findingKindOfColumns } from '../supporting-assets/finding-kind';
 import { findingListState, latestEvidenceState, latestVerdictsOf, storedFindingVerdict } from '../supporting-assets/latest-evidence-state';
 import { isEntryRow } from '../supporting-assets/finding-state';
@@ -123,15 +123,10 @@ const findingReportedByNobody = ({ db, views }: Pick<RepositoryContext, 'db' | '
       .where(and(eq(views.assetEvidenceSources.assetEvidenceId, views.assetEvidence.id), reportedObservation(views))),
   );
 
-/** The observations of a source no connector carries: an outside source's, never one of the platform's own. */
-const isOutsideObservation = (views: RepositoryContext['views']) => and(
-  isNull(views.assetEvidenceSources.connectorId),
-  notInArray(views.assetEvidenceSources.source, [...RESERVED_FINDING_SOURCE_TYPES]),
-);
-
 /**
- * The findings one source reports, an integration source or an outside one: the list's source filter
- * and its count share it. `user` is checked first, since it names no source at all.
+ * The findings one source reports, under any name `reportedSourceName` or `pushedSubSourceName`
+ * gives it: a connector's source, a pushing source, or a scanner one names. The list's source
+ * filter and its counts share these names. `user` is checked first, since it names no source at all.
  */
 const findingsReportedBySource = (
   { db, views }: Pick<RepositoryContext, 'db' | 'views'>,
@@ -140,18 +135,17 @@ const findingsReportedBySource = (
   if (source === NO_SOURCE) {
     return findingReportedByNobody({ db, views });
   }
-  if (source === null || (!isIntegrationSource(source) && RESERVED_FINDING_SOURCE_TYPES.includes(source))) {
+  if (source === null || NO_SOURCE_NAMES.includes(source)) {
     return undefined;
   }
-  if (!isIntegrationSource(source)) {
-    return inArray(views.assetEvidence.id, db.select({ assetEvidenceId: views.assetEvidenceSources.assetEvidenceId })
-      .from(views.assetEvidenceSources)
-      .where(and(isOutsideObservation(views), eq(views.assetEvidenceSources.source, source))));
-  }
+  const pushedAs = and(
+    pushedObservation(views),
+    or(eq(views.assetEvidenceSources.source, source), eq(views.assetEvidenceSources.subSource, source)),
+  );
   const sourceFilterSq = db.select({ assetEvidenceId: views.assetEvidenceSources.assetEvidenceId })
     .from(views.assetEvidenceSources)
-    .innerJoin(views.integrationSettings, eq(views.integrationSettings.id, views.assetEvidenceSources.connectorId))
-    .where(eq(views.integrationSettings.source, source));
+    .leftJoin(views.integrationSettings, eq(views.integrationSettings.id, views.assetEvidenceSources.connectorId))
+    .where(isIntegrationSource(source) ? or(eq(views.integrationSettings.source, source), pushedAs) : pushedAs);
   return inArray(views.assetEvidence.id, sourceFilterSq);
 };
 
@@ -823,30 +817,27 @@ const estateRunVerdictsUpTo = (
   { upTo },
 );
 
-/**
- * The name of the source behind an observation joined, left, to its connector: a connector's source,
- * or an outside source's type, which no connector carries. Null for a finding attached by hand.
- */
-const reportedSourceName = (views: RepositoryContext['views']) =>
-  sql<string | null>`coalesce(${views.integrationSettings.source}, case when ${isOutsideObservation(views)} then ${views.assetEvidenceSources.source} end)`;
+/** A name both a source and a scanner behind another one answer to is listed once. */
+const uniqueNames = (names: Array<string>): Array<string> => [...new Set(names)];
 
+/** The sources first, each in name order, then the scanners pushed observations name behind them. */
 const reportedSourceNames = (views: RepositoryContext['views']) => {
   const name = reportedSourceName(views);
-  return sql<Array<string>>`coalesce(array_agg(distinct ${name}) filter (where ${name} is not null), array[]::text[])`;
+  const subSource = pushedSubSourceName(views);
+  return sql<Array<string>>`(coalesce(array_agg(distinct ${name}) filter (where ${name} is not null), array[]::text[])
+    || coalesce(array_agg(distinct ${subSource}) filter (where ${subSource} is not null), array[]::text[]))`.mapWith(uniqueNames);
 };
 
 /** The sources reporting the findings `where` selects, by name, in order; `where` may read the findings and their scores. */
 const reportedSourcesWhere = async ({ db, views }: Pick<RepositoryContext, 'db' | 'views'>, where: SQL | undefined): Promise<Array<string>> => {
-  const name = reportedSourceName(views);
   const rows = await db
-    .selectDistinct({ source: sql<string>`${name}`.as('source_name') })
+    .selectDistinct({ source: reportedSourceName(views), subSource: pushedSubSourceName(views) })
     .from(views.assetEvidenceSources)
     .innerJoin(views.assetEvidence, eq(views.assetEvidence.id, views.assetEvidenceSources.assetEvidenceId))
     .leftJoin(views.findingScores, eq(views.findingScores.assetEvidenceId, views.assetEvidence.id))
     .leftJoin(views.integrationSettings, eq(views.integrationSettings.id, views.assetEvidenceSources.connectorId))
-    .where(and(where, sql`${name} is not null`))
-    .orderBy(sql`source_name`);
-  return rows.map((row) => row.source);
+    .where(and(where, sql`${reportedSourceName(views)} is not null`));
+  return uniqueNames(rows.flatMap((row) => [row.source, row.subSource].filter((name): name is string => name !== null))).sort();
 };
 
 /**
@@ -859,7 +850,7 @@ const reportingSources = ({ views }: Pick<RepositoryContext, 'views'>) => sql<Ar
   from ${views.assetEvidenceSources}
   left join ${views.integrationSettings} on ${views.integrationSettings.id} = ${views.assetEvidenceSources.connectorId}
   where ${views.assetEvidenceSources.assetEvidenceId} = ${views.assetEvidence.id}
-)`;
+)`.mapWith(uniqueNames);
 
 /** Two sources may report different OS families, and neither is preferred. */
 const assetPlatforms = ({ views }: Pick<RepositoryContext, 'views'>) => sql<Array<string>>`(
@@ -2285,27 +2276,19 @@ export const findingScoreRepository = defineRepository({
       findingsOnEstate({ db, views }, mappedToOrganizationId),
       applicableOnly ? findingsInState(views, 'applicable') : undefined,
     );
+    const namedBy = (name: SQL<string | null>) => db
+      .select({ name: sql<string>`${name}`.as('name'), assetEvidenceId: views.assetEvidenceSources.assetEvidenceId })
+      .from(views.assetEvidenceSources)
+      .innerJoin(views.assetEvidence, eq(views.assetEvidence.id, views.assetEvidenceSources.assetEvidenceId))
+      .leftJoin(views.findingScores, eq(views.findingScores.assetEvidenceId, views.assetEvidence.id))
+      .leftJoin(views.integrationSettings, eq(views.integrationSettings.id, views.assetEvidenceSources.connectorId))
+      .where(and(isOnFindingsList(views), onEstate, sql`${name} is not null`));
+    const named = unionAll(namedBy(reportedSourceName(views)), namedBy(pushedSubSourceName(views))).as('named_finding');
     const bySource = await db
-      .select({
-        source: views.integrationSettings.source,
-        findingCount: countDistinct(views.assetEvidenceSources.assetEvidenceId),
-      })
-      .from(views.assetEvidenceSources)
-      .innerJoin(views.integrationSettings, eq(views.integrationSettings.id, views.assetEvidenceSources.connectorId))
-      .innerJoin(views.assetEvidence, eq(views.assetEvidence.id, views.assetEvidenceSources.assetEvidenceId))
-      .leftJoin(views.findingScores, eq(views.findingScores.assetEvidenceId, views.assetEvidence.id))
-      .where(and(isOnFindingsList(views), onEstate))
-      .groupBy(views.integrationSettings.source);
-    const byOutsideSource = await db
-      .select({
-        source: views.assetEvidenceSources.source,
-        findingCount: countDistinct(views.assetEvidenceSources.assetEvidenceId),
-      })
-      .from(views.assetEvidenceSources)
-      .innerJoin(views.assetEvidence, eq(views.assetEvidence.id, views.assetEvidenceSources.assetEvidenceId))
-      .leftJoin(views.findingScores, eq(views.findingScores.assetEvidenceId, views.assetEvidence.id))
-      .where(and(isOnFindingsList(views), onEstate, isOutsideObservation(views)))
-      .groupBy(views.assetEvidenceSources.source);
+      .select({ source: named.name, findingCount: countDistinct(named.assetEvidenceId) })
+      .from(named)
+      .groupBy(named.name)
+      .orderBy(asc(named.name));
 
     const userRows = await db
       .select({ value: count() })
@@ -2320,7 +2303,6 @@ export const findingScoreRepository = defineRepository({
 
     return [
       ...bySource,
-      ...byOutsideSource,
       ...(userCount > 0 ? [{ source: NO_SOURCE, findingCount: userCount }] : []),
     ];
   },

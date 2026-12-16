@@ -34,6 +34,9 @@ const MICROSOFT_DEFENDER_BASE_URL = 'https://security.microsoft.com';
 export const hasLiveConnectorSource = (sources: ReadonlyArray<{ connectorId: string | null }>): boolean =>
   sources.some((s) => s.connectorId !== null);
 
+export const ownSourceNames = (sources: ReadonlyArray<{ source: string | null }>): Array<string> =>
+  [...new Set(sources.flatMap((s) => (s.source === null ? [] : [s.source])))];
+
 /** Resync hands hand-set fields back to automation: it needs both a field to hand back and a live connector to take it. */
 export const canResyncWithConnectors = (manualFieldCount: number, sources: ReadonlyArray<{ connectorId: string | null }>): boolean =>
   manualFieldCount > 0 && hasLiveConnectorSource(sources);

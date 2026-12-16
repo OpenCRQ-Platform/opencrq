@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildLinks, buildOpenCtiObjectLink, canResyncWithConnectors, hasLiveConnectorSource } from './connectors-utils';
+import { buildLinks, buildOpenCtiObjectLink, canResyncWithConnectors, hasLiveConnectorSource, ownSourceNames } from './connectors-utils';
 
 describe('hasLiveConnectorSource', () => {
   it('is false with no sources at all', () => {
@@ -189,5 +189,15 @@ describe('buildOpenCtiObjectLink', () => {
 
   it('builds no link from an unusable base URL', () => {
     expect(buildOpenCtiObjectLink('::not-a-url::', VULNERABILITY_STIX_ID)).toBeNull();
+  });
+});
+
+describe('ownSourceNames', () => {
+  it('keeps the order, drops a hand-made row and a repeated name', () => {
+    expect(ownSourceNames([{ source: 'microsoft_graph' }, { source: null }, { source: 'xtm_one' }, { source: 'microsoft_graph' }])).toEqual(['microsoft_graph', 'xtm_one']);
+  });
+
+  it('is empty for an asset with no named source', () => {
+    expect(ownSourceNames([{ source: null }])).toEqual([]);
   });
 });

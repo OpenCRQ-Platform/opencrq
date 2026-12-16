@@ -55,7 +55,7 @@ export const findingsTableColumns = <T extends FindingTableRow>(
     }]
     : [];
 
-  const assetColumns: Array<ColumnDefWithOptionsHeader<T, unknown>> = showAsset
+  const assetNameColumns: Array<ColumnDefWithOptionsHeader<T, unknown>> = showAsset
     ? [
       {
         id: 'assetName',
@@ -66,6 +66,11 @@ export const findingsTableColumns = <T extends FindingTableRow>(
           <AssetName name={row.original.assetName} derivedName={row.original.assetDerivedName} className="font-medium truncate" />
         ),
       },
+    ]
+    : [];
+
+  const assetTypeColumns: Array<ColumnDefWithOptionsHeader<T, unknown>> = showAsset
+    ? [
       {
         id: 'assetCategoryId',
         accessorFn: (row) => row.assetCategoryId,
@@ -115,6 +120,7 @@ export const findingsTableColumns = <T extends FindingTableRow>(
           );
       },
     },
+    ...assetNameColumns,
     {
       id: 'kind',
       accessorFn: (row) => findingTypeLabel(row.kind),
@@ -122,8 +128,6 @@ export const findingsTableColumns = <T extends FindingTableRow>(
       size: 160,
       cell: ({ row }): ReactElement => <Chip label={findingTypeLabel(row.original.kind)} />,
     },
-    ...stateColumns,
-    ...reappearanceColumns,
     {
       id: 'score',
       accessorFn: (row) => row.score ?? undefined,
@@ -148,7 +152,9 @@ export const findingsTableColumns = <T extends FindingTableRow>(
         );
       },
     },
-    ...assetColumns,
+    ...assetTypeColumns,
+    ...reappearanceColumns,
+    ...stateColumns,
     {
       id: 'connectorSource',
       accessorFn: (row) => row.sources.join(','),

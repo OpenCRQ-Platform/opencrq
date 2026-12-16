@@ -256,12 +256,16 @@ msgid "{0, plural, one {Ask {thirdPartyName} to fix its failing endpoint} other 
 msgstr "{0, plural, one {Demander à {thirdPartyName} de corriger son point d'accès en échec} other {Demander à {thirdPartyName} de corriger ses points d'accès en échec (#)}}"
 
 #. placeholder {0}: sources.length
-msgid "{0, plural, one {Asset reported by # connector} other {Asset reported by # connectors}}"
-msgstr "{0, plural, one {Actif signalé par # connecteur} other {Actif signalé par # connecteurs}}"
+msgid "{0, plural, one {Asset reported by # source} other {Asset reported by # sources}}"
+msgstr "{0, plural, one {Actif signalé par # source} other {Actif signalé par # sources}}"
 
 #. placeholder {0}: dimensions.length
 msgid "{0, plural, one {carries} other {carry}}"
 msgstr "{0, plural, one {concerne} other {concernent}}"
+
+#. placeholder {0}: reportingFindingSources.length
+msgid "{0, plural, one {Findings reported by # source} other {Findings reported by # sources}}"
+msgstr "{0, plural, one {Findings signalés par # source} other {Findings signalés par # sources}}"
 
 #. placeholder {0}: staleTest.days
 msgid "{0, plural, one {First seen # day ago} other {First seen # days ago}}"
@@ -3385,8 +3389,8 @@ msgstr "Détail de l'actif"
 msgid "Asset linked to the data."
 msgstr "Actif lié aux données."
 
-msgid "Asset reported by no connector"
-msgstr "Actif signalé par aucun connecteur"
+msgid "Asset reported by no source"
+msgstr "Actif signalé par aucune source"
 
 msgid "Asset resynced with its connectors successfully."
 msgstr "Actif resynchronisé avec ses connecteurs."
@@ -6860,8 +6864,17 @@ msgstr "Findings lus"
 msgid "Findings removed"
 msgstr "Findings retirés"
 
+msgid "Findings reported by no source"
+msgstr "Findings signalés par aucune source"
+
 msgid "Findings skipped"
 msgstr "Findings ignorés"
+
+msgid "Findings source"
+msgstr "Source des findings"
+
+msgid "Findings sources"
+msgstr "Sources des findings"
 
 msgid "Findings the scanners connected to XTM One push to OpenCRQ."
 msgstr "Les findings que les scanners connectés à XTM One envoient à OpenCRQ."

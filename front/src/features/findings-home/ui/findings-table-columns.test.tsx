@@ -110,3 +110,11 @@ describe('findingsTableColumns type, state and last seen', () => {
     expect(screen.queryByText('Sep 10, 2026')).toBeNull();
   });
 });
+
+describe('findingsTableColumns order', () => {
+  it('should put the asset second, then the type, the score, the asset type and the reappearances', () => {
+    const ids = findingsTableColumns({ showState: true, showAsset: true, showReappearances: true }).map((column) => column.id);
+
+    expect(ids).toEqual(['name', 'assetName', 'kind', 'score', 'assetCategoryId', 'reappearanceCount', 'currentState', 'connectorSource', 'lastEvaluatedAt', 'ageDays']);
+  });
+});

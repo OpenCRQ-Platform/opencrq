@@ -8,17 +8,19 @@ import type { EstateMode } from '@app/module/client';
 export type AssetsEmptyState = 'estate-empty' | 'scope-unmapped' | 'no-results';
 
 /** Whether a search or a filter narrows the list, which is what tells no result from no asset. */
-export const isAssetsListFiltered = ({ search, source, category, group = 'all' }: {
+export const isAssetsListFiltered = ({ search, source, findingSource = 'all', category, group = 'all' }: {
   search: string,
   source: string,
+  findingSource?: string,
   category: string,
   group?: string,
-}): boolean => search.trim() !== '' || source !== 'all' || category !== 'all' || group !== 'all';
+}): boolean => search.trim() !== '' || source !== 'all' || findingSource !== 'all' || category !== 'all' || group !== 'all';
 
 export const resolveAssetsEmptyState = ({
   total,
   search,
   source,
+  findingSource = 'all',
   category,
   group = 'all',
   estateMode,
@@ -27,6 +29,7 @@ export const resolveAssetsEmptyState = ({
   total: number,
   search: string,
   source: string,
+  findingSource?: string,
   category: string,
   /** The group filter, `all` when none narrows the list. */
   group?: string,
@@ -37,7 +40,7 @@ export const resolveAssetsEmptyState = ({
   if (total > 0) {
     return null;
   }
-  if (isAssetsListFiltered({ search, source, category, group })) {
+  if (isAssetsListFiltered({ search, source, findingSource, category, group })) {
     return 'no-results';
   }
   if (estateMode !== 'closed') {
