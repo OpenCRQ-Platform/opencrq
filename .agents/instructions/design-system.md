@@ -83,8 +83,8 @@ adoption work item for implementation, not a surprise discovered mid-story.
   `fds-migration/LIBRARY-FEEDBACK.md` entry and an `FDS-WORKAROUND #N` comment, and removed once
   the library ships the component (`front/src/components/shared/notice.tsx` is one). This is how
   RULE-GAPS-02 applies here: the existing library it names is the vendored legacy library, which
-  takes no new consumer (see the FDS migration conventions). On any other point the skill wins.
-  Never fork or approximate a component FDS ships, and never build a stopgap with another UI
+  takes no new consumer (see the FDS migration conventions). On any other point of `Gaps.md`, the
+  skill wins. Never fork or approximate a component FDS ships, and never build a stopgap with another UI
   library or raw colors.
 - **No access to the design-system repository** (an outside contributor): commit the report in
   `FDS-GAPS.md` at the root, as RULE-GAPS-06 says. A reviewer with access opens the issue, and the
