@@ -16,10 +16,17 @@ describe('controlMembersOf', () => {
   });
 });
 
+const NONE = { cveId: null, mitreTechniqueExternalId: null, mitreTechniqueName: null };
+
 describe('controlUniqueFindingName', () => {
   it('names a weakness by its own words, and a check by its name', () => {
-    expect(controlUniqueFindingName({ kind: 'openaev_weakness', detail: 'TLS 1.0 enabled' })).toBe('TLS 1.0 enabled');
-    expect(controlUniqueFindingName({ kind: 'no_hybrid_key_exchange', detail: null })).toBe('Hybrid key exchange');
+    expect(controlUniqueFindingName({ ...NONE, kind: 'openaev_weakness', detail: 'TLS 1.0 enabled' })).toBe('TLS 1.0 enabled');
+    expect(controlUniqueFindingName({ ...NONE, kind: 'no_hybrid_key_exchange', detail: null })).toBe('Hybrid key exchange');
+  });
+
+  it('names a vulnerability by its CVE and an expectation by its technique', () => {
+    expect(controlUniqueFindingName({ ...NONE, kind: null, detail: null, cveId: 'CVE-2024-3400' })).toBe('CVE-2024-3400');
+    expect(controlUniqueFindingName({ ...NONE, kind: null, detail: null, mitreTechniqueExternalId: 'T1040', mitreTechniqueName: 'Network Sniffing' })).toBe('T1040 Network Sniffing');
   });
 });
 

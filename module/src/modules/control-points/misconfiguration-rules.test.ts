@@ -26,10 +26,10 @@ describe('countedMembers and countedAgainstOf', () => {
     { definitionId: 'legacy', capabilityId: 'dit-pqc', families: ['web_application' as const] },
   ];
 
-  it('lists every member on its families, or the one member chosen', () => {
+  it('lists every member, or the one member chosen', () => {
     const members = controlMembersOf(CAPABILITIES, 'dit') ?? [];
     expect(countedMembers(members, null).map((member) => member.capabilityId)).toEqual(['dit', 'dit-pqc']);
-    expect(countedMembers(members, 'dit-pqc')).toEqual([{ capabilityId: 'dit-pqc', families: ['container_workload', 'host', 'network_device', 'web_application'] }]);
+    expect(countedMembers(members, 'dit-pqc')).toEqual([{ capabilityId: 'dit-pqc' }]);
   });
 
   it('counts a finding against the members protecting its asset\'s family alone', () => {
@@ -57,10 +57,11 @@ describe('misconfigurationTargetsOf', () => {
         capability: { id: 'dit-pqc', externalId: 'DIT-PQC', name: 'Post-Quantum Key Exchange' },
         control: { id: 'dit', externalId: 'DIT', name: 'Data in Transit Encryption' },
         measured: true,
+        families: ['container_workload', 'host', 'network_device', 'web_application'],
         origins: [rule('r2', 'Hybrid'), source],
       },
-      { capability: { id: 'dit', externalId: 'DIT', name: 'Data in Transit Encryption' }, control: null, measured: false, origins: [rule('r1', 'Legacy')] },
-      { capability: { id: 'pki', externalId: 'PKI', name: 'PKI' }, control: null, measured: false, origins: [source] },
+      { capability: { id: 'dit', externalId: 'DIT', name: 'Data in Transit Encryption' }, control: null, measured: false, families: ['container_workload', 'host', 'network_device', 'web_application'], origins: [rule('r1', 'Legacy')] },
+      { capability: { id: 'pki', externalId: 'PKI', name: 'PKI' }, control: null, measured: false, families: ['host', 'identity', 'network_device'], origins: [source] },
     ]);
   });
 });

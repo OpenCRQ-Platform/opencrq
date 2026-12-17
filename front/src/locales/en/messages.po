@@ -1892,6 +1892,9 @@ msgstr "<0>{completed}</0> <1>/ {total} requirements</1>"
 msgid "<0>{cveId}</0> <1>on</1> <2/>"
 msgstr "<0>{cveId}</0> <1>on</1> <2/>"
 
+msgid "<0>{failed}</0> failed of <1>{total}</1> protected"
+msgstr "<0>{failed}</0> failed of <1>{total}</1> protected"
+
 msgid "<0>{fed}</0> <1>/ {reached} controls</1>"
 msgstr "<0>{fed}</0> <1>/ {reached} controls</1>"
 
@@ -5727,6 +5730,18 @@ msgstr "Do you hold personal data beyond your own employees?"
 msgid "Documented for this CVE in the curated CVE-to-ATT&CK corpus."
 msgstr "Documented for this CVE in the curated CVE-to-ATT&CK corpus."
 
+msgctxt "control asset result"
+msgid "Does not count"
+msgstr "Does not count"
+
+msgctxt "control finding counts against"
+msgid "Does not count"
+msgstr "Does not count"
+
+msgctxt "finding control effect"
+msgid "Does not count"
+msgstr "Does not count"
+
 msgid "Does not cover this technique"
 msgstr "Does not cover this technique"
 
@@ -7922,6 +7937,9 @@ msgstr "Its filter leaves out {relationships}, so {losses} will arrive. Widen it
 msgid "Its findings are not scored yet. The score appears once the next recompute has run."
 msgstr "Its findings are not scored yet. The score appears once the next recompute has run."
 
+msgid "Its findings are on a family of assets this control does not protect: they count for nothing."
+msgstr "Its findings are on a family of assets this control does not protect: they count for nothing."
+
 msgid "Its findings were last seen before the {validityDays}-day validity of a test result set in the settings."
 msgstr "Its findings were last seen before the {validityDays}-day validity of a test result set in the settings."
 
@@ -9225,6 +9243,9 @@ msgstr "New and closed per month"
 msgid "New assessment"
 msgstr "New assessment"
 
+msgid "New mapping rule"
+msgstr "New mapping rule"
+
 msgid "New plan"
 msgstr "New plan"
 
@@ -9558,14 +9579,14 @@ msgstr "No financial profile"
 msgid "No finding"
 msgstr "No finding"
 
-msgid "No finding a measurement rule counts against this control is on an asset, and no harvest now, decrypt later scenario carries its data on one."
-msgstr "No finding a measurement rule counts against this control is on an asset, and no harvest now, decrypt later scenario carries its data on one."
-
 msgid "No finding a measurement rule counts against this control stands in this state."
 msgstr "No finding a measurement rule counts against this control stands in this state."
 
 msgid "No finding affects the assets in this scenario's blast radius."
 msgstr "No finding affects the assets in this scenario's blast radius."
+
+msgid "No finding counts against this control."
+msgstr "No finding counts against this control."
 
 msgid "No finding currently sits in the critical band · score {range}"
 msgstr "No finding currently sits in the critical band · score {range}"
@@ -11765,6 +11786,10 @@ msgstr "Proprietary information"
 
 msgid "Protect"
 msgstr "Protect"
+
+msgctxt "control asset result filter"
+msgid "Protected"
+msgstr "Protected"
 
 msgid "Protected asset families"
 msgstr "Protected asset families"
@@ -15006,8 +15031,8 @@ msgstr "The finding count on a technique is corroboration, not an input: the eng
 msgid "The finding entered by hand is marked as no longer present. It stays on the asset with its history, and reads as resolved unless a connector still reports it. Entering it again reopens it."
 msgstr "The finding entered by hand is marked as no longer present. It stays on the asset with its history, and reads as resolved unless a connector still reports it. Entering it again reopens it."
 
-msgid "The findings a measurement rule counts for {externalId} or one of its layers, from every source. A failed one lowers the control on its asset, a passed one proves it."
-msgstr "The findings a measurement rule counts for {externalId} or one of its layers, from every source. A failed one lowers the control on its asset, a passed one proves it."
+msgid "The findings a measurement rule counts for {externalId} or one of its layers, from every source. A failed one lowers the control on its asset, a passed one proves it. One on an asset of a family the control does not protect is listed and counts for nothing."
+msgstr "The findings a measurement rule counts for {externalId} or one of its layers, from every source. A failed one lowers the control on its asset, a passed one proves it. One on an asset of a family the control does not protect is listed and counts for nothing."
 
 msgid "The findings for this scenario are unavailable, so this is not a clean scenario."
 msgstr "The findings for this scenario are unavailable, so this is not a clean scenario."
@@ -17326,6 +17351,9 @@ msgstr "Why switch the strength to manual?"
 
 msgid "Why the relevance is"
 msgstr "Why the relevance is"
+
+msgid "Why this asset does not count"
+msgstr "Why this asset does not count"
 
 msgid "Why this CVE is not priced"
 msgstr "Why this CVE is not priced"

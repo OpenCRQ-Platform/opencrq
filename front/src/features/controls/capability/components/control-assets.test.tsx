@@ -89,6 +89,7 @@ const FAILING = {
   name: 'portal',
   derivedName: null,
   result: 'failed',
+  counts: true,
   lastSeenAt: '2026-12-05T10:00:00.000Z',
   applicableFindingCount: 2,
   passedFindingCount: 3,
@@ -130,9 +131,20 @@ const CONTROL = {
   layers: [{ id: '00000000-0000-7000-8000-0000000000c2', externalId: 'DIT-PQC', name: 'Post-Quantum Key Exchange' }],
 };
 
-const renderAssets = (assets: Array<unknown> = [FAILING, PASSING, UNTESTED]) => renderWithTrpc(
+const PROTECTED = [
+  { supportingAssetId: FAILING.supportingAssetId, name: 'portal', derivedName: null, result: 'failed' },
+  { supportingAssetId: UNTESTED.supportingAssetId, name: 'vault', derivedName: null, result: 'untested' },
+  { supportingAssetId: '00000000-0000-7000-8000-000000000004', name: 'archive', derivedName: null, result: 'untested' },
+];
+
+const renderAssets = (assets: Array<unknown> = [FAILING, PASSING, UNTESTED], measured = true) => renderWithTrpc(
   <ControlAssets capability={CONTROL} />,
-  { answers: { 'crqIndicators.getControlAssets': { measured: true, measuredValidityDays: null, assets } } },
+  {
+    answers: {
+      'crqIndicators.getControlAssets': { measured, measuredValidityDays: null, protectedCount: 10, failedCount: 1, untestedCount: 7, assets },
+      'crqIndicators.getControlProtectedAssets': PROTECTED,
+    },
+  },
 );
 
 describe('ControlAssets', () => {
@@ -145,7 +157,58 @@ describe('ControlAssets', () => {
 
     await screen.findAllByTestId('row');
     const filters = screen.getByRole('group', { name: 'Filter by result' });
-    expect(within(filters).getAllByRole('button').map((button) => button.textContent)).toEqual(['All3', 'Failed1', 'Untested1', 'Expired0', 'Passed1', 'To complete2']);
+    expect(within(filters).getAllByRole('button').map((button) => button.textContent))
+      .toEqual(['All2', 'Failed1', 'Expired0', 'Passed1', 'Untested7', 'Does not count0', 'To complete2']);
+  });
+
+  it('opens on the figure of the failed assets among those the control protects', async () => {
+    renderAssets();
+
+    await screen.findAllByTestId('row');
+    expect(screen.getByText(/failed of/).textContent).toBe('1 failed of 10 protected');
+    fireEvent.click(screen.getByRole('button', { name: '10' }));
+    expect(setFilters).toHaveBeenCalledWith({ verdict: 'protected' });
+  });
+
+  it('leaves the untested assets out of the default view and reads the protected assets only when asked', async () => {
+    const { calls } = renderAssets();
+
+    expect((await screen.findAllByTestId('row')).length).toBe(2);
+    expect(calls.map((call) => call.path)).not.toContain('crqIndicators.getControlProtectedAssets');
+  });
+
+  it('lists, untested, the protected assets no counted finding reaches', async () => {
+    search = { verdict: 'untested' };
+    renderAssets();
+
+    const rows = await screen.findAllByTestId('row');
+    expect(rows.map((row) => row.querySelector('[data-column="asset"]')?.textContent)).toEqual(['vault', 'archive']);
+    expect(rows.map((row) => row.querySelector('[data-column="result"]')?.textContent)).toEqual(['Untested', 'Untested']);
+  });
+
+  it('lists every protected asset, whatever its result, when the figure is opened', async () => {
+    search = { verdict: 'protected' };
+    renderAssets();
+
+    expect((await screen.findAllByTestId('row')).length).toBe(3);
+  });
+
+  it('marks an asset whose findings are on a family the control does not protect as not counting', async () => {
+    search = { verdict: 'does_not_count' };
+    renderAssets([{ ...FAILING, counts: false }, PASSING]);
+
+    const [row] = await screen.findAllByTestId('row');
+    expect(screen.getAllByTestId('row')).toHaveLength(1);
+    expect(row.querySelector('[data-column="result"]')?.textContent).toContain('Does not count');
+  });
+
+  it('leaves the harvest columns to a control a check measures', async () => {
+    renderAssets([FAILING, PASSING], false);
+
+    const [row] = await screen.findAllByTestId('row');
+    expect(row.querySelector('[data-column="scenarios"]')).toBeNull();
+    expect(row.querySelector('[data-column="toComplete"]')).toBeNull();
+    expect(within(screen.getByRole('group', { name: 'Filter by result' })).queryByRole('button', { name: /To complete/ })).toBeNull();
   });
 
   it('keeps, to complete, the assets missing something, each with the one action that brings it in', async () => {
@@ -178,9 +241,10 @@ describe('ControlAssets', () => {
   });
 
   it('reads each asset by its result, with nothing that names a test', async () => {
+    search = { verdict: 'protected' };
     renderAssets();
 
-    const [failing, , untested] = await screen.findAllByTestId('row');
+    const [failing, untested] = await screen.findAllByTestId('row');
     expect(failing.querySelector('[data-column="result"]')?.textContent).toBe('Failed');
     expect(untested.querySelector('[data-column="lastSeenAt"]')?.textContent).toBe('-');
     expect(untested.querySelector('[data-column="sources"]')?.textContent).toBe('-');
@@ -239,9 +303,12 @@ describe('ControlAssets', () => {
     expect(navigate).toHaveBeenCalledWith(expect.objectContaining({ to: '/$tenantId/{-$organizationId}/assets/$supportingAssetId' }));
   });
 
-  it('says why the list is empty when no counted finding is on an asset and no scenario carries data on one', async () => {
+  it('says no finding counts against the control when none is on an asset, with the way to map one', async () => {
     renderAssets([]);
 
-    expect(await screen.findByText(/No finding a measurement rule counts against this control is on an asset/)).toBeTruthy();
+    expect(await screen.findByText('No finding counts against this control.')).toBeTruthy();
+    const create = screen.getByRole('link', { name: 'New mapping rule' });
+    expect(create.dataset.to).toBe('/$tenantId/{-$organizationId}/settings/engine/measurement-rules');
+    expect(JSON.parse(create.dataset.search ?? '')).toEqual({ newControl: CONTROL.id });
   });
 });

@@ -1,6 +1,6 @@
 import type { SQLWrapper } from 'drizzle-orm';
 import type { PgColumn } from 'drizzle-orm/pg-core';
-import { and, desc, eq, inArray, is, isNotNull, max, ne, SQL, sql } from 'drizzle-orm';
+import { and, desc, eq, inArray, is, isNotNull, max, ne, notInArray, SQL, sql } from 'drizzle-orm';
 import type { RepositoryContext } from '../../registry';
 import type { CheckVerdict, OpenaevCheckName } from '../openaev-connector/schema';
 import type { MisconfigurationCheck, MisconfigurationKind } from '../supporting-assets/constants';
@@ -309,6 +309,28 @@ export const findCountedFindings = async (
   return findCountingObservations(context, and(
     isOneOfDefinitions(evidence.definitionId, definitionsDecidingControls(context, sql`(${capability})`)),
     inArray(evidence.supportingAssetId, db.select({ id: views.supportingAssets.id }).from(views.supportingAssets).where(inArray(views.supportingAssets.categoryId, [...families]))),
+  ), undefined, assetFilter);
+};
+
+/**
+ * The counting observations of the findings whose definition the mapping decides the control or layer
+ * `capabilityExternalId` by, on the assets of a family it does not protect: the engine applies the
+ * control nowhere there, so these findings count for nothing.
+ */
+export const findOffFamilyFindings = async (
+  context: ReadContext,
+  capabilityExternalId: string,
+  assetFilter: (supportingAssetId: PgColumn) => SQL | undefined,
+): Promise<Array<CountedFinding>> => {
+  const { db, views } = context;
+  const families = protectedFamilies(capabilityExternalId);
+  const evidence = views.assetEvidence;
+  const capability = db.select({ id: views.controlCapabilities.id }).from(views.controlCapabilities).where(eq(views.controlCapabilities.externalId, capabilityExternalId));
+  return findCountingObservations(context, and(
+    isOneOfDefinitions(evidence.definitionId, definitionsDecidingControls(context, sql`(${capability})`)),
+    families.length === 0
+      ? undefined
+      : notInArray(evidence.supportingAssetId, db.select({ id: views.supportingAssets.id }).from(views.supportingAssets).where(inArray(views.supportingAssets.categoryId, [...families]))),
   ), undefined, assetFilter);
 };
 

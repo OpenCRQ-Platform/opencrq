@@ -4,7 +4,7 @@ import { plural, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { Link, useNavigate } from '@tanstack/react-router';
-import type { FunctionComponent, ReactElement } from 'react';
+import type { FunctionComponent, ReactElement, ReactNode } from 'react';
 import type { ColumnDefWithOptionsHeader } from '../../../../components/ui/data-table-types';
 import type { ControlRef } from '../types/capability';
 import type { ControlUniqueFindingRow } from '../utils/control-finding-rows';
@@ -23,24 +23,60 @@ import { useControlFindingsQueryInput } from '../hooks/use-control-findings-quer
 import { checkFindingType } from '../../../finding-detail/misconfiguration-vocabulary';
 import { controlMembersOf, controlUniqueFindingName, toControlUniqueFindingRow } from '../utils/control-finding-rows';
 import { cellLinkClassName, CountsAgainstCell, CountsAgainstFilter, stopRowClick } from './control-finding-cells';
+import { NoFindingCountsState } from './no-finding-counts-state';
 
 const TABLE_ID = 'control-unique-findings';
 
-/** An asset count opening the unique finding's assets in one state on the families the control protects, nothing to open at zero. */
+const GroupLink: FunctionComponent<{ row: ControlUniqueFindingRow, page: 'overview' | 'assets', search?: Record<string, string | undefined>, className?: string, label?: string, children: ReactNode }> = ({
+  row, page, search, className, label, children,
+}) => {
+  const common = { from: '/$tenantId/{-$organizationId}/controls/$controlId' as const, className, 'aria-label': label, onClick: stopRowClick };
+  if (row.cveId !== null) {
+    return (
+      <Link {...common} to={page === 'assets' ? '/$tenantId/{-$organizationId}/findings/cve/$cveId/assets' : '/$tenantId/{-$organizationId}/findings/cve/$cveId/overview'} params={{ cveId: row.cveId }}>
+        {children}
+      </Link>
+    );
+  }
+  if (row.mitreTechniqueExternalId !== null && row.expectationType !== null) {
+    return (
+      <Link
+        {...common}
+        to={page === 'assets' ? '/$tenantId/{-$organizationId}/findings/technique/$externalId/$expectationType/assets' : '/$tenantId/{-$organizationId}/findings/technique/$externalId/$expectationType/overview'}
+        params={{ externalId: row.mitreTechniqueExternalId, expectationType: row.expectationType }}
+      >
+        {children}
+      </Link>
+    );
+  }
+  if (row.check === null || row.kind === null) {
+    return <span className={className}>{children}</span>;
+  }
+  return (
+    <Link
+      {...common}
+      to={page === 'assets' ? '/$tenantId/{-$organizationId}/findings/$findingType/$check/$kind/assets' : '/$tenantId/{-$organizationId}/findings/$findingType/$check/$kind/overview'}
+      params={{ findingType: checkFindingType(row.check, row.kind), check: row.check, kind: row.kind }}
+      search={page === 'assets' ? search : { detail: row.detail ?? undefined }}
+    >
+      {children}
+    </Link>
+  );
+};
+
+/** A misconfiguration's assets open on the families the control protects, the other types' on every one; nothing to open at zero. */
 const AssetCountLink: FunctionComponent<{ row: ControlUniqueFindingRow, count: number, state: 'applicable' | 'passed', protectedBy: string, label: string }> = ({ row, count, state, protectedBy, label }) => (count === 0
   ? <span className="tabular-nums text-default-secondary">0</span>
   : (
-    <Link
-      from="/$tenantId/{-$organizationId}/controls/$controlId"
-      to="/$tenantId/{-$organizationId}/findings/$findingType/$check/$kind/assets"
-      params={{ findingType: checkFindingType(row.check, row.kind), check: row.check, kind: row.kind }}
-      search={{ detail: row.detail ?? undefined, state, protectedBy }}
+    <GroupLink
+      row={row}
+      page="assets"
+      search={{ detail: row.detail ?? undefined, state, protectedBy: protectedBy === '' ? undefined : protectedBy }}
       className={`${cellLinkClassName} tabular-nums`}
-      aria-label={label}
-      onClick={stopRowClick}
+      label={label}
     >
       {formatNumber(count)}
-    </Link>
+    </GroupLink>
   ));
 
 /** The control's findings grouped by check, kind and wording, whatever the port. */
@@ -51,6 +87,8 @@ export const ControlUniqueFindings: FunctionComponent<{ capability: ControlRef &
   const input = useControlFindingsQueryInput(capability);
   const members = controlMembersOf(capability);
   const { data, isLoading, isError } = useQuery(trpc.findingScore.listControlUniqueFindings.queryOptions(input, { placeholderData: keepPreviousData }));
+  const { data: all } = useQuery(trpc.findingScore.listControlFindings.queryOptions({ ...input, page: 1, limit: 1 }));
+  const noFindingAtAll = all !== undefined && Object.values(all.stateCounts).every((count) => count === 0);
 
   if (isError) {
     return (
@@ -61,7 +99,7 @@ export const ControlUniqueFindings: FunctionComponent<{ capability: ControlRef &
   }
 
   const rows = (data ?? []).map(toControlUniqueFindingRow);
-  const protectedByOf = (row: ControlUniqueFindingRow) => members.filter((member) => row.countsAgainst.includes(member.id)).map((member) => member.externalId).join(',');
+  const protectedByOf = (row: ControlUniqueFindingRow) => (row.check === null ? '' : members.filter((member) => row.countsAgainst.includes(member.id)).map((member) => member.externalId).join(','));
 
   const columns: Array<ColumnDefWithOptionsHeader<ControlUniqueFindingRow, unknown>> = [
     {
@@ -71,19 +109,7 @@ export const ControlUniqueFindings: FunctionComponent<{ capability: ControlRef &
       size: 260,
       cell: ({ row }): ReactElement => {
         const name = controlUniqueFindingName(row.original);
-        return (
-          <Link
-            from="/$tenantId/{-$organizationId}/controls/$controlId"
-            to="/$tenantId/{-$organizationId}/findings/$findingType/$check/$kind/overview"
-            params={{ findingType: checkFindingType(row.original.check, row.original.kind), check: row.original.check, kind: row.original.kind }}
-            search={{ detail: row.original.detail ?? undefined }}
-            className={cellLinkClassName}
-            title={name}
-            onClick={stopRowClick}
-          >
-            {name}
-          </Link>
-        );
+        return <GroupLink row={row.original} page="overview" className={cellLinkClassName}>{name}</GroupLink>;
       },
     },
     {
@@ -154,11 +180,13 @@ export const ControlUniqueFindings: FunctionComponent<{ capability: ControlRef &
         active: filters.search !== '' || input.countsAgainst !== null,
         onClearAll: () => setFilters({ search: '', countsAgainst: undefined }),
       }}
-      emptyState={(
-        <Text variant="content-compact" className="text-default-secondary">
-          <Trans>No finding a measurement rule counts against this control stands in this state.</Trans>
-        </Text>
-      )}
+      emptyState={noFindingAtAll
+        ? <NoFindingCountsState controlId={capability.id} />
+        : (
+          <Text variant="content-compact" className="text-default-secondary">
+            <Trans>No finding a measurement rule counts against this control stands in this state.</Trans>
+          </Text>
+        )}
       leftHeaderContent={(
         <div className="flex flex-wrap items-center gap-3">
           <DebouncedSearchField
@@ -178,12 +206,20 @@ export const ControlUniqueFindings: FunctionComponent<{ capability: ControlRef &
         </div>
       )}
       onClickRow={(row) => {
-        void navigate({
-          from: '/$tenantId/{-$organizationId}/controls/$controlId',
-          to: '/$tenantId/{-$organizationId}/findings/$findingType/$check/$kind/overview',
-          params: { findingType: checkFindingType(row.original.check, row.original.kind), check: row.original.check, kind: row.original.kind },
-          search: { detail: row.original.detail ?? undefined },
-        });
+        const { cveId, mitreTechniqueExternalId, expectationType, check, kind, detail } = row.original;
+        const from = '/$tenantId/{-$organizationId}/controls/$controlId' as const;
+        if (cveId !== null) {
+          void navigate({ from, to: '/$tenantId/{-$organizationId}/findings/cve/$cveId/overview', params: { cveId } });
+        } else if (mitreTechniqueExternalId !== null && expectationType !== null) {
+          void navigate({ from, to: '/$tenantId/{-$organizationId}/findings/technique/$externalId/$expectationType/overview', params: { externalId: mitreTechniqueExternalId, expectationType } });
+        } else if (check !== null && kind !== null) {
+          void navigate({
+            from,
+            to: '/$tenantId/{-$organizationId}/findings/$findingType/$check/$kind/overview',
+            params: { findingType: checkFindingType(check, kind), check, kind },
+            search: { detail: detail ?? undefined },
+          });
+        }
       }}
     />
   );

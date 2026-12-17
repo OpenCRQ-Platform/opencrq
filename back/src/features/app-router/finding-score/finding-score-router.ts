@@ -484,12 +484,22 @@ const ControlFindingsInput = estateInput.extend({
   search: z.string().trim().min(1).max(FINDINGS_SEARCH_MAX_LENGTH).nullable().default(null),
 });
 
+/**
+ * One group of a control's unique findings: a misconfiguration by check, kind and wording, a
+ * vulnerability by its CVE, an expectation by its technique. The fields of the other types are null.
+ */
 const ControlUniqueFindingRowSchema = z.object({
   type: z.enum(FINDING_DEFINITION_KIND_VALUES),
-  check: z.enum(MISCONFIGURATION_CHECK_VALUES),
-  kind: z.enum(MISCONFIGURATION_KIND_VALUES),
+  check: z.enum(MISCONFIGURATION_CHECK_VALUES).nullable(),
+  kind: z.enum(MISCONFIGURATION_KIND_VALUES).nullable(),
   detail: z.string().nullable(),
+  cveId: z.string().nullable(),
+  cveTitle: z.string().nullable(),
+  mitreTechniqueExternalId: z.string().nullable(),
+  mitreTechniqueName: z.string().nullable(),
+  expectationType: z.enum(EXPECTATION_TYPE_VALUES).nullable(),
   definitionId: z.uuid(),
+  /** Empty when no asset of the group is on a family the control protects: the group counts for nothing. */
   countsAgainst: z.array(z.uuid()),
   /** The assets whose worst port of the kind is applicable. */
   affectedAssetCount: z.number().int(),
@@ -832,8 +842,8 @@ export const findingScoreRouter = (procedure: TenantProcedure) => router({
       };
     }),
 
-  /** The misconfigurations of `listControlFindings` grouped by definition, check and kind, whatever the port. */
-  // bounded-by: the misconfiguration definitions the mapping decides the control by, one row each
+  /** The findings of `listControlFindings` grouped by definition: a misconfiguration by check and kind whatever the port, a vulnerability by CVE. */
+  // bounded-by: the definitions the mapping decides the control by, one row each
   listControlUniqueFindings: procedure
     .input(ControlFindingsInput)
     .output(z.array(ControlUniqueFindingRowSchema))
@@ -843,12 +853,16 @@ export const findingScoreRouter = (procedure: TenantProcedure) => router({
       if (counted === undefined) {
         throw new TRPCError({ code: 'NOT_FOUND' });
       }
-      const groups = await svc.findingScore.listMisconfigurationKindGroups({
+      const countedBy = countedMembers(counted.members, countsAgainst);
+      const members = new Set(countedBy.map((member) => member.capabilityId));
+      const targets = counted.targets.filter((target) => members.has(target.capabilityId));
+      const groups = await svc.findingScore.listControlFindingGroups({
         ...input,
-        countedBy: countedMembers(counted.members, countsAgainst),
+        countedBy,
+        counting: targets,
         mappedToOrganizationId: await resolveMappedOrganizationId(svc, organizationId),
       });
-      return groups.map((group) => ({ ...group, countsAgainst: countedAgainstOf(counted.targets, group.definitionId, null) }));
+      return groups.map(({ counts, ...group }) => ({ ...group, countsAgainst: counts ? countedAgainstOf(targets, group.definitionId, null) : [] }));
     }),
 
   getUniqueTechniqueFinding: procedure

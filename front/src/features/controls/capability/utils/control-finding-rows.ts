@@ -15,7 +15,7 @@ export const toControlFindingRow = (item: ControlFindingItem): ControlFindingRow
   ({ ...item, id: item.evidenceId, ageDays: daysSince(item.firstSeenAt) });
 
 export const toControlUniqueFindingRow = (item: ControlUniqueFindingItem): ControlUniqueFindingRow =>
-  ({ ...item, id: JSON.stringify([item.check, item.kind, item.detail]), ageDays: daysSince(item.firstSeenAt) });
+  ({ ...item, id: item.definitionId + JSON.stringify([item.check, item.kind, item.detail]), ageDays: daysSince(item.firstSeenAt) });
 
 /** The control first, then its layers: what a finding may count against. */
 export const controlMembersOf = (control: ControlRef & { layers: ReadonlyArray<ControlRef> }): Array<ControlRef> => [
@@ -35,5 +35,13 @@ export const controlFindingName = (
   return finding.cveId ?? finding.mitreTechniqueExternalId;
 };
 
-export const controlUniqueFindingName = (finding: Pick<ControlUniqueFindingItem, 'kind' | 'detail'>): string =>
-  finding.detail ?? configurationCheckName(finding.kind);
+/** A misconfiguration is named by its wording or its kind, a vulnerability by its CVE, an expectation by its technique. */
+export const controlUniqueFindingName = (finding: Pick<ControlUniqueFindingItem, 'kind' | 'detail' | 'cveId' | 'mitreTechniqueExternalId' | 'mitreTechniqueName'>): string => {
+  if (finding.cveId !== null) {
+    return finding.cveId;
+  }
+  if (finding.mitreTechniqueExternalId !== null) {
+    return finding.mitreTechniqueName === null ? finding.mitreTechniqueExternalId : `${finding.mitreTechniqueExternalId} ${finding.mitreTechniqueName}`;
+  }
+  return finding.detail ?? (finding.kind === null ? '' : configurationCheckName(finding.kind));
+};

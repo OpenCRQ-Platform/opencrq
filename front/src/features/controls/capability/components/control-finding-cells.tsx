@@ -1,9 +1,9 @@
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
+import { Chip } from '@filigran/design-system';
 import { Link } from '@tanstack/react-router';
 import type { FunctionComponent, MouseEvent, ReactElement } from 'react';
 import { ControlIdPill } from '../../../../components/shared';
-import { EmptyValue } from '../../../../components/ui/empty-value';
 import { FilterPill, FilterPillItem } from '../../../../components/ui/filter-pill';
 
 export interface ControlMember {
@@ -32,11 +32,11 @@ export const ControlMemberLink: FunctionComponent<{ member: ControlMember, contr
   </Link>
 );
 
-/** The control or layers a measurement rule counts the finding against. */
+/** The control or layers a measurement rule counts the finding against, or that it counts against none, its asset not being of a family the control protects. */
 export const CountsAgainstCell: FunctionComponent<{ ids: ReadonlyArray<string>, members: ReadonlyArray<ControlMember>, controlId: string }> = ({ ids, members, controlId }): ReactElement => {
   const targets = members.filter((member) => ids.includes(member.id));
   if (targets.length === 0) {
-    return <EmptyValue />;
+    return <Chip label={t({ message: 'Does not count', context: 'control finding counts against' })} />;
   }
   return (
     <span className="flex min-w-0 items-center gap-3">

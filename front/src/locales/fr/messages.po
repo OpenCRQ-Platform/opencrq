@@ -1892,6 +1892,9 @@ msgstr "<0>{completed}</0> <1>/ {total} exigences</1>"
 msgid "<0>{cveId}</0> <1>on</1> <2/>"
 msgstr "<0>{cveId}</0> <1>sur</1> <2/>"
 
+msgid "<0>{failed}</0> failed of <1>{total}</1> protected"
+msgstr "<0>{failed}</0> en échec sur <1>{total}</1> protégés"
+
 msgid "<0>{fed}</0> <1>/ {reached} controls</1>"
 msgstr "<0>{fed}</0> <1>/ {reached} contrôles</1>"
 
@@ -5727,6 +5730,18 @@ msgstr "Détenez-vous des données personnelles au-delà de vos propres employé
 msgid "Documented for this CVE in the curated CVE-to-ATT&CK corpus."
 msgstr "Documentée pour cette CVE dans le corpus de correspondances CVE vers ATT&CK établi par des analystes."
 
+msgctxt "control asset result"
+msgid "Does not count"
+msgstr "Ne compte pas"
+
+msgctxt "control finding counts against"
+msgid "Does not count"
+msgstr "Ne compte pas"
+
+msgctxt "finding control effect"
+msgid "Does not count"
+msgstr "Ne compte pas"
+
 msgid "Does not cover this technique"
 msgstr "Ne couvre pas cette technique"
 
@@ -7922,6 +7937,9 @@ msgstr "Son filtre laisse de côté {relationships} : {losses} n'arriveront pas.
 msgid "Its findings are not scored yet. The score appears once the next recompute has run."
 msgstr "Ses findings ne sont pas encore scorés. Le score apparaît après le prochain recalcul."
 
+msgid "Its findings are on a family of assets this control does not protect: they count for nothing."
+msgstr "Ses findings portent sur une famille d'actifs que ce contrôle ne protège pas : ils ne comptent pour rien."
+
 msgid "Its findings were last seen before the {validityDays}-day validity of a test result set in the settings."
 msgstr "Ses findings ont été vus pour la dernière fois avant la validité de {validityDays} jours d'un résultat de test fixée dans les paramètres."
 
@@ -9225,6 +9243,9 @@ msgstr "Nouveaux et fermés par mois"
 msgid "New assessment"
 msgstr "Nouvelle évaluation"
 
+msgid "New mapping rule"
+msgstr "Nouvelle règle d'association"
+
 msgid "New plan"
 msgstr "Nouveau plan"
 
@@ -9558,14 +9579,14 @@ msgstr "Aucun profil financier"
 msgid "No finding"
 msgstr "Aucun finding"
 
-msgid "No finding a measurement rule counts against this control is on an asset, and no harvest now, decrypt later scenario carries its data on one."
-msgstr "Aucun finding qu'une règle de mesure compte contre ce contrôle ne porte sur un actif, et aucun scénario « récolter maintenant, déchiffrer plus tard » ne porte ses données sur un actif."
-
 msgid "No finding a measurement rule counts against this control stands in this state."
 msgstr "Aucun finding qu'une règle de mesure compte contre ce contrôle n'est dans cet état."
 
 msgid "No finding affects the assets in this scenario's blast radius."
 msgstr "Aucun finding n'affecte les actifs dans le rayon d'impact de ce scénario."
+
+msgid "No finding counts against this control."
+msgstr "Aucun finding ne compte pour ce contrôle."
 
 msgid "No finding currently sits in the critical band · score {range}"
 msgstr "Aucun finding ne se situe actuellement dans la tranche critique · score {range}"
@@ -11765,6 +11786,10 @@ msgstr "Information propriétaire"
 
 msgid "Protect"
 msgstr "Protéger"
+
+msgctxt "control asset result filter"
+msgid "Protected"
+msgstr "Protégés"
 
 msgid "Protected asset families"
 msgstr "Familles d'actifs protégées"
@@ -15006,8 +15031,8 @@ msgstr "Le décompte de findings sur une technique est une corroboration, pas un
 msgid "The finding entered by hand is marked as no longer present. It stays on the asset with its history, and reads as resolved unless a connector still reports it. Entering it again reopens it."
 msgstr "Le finding saisi manuellement est marqué comme n'étant plus présent. Il reste sur l'actif avec son historique, et se lit comme résolu sauf si un connecteur le remonte encore. Le saisir à nouveau le rouvre."
 
-msgid "The findings a measurement rule counts for {externalId} or one of its layers, from every source. A failed one lowers the control on its asset, a passed one proves it."
-msgstr "Les findings qu'une règle de mesure compte pour {externalId} ou l'une de ses couches, de toutes les sources. Un finding échoué abaisse le contrôle sur son actif, un finding réussi le prouve."
+msgid "The findings a measurement rule counts for {externalId} or one of its layers, from every source. A failed one lowers the control on its asset, a passed one proves it. One on an asset of a family the control does not protect is listed and counts for nothing."
+msgstr "Les findings qu'une règle de mesure compte pour {externalId} ou l'une de ses couches, de toutes les sources. Un finding en échec abaisse le contrôle sur son actif, un finding réussi le prouve. Un finding sur un actif d'une famille que le contrôle ne protège pas est listé et ne compte pour rien."
 
 msgid "The findings for this scenario are unavailable, so this is not a clean scenario."
 msgstr "Les findings de ce scénario sont indisponibles : ce scénario n'est pas pour autant sans finding."
@@ -17326,6 +17351,9 @@ msgstr "Pourquoi passer la robustesse en manuel ?"
 
 msgid "Why the relevance is"
 msgstr "Pourquoi la pertinence est"
+
+msgid "Why this asset does not count"
+msgstr "Pourquoi cet actif ne compte pas"
 
 msgid "Why this CVE is not priced"
 msgstr "Pourquoi cette CVE n'est pas chiffrée"

@@ -1,4 +1,5 @@
 import {
+  ASSET_CATEGORY_VALUES,
   CapabilityNotFoundError,
   CATALOGUE_EDGE_FUNCTIONS,
   EXPECTATION_FUNCTION_VALUES,
@@ -194,6 +195,8 @@ const MISCONFIGURATION_TARGET_SCHEMA = z.object({
   control: CAPABILITY_REF_SCHEMA.nullable(),
   /** The definition measures the target, which the misconfiguration then fails on the asset. */
   measured: z.boolean(),
+  /** The asset families the target protects: a finding on any other counts for nothing. */
+  families: z.array(z.enum(ASSET_CATEGORY_VALUES)),
   origins: z.array(ORIGIN_SCHEMA),
 });
 

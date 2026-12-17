@@ -54,7 +54,7 @@ export const ControlFindingsTab: FunctionComponent<{ capability: ControlRef & { 
     >
       <div className="flex flex-col gap-4">
         <Text variant="content-compact" className="text-default-secondary">
-          <Trans>The findings a measurement rule counts for {externalId} or one of its layers, from every source. A failed one lowers the control on its asset, a passed one proves it.</Trans>
+          <Trans>The findings a measurement rule counts for {externalId} or one of its layers, from every source. A failed one lowers the control on its asset, a passed one proves it. One on an asset of a family the control does not protect is listed and counts for nothing.</Trans>
         </Text>
         <RouteTabs tabs={tabs} />
         {children}

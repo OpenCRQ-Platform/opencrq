@@ -15,6 +15,8 @@ export interface MisconfigurationTarget {
   readonly control: CapabilityRef | null,
   /** The definition measures the target, so the misconfiguration fails the asset for it rather than lowering its declaration. */
   readonly measured: boolean,
+  /** The asset families the target protects: a finding on any other counts for nothing. */
+  readonly families: Array<AssetCategory>,
   readonly origins: Array<MappingOriginRef>,
 }
 
@@ -56,16 +58,13 @@ export const countedDefinitionTargetsOf = (
   });
 };
 
-/**
- * The members whose findings a control's list shows, each on the families it protects, `capabilityId`
- * alone when it is given: the engine counts a finding only on those families.
- */
+/** The members whose findings a control's list shows, `capabilityId` alone when it is given. */
 export const countedMembers = (
   members: ReadonlyArray<CatalogueCapability>,
   capabilityId: string | null,
-): Array<{ capabilityId: string, families: Array<AssetCategory> }> => members
+): Array<{ capabilityId: string }> => members
   .filter((member) => capabilityId === null || member.id === capabilityId)
-  .map((member) => ({ capabilityId: member.id, families: [...protectedFamilies(member.externalId)].sort() }));
+  .map((member) => ({ capabilityId: member.id }));
 
 /** The members a finding of `definitionId` counts against, on an asset of `category` when it is given. */
 export const countedAgainstOf = (
@@ -97,6 +96,7 @@ export const misconfigurationTargetsOf = (
       capability: refOf(capability),
       control: control === undefined ? null : refOf(control),
       measured: asserted.some((row) => row.measures),
+      families: [...protectedFamilies(capability.externalId)].sort(),
       origins: [...new Map(asserted.map(({ kind, ruleId, ruleName, ruleMode, source }) => [`${kind}:${ruleId ?? source}`, { kind, ruleId, ruleName, ruleMode, source }])).values()],
     }];
   }).sort((one, other) => Number(other.measured) - Number(one.measured)

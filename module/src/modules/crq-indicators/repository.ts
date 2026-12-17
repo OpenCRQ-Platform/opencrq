@@ -15,7 +15,7 @@ import type { MisconfigurationTarget } from './misconfiguration-counting';
 import type { OpenaevCheckName } from '../openaev-connector/schema';
 import { UNKNOWN_LINK_ROLE } from '../asset-dependencies/link-roles';
 import {
-  decidingMappingRow, definitionsDecidingControls, findAssetCheckVerdicts, findAssetFindingVerdicts, findCountedFindings, findMeasuredControls, isOneOfDefinitions, measuringDefinitions,
+  decidingMappingRow, definitionsDecidingControls, findAssetCheckVerdicts, findAssetFindingVerdicts, findCountedFindings, findMeasuredControls, findOffFamilyFindings, isOneOfDefinitions, measuringDefinitions,
 } from '../control-points/check-runs';
 import { LATERAL_ON } from '../../db/lateral';
 import { defineRepository } from '../../registry';
@@ -1362,6 +1362,18 @@ export const crqIndicatorsRepository = defineRepository({
   /** The estate's counting observations of the findings the mapping decides the control or layer by, as its Findings tab lists them. */
   findEstateCountedFindings: async ({ db, views }, capabilityExternalId: string, estate: ResolvedEstate) =>
     findCountedFindings({ db, views }, capabilityExternalId, (assetId) => estateFilter({ db, views }, estate, assetId)),
+
+  /** The estate's counting observations of the findings the mapping decides the control or layer by on an asset of a family it does not protect. */
+  findEstateOffFamilyFindings: async ({ db, views }, capabilityExternalId: string, estate: ResolvedEstate) =>
+    findOffFamilyFindings({ db, views }, capabilityExternalId, (assetId) => estateFilter({ db, views }, estate, assetId)),
+
+  // bounded-by: the estate's assets of the families a control protects, a tenant's estate
+  findEstateAssetsOfFamilies: async ({ db, views }, estate: ResolvedEstate, families: ReadonlyArray<AssetCategory>) => (families.length === 0
+    ? []
+    : db
+      .select({ id: views.supportingAssets.id, name: views.supportingAssets.name, derivedName: views.supportingAssets.derivedName })
+      .from(views.supportingAssets)
+      .where(and(inArray(views.supportingAssets.categoryId, [...families]), estateFilter({ db, views }, estate, views.supportingAssets.id)))),
 
   findFindingListings: async ({ db, views }, evidenceIds: ReadonlyArray<string>) => {
     if (evidenceIds.length === 0) {

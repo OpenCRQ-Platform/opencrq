@@ -17,6 +17,7 @@ import type { AttackClaim, ClaimJustification } from '../technique-mapping/attac
 import type { EventOrigin, ExtractPublicFromDef, InferRepository } from '../../registry';
 import type {
   CountingControlRef,
+  CountingTarget,
   EvidenceScope,
   FindingSortKey,
   ListedFindingsFilter,
@@ -2042,29 +2043,47 @@ export const findingScoreService = defineService(
     return { items, total: listedTotal(stateCounts, filter.states), stateCounts, page: params.page, limit: params.limit };
   },
 
-  /** The misconfigurations of `listMisconfigurationKindFindings` grouped by definition, check, kind and wording whatever the port. */
-  listMisconfigurationKindGroups: async (
+  /**
+   * The findings of `listMisconfigurationKindFindings` grouped: a misconfiguration by definition, check,
+   * kind and wording whatever the port, a vulnerability by its CVE, an expectation by its technique.
+   * `counting` says on which families each definition counts for the members, so that a group read
+   * only on other families says it counts for nothing.
+   */
+  listControlFindingGroups: async (
     { repo, eventOrigin },
     params: {
       countedBy: ReadonlyArray<CountingControlRef>,
+      counting: ReadonlyArray<CountingTarget>,
       states: ReadonlyArray<FindingListState> | null,
       search: string | null,
       mappedToOrganizationId: string | null,
     },
   ) => {
     requireTenantId(eventOrigin);
-    const groups = await repo.findMisconfigurationKindGroups({
+    const filter = {
       state: null,
       states: params.states,
       source: null,
       search: params.search,
       mappedToOrganizationId: params.mappedToOrganizationId,
       countedBy: params.countedBy,
-    });
-    return groups.map((group) => ({
-      ...group,
-      type: findingKindOf({ cveId: null, mitreTechniqueId: null, misconfigurationCheck: group.check, misconfigurationKind: group.kind }),
-    }));
+    };
+    const [misconfigurations, others] = await Promise.all([
+      repo.findMisconfigurationKindGroups(filter, params.counting),
+      repo.findCountedDefinitionGroups(filter, params.counting),
+    ]);
+    return [
+      ...misconfigurations.map((group) => ({
+        ...group,
+        type: findingKindOf({ cveId: null, mitreTechniqueId: null, misconfigurationCheck: group.check, misconfigurationKind: group.kind }),
+        cveId: null,
+        cveTitle: null,
+        mitreTechniqueExternalId: null,
+        mitreTechniqueName: null,
+        expectationType: null,
+      })),
+      ...others.map((group) => ({ ...group, check: null, kind: null, detail: null })),
+    ];
   },
 
   listUniqueFindings: async (

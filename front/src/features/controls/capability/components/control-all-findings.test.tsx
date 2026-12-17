@@ -95,12 +95,12 @@ const CHECK = {
   countsAgainst: ['00000000-0000-7000-8000-0000000000c2'],
 };
 
-const renderFindings = () => renderWithTrpc(
+const renderFindings = (items: Array<unknown> = [CHECK]) => renderWithTrpc(
   <ControlAllFindings capability={CONTROL} />,
   {
     answers: {
       'findingScore.listControlFindings': {
-        items: [CHECK], total: 1, page: 1, limit: 50, stateCounts: { applicable: 1, passed: 0, resolved: 0, set_aside: 0 },
+        items, total: 1, page: 1, limit: 50, stateCounts: { applicable: 1, passed: 0, resolved: 0, set_aside: 0 },
       },
     },
   },
@@ -132,5 +132,12 @@ describe('ControlAllFindings', () => {
 
     fireEvent.click(await screen.findByTestId('row'));
     expect(navigate).toHaveBeenCalledWith(expect.objectContaining({ to: '/$tenantId/{-$organizationId}/findings/$evidenceId', params: { evidenceId: CHECK.evidenceId } }));
+  });
+
+  it('says a finding on an asset of a family the control does not protect does not count', async () => {
+    renderFindings([{ ...CHECK, assetCategoryId: 'identity', countsAgainst: [] }]);
+
+    const row = await screen.findByTestId('row');
+    expect(row.querySelector('[data-column="countsAgainst"]')?.textContent).toBe('Does not count');
   });
 });

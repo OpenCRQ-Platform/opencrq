@@ -1,7 +1,8 @@
-import type { FindingListState } from '../supporting-assets/constants';
+import type { AssetCategory, FindingListState } from '../supporting-assets/constants';
 import type { ControlAssetVerdict } from './control-asset-verdicts';
 import { allExpired, decidingChecks } from '../control-points/check-runs';
 import { CONTROL_ASSET_VERDICTS } from './control-asset-verdicts';
+import { protectedFamilies } from './misconfigured-controls';
 
 export interface ControlAssetScenario {
   id: string,
@@ -64,6 +65,8 @@ export interface ControlAsset {
   derivedName: string | null,
   /** Null where the caller reads only what the assets miss. */
   findings: ControlAssetFindings | null,
+  /** False for an asset whose findings the mapping decides the control by sit on a family it does not protect: they count for nothing. */
+  counts: boolean,
   /** The harvest now, decrypt later scenarios whose data the asset carries. */
   scenarios: Array<ControlAssetScenario>,
   /** The OpenAEV endpoint the asset was synchronised from, null when OpenAEV does not know it as one. */
@@ -120,15 +123,55 @@ export interface ControlAssets {
   /** False for a control no injector reads, through itself or a layer. */
   measured: boolean,
   measuredValidityDays: number | null,
+  /** The estate's assets of the families the control and its layers protect. */
+  protectedCount: number,
+  /** Of those, the assets a counted finding fails. */
+  failedCount: number,
+  /** Of those, the assets no counted finding reaches. */
+  untestedCount: number,
   assets: Array<ControlAsset>,
+}
+
+/** An asset of the families a control and its layers protect, with the result its counted findings give. */
+export interface ControlProtectedAsset {
+  supportingAssetId: string,
+  name: string | null,
+  derivedName: string | null,
+  result: ControlAssetVerdict,
 }
 
 const VERDICT_ORDER = new Map(CONTROL_ASSET_VERDICTS.map((verdict, index) => [verdict, index]));
 
-const resultRank = (asset: ControlAsset): number => VERDICT_ORDER.get(asset.findings?.result ?? 'untested') ?? 0;
+const resultRank = (asset: ControlAsset): number => (asset.counts ? (VERDICT_ORDER.get(asset.findings?.result ?? 'untested') ?? 0) : VERDICT_ORDER.size);
 
-/** Failing assets first, then expired, untested and passing ones, each by name. */
+/** Failing assets first, then expired, untested and passing ones, the assets that do not count last, each by name. */
 export const compareControlAssets = (one: ControlAsset, other: ControlAsset): number =>
   resultRank(one) - resultRank(other)
   || (one.name ?? one.derivedName ?? '').localeCompare(other.name ?? other.derivedName ?? '')
   || one.supportingAssetId.localeCompare(other.supportingAssetId);
+
+/**
+ * The assets of the families the control and its layers protect, each failed or passed from its
+ * counted findings, past the validity expired, with none untested: failing ones first.
+ */
+export const protectedAssetsOf = (
+  assets: ReadonlyArray<{ id: string, name: string | null, derivedName: string | null }>,
+  findings: ReadonlyMap<string, Pick<ControlAssetFindings, 'result'>>,
+): Array<ControlProtectedAsset> => assets
+  .map(({ id, name, derivedName }): ControlProtectedAsset => ({ supportingAssetId: id, name, derivedName, result: findings.get(id)?.result ?? 'untested' }))
+  .sort((one, other) => (VERDICT_ORDER.get(one.result) ?? 0) - (VERDICT_ORDER.get(other.result) ?? 0)
+    || (one.name ?? one.derivedName ?? '').localeCompare(other.name ?? other.derivedName ?? '')
+    || one.supportingAssetId.localeCompare(other.supportingAssetId));
+
+/** The families the control and its layers protect between them. */
+export const familiesProtectedBy = (memberExternalIds: ReadonlyArray<string>): Array<AssetCategory> =>
+  [...new Set(memberExternalIds.flatMap((externalId) => protectedFamilies(externalId)))];
+
+/** How many of the estate's assets a control and its layers protect: those of the families they protect between them. */
+export const protectedAssetCount = (
+  estate: ReadonlyArray<{ categoryId: AssetCategory, assets: number }>,
+  memberExternalIds: ReadonlyArray<string>,
+): number => {
+  const families = new Set(familiesProtectedBy(memberExternalIds));
+  return estate.reduce((sum, row) => sum + (families.has(row.categoryId) ? Number(row.assets) : 0), 0);
+};
