@@ -1367,7 +1367,6 @@ export const crqIndicatorsRepository = defineRepository({
   findEstateOffFamilyFindings: async ({ db, views }, capabilityExternalId: string, estate: ResolvedEstate) =>
     findOffFamilyFindings({ db, views }, capabilityExternalId, (assetId) => estateFilter({ db, views }, estate, assetId)),
 
-  /** The estate's assets of the families, named, in name order. */
   // bounded-by: the estate's assets of the families a control protects, a tenant's estate
   findEstateAssetsOfFamilies: async ({ db, views }, estate: ResolvedEstate, families: ReadonlyArray<AssetCategory>) => (families.length === 0
     ? []

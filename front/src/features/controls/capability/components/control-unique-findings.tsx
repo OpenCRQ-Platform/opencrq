@@ -27,7 +27,6 @@ import { NoFindingCountsState } from './no-finding-counts-state';
 
 const TABLE_ID = 'control-unique-findings';
 
-/** The unique finding page of a group: a CVE's, a technique's or a misconfiguration's. */
 const GroupLink: FunctionComponent<{ row: ControlUniqueFindingRow, page: 'overview' | 'assets', search?: Record<string, string | undefined>, className?: string, label?: string, children: ReactNode }> = ({
   row, page, search, className, label, children,
 }) => {
@@ -65,7 +64,7 @@ const GroupLink: FunctionComponent<{ row: ControlUniqueFindingRow, page: 'overvi
   );
 };
 
-/** An asset count opening the unique finding's assets in one state, on the families the control protects for a misconfiguration, nothing to open at zero. */
+/** A misconfiguration's assets open on the families the control protects, the other types' on every one; nothing to open at zero. */
 const AssetCountLink: FunctionComponent<{ row: ControlUniqueFindingRow, count: number, state: 'applicable' | 'passed', protectedBy: string, label: string }> = ({ row, count, state, protectedBy, label }) => (count === 0
   ? <span className="tabular-nums text-default-secondary">0</span>
   : (
