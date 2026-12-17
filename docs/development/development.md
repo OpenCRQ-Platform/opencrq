@@ -276,7 +276,7 @@ beside it.
 A development stack gets its edition the way a deployment does: from a Filigran license, which the
 stack's XTM One returns when OpenCRQ registers with it (`xtm_license_pem`) and OpenCRQ verifies
 against the XTM CA in its build (see
-[Enterprise Edition](../deployment/configuration.md#enterprise-edition)). The stack's own XTM One
+[The edition](https://filigran.io/docs/deploy/configure/opencrq/#the-edition)). The stack's own XTM One
 starts with no license, so a stack is Community Edition: **every user reaches a single tenant and
 creating a second is refused**. The seeded admin lands on Acme Bank, which holds the seeded estate:
 Enterprise Edition is needed only to reach Tarnwick Industries and Fresh Start.
@@ -540,6 +540,10 @@ The backend resolves a flag with `isFeatureEnabled(flag)` and gates an endpoint 
 [configuration reference](https://filigran.io/docs/reference/opencrq/configuration/#feature-flags),
 and what each flag holds back in the [feature flags reference](https://filigran.io/docs/reference/opencrq/feature-flags/).
 
+## Documentation of a change
+
+Deploying, configuring and operating OpenCRQ is documented on the [documentation site](https://filigran.io/docs/opencrq/), not in this repository: there is no folder here for the documentation of a feature that is merged and not released yet. Say what an operator must know or do about a change (a setting, a log line, a procedure, a metric) in its pull request description. The site documents released versions: at each release, the documentation factory of [FiligranHQ/xtm-docs](https://github.com/FiligranHQ/xtm-docs) opens a `Documentation of opencrq <release>` issue and publishes the pages of that release. A fact the site still lacks once the release is documented goes to xtm-docs as a *Feedback* issue, with the page and its source linked.
+
 ## Agent files
 
 **Skills** live in `.claude/skills/`, the one directory Claude Code reads them from.
@@ -591,7 +595,7 @@ The platform has one version, which an image carries as `APP_VERSION` and `scrip
 
 `yarn release:version` prints the next release number from the tags on origin. A release is cut with the `/release` skill, as [Releases](#releases) describes, never by pushing a tag by hand: a tag without its draft release fails CI and gets no GitHub Release.
 
-An image also carries `APP_COMMIT_TIME`, the date of the commit it was built from (`git show -s --format=%cI`), since two versions of one day do not sort: it orders releases, so that a newer one takes the database over from an older one ([One release at a time](../deployment/configuration.md#database-postgresql)). Code reads both through `imageRelease()`.
+An image also carries `APP_COMMIT_TIME`, the date of the commit it was built from (`git show -s --format=%cI`), since two versions of one day do not sort: it orders releases, so that a newer one takes the database over from an older one ([Database](https://filigran.io/docs/deploy/configure/opencrq/#database)). Code reads both through `imageRelease()`.
 
 The version is what the platform reports: the boot log, the `health` answer, the OpenCRQ platform card of Settings → Parameters, the XTM One registration and `X-Platform-Version` header, `service.version` in traces and usage telemetry. Since it differs on every commit, it also decides whether a boot seeds again or resets the database (`PLATFORM__RESET_ON_VERSION_CHANGE`), and stamps the simulation runs and the default threats load; a process run from source does none of these. Code reads it as `platformVersion()` and `imageVersion()` (`back/src/utils/platform-version.ts`), never `APP_VERSION` directly: a lint rule (`appVersionRules`) flags any other reader of the variable.
 

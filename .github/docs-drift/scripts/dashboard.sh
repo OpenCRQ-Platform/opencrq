@@ -32,7 +32,7 @@ dash=$(cat <<EOF
 Open [the workflow]($run_page), click **Run workflow** and pick a mode:
 \`incremental\` audits the recent window, \`deep\` every mapped document. To audit
 some documents only, give their paths or a common prefix, such as
-\`docs/deployment/\`, in the scope field, separated by spaces. Running a check
+\`docs/development/\`, in the scope field, separated by spaces. Running a check
 needs write access to the repository.
 
 **Open drift pull requests**

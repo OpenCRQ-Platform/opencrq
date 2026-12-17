@@ -24,7 +24,9 @@ const callDuration = meter.createHistogram('opencrq.trpc.server.duration', {
 });
 
 // The procedure name lives on this counter, never on the histogram: the router's ~250 procedures
-// against a 6-boundary histogram would be nine exposed lines each instead of one.
+// against a 6-boundary histogram would be nine exposed lines each instead of one. Its own worst case,
+// every procedure by every tRPC error code, is past the SDK's 2,000 series per instrument, whose
+// overflow folds silently into `otel.metric.overflow`.
 const calls = meter.createCounter('opencrq.trpc.server.calls', {
   description: 'tRPC procedure calls, by procedure and outcome.',
   unit: '{call}',
