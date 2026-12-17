@@ -35,7 +35,7 @@ __metadata:
     "@opentelemetry/winston-transport": "npm:0.35.0"
     "@pyroscope/nodejs": "npm:0.7.2"
     "@smithy/node-http-handler": "npm:4.14.2"
-    "@trpc/server": "npm:11.36.14"
+    "@trpc/server": "npm:11.36.15"
     "@types/nconf": "npm:0.10.7"
     "@types/pg": "npm:8.23.1"
     content-disposition: "npm:3.1.0"
@@ -98,9 +98,9 @@ __metadata:
     "@testing-library/dom": "npm:10.4.2"
     "@testing-library/react": "npm:16.3.3"
     "@testing-library/user-event": "npm:14.6.15"
-    "@trpc/client": "npm:11.36.14"
-    "@trpc/server": "npm:11.36.14"
-    "@trpc/tanstack-react-query": "npm:11.36.14"
+    "@trpc/client": "npm:11.36.15"
+    "@trpc/server": "npm:11.36.15"
+    "@trpc/tanstack-react-query": "npm:11.36.15"
     "@types/babel__core": "npm:7.20.5"
     "@types/nconf": "npm:0.10.7"
     "@types/node": "npm:26.6.12"
@@ -144,7 +144,7 @@ __metadata:
     "@app/module": "workspace:*"
     "@app/utils": "workspace:*"
     "@fastify/cookie": "npm:11.1.5"
-    "@trpc/server": "npm:11.36.14"
+    "@trpc/server": "npm:11.36.15"
     "@types/nconf": "npm:0.10.7"
     "@types/pg": "npm:8.23.1"
     drizzle-orm: "npm:0.45.4"
@@ -6017,19 +6017,19 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@trpc/client@npm:11.36.14":
-  version: 11.36.14
-  resolution: "@trpc/client@npm:11.36.14"
+"@trpc/client@npm:11.36.15":
+  version: 11.36.15
+  resolution: "@trpc/client@npm:11.36.15"
   peerDependencies:
-    "@trpc/server": 11.36.14
+    "@trpc/server": 11.36.15
     typescript: ">=5.7.2"
-  checksum: 10c0/e318b230660b56f5f0784035025acf53c35f1cb9487de72812a4db48fa6f5ef19decdca3180bd67463691a493e16612ed9a12648e5058bde3cc11b7456943c96
+  checksum: 10c0/8e17b4d2c74868f895c0386fd720bfb0d1274dd6a2005966590261c2303afcf5cf579728b241a0431f67555a8e4e61ebd42400e989a0c68de2358a6914fac09f
   languageName: node
   linkType: hard
 
-"@trpc/server@npm:11.36.14":
-  version: 11.36.14
-  resolution: "@trpc/server@npm:11.36.14"
+"@trpc/server@npm:11.36.15":
+  version: 11.36.15
+  resolution: "@trpc/server@npm:11.36.15"
   peerDependencies:
     "@types/aws-lambda": "*"
     "@types/express": "*"
@@ -6048,20 +6048,20 @@ __metadata:
       optional: true
     next:
       optional: true
-  checksum: 10c0/8d1d7fa910b6825218b5ae02f28261ace3d9eb4b35dac191ce8eeaa3788fc809124761268eb3ed0117560fa0410b75949f03a7cacb212bd4295c97538ee33995
+  checksum: 10c0/9c7f6a326c9cbb09d4901eeb4155aeeeaf62a75ab2f282cc196ea12e23f7e3b99e4104c78f4d60f4e4156e4a3de66251037418fe964f425dc1a5ad28cbe3e74c
   languageName: node
   linkType: hard
 
-"@trpc/tanstack-react-query@npm:11.36.14":
-  version: 11.36.14
-  resolution: "@trpc/tanstack-react-query@npm:11.36.14"
+"@trpc/tanstack-react-query@npm:11.36.15":
+  version: 11.36.15
+  resolution: "@trpc/tanstack-react-query@npm:11.36.15"
   peerDependencies:
     "@tanstack/react-query": ^5.106.0
-    "@trpc/client": 11.36.14
-    "@trpc/server": 11.36.14
+    "@trpc/client": 11.36.15
+    "@trpc/server": 11.36.15
     react: ">=18.2.0"
     typescript: ">=5.7.2"
-  checksum: 10c0/8b653e3277d6d52f0389bb18d3a636b3ecc028f17eb592b25f6879b12d0d7c2b3ac2554eb3d9a63f12b60a27df2e32b29e54425761a16d692817b8a58785a1d0
+  checksum: 10c0/7428e77dc875d10f37db1b3209f623a4c3cb573c0fee496d41d80bc42e9a3d5312623270fb98d947cd2a14df09945e70330a3fb54a03f2dd16691a3acb484ac4
   languageName: node
   linkType: hard
 
