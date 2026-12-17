@@ -17,7 +17,7 @@ import { DataPageLayout } from '../../../../components/ui/data-page-layout';
 import { SegmentedCounts } from '../../../../components/ui/segmented-counts';
 import { useUrlListFilters } from '../../../../hooks';
 import { useTRPC } from '../../../../lib';
-import { assetNameText, EMPTY_VALUE, formatDate } from '../../../../utils';
+import { assetNameText, cn, EMPTY_VALUE, formatDate } from '../../../../utils';
 import { SourceStack } from '../../../integrations/components/source-stack';
 import { rowCounterparts, useCounterparts, XtmRowMarks } from '../../../xtm/xtm-counterparts';
 import { controlAssetsListSearchSchema } from '../control-assets-list-search';
@@ -137,7 +137,10 @@ const ProtectedFigure = ({ failed, total, isOpen, onOpen }: { failed: number, to
         type="button"
         aria-pressed={isOpen}
         onClick={onOpen}
-        className="font-medium tabular-nums text-filigran-brand-primary underline decoration-dotted underline-offset-4"
+        className={cn(
+          'font-medium tabular-nums text-filigran-brand-primary underline decoration-dotted underline-offset-4',
+          isOpen && 'rounded-sm bg-filigran-brand-primary/10 px-1 no-underline',
+        )}
       >
         {total}
       </button>{' '}
