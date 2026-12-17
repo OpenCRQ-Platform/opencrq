@@ -1,6 +1,6 @@
-import { eq, sql } from 'drizzle-orm';
+import { sql } from 'drizzle-orm';
 import { uuidv7 } from 'uuidv7';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { schema } from '@app/module';
 import { createTenantWithAdmin } from '../../helpers/factories';
 import { db } from '../../setup/db';
@@ -82,10 +82,8 @@ const insertToken = (tenantId: string, accountId: string) => sql`INSERT INTO ser
 describe('service account references', () => {
   let tenantId: string;
   let ids: Ids;
-  let frameworkId: string | undefined;
 
   beforeEach(async () => {
-    frameworkId = undefined;
     await truncateAllTables(db);
     const setup = await createTenantWithAdmin(services);
     tenantId = setup.tenantId;
@@ -94,20 +92,8 @@ describe('service account references', () => {
     await scoped.serviceAccounts.createServiceAccount({ id: accountId, name: 'Bot' });
     const organizationId = uuidv7();
     await scoped.organizations.createOrganizations([{ id: organizationId, name: 'Scope' }]);
-    const newFrameworkId = uuidv7();
-    await db.execute(sql`INSERT INTO compliance_frameworks (id, key, title, version, oscal_catalog_uuid)
-      VALUES (${newFrameworkId}, ${`framework-${newFrameworkId}`}, 'Framework', '1', ${uuidv7()})`);
-    frameworkId = newFrameworkId;
-    ids = { tenantId, accountId, organizationId, frameworkId };
-  });
-
-  // The catalogue tables survive truncateAllTables, and an empty framework sorting before the
-  // bundled ones would be the first one every later file on this worker database finds.
-  afterEach(async () => {
-    await truncateAllTables(db);
-    if (frameworkId !== undefined) {
-      await db.delete(schema.complianceFrameworks).where(eq(schema.complianceFrameworks.id, frameworkId));
-    }
+    const [framework] = await db.select({ id: schema.complianceFrameworks.id }).from(schema.complianceFrameworks).limit(1);
+    ids = { tenantId, accountId, organizationId, frameworkId: framework.id };
   });
 
   describe('deleting a service account', () => {

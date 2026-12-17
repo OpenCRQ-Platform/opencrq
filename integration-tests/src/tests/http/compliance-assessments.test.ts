@@ -14,11 +14,14 @@ describe('Compliance assessments (HTTP/tRPC)', () => {
   let client: ReturnType<typeof createTrpcTestClient>;
   let tenantId: string;
 
-  // The catalogue is shared by every file on the worker database, so its first framework is not
-  // necessarily the bundled one these counts are written against.
+  // The catalogue is shared by every file on the worker database: its first framework is not necessarily NIST.
   const nistFrameworkId = async (): Promise<string> => {
     const frameworks = await client.query('complianceAssessments.getFrameworks', undefined, { tenantId });
-    return frameworks.json.result.data.find((framework: { key: string }) => framework.key === NIST_CSF_2_0_KEY).id;
+    const nist = frameworks.json.result.data.find((framework: { key: string }) => framework.key === NIST_CSF_2_0_KEY);
+    if (!nist) {
+      throw new Error(`The seeded catalogue has no ${NIST_CSF_2_0_KEY} framework`);
+    }
+    return nist.id;
   };
 
   beforeEach(async () => {
