@@ -39,7 +39,7 @@ const clause = (key: string, values: Array<string>) => ({ key: [key], operator: 
 const alternative = (filters: Array<ReturnType<typeof clause>>) => ({ mode: 'and', filters, filterGroups: [] });
 
 /**
- * The filter `docs/deployment/opencti-connector.md` documents: the threats and the reports, `targets`
+ * The filter https://filigran.io/docs/opencrq/use/sources/opencti/ documents: the threats and the reports, `targets`
  * to a location, a sector or a vulnerability, `uses` to an attack pattern or a malware, and
  * `attributed-to` between threat types. Keep both in step.
  */

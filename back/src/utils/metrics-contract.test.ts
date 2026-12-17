@@ -205,7 +205,7 @@ describe('the exposed metric contract, against real serializer output', () => {
   it('exposes exactly the contracted family set, each under its exact scraped name, carrying exactly the three identity labels', () => {
     expect(
       exposedFamilies,
-      "docs/deployment/metrics.md's family list is now out of sync with the emitted metric names — update the page (and CONTRACTED_EXPOSED_NAMES above) to match",
+      'the emitted metric names changed — update CONTRACTED_EXPOSED_NAMES above, and have https://filigran.io/docs/deploy/operate/metrics/ updated to match',
     ).toEqual(new Set(CONTRACTED_EXPOSED_NAMES));
 
     const sampleLines = document.split('\n').filter((line) => line !== '' && !line.startsWith('#'));

@@ -14,39 +14,6 @@
   watches:
     - docs/*/README.md
 
-- doc: docs/deployment/README.md
-  watches:
-    - docs/deployment/*.md
-
-- doc: docs/deployment/architecture.md
-  watches:
-    - back/src/config-schema.ts
-    - back/src/index-pm.ts
-    - back/src/utils/health-check-server.ts
-    - docker/**
-
-- doc: docs/deployment/openaev-connector.md
-  watches:
-    - back/src/features/openaev-sync/**
-    - module/src/modules/supporting-assets/**
-
-- doc: docs/deployment/configuration.md
-  watches:
-    - back/src/config-schema.ts
-
-- doc: docs/deployment/https-and-certificates.md
-  watches:
-    - back/src/engines/http-server/**
-
-- doc: docs/deployment/metrics.md
-  watches:
-    - back/src/features/usage-telemetry-sender/**
-    - back/src/config-schema.ts
-
-- doc: docs/deployment/opencti-connector.md
-  watches:
-    - back/src/features/opencti/**
-
 - doc: docs/development/README.md
   watches:
     - docs/development/*.md
