@@ -41,8 +41,8 @@ const alternative = (filters: Array<ReturnType<typeof clause>>) => ({ mode: 'and
 /**
  * The threats and the reports, `targets` to a location, a sector or a vulnerability, `uses` to an
  * attack pattern or a malware, and `attributed-to` between threat types. The OpenCTI page of the
- * documentation site (https://filigran.io/docs/opencrq/use/sources/opencti/) describes this filter
- * and follows it at each release: a change here goes in its pull request description.
+ * documentation site (https://filigran.io/docs/opencrq/use/sources/opencti/) describes this filter as
+ * released: say a change to it in the pull request description.
  */
 export const CANONICAL_STREAM_FILTER = {
   mode: 'or',
