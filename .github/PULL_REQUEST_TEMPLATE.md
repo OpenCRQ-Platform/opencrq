@@ -12,7 +12,7 @@ Examples:
 -->
 
 ### Proposed changes
-<!-- What does this PR do? Be concise but specific. If an operator must know or do something about it (a setting, a log line, a procedure, a metric), say it here: deployment documentation lives on the documentation site, not in this repository. -->
+<!-- What does this PR do? Be concise but specific. Say what an operator must know or do about it: see "Documentation of a change" in docs/development/development.md. -->
 *
 *
 
