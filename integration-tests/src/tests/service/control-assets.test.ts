@@ -18,6 +18,8 @@ import { db } from '../../setup/db';
 import { createTestServices, truncateAllTables } from '../../setup/test-context';
 import { recordCheckRuns } from '../../helpers/check-runs';
 import { withDefinition } from '../../helpers/finding-definitions';
+import { fileObservations, weaknessMessage } from '../../helpers/finding-messages';
+import { ruleInput } from '../../helpers/mapping-rules';
 
 const services = createTestServices(db);
 
@@ -192,12 +194,26 @@ describe('the assets a control covers', () => {
       expect(Math.abs((expired?.lastSeenAt?.getTime() ?? 0) - daysAgo(40).getTime())).toBeLessThan(60_000);
     });
 
-    it('lists no asset of a family the control does not protect, which the engine neither scores nor counts', async () => {
+    it('lists an asset of a family the control does not protect as not counting, which the engine neither scores nor counts', async () => {
       const directory = await createAsset('directory', 'identity');
       await record([verdict(directory, 'failed', daysAgo(1), ['legacy_protocol'])]);
 
-      const { assets } = await assetsOf();
-      expect(assets.find((asset) => asset.supportingAssetId === directory)).toBeUndefined();
+      const { assets, protectedCount, failedCount } = await assetsOf();
+      expect(assets.find((asset) => asset.supportingAssetId === directory)).toMatchObject({ counts: false });
+      expect(assets.filter((asset) => asset.counts).map((asset) => asset.name)).not.toContain('directory');
+      expect([protectedCount, failedCount]).toEqual([5, 1]);
+    });
+
+    it('counts, protected, the estate assets of the families the control and its layers protect, and the failed and untested among them', async () => {
+      expect(await assetsOf()).toMatchObject({ protectedCount: 5, failedCount: 1, untestedCount: 2 });
+      const protectedAssets = await scoped().crqIndicators.getControlProtectedAssets(ditId, null);
+      expect(protectedAssets?.map((asset) => [asset.name, asset.result])).toEqual([
+        ['portal', 'failed'],
+        ['unrelated', 'untested'],
+        ['vault', 'untested'],
+        ['archive', 'passed'],
+        ['gateway', 'passed'],
+      ]);
     });
 
     it('keeps, for a scope with a closed estate, only the assets it maps and its scenarios\' carriers', async () => {
@@ -315,9 +331,45 @@ describe('the assets a control covers', () => {
     });
   });
 
-  it('reads a control no injector reads as not measured', async () => {
-    const [edr] = await db.select({ id: controlCapabilities.id }).from(controlCapabilities).where(eq(controlCapabilities.externalId, 'EDR'));
-    expect(await assetsOf(adminOrigin, edr.id)).toEqual({ measured: false, measuredValidityDays: null, assets: [] });
+  describe('on a control no check measures, whose findings a mapping rule counts', () => {
+    let edrId: string;
+    let failing: string;
+    let untested: string;
+    let container: string;
+
+    const weakness = (assetId: string, id: string) => ({ ...weaknessMessage({ id, assetId, observedAt: daysAgo(1), name: 'SMB signing not required' }) });
+
+    beforeEach(async () => {
+      [{ id: edrId }] = await db.select({ id: controlCapabilities.id }).from(controlCapabilities).where(eq(controlCapabilities.externalId, 'EDR'));
+      failing = await createAsset('failing host');
+      untested = await createAsset('untested host');
+      container = uuidv7();
+      await scoped().supportingAssets.createSupportingAsset({ id: container, name: 'worker', description: null, ownerId: null, exposure: 'internal', categoryId: 'container_workload' });
+      await scoped().controlPoints.createMappingRule(ruleInput('SMB is an EDR matter', edrId, { source: 'openaev', name: { match: 'exact', value: 'SMB signing not required' } }));
+      await fileObservations(services.withOrigin(connectorOrigin), connectorId, [weakness(failing, 'smb-failing'), weakness(container, 'smb-container')]);
+    });
+
+    it('lists the assets a counted finding is on, each with its result, and reads the control as not measured', async () => {
+      const { measured, protectedCount, failedCount, untestedCount, assets } = await assetsOf(adminOrigin, edrId);
+      expect(measured).toBe(false);
+      expect([protectedCount, failedCount, untestedCount]).toEqual([2, 1, 1]);
+      expect(assets.map((asset) => [asset.name, asset.counts, asset.findings?.result, asset.findings?.applicableFindingCount])).toEqual([
+        ['failing host', true, 'failed', 1],
+        ['worker', false, 'failed', 1],
+      ]);
+      expect(assets.every((asset) => asset.scenarios.length === 0 && asset.toComplete === null)).toBe(true);
+    });
+
+    it('reads every protected asset, the untested one included, only on demand', async () => {
+      const protectedAssets = await scoped().crqIndicators.getControlProtectedAssets(edrId, null);
+      expect(protectedAssets?.map((asset) => [asset.name, asset.result])).toEqual([['failing host', 'failed'], ['untested host', 'untested']]);
+      expect(untested).toBeDefined();
+    });
+
+    it('lists nothing and protects none for a control no rule reaches, the estate still counting what it protects', async () => {
+      const [dar] = await db.select({ id: controlCapabilities.id }).from(controlCapabilities).where(eq(controlCapabilities.externalId, 'DAR'));
+      expect(await assetsOf(adminOrigin, dar.id)).toMatchObject({ measured: false, failedCount: 0, assets: [] });
+    });
   });
 
   it('answers null for a control that does not exist', async () => {

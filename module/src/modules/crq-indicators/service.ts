@@ -44,7 +44,7 @@ import type { XtmExposure } from './xtm-exposure';
 import type { ScenarioEntryPath, ScenarioFraming } from '../attack-outcomes/data/attack-paths-data';
 import type { DecryptionArrivalHorizon, DecryptionArrivalReadings } from './engine/decryption-horizon';
 import type { DecryptLaterLoss } from './engine/decrypt-later';
-import type { ControlAsset, ControlAssetFindings, ControlAssets, CountedCheck } from './control-assets';
+import type { ControlAsset, ControlAssetFindings, ControlAssets, ControlProtectedAsset, CountedCheck } from './control-assets';
 import type { ControlAssetVerdict } from './control-asset-verdicts';
 import { dataSensitivityLifetimeOf, scaleLossDriversBySensitivity } from '../risk-scenarios/data-sensitivity-lifetime';
 import { foldToParentTechnique } from '../threat-analyses/technique-weighting';
@@ -76,7 +76,7 @@ import { cappedCoverage, layerCoverageCap } from '../controls/capability/layers'
 import {
   measuredCoverage, measuredCoverageRange, measuredStrengthRung, untestedAssets,
 } from '../controls/capability/measured-coverage';
-import { compareControlAssets, controlAssetFindingsOf, controlAssetToComplete, controlAssetVerdictOf } from './control-assets';
+import { compareControlAssets, controlAssetFindingsOf, controlAssetToComplete, controlAssetVerdictOf, familiesProtectedBy, protectedAssetCount, protectedAssetsOf } from './control-assets';
 import { SCENARIO_GROUP_BOOST_G } from './engine/engine-constants';
 import { DEFAULT_REACTION_TIME_HOURS } from './engine/attack-run-constants';
 import { createEngineRun } from './engine/engine-run';
@@ -1479,29 +1479,38 @@ interface EngineDeps {
 
 /**
  * Each asset's findings for the control and its layers, `controlAssetFindingsOf` reading the counting
- * observations of the findings the mapping decides each member by, on an asset of a family that
- * member protects: the engine applies it nowhere else.
+ * observations of the findings the mapping decides each member by. `counted` holds the assets of a
+ * family that member protects, where the engine applies it. `uncounted` holds, for the assets with
+ * none of those, the findings on a family it does not protect: shown, and counting for nothing.
  */
 const readControlAssetFindings = async (
   repo: CrqRepo,
   memberExternalIds: ReadonlyArray<string>,
   estate: ResolvedEstate,
   freshSince: Date | null,
-): Promise<Map<string, ControlAssetFindings>> => {
-  const perMember = await Promise.all(memberExternalIds.map((capabilityExternalId) => repo.findEstateCountedFindings(capabilityExternalId, estate)));
-  const listings = await repo.findFindingListings([...new Set(perMember.flat().map((observation) => observation.evidenceId))]);
+): Promise<{ counted: Map<string, ControlAssetFindings>, uncounted: Map<string, ControlAssetFindings> }> => {
+  const [perMember, perMemberOffFamily] = await Promise.all([
+    Promise.all(memberExternalIds.map((capabilityExternalId) => repo.findEstateCountedFindings(capabilityExternalId, estate))),
+    Promise.all(memberExternalIds.map((capabilityExternalId) => repo.findEstateOffFamilyFindings(capabilityExternalId, estate))),
+  ]);
+  const listings = await repo.findFindingListings([...new Set([...perMember.flat(), ...perMemberOffFamily.flat()].map((observation) => observation.evidenceId))]);
   const listed = new Map(listings.map(({ evidenceId, ...listing }) => [evidenceId, listing]));
-  const assetIds = new Set(perMember.flat().map((observation) => observation.supportingAssetId));
-  const observationsOf = (supportingAssetId: string) => perMember.map((observations) => observations
-    .filter((observation) => observation.supportingAssetId === supportingAssetId)
-    .map(({ evidenceId, failed, observedAt, ages }): CountedCheck => ({ evidenceId, isExposed: failed, observedAt, ages })));
-  return new Map([...assetIds].map((supportingAssetId) => [supportingAssetId, controlAssetFindingsOf(observationsOf(supportingAssetId), listed, freshSince)]));
+  const read = (members: typeof perMember, exclude: ReadonlySet<string>) => {
+    const assetIds = new Set(members.flat().map((observation) => observation.supportingAssetId).filter((id) => !exclude.has(id)));
+    const observationsOf = (supportingAssetId: string) => members.map((observations) => observations
+      .filter((observation) => observation.supportingAssetId === supportingAssetId)
+      .map(({ evidenceId, failed, observedAt, ages }): CountedCheck => ({ evidenceId, isExposed: failed, observedAt, ages })));
+    return new Map([...assetIds].map((supportingAssetId) => [supportingAssetId, controlAssetFindingsOf(observationsOf(supportingAssetId), listed, freshSince)]));
+  };
+  const counted = read(perMember, new Set());
+  return { counted, uncounted: read(perMemberOffFamily, new Set(counted.keys())) };
 };
 
 /**
  * `withFindings` reads each asset's result from its findings, and lists the assets a finding counts
- * for beside those its tests reached and those carrying a harvest scenario's data; without it, the
- * assets are only read for what they miss to count.
+ * for, and those one is on without counting, beside those its tests reached and those carrying a
+ * harvest scenario's data, whether or not a check measures the control; without it, the assets are
+ * only read for what they miss to count, which a control no check measures has none of.
  */
 const readControlAssets = async (
   repo: CrqRepo,
@@ -1523,19 +1532,21 @@ const readControlAssets = async (
   const policy = { measuredValidityDays: settings.measuredValidityDays };
   const measured = new Set((await repo.findMeasuredControls()).map((control) => control.capabilityExternalId));
   const readings = members.flatMap(({ externalId }) => (measured.has(externalId) ? [externalId] : []));
-  if (readings.length === 0) {
-    return { measured: false, measuredValidityDays: policy.measuredValidityDays, assets: [] };
+  const isMeasured = readings.length > 0;
+  if (!isMeasured && !withFindings) {
+    return { measured: false, measuredValidityDays: policy.measuredValidityDays, protectedCount: 0, failedCount: 0, untestedCount: 0, assets: [] };
   }
   const memberIds = members.map((member) => member.externalId);
   const freshSince = validityStart(policy, new Date());
-  const [tests, allCarriers, allUnqualifiedLinks, actedOn, findings] = await Promise.all([
+  const [tests, allCarriers, allUnqualifiedLinks, actedOn, { counted: findings, uncounted: offFamily }, estateCounts] = await Promise.all([
     Promise.all(readings.map((reading) => repo.findCheckedAssetTests(reading, estate, freshSince))),
-    repo.findHarvestScenarioCarriers(organizationId, estate),
-    repo.findHarvestScenarioUnqualifiedLinks(organizationId, estate),
-    repo.findTechniquesActedOn(tenantId, members.map((member) => member.id)),
+    isMeasured ? repo.findHarvestScenarioCarriers(organizationId, estate) : Promise.resolve([]),
+    isMeasured ? repo.findHarvestScenarioUnqualifiedLinks(organizationId, estate) : Promise.resolve([]),
+    isMeasured ? repo.findTechniquesActedOn(tenantId, members.map((member) => member.id)) : Promise.resolve([]),
     withFindings
       ? readControlAssetFindings(repo, memberIds, estate, freshSince)
-      : Promise.resolve(new Map<string, ControlAssetFindings>()),
+      : Promise.resolve({ counted: new Map<string, ControlAssetFindings>(), uncounted: new Map<string, ControlAssetFindings>() }),
+    repo.findEstateAssetCountsByCategory(tenantId, estate),
   ]);
   const actedOnTechniques = new Set(actedOn);
   const playsIn = (attackOutcomeId: string) =>
@@ -1549,6 +1560,7 @@ const readControlAssets = async (
     ...carriers.map((carrier) => carrier.supportingAssetId),
     ...unqualifiedLinks.map((link) => link.supportingAssetId),
     ...findings.keys(),
+    ...offFamily.keys(),
   ])];
   const carrierIds = [...new Set(carriers.map((carrier) => carrier.supportingAssetId))];
   const [summaries, openaevAssets, linkedToData, carrierEndpoints] = await Promise.all([
@@ -1575,7 +1587,8 @@ const readControlAssets = async (
       supportingAssetId: summary.id,
       name: summary.name,
       derivedName: summary.derivedName,
-      findings: withFindings ? (findings.get(summary.id) ?? controlAssetFindingsOf([], new Map(), freshSince)) : null,
+      findings: withFindings ? (findings.get(summary.id) ?? offFamily.get(summary.id) ?? controlAssetFindingsOf([], new Map(), freshSince)) : null,
+      counts: findings.has(summary.id) || !offFamily.has(summary.id),
       scenarios: (scenariosByAsset.get(summary.id) ?? [])
         .map(({ id, name, organizationId: scope }) => ({ id, name, organizationId: scope }))
         .sort((one, other) => one.name.localeCompare(other.name) || one.id.localeCompare(other.id)),
@@ -1593,9 +1606,17 @@ const readControlAssets = async (
   });
   // A test reached an asset outside the control's families: with no finding to show, only what it misses to count keeps it listed.
   const listed = withFindings
-    ? assets.filter((asset) => findings.has(asset.supportingAssetId) || asset.scenarios.length > 0 || asset.toComplete !== null)
+    ? assets.filter((asset) => findings.has(asset.supportingAssetId) || offFamily.has(asset.supportingAssetId) || asset.scenarios.length > 0 || asset.toComplete !== null)
     : assets;
-  return { measured: true, measuredValidityDays: policy.measuredValidityDays, assets: listed.sort(compareControlAssets) };
+  const protectedCount = protectedAssetCount(estateCounts, memberIds);
+  return {
+    measured: isMeasured,
+    measuredValidityDays: policy.measuredValidityDays,
+    protectedCount,
+    failedCount: [...findings.values()].filter((asset) => asset.result === 'failed').length,
+    untestedCount: Math.max(0, protectedCount - findings.size),
+    assets: listed.sort(compareControlAssets),
+  };
 };
 
 const harvestScenarioOf = async (
@@ -2167,10 +2188,32 @@ export const crqIndicatorsService = defineService(
    * estate and its scenarios. Each comes with its verdict, the test behind it, the misconfigurations
    * counted against the control or its layers, the scenarios whose data it carries, and what it
    * misses to count in them. Null for a control or a scope the caller cannot read; `measured` is
-   * false and the list empty for a control no injector reads.
+   * false for a control no injector reads, whose assets are those its counted findings are on.
    */
   getControlAssets: async ({ repo, deps, eventOrigin }, capabilityId: string, organizationId: string | null): Promise<ControlAssets | null> =>
     readControlAssets(repo, deps, requireTenantId(eventOrigin), capabilityId, organizationId, true),
+
+  /**
+   * Every asset of the families the control and its layers protect, each with the result its counted
+   * findings give and untested with none: the assets the Assets tab's figure counts. Null for a
+   * control or a scope the caller cannot read.
+   */
+  // bounded-by: the estate's assets of the families a control protects, read on demand
+  getControlProtectedAssets: async ({ repo, deps, eventOrigin }, capabilityId: string, organizationId: string | null): Promise<Array<ControlProtectedAsset> | null> => {
+    requireTenantId(eventOrigin);
+    const members = await repo.findControlAndLayers(capabilityId);
+    const estate = organizationId === null ? OPEN_ESTATE : await deps.organizations.resolveEstate(organizationId);
+    if (members.length === 0 || estate === undefined) {
+      return null;
+    }
+    const memberIds = members.map((member) => member.externalId);
+    const settings = await deps.crqIndicatorSettings.getCrqIndicatorSettings();
+    const [{ counted }, assets] = await Promise.all([
+      readControlAssetFindings(repo, memberIds, estate, validityStart({ measuredValidityDays: settings.measuredValidityDays }, new Date())),
+      repo.findEstateAssetsOfFamilies(estate, familiesProtectedBy(memberIds)),
+    ]);
+    return protectedAssetsOf(assets, counted);
+  },
 
   /** What the check of a measured control found on the tenant's assets, null for a control no check measures. */
   getMeasuredControlTests: async ({ repo, deps }, capabilityExternalId: string): Promise<MeasuredControlTests | null> => {

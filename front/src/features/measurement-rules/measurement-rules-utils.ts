@@ -59,11 +59,15 @@ export interface MeasurementRuleDraft {
   controls: Array<MeasurementRuleControlDraft>,
 }
 
-/** A new rule asked for from a unique finding: its type, and its code when it has one, else its name, both exact. */
+/**
+ * A new rule asked for from a unique finding: its type, and its code when it has one, else its name,
+ * both exact. Asked for from a control, only the control or layer it maps is chosen.
+ */
 export interface MeasurementRulePrefill {
-  kind: FindingDefinitionKind,
+  kind: FindingDefinitionKind | null,
   code: string | null,
   name: string,
+  capabilityId?: string,
 }
 
 export const prefillOfDefinition = (definition: { kind: FindingDefinitionKind, code: string | null, name: string }): MeasurementRulePrefill =>
@@ -76,9 +80,15 @@ export const conditionKeysOf = (condition: MeasurementRule['condition']): Array<
   ? condition.testsFamily !== null || condition.testsFunction !== null
   : condition[key] !== null));
 
-const prefillDraft = (prefill: MeasurementRulePrefill): Partial<MeasurementRuleDraft> => (prefill.code === null
-  ? { name: prefill.name, conditions: ['kind', 'name'], kind: prefill.kind, nameMatch: 'exact', nameValue: prefill.name }
-  : { name: prefill.name, conditions: ['kind', 'code'], kind: prefill.kind, codeMatch: 'exact', code: prefill.code });
+const prefillDraft = (prefill: MeasurementRulePrefill): Partial<MeasurementRuleDraft> => {
+  const controls = prefill.capabilityId === undefined ? {} : { controls: [{ ...emptyControlDraft(), capabilityId: prefill.capabilityId }] };
+  if (prefill.kind === null) {
+    return controls;
+  }
+  return prefill.code === null
+    ? { name: prefill.name, conditions: ['kind', 'name'], kind: prefill.kind, nameMatch: 'exact', nameValue: prefill.name, ...controls }
+    : { name: prefill.name, conditions: ['kind', 'code'], kind: prefill.kind, codeMatch: 'exact', code: prefill.code, ...controls };
+};
 
 export const draftOf = (rule: MeasurementRule | null, prefill?: MeasurementRulePrefill): MeasurementRuleDraft => ({
   name: rule?.name ?? '',

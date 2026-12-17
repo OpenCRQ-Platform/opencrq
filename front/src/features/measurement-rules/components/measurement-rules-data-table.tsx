@@ -233,14 +233,14 @@ export const MeasurementRulesDataTable: FunctionComponent = () => {
   const { filters, setFilters } = useUrlListFilters(measurementRulesListSearchSchema);
   // A finding's mapping opens a rule, or asks for a new one on its unique finding, through the address.
   const linkedRule = filters.rule === undefined || rules === undefined ? undefined : findRule(rules, filters.rule);
-  const prefill: MeasurementRulePrefill | undefined = filters.newKind !== undefined
-    ? { kind: filters.newKind, code: filters.newCode ?? null, name: filters.newName ?? filters.newCode ?? '' }
+  const prefill: MeasurementRulePrefill | undefined = filters.newKind !== undefined || filters.newControl !== undefined
+    ? { kind: filters.newKind ?? null, code: filters.newCode ?? null, name: filters.newName ?? filters.newCode ?? '', capabilityId: filters.newControl }
     : undefined;
   const drawerEditor: Editor = editor ?? (linkedRule !== undefined && canEdit ? { rule: linkedRule } : null) ?? (prefill !== undefined && canEdit ? { rule: null } : null);
   const closeDrawer = () => {
     setEditor(null);
     if (filters.rule !== undefined || prefill !== undefined) {
-      setFilters({ rule: undefined, newKind: undefined, newCode: undefined, newName: undefined });
+      setFilters({ rule: undefined, newKind: undefined, newCode: undefined, newName: undefined, newControl: undefined });
     }
   };
 

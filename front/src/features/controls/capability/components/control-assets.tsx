@@ -3,7 +3,7 @@ import type { ChipSeverity } from '@filigran/design-system';
 import type { ControlAssetVerdict } from '@app/module/client';
 import { plural, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
-import { useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { Link, useNavigate, useParams } from '@tanstack/react-router';
 import type { ReactElement, ReactNode } from 'react';
 import { useState } from 'react';
@@ -21,10 +21,14 @@ import { assetNameText, EMPTY_VALUE, formatDate } from '../../../../utils';
 import { SourceStack } from '../../../integrations/components/source-stack';
 import { rowCounterparts, useCounterparts, XtmRowMarks } from '../../../xtm/xtm-counterparts';
 import { controlAssetsListSearchSchema } from '../control-assets-list-search';
-import { CONTROL_ASSET_FILTER_ORDER, controlAssetCounts, filterControlAssets, openaevAssetKey, toControlAssetFilter } from '../utils/control-assets-utils';
+import { CONTROL_ASSET_FILTER_ORDER, controlAssetCounts, filterControlAssets, openaevAssetKey, protectedControlRows, toControlAssetFilter } from '../utils/control-assets-utils';
+import { NoFindingCountsState } from './no-finding-counts-state';
 import { CompleteControlAssetDrawer } from './complete-control-asset-drawer';
 
 const TABLE_ID = 'control-assets';
+
+/** Read from a harvest scenario's data, which only a measured control has. */
+const HARVEST_COLUMNS: ReadonlySet<string> = new Set(['scenarios', 'toComplete']);
 
 export const VERDICT_SEVERITY: Record<ControlAssetVerdict, ChipSeverity> = {
   failed: 'high',
@@ -43,10 +47,16 @@ export const verdictLabel = (verdict: ControlAssetVerdict): string => {
 };
 
 const filterLabel = (filter: ControlAssetFilter): string => {
-  if (filter === 'all') {
-    return t({ message: 'All', context: 'control asset result filter' });
+  switch (filter) {
+    case 'all': return t({ message: 'All', context: 'control asset result filter' });
+    case 'to_complete': return t({ message: 'To complete', context: 'control asset filter' });
+    case 'does_not_count': return t({ message: 'Does not count', context: 'control asset result' });
+    case 'protected': return t({ message: 'Protected', context: 'control asset result filter' });
+    case 'failed':
+    case 'expired':
+    case 'untested':
+    case 'passed': return verdictLabel(filter);
   }
-  return filter === 'to_complete' ? t({ message: 'To complete', context: 'control asset filter' }) : verdictLabel(filter);
 };
 
 const COMPLETE_ACTION_ICON = { link: 'link-2', role: 'tag', exposure: 'earth' } as const;
@@ -118,10 +128,29 @@ const FindingCount = ({ supportingAssetId, count, control, state, label }: {
     </Link>
   ));
 
+/** The figure the tab opens on: how many of the protected assets fail, the total opening every protected asset. */
+const ProtectedFigure = ({ failed, total, isOpen, onOpen }: { failed: number, total: number, isOpen: boolean, onOpen: () => void }): ReactNode => (
+  <Text variant="content-compact" className="text-default-secondary">
+    <Trans>
+      <span className="font-medium tabular-nums text-default-primary">{failed}</span> failed of{' '}
+      <button
+        type="button"
+        aria-pressed={isOpen}
+        onClick={onOpen}
+        className="font-medium tabular-nums text-filigran-brand-primary underline decoration-dotted underline-offset-4"
+      >
+        {total}
+      </button>{' '}
+      protected
+    </Trans>
+  </Text>
+);
+
 /**
- * Every asset a measured control covers, each with the result its findings give for the control and
- * its layers, the worst winning: the assets a counted finding is on and the untested assets carrying
- * a harvest now, decrypt later scenario's data, filtered by result through the address.
+ * The assets a control and its layers protect and those a finding the mapping counts against them is
+ * on, each with the result its findings give, the worst winning, filtered by result through the
+ * address. A control a check measures lists the assets carrying a harvest now, decrypt later
+ * scenario's data too. The assets no counted finding reaches are read only when asked for.
  */
 export const ControlAssets = ({ capability }: { capability: ControlRef & { layers: ReadonlyArray<ControlRef> } }): ReactNode => {
   const trpc = useTRPC();
@@ -130,9 +159,14 @@ export const ControlAssets = ({ capability }: { capability: ControlRef & { layer
   const { filters, setFilters } = useUrlListFilters(controlAssetsListSearchSchema);
   const [completing, setCompleting] = useState<AssetToComplete | null>(null);
   const { data, isLoading, isError } = useQuery(trpc.crqIndicators.getControlAssets.queryOptions({ capabilityId: capability.id, organizationId }));
+  const readsProtected = filters.verdict === 'untested' || filters.verdict === 'protected';
+  const { data: protectedAssets, isLoading: isProtectedLoading, isError: isProtectedError } = useQuery({
+    ...trpc.crqIndicators.getControlProtectedAssets.queryOptions({ capabilityId: capability.id, organizationId }, { placeholderData: keepPreviousData }),
+    enabled: readsProtected,
+  });
   const counterparts = useCounterparts('ASSET', (data?.assets ?? []).map((asset) => openaevAssetKey(asset.openaevEndpoint)));
 
-  if (isError) {
+  if (isError || isProtectedError) {
     return (
       <Text variant="content-compact" role="alert" className="text-default-secondary">
         <Trans>The assets of this control could not be read. Reload the page to try again.</Trans>
@@ -141,13 +175,22 @@ export const ControlAssets = ({ capability }: { capability: ControlRef & { layer
   }
 
   const assets = data?.assets ?? [];
-  type Row = (typeof assets)[number] & { id: string };
-  const counts = controlAssetCounts(assets);
-  const rows: Array<Row> = filterControlAssets(assets, filters.verdict).map((asset) => ({ ...asset, id: asset.supportingAssetId }));
+  type Asset = (typeof assets)[number];
+  type Row = Asset & { id: string };
+  const isMeasured = data?.measured ?? false;
+  const protectedCount = data?.protectedCount ?? 0;
+  const counts = controlAssetCounts(assets, { untested: data?.untestedCount ?? 0, protected: protectedCount });
+  const protectedRows = protectedControlRows(protectedAssets ?? [], assets, (asset): Asset => ({
+    ...asset, counts: true, lastSeenAt: null, applicableFindingCount: 0, passedFindingCount: 0, sources: [], scenarios: [], openaevEndpoint: null, toComplete: null,
+  }));
+  const shown = readsProtected
+    ? protectedRows.filter((asset) => filters.verdict === 'protected' || asset.result === 'untested')
+    : filterControlAssets(assets, filters.verdict);
+  const rows: Array<Row> = shown.map((asset) => ({ ...asset, id: asset.supportingAssetId }));
   const validityDays = data?.measuredValidityDays ?? null;
   const controlFilter = [capability.externalId, ...capability.layers.map((layer) => layer.externalId)].join(',');
 
-  const columns: Array<ColumnDefWithOptionsHeader<Row, unknown>> = [
+  const allColumns: Array<ColumnDefWithOptionsHeader<Row, unknown>> = [
     {
       id: 'asset',
       accessorFn: (row) => assetNameText(row, t`Unnamed asset`),
@@ -174,8 +217,15 @@ export const ControlAssets = ({ capability }: { capability: ControlRef & { layer
       size: 130,
       cell: ({ row }): ReactElement => (
         <span className="flex min-w-0 items-center gap-1">
-          <Chip severity={VERDICT_SEVERITY[row.original.result]} label={verdictLabel(row.original.result)} />
-          {row.original.result === 'expired' && validityDays !== null && (
+          {row.original.counts
+            ? <Chip severity={VERDICT_SEVERITY[row.original.result]} label={verdictLabel(row.original.result)} />
+            : <Chip label={filterLabel('does_not_count')} />}
+          {!row.original.counts && (
+            <InfoTooltip label={t`Why this asset does not count`}>
+              {t`Its findings are on a family of assets this control does not protect: they count for nothing.`}
+            </InfoTooltip>
+          )}
+          {row.original.counts && row.original.result === 'expired' && validityDays !== null && (
             <InfoTooltip label={t`Why this result expired`}>
               {t`Its findings were last seen before the ${validityDays}-day validity of a test result set in the settings.`}
             </InfoTooltip>
@@ -272,8 +322,11 @@ export const ControlAssets = ({ capability }: { capability: ControlRef & { layer
       },
     },
   ];
+  const columns = allColumns.filter((column) => isMeasured || !HARVEST_COLUMNS.has(column.id ?? ''));
 
-  const segments = CONTROL_ASSET_FILTER_ORDER.map((filter) => ({ key: filter, label: filterLabel(filter), count: counts[filter] }));
+  const segments = CONTROL_ASSET_FILTER_ORDER
+    .filter((filter) => isMeasured || filter !== 'to_complete')
+    .map((filter) => ({ key: filter, label: filterLabel(filter), count: counts[filter] }));
 
   return (
     <TooltipHintProvider>
@@ -281,15 +334,23 @@ export const ControlAssets = ({ capability }: { capability: ControlRef & { layer
         data={rows}
         columns={columns}
         storageKey={TABLE_ID}
-        isLoading={isLoading}
+        isLoading={isLoading || (readsProtected && isProtectedLoading)}
         search={{ placeholder: t`Search assets...`, texts: (row) => [row.name, row.derivedName] }}
         leftHeaderContent={(
-          <SegmentedCounts
-            segments={segments}
-            value={filters.verdict}
-            onChange={(key) => setFilters({ verdict: toControlAssetFilter(key) })}
-            ariaLabel={t`Filter by result`}
-          />
+          <div className="flex flex-wrap items-center gap-4">
+            <ProtectedFigure
+              failed={data?.failedCount ?? 0}
+              total={protectedCount}
+              isOpen={filters.verdict === 'protected'}
+              onOpen={() => setFilters({ verdict: 'protected' })}
+            />
+            <SegmentedCounts
+              segments={segments}
+              value={filters.verdict}
+              onChange={(key) => setFilters({ verdict: toControlAssetFilter(key) })}
+              ariaLabel={t`Filter by result`}
+            />
+          </div>
         )}
         callerFilters={{ active: filters.verdict !== 'all', onClearAll: () => setFilters({ verdict: 'all' }) }}
         onClickRow={(row) => {
@@ -298,11 +359,7 @@ export const ControlAssets = ({ capability }: { capability: ControlRef & { layer
             params: (prev) => ({ tenantId: prev.tenantId!, organizationId: prev.organizationId, supportingAssetId: row.original.supportingAssetId }),
           });
         }}
-        emptyState={(
-          <Text variant="content-compact" className="text-default-secondary">
-            <Trans>No finding a measurement rule counts against this control is on an asset, and no harvest now, decrypt later scenario carries its data on one.</Trans>
-          </Text>
-        )}
+        emptyState={<NoFindingCountsState controlId={capability.id} />}
       />
       <CompleteControlAssetDrawer asset={completing} onClose={() => setCompleting(null)} />
     </TooltipHintProvider>

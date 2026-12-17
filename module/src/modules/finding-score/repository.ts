@@ -208,10 +208,9 @@ export interface ListedFindingsFilter {
   },
 }
 
-/** A control or layer, whose findings count on the assets of the families listed alone. */
+/** A control or layer, whose findings are those of the definitions the mapping decides it by, on whatever family. */
 export interface CountingControlRef {
   capabilityId: string,
-  families: ReadonlyArray<AssetCategory>,
 }
 
 const findingsCountedBy = (
@@ -221,22 +220,32 @@ const findingsCountedBy = (
   if (controls === null || controls === undefined) {
     return undefined;
   }
-  const { db, views } = context;
-  const onFamilies = (families: ReadonlyArray<AssetCategory>) => (families.length === 0
-    ? sql`false`
-    : inArray(
-      views.assetEvidence.supportingAssetId,
-      db.select({ id: views.supportingAssets.id }).from(views.supportingAssets).where(inArray(views.supportingAssets.categoryId, [...families])),
-    ));
   return controls.length === 0
     ? sql`false`
-    : and(
-      isOneOfDefinitions(views.assetEvidence.definitionId, definitionsDecidingControls(context, controls.map(({ capabilityId }) => capabilityId))),
-      or(...controls.map(({ capabilityId, families }) => and(
-        inArray(views.assetEvidence.definitionId, definitionsDecidingControls(context, [capabilityId])),
-        onFamilies(families),
-      ))),
-    );
+    : isOneOfDefinitions(context.views.assetEvidence.definitionId, definitionsDecidingControls(context, controls.map(({ capabilityId }) => capabilityId)));
+};
+
+/** A definition the mapping decides a control or layer by, on the asset families that member protects. */
+export interface CountingTarget {
+  definitionId: string,
+  families: ReadonlyArray<AssetCategory>,
+}
+
+/**
+ * Whether a finding of a definition on an asset of `category` counts for a member: the engine applies
+ * a control only on the families it protects. Both columns must be among the grouped ones.
+ */
+const countsOnFamily = (
+  views: RepositoryContext['views'],
+  targets: ReadonlyArray<CountingTarget>,
+) => {
+  const counting = targets.filter((target) => target.families.length > 0);
+  return counting.length === 0
+    ? sql<boolean>`false`
+    : sql<boolean>`(${or(...counting.map((target) => and(
+      eq(views.assetEvidence.definitionId, target.definitionId),
+      inArray(views.supportingAssets.categoryId, [...target.families]),
+    )))})`;
 };
 
 /** Subqueries, so a count needs no flaw table joined to every finding it reads. */
@@ -2196,7 +2205,11 @@ export const findingScoreRepository = defineRepository({
    * findings stands in one of the filter's states.
    */
   // bounded-by: the misconfiguration definitions the mapping decides `filter.countedBy` by, one row each
-  findMisconfigurationKindGroups: async ({ db, views }, filter: ListedFindingsFilter & { countedBy: ReadonlyArray<CountingControlRef> }) => {
+  findMisconfigurationKindGroups: async (
+    { db, views },
+    filter: ListedFindingsFilter & { countedBy: ReadonlyArray<CountingControlRef> },
+    counting: ReadonlyArray<CountingTarget>,
+  ) => {
     const states = filter.states ?? null;
     const where = and(
       // A group is a kind, so the search reads the kind and never an asset's name.
@@ -2214,6 +2227,7 @@ export const findingScoreRepository = defineRepository({
           ? sql<boolean>`true`
           : states.length === 0 ? sql<boolean>`false` : sql<boolean>`bool_or(${inArray(listedState(views), [...states])})`).as('in_states'),
         firstSeenAt: sql<Date>`min(${views.assetEvidence.createdAt})`.as('first_seen_at'),
+        counted: countsOnFamily(views, counting).as('counted'),
       })
       .from(views.assetEvidence)
       .leftJoin(views.findingScores, eq(views.findingScores.assetEvidenceId, views.assetEvidence.id))
@@ -2222,7 +2236,7 @@ export const findingScoreRepository = defineRepository({
       .where(and(where, isMisconfiguration(views)))
       .groupBy(
         views.assetEvidence.misconfigurationCheck, views.assetEvidence.misconfigurationKind, views.assetEvidence.misconfigurationDetail,
-        views.assetEvidence.definitionId, views.assetEvidence.supportingAssetId,
+        views.assetEvidence.definitionId, views.assetEvidence.supportingAssetId, views.supportingAssets.categoryId,
       )
       .as('misconfiguration_per_asset');
     const groups = await db
@@ -2233,6 +2247,9 @@ export const findingScoreRepository = defineRepository({
         definitionId: perAsset.definitionId,
         affectedAssetCount: sql<number>`count(*) filter (where ${perAsset.worstRank} = 0)`.mapWith(Number),
         passedAssetCount: sql<number>`count(*) filter (where ${perAsset.worstRank} = ${MISCONFIGURATION_PASSED_RANK})`.mapWith(Number),
+        countedAssetCount: sql<number>`count(*) filter (where ${perAsset.counted})`.mapWith(Number),
+        countedAffectedAssetCount: sql<number>`count(*) filter (where ${perAsset.worstRank} = 0 and ${perAsset.counted})`.mapWith(Number),
+        countedPassedAssetCount: sql<number>`count(*) filter (where ${perAsset.worstRank} = ${MISCONFIGURATION_PASSED_RANK} and ${perAsset.counted})`.mapWith(Number),
         firstSeenAt: sql<Date>`min(${perAsset.firstSeenAt})`.mapWith((value: string | Date) => new Date(value)),
       })
       .from(perAsset)
@@ -2258,7 +2275,120 @@ export const findingScoreRepository = defineRepository({
       .groupBy(views.assetEvidence.misconfigurationCheck, views.assetEvidence.misconfigurationKind, views.assetEvidence.misconfigurationDetail);
     const keyOf = (group: { check: string | null, kind: string | null, detail: string | null }) => JSON.stringify([group.check, group.kind, group.detail]);
     const sourcesOf = new Map(sources.map((row) => [keyOf(row), row.sources]));
-    return groups.map((group) => ({ ...group, sources: sourcesOf.get(keyOf(group)) ?? [] }));
+    return groups.map(({ countedAssetCount, countedAffectedAssetCount, countedPassedAssetCount, ...group }) => ({
+      ...group,
+      // A group none of whose assets is on a family the control protects counts for nothing: its figures then read every asset.
+      counts: countedAssetCount > 0,
+      ...(countedAssetCount > 0 ? { affectedAssetCount: countedAffectedAssetCount, passedAssetCount: countedPassedAssetCount } : {}),
+      sources: sourcesOf.get(keyOf(group)) ?? [],
+    }));
+  },
+
+  /**
+   * The listed findings that are no misconfiguration grouped by definition, a vulnerability being one
+   * CVE and an expectation one technique and function: on how many assets each is applicable, on how
+   * many it passed, the sources reporting it and its first sighting. A group is kept when one of its
+   * findings stands in one of the filter's states; a group none of whose assets is on a family the
+   * control protects reads every asset and counts for nothing.
+   */
+  // bounded-by: the vulnerability and expectation definitions the mapping decides `filter.countedBy` by, one row each
+  findCountedDefinitionGroups: async (
+    { db, views },
+    filter: ListedFindingsFilter & { countedBy: ReadonlyArray<CountingControlRef> },
+    counting: ReadonlyArray<CountingTarget>,
+  ) => {
+    const states = filter.states ?? null;
+    const where = and(
+      listedFindingsWhere({ db, views }, { ...filter, states: null, search: null }),
+      isNull(views.assetEvidence.misconfigurationKind),
+      findingsMatchingSearch({ db, views }, filter.search, false),
+    );
+    const state = listedState(views);
+    const perAsset = db
+      .select({
+        definitionId: sql<string>`${views.assetEvidence.definitionId}`.as('definition_id'),
+        cveRef: sql<string | null>`max(${views.assetEvidence.cveId}::text)`.as('cve_ref'),
+        applicable: sql<boolean>`bool_or(${state} = 'applicable')`.as('applicable'),
+        passed: sql<boolean>`bool_or(${state} = 'passed')`.as('passed'),
+        inStates: (states === null
+          ? sql<boolean>`true`
+          : states.length === 0 ? sql<boolean>`false` : sql<boolean>`bool_or(${inArray(state, [...states])})`).as('in_states'),
+        firstSeenAt: sql<Date>`min(${views.assetEvidence.createdAt})`.as('first_seen_at'),
+        counted: countsOnFamily(views, counting).as('counted'),
+      })
+      .from(views.assetEvidence)
+      .leftJoin(views.findingScores, eq(views.findingScores.assetEvidenceId, views.assetEvidence.id))
+      .innerJoin(views.supportingAssets, eq(views.supportingAssets.id, views.assetEvidence.supportingAssetId))
+      .innerJoin(...definitionJoin(views))
+      .where(where)
+      .groupBy(views.assetEvidence.definitionId, views.assetEvidence.supportingAssetId, views.supportingAssets.categoryId)
+      .as('definition_per_asset');
+    const isApplicable = sql`${perAsset.applicable}`;
+    const isPassed = sql`(${perAsset.passed} and not ${perAsset.applicable})`;
+    const groups = await db
+      .select({
+        definitionId: perAsset.definitionId,
+        cveRef: sql<string | null>`max(${perAsset.cveRef})`,
+        affectedAssetCount: sql<number>`count(*) filter (where ${isApplicable})`.mapWith(Number),
+        passedAssetCount: sql<number>`count(*) filter (where ${isPassed})`.mapWith(Number),
+        countedAssetCount: sql<number>`count(*) filter (where ${perAsset.counted})`.mapWith(Number),
+        countedAffectedAssetCount: sql<number>`count(*) filter (where ${isApplicable} and ${perAsset.counted})`.mapWith(Number),
+        countedPassedAssetCount: sql<number>`count(*) filter (where ${isPassed} and ${perAsset.counted})`.mapWith(Number),
+        firstSeenAt: sql<Date>`min(${perAsset.firstSeenAt})`.mapWith((value: string | Date) => new Date(value)),
+      })
+      .from(perAsset)
+      .groupBy(perAsset.definitionId)
+      .having(sql`bool_or(${perAsset.inStates})`);
+    if (groups.length === 0) {
+      return [];
+    }
+    const definitionIds = groups.map((group) => group.definitionId);
+    const cveRefs = groups.flatMap((group) => (group.cveRef === null ? [] : [group.cveRef]));
+    const [cves, techniques, sources] = await Promise.all([
+      cveRefs.length === 0
+        ? []
+        : db.select({ id: views.cve.id, cveId: views.cve.cveId, cveTitle: views.cve.cveTitle }).from(views.cve).where(inUuids(views.cve.id, cveRefs)),
+      db
+        .select({
+          definitionId: views.findingDefinitions.id,
+          externalId: views.mitreTechniques.externalId,
+          name: views.mitreTechniques.name,
+          expectationType: expectationTypeOfDefinition(views),
+        })
+        .from(views.findingDefinitions)
+        .innerJoin(views.mitreTechniques, techniqueOfDefinition(views))
+        .where(and(testsATechnique(views), inUuids(views.findingDefinitions.id, definitionIds))),
+      db
+        .select({ definitionId: views.assetEvidence.definitionId, sources: reportedSourceNames(views) })
+        .from(views.assetEvidenceSources)
+        .innerJoin(views.assetEvidence, eq(views.assetEvidence.id, views.assetEvidenceSources.assetEvidenceId))
+        .leftJoin(views.findingScores, eq(views.findingScores.assetEvidenceId, views.assetEvidence.id))
+        .leftJoin(views.integrationSettings, eq(views.integrationSettings.id, views.assetEvidenceSources.connectorId))
+        .where(and(where, inUuids(views.assetEvidence.definitionId, definitionIds)))
+        .groupBy(views.assetEvidence.definitionId),
+    ]);
+    const cveOf = new Map(cves.map((cve) => [cve.id, cve]));
+    const techniqueOf = new Map(techniques.map((technique) => [technique.definitionId, technique]));
+    const sourcesOf = new Map(sources.map((row) => [row.definitionId, row.sources]));
+    return groups.flatMap(({ cveRef, countedAssetCount, countedAffectedAssetCount, countedPassedAssetCount, ...group }) => {
+      const cve = cveRef === null ? undefined : cveOf.get(cveRef);
+      const technique = techniqueOf.get(group.definitionId);
+      if (cve === undefined && technique === undefined) {
+        return [];
+      }
+      return [{
+        ...group,
+        ...(countedAssetCount > 0 ? { affectedAssetCount: countedAffectedAssetCount, passedAssetCount: countedPassedAssetCount } : {}),
+        type: cve === undefined ? 'expectation' as const : 'vulnerability' as const,
+        cveId: cve?.cveId ?? null,
+        cveTitle: cve?.cveTitle ?? null,
+        mitreTechniqueExternalId: technique?.externalId ?? null,
+        mitreTechniqueName: technique?.name ?? null,
+        expectationType: cve === undefined ? (technique?.expectationType ?? null) : null,
+        counts: countedAssetCount > 0,
+        sources: sourcesOf.get(group.definitionId) ?? [],
+      }];
+    });
   },
 
   /**

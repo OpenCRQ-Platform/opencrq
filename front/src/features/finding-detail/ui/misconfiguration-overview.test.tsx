@@ -95,6 +95,7 @@ const LAYER_TARGET = {
   capability: { id: LAYER_ID, externalId: 'DIT-PQC', name: 'Post-quantum key exchange' },
   control: { id: CONTROL_ID, externalId: 'DIT', name: 'Data in Transit Encryption' },
   measured: true,
+  families: ['web_application', 'host'],
 };
 
 const run = (id: string, isExposed: boolean, observedAt: string) => ({ id, isExposed, observedAt: new Date(observedAt), recordedAt: new Date(observedAt), source: 'openaev' });
@@ -220,7 +221,7 @@ describe('MisconfigurationOverview', () => {
 });
 
 const CONTROL_TARGET = {
-  origins: [{ kind: 'source', ruleId: null, ruleName: null, ruleMode: null, source: 'manual' }], capability: { id: CONTROL_ID, externalId: 'DIT', name: 'Data in Transit Encryption' }, control: null, measured: false,
+  origins: [{ kind: 'source', ruleId: null, ruleName: null, ruleMode: null, source: 'manual' }], capability: { id: CONTROL_ID, externalId: 'DIT', name: 'Data in Transit Encryption' }, control: null, measured: false, families: ['web_application', 'host'],
 };
 
 const protectingControl = ({ capabilityId }: { capabilityId: string }) =>
@@ -320,6 +321,13 @@ describe('MisconfigurationControlsCard', () => {
 
     expect(await screen.findByText('Counts for nothing while set aside')).toBeTruthy();
     expect(calls.map((call) => call.path)).not.toContain('crqIndicators.getAssetControlVerdict');
+  });
+
+  it('should say the finding does not count against a control that does not protect its asset\'s family', async () => {
+    renderControls({ 'measurementRules.getMisconfigurationTargets': [{ ...CONTROL_TARGET, families: ['identity'] }] });
+
+    expect(await screen.findByText('Does not count')).toBeTruthy();
+    expect(screen.queryByText('Lowers its tested efficacy')).toBeNull();
   });
 
   it('should say nothing counts when no rule attaches the check, and point to the rules', async () => {

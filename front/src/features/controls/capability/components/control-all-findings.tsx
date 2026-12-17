@@ -25,6 +25,7 @@ import { controlFindingsListSearchSchema } from '../control-findings-list-search
 import { useControlFindingsQueryInput } from '../hooks/use-control-findings-query-input';
 import { controlFindingName, controlMembersOf, toControlFindingRow } from '../utils/control-finding-rows';
 import { cellLinkClassName, CountsAgainstCell, CountsAgainstFilter, stopRowClick } from './control-finding-cells';
+import { NoFindingCountsState } from './no-finding-counts-state';
 
 const TABLE_ID = 'control-findings';
 const PAGE_LIMIT = 50;
@@ -56,6 +57,7 @@ export const ControlAllFindings: FunctionComponent<{ capability: ControlRef & { 
   }
 
   const rows: Array<ControlFindingRow> = (data?.items ?? []).map(toControlFindingRow);
+  const noFindingAtAll = data !== undefined && Object.values(data.stateCounts).every((count) => count === 0);
 
   const columns: Array<ColumnDefWithOptionsHeader<ControlFindingRow, unknown>> = [
     {
@@ -164,11 +166,13 @@ export const ControlAllFindings: FunctionComponent<{ capability: ControlRef & { 
             setPage(1);
           },
         }}
-        emptyState={(
-          <Text variant="content-compact" className="text-default-secondary">
-            <Trans>No finding a measurement rule counts against this control stands in this state.</Trans>
-          </Text>
-        )}
+        emptyState={noFindingAtAll
+          ? <NoFindingCountsState controlId={capability.id} />
+          : (
+            <Text variant="content-compact" className="text-default-secondary">
+              <Trans>No finding a measurement rule counts against this control stands in this state.</Trans>
+            </Text>
+          )}
         leftHeaderContent={(
           <div className="flex flex-wrap items-center gap-3">
             <DebouncedSearchField

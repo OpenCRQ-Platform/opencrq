@@ -16,4 +16,6 @@ export const measurementRulesListSearchSchema = z.object({
   newKind: z.enum(FINDING_DEFINITION_KIND_VALUES).optional().catch(undefined),
   newCode: z.string().max(MAPPING_RULE_TEXT_MAX_LENGTH).optional().catch(undefined),
   newName: z.string().max(MEASUREMENT_RULE_NAME_MAX_LENGTH).optional().catch(undefined),
+  /** A new rule asked for from a control: the control or layer it maps. */
+  newControl: z.uuid().optional().catch(undefined),
 });

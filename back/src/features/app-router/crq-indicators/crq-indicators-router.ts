@@ -402,6 +402,8 @@ const ControlAssetSchema = z.object({
   name: z.string().nullable(),
   derivedName: z.string().nullable(),
   result: z.enum(CONTROL_ASSET_VERDICTS),
+  /** False when the findings the mapping decides the control by are on a family it does not protect: they count for nothing. */
+  counts: z.boolean(),
   lastSeenAt: z.date().nullable(),
   applicableFindingCount: z.number().int(),
   passedFindingCount: z.number().int(),
@@ -572,6 +574,9 @@ export const crqIndicatorsRouter = (procedure: TenantProcedure, telemetry: Activ
     .output(z.object({
       measured: z.boolean(),
       measuredValidityDays: z.number().int().nullable(),
+      protectedCount: z.number().int(),
+      failedCount: z.number().int(),
+      untestedCount: z.number().int(),
       assets: z.array(ControlAssetSchema),
     }))
     .query(async ({ input, ctx: { services, origin } }) => {
@@ -590,6 +595,22 @@ export const crqIndicatorsRouter = (procedure: TenantProcedure, telemetry: Activ
           sources: findings?.sources ?? [],
         })),
       };
+    }),
+  // bounded-by: the estate's assets of the families a control protects, read only when its Untested or protected view is opened
+  getControlProtectedAssets: procedure
+    .input(z.object({ capabilityId: z.uuid(), organizationId: z.uuid().optional() }))
+    .output(z.array(z.object({
+      supportingAssetId: z.uuid(),
+      name: z.string().nullable(),
+      derivedName: z.string().nullable(),
+      result: z.enum(CONTROL_ASSET_VERDICTS),
+    })))
+    .query(async ({ input, ctx: { services, origin } }) => {
+      const read = await services.withOrigin(origin).crqIndicators.getControlProtectedAssets(input.capabilityId, input.organizationId ?? null);
+      if (read === null) {
+        throw new TRPCError({ code: 'NOT_FOUND' });
+      }
+      return read;
     }),
   getScenarioRetentionWhatIf: procedure
     .input(z.object({ riskScenarioId: z.uuid() }))

@@ -5,6 +5,9 @@ import { uuidv7 } from 'uuidv7';
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { CheckRunInput } from '../../helpers/check-runs';
 import { recordCheckRuns } from '../../helpers/check-runs';
+import { cveMessage, fileObservations } from '../../helpers/finding-messages';
+import { findingScoreFixtures } from '../../helpers/finding-score-fixtures';
+import { ruleInput } from '../../helpers/mapping-rules';
 import { createTrpcTestClient } from '../../helpers/trpc-client';
 import { DEFAULT_TENANT_ID, signInAsFirstAdmin } from '../../helpers/sign-in';
 import { db } from '../../setup/db';
@@ -88,22 +91,26 @@ describe('Control findings (HTTP/tRPC)', () => {
     const res = await list({});
 
     expect(res.status).toBe(200);
+    const assetNames = new Map([[portal, 'portal'], [gateway, 'gateway'], [identity, 'directory']]);
     const rows = res.json.result.data.items.map((item: { supportingAssetId: string, misconfigurationKind: string, misconfigurationPort: number, listState: string, countsAgainst: Array<string> }) =>
-      [item.supportingAssetId === portal ? 'portal' : 'gateway', item.misconfigurationKind, item.misconfigurationPort, item.listState, item.countsAgainst.toSorted()]);
+      [assetNames.get(item.supportingAssetId), item.misconfigurationKind, item.misconfigurationPort, item.listState, item.countsAgainst.toSorted()]);
     expect(rows.sort()).toEqual([
+      // An identity is no family the control protects: its finding is listed and counts against nothing.
+      ['directory', 'legacy_protocol', 443, 'applicable', []],
+      ['directory', 'no_hybrid_key_exchange', 443, 'applicable', []],
       ['gateway', 'no_hybrid_key_exchange', 443, 'passed', [layerId]],
       ['portal', 'legacy_protocol', 443, 'applicable', [ditId, layerId].toSorted()],
       // One finding for both ports, failed on one: it reads no single port.
       ['portal', 'no_hybrid_key_exchange', null, 'applicable', [layerId]],
     ]);
-    expect(res.json.result.data.stateCounts).toEqual({ applicable: 2, passed: 1, resolved: 0, set_aside: 0 });
+    expect(res.json.result.data.stateCounts).toEqual({ applicable: 4, passed: 1, resolved: 0, set_aside: 0 });
   });
 
   it('should narrow to one layer and to the states checked', async () => {
     const res = await list({ countsAgainst: layerId, states: ['applicable'] });
 
-    expect(res.json.result.data.items.map((item: { misconfigurationKind: string }) => item.misconfigurationKind).toSorted()).toEqual(['legacy_protocol', 'no_hybrid_key_exchange']);
-    expect(res.json.result.data.total).toBe(2);
+    expect(res.json.result.data.items.map((item: { misconfigurationKind: string }) => item.misconfigurationKind).toSorted()).toEqual(['legacy_protocol', 'legacy_protocol', 'no_hybrid_key_exchange', 'no_hybrid_key_exchange']);
+    expect(res.json.result.data.total).toBe(4);
   });
 
   it('should list nothing against the control once a person removes it from the mapping of the kind', async () => {
@@ -135,12 +142,12 @@ describe('Control findings (HTTP/tRPC)', () => {
 
   it('should mark an expectation tested before the tenant\'s validity as stale and no longer counting, as the engine then reads it', async () => {
     const stale = async () => (await list({})).json.result.data.items.map((item: { staleTest: unknown }) => item.staleTest);
-    expect(await stale()).toEqual([null, null, null]);
+    expect(await stale()).toEqual([null, null, null, null, null]);
     expect(await scoped().crqIndicators.getMeasuredControlTests('DIT-PQC')).toMatchObject({ tested: 2, passed: 1, failed: 1 });
 
     await scoped().crqIndicatorSettings.updateCrqIndicatorSettings({ measuredValidityDays: 1 });
 
-    expect(await stale()).toEqual(Array.from({ length: 3 }, () => expect.objectContaining({ days: 2, afterDays: 1, counts: false })));
+    expect(await stale()).toEqual(Array.from({ length: 5 }, () => expect.objectContaining({ days: 2, afterDays: 1, counts: false })));
     expect(await scoped().crqIndicators.getMeasuredControlTests('DIT-PQC')).toMatchObject({ tested: 0, passed: 0, failed: 0, inScope: 2 });
   });
 
@@ -160,14 +167,48 @@ describe('Control findings (HTTP/tRPC)', () => {
     expect(groups.json.result.data).toEqual([]);
   });
 
-  it('should leave out the findings of an asset of a family the control does not protect', async () => {
+  it('should list the findings of an asset of a family the control does not protect, counting against nothing and in no group figure', async () => {
     const [all, groups] = await Promise.all([list({}), unique({})]);
 
-    expect(all.json.result.data.items.map((item: { supportingAssetId: string }) => item.supportingAssetId)).not.toContain(identity);
-    expect(groups.json.result.data.map((row: { kind: string, affectedAssetCount: number }) => [row.kind, row.affectedAssetCount])).toEqual([
-      ['legacy_protocol', 1],
-      ['no_hybrid_key_exchange', 1],
+    const offFamily = all.json.result.data.items.filter((item: { supportingAssetId: string }) => item.supportingAssetId === identity);
+    expect(offFamily.map((item: { countsAgainst: Array<string> }) => item.countsAgainst)).toEqual([[], []]);
+    expect(groups.json.result.data.map((row: { kind: string, affectedAssetCount: number, countsAgainst: Array<string> }) => [row.kind, row.affectedAssetCount, row.countsAgainst.length > 0])).toEqual([
+      ['legacy_protocol', 1, true],
+      ['no_hybrid_key_exchange', 1, true],
     ]);
+  });
+
+  const reportCve = async (cve: string, assetIds: Array<string>) => {
+    await fileObservations(services.withOrigin(connectorOrigin), connectorId, assetIds.map((assetId) => cveMessage({ id: `${cve}-${assetId}`, assetId, observedAt: daysAgo(1), cve })));
+    await scoped().findingScore.recomputeFindingScores();
+  };
+
+  it('should group a vulnerability by its CVE beside the misconfigurations, reading only the assets of the families the control protects', async () => {
+    const fixtures = findingScoreFixtures(services, db, () => ({ origin: adminOrigin, tenantId: DEFAULT_TENANT_ID, userId: adminId }));
+    await fixtures.insertCve('CVE-2024-3400');
+    await scoped().controlPoints.createMappingRule(ruleInput('Every vulnerability', ditId, { kind: 'vulnerability' }));
+    await reportCve('CVE-2024-3400', [portal, identity]);
+
+    const [groups, all] = await Promise.all([unique({ states: ['applicable'] }), list({ states: ['applicable'] })]);
+
+    const group = groups.json.result.data.find((row: { cveId: string | null }) => row.cveId === 'CVE-2024-3400');
+    expect(group).toMatchObject({ type: 'vulnerability', check: null, kind: null, affectedAssetCount: 1, passedAssetCount: 0 });
+    expect(group.countsAgainst).toEqual([ditId]);
+    const cveRows = all.json.result.data.items.filter((item: { cveId: string | null }) => item.cveId === 'CVE-2024-3400');
+    expect(cveRows.map((item: { supportingAssetId: string, countsAgainst: Array<string> }) => [item.supportingAssetId === identity, item.countsAgainst]).sort())
+      .toEqual([[false, [ditId]], [true, []]]);
+  });
+
+  it('should say a group counts against nothing when every asset it is on is of a family the control does not protect', async () => {
+    const fixtures = findingScoreFixtures(services, db, () => ({ origin: adminOrigin, tenantId: DEFAULT_TENANT_ID, userId: adminId }));
+    await fixtures.insertCve('CVE-2024-9999');
+    await scoped().controlPoints.createMappingRule(ruleInput('Every vulnerability', ditId, { kind: 'vulnerability' }));
+    await reportCve('CVE-2024-9999', [identity]);
+
+    const groups = await unique({ states: ['applicable'] });
+
+    const group = groups.json.result.data.find((row: { cveId: string | null }) => row.cveId === 'CVE-2024-9999');
+    expect(group).toMatchObject({ affectedAssetCount: 1, countsAgainst: [] });
   });
 
   it('should open, from a unique finding, exactly the assets its counts name', async () => {

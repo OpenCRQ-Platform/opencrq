@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { ControlAsset, CountedCheck } from './control-assets';
 import type { FindingListState } from '../supporting-assets/constants';
-import { compareControlAssets, controlAssetFindingsOf, controlAssetToComplete, controlAssetVerdictOf } from './control-assets';
+import { compareControlAssets, controlAssetFindingsOf, controlAssetToComplete, controlAssetVerdictOf, protectedAssetCount, protectedAssetsOf } from './control-assets';
 
 const NOW = new Date('2026-12-06T12:00:00Z');
 const daysAgo = (days: number): Date => new Date(NOW.getTime() - days * 86_400_000);
@@ -68,10 +68,11 @@ describe('controlAssetFindingsOf', () => {
 });
 
 describe('compareControlAssets', () => {
-  const asset = (supportingAssetId: string, result: NonNullable<ControlAsset['findings']>['result'], name: string | null): ControlAsset => ({
+  const asset = (supportingAssetId: string, result: NonNullable<ControlAsset['findings']>['result'], name: string | null, counts = true): ControlAsset => ({
     supportingAssetId,
     name,
     derivedName: null,
+    counts,
     findings: { result, lastSeenAt: null, applicableFindingCount: 0, passedFindingCount: 0, sources: [] },
     scenarios: [],
     openaevEndpoint: null,
@@ -82,6 +83,11 @@ describe('compareControlAssets', () => {
     const sorted = [asset('1', 'passed', 'a'), asset('2', 'untested', 'b'), asset('3', 'failed', 'z'), asset('4', 'failed', 'c'), asset('5', 'expired', 'd')]
       .sort(compareControlAssets);
     expect(sorted.map((row) => row.supportingAssetId)).toEqual(['4', '3', '5', '2', '1']);
+  });
+
+  it('lists the assets whose findings do not count last, whatever those findings say', () => {
+    const sorted = [asset('1', 'failed', 'a', false), asset('2', 'passed', 'b')].sort(compareControlAssets);
+    expect(sorted.map((row) => row.supportingAssetId)).toEqual(['2', '1']);
   });
 });
 
@@ -108,5 +114,28 @@ describe('controlAssetToComplete', () => {
 
   it('leaves an asset that misses nothing', () => {
     expect(controlAssetToComplete(nothingMissing)).toBeNull();
+  });
+});
+
+describe('protectedAssetCount', () => {
+  const estate = [{ categoryId: 'host' as const, assets: 5 }, { categoryId: 'identity' as const, assets: 3 }, { categoryId: 'web_application' as const, assets: 2 }];
+
+  it('counts the estate assets of the families the control and its layers protect between them, once each', () => {
+    expect(protectedAssetCount(estate, ['ADH'])).toBe(8);
+    expect(protectedAssetCount(estate, ['ADH', 'APPH'])).toBe(10);
+    expect(protectedAssetCount(estate, ['DIT', 'DIT-PQC'])).toBe(7);
+  });
+
+  it('counts nothing for a control that protects no family', () => {
+    expect(protectedAssetCount(estate, ['NOT-A-CONTROL'])).toBe(0);
+  });
+});
+
+describe('protectedAssetsOf', () => {
+  const rows = [{ id: 'c', name: 'c', derivedName: null }, { id: 'a', name: 'a', derivedName: null }, { id: 'b', name: 'b', derivedName: null }];
+
+  it('reads an asset with no counted finding as untested and lists the failing assets first', () => {
+    const read = protectedAssetsOf(rows, new Map([['b', { result: 'failed' as const }], ['c', { result: 'passed' as const }]]));
+    expect(read.map((row) => [row.supportingAssetId, row.result])).toEqual([['b', 'failed'], ['a', 'untested'], ['c', 'passed']]);
   });
 });

@@ -1,7 +1,7 @@
 import { Chip, Paper, Text } from '@filigran/design-system';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
-import type { MisconfigurationCheck, MisconfigurationKind } from '@app/module/client';
+import type { AssetCategory, MisconfigurationCheck, MisconfigurationKind } from '@app/module/client';
 import { isTlsPqcCheckKind, UNCLASSIFIED_ASSET_CATEGORY, UNRECOGNISED_LINE_KIND } from '@app/module/client';
 import { Link } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
@@ -55,8 +55,13 @@ const MeasuredEffectChip: FunctionComponent<{ supportingAssetId: string, target:
   }
 };
 
-/** What the misconfiguration does on its asset to the control or layer it counts against. */
-const EffectChip: FunctionComponent<{ supportingAssetId: string, target: MisconfigurationTarget, dismissed: boolean }> = ({ supportingAssetId, target, dismissed }) => {
+/** What the misconfiguration does on its asset to the control or layer it counts against: nothing on a family the target does not protect. */
+const EffectChip: FunctionComponent<{ supportingAssetId: string, assetCategoryId: AssetCategory, target: MisconfigurationTarget, dismissed: boolean }> = ({
+  supportingAssetId, assetCategoryId, target, dismissed,
+}) => {
+  if (!target.families.includes(assetCategoryId)) {
+    return <Chip label={t({ message: 'Does not count', context: 'finding control effect' })} />;
+  }
   if (target.measured) {
     return <MeasuredEffectChip supportingAssetId={supportingAssetId} target={target} />;
   }
@@ -73,7 +78,7 @@ const MeasurementRulesLink: FunctionComponent<{ tenantId: string }> = ({ tenantI
 
 type TargetRow = MisconfigurationTarget & { id: string };
 
-const targetColumns = (supportingAssetId: string, dismissed: boolean): Array<ColumnDefWithOptionsHeader<TargetRow, unknown>> => [
+const targetColumns = (supportingAssetId: string, assetCategoryId: AssetCategory, dismissed: boolean): Array<ColumnDefWithOptionsHeader<TargetRow, unknown>> => [
   {
     id: 'externalId',
     header: t`ID`,
@@ -102,16 +107,17 @@ const targetColumns = (supportingAssetId: string, dismissed: boolean): Array<Col
     id: 'effect',
     header: t`On this asset`,
     size: 240,
-    cell: ({ row }): ReactElement => <EffectChip supportingAssetId={supportingAssetId} target={row.original} dismissed={dismissed} />,
+    cell: ({ row }): ReactElement => <EffectChip supportingAssetId={supportingAssetId} assetCategoryId={assetCategoryId} target={row.original} dismissed={dismissed} />,
   },
 ];
 
 const MisconfigurationTargetsTable: FunctionComponent<{
   tenantId: string,
   supportingAssetId: string,
+  assetCategoryId: AssetCategory,
   dismissed: boolean,
   targets: Array<MisconfigurationTarget> | undefined,
-}> = ({ tenantId, supportingAssetId, dismissed, targets }) => {
+}> = ({ tenantId, supportingAssetId, assetCategoryId, dismissed, targets }) => {
   const { open, drawer } = useAssetControlDrawer(supportingAssetId);
   const rows = (targets ?? []).map((target) => ({ ...target, id: target.capability.id }));
   return (
@@ -119,7 +125,7 @@ const MisconfigurationTargetsTable: FunctionComponent<{
       <Paper elevation={1} className="flex flex-col gap-4 p-6">
         <DataPageLayout
           data={rows}
-          columns={targetColumns(supportingAssetId, dismissed)}
+          columns={targetColumns(supportingAssetId, assetCategoryId, dismissed)}
           storageKey="finding-misconfiguration-targets"
           isLoading={targets === undefined}
           enableSorting={false}
@@ -155,6 +161,7 @@ export const MisconfigurationControlsCard: FunctionComponent<{ evidenceId: strin
     <MisconfigurationTargetsTable
       tenantId={tenantId}
       supportingAssetId={finding.supportingAssetId}
+      assetCategoryId={finding.assetCategoryId}
       dismissed={finding.currentState === 'dismissed'}
       targets={targets}
     />
