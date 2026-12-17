@@ -540,6 +540,10 @@ The backend resolves a flag with `isFeatureEnabled(flag)` and gates an endpoint 
 [configuration reference](https://filigran.io/docs/reference/opencrq/configuration/#feature-flags),
 and what each flag holds back in the [feature flags reference](https://filigran.io/docs/reference/opencrq/feature-flags/).
 
+## Documentation of a change
+
+Deploying, configuring and operating OpenCRQ is documented on the [documentation site](https://filigran.io/docs/opencrq/), not in this repository: there is no folder here for the documentation of a feature that is merged and not released yet. Say what an operator must know or do about a change (a setting, a log line, a procedure, a metric) in its pull request description. At each release, the documentation factory of [FiligranHQ/xtm-docs](https://github.com/FiligranHQ/xtm-docs) opens a *Documentation of opencrq <release>* issue and writes the pages from the release's changes and those descriptions. A fact the site still lacks goes to xtm-docs as a *Feedback* issue, with the page and its source linked.
+
 ## Agent files
 
 **Skills** live in `.claude/skills/`, the one directory Claude Code reads them from.

@@ -12,7 +12,7 @@ Examples:
 -->
 
 ### Proposed changes
-<!-- What does this PR do? Be concise but specific. -->
+<!-- What does this PR do? Be concise but specific. If an operator must know or do something about it (a setting, a log line, a procedure, a metric), say it here: the documentation factory reads this description at release to write the site pages. -->
 *
 *
 
