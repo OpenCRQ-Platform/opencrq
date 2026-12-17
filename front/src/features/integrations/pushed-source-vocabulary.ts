@@ -6,7 +6,7 @@ const refusalSentence = (reason: ObservationRefusal): string => {
     case 'invalid_message': return t`Not a valid observation message`;
     case 'unknown_version': return t`A version of the message OpenCRQ does not read`;
     case 'result_not_allowed': return t`A result on a kind that takes none`;
-    case 'result_missing': return t`An expectation without its result`;
+    case 'result_missing': return t`A test without its result`;
     case 'status_not_allowed': return t`A status its kind does not take`;
     case 'subject_missing': return t`Neither a code nor a name`;
     case 'subject_not_cve': return t`A vulnerability whose code is not a CVE id`;

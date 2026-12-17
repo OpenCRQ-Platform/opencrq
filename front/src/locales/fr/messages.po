@@ -2333,6 +2333,9 @@ msgstr "Une technique hors catégorie reste visible mais ne compte jamais dans l
 msgid "A technique states what the flaw allows, never that anyone did it here."
 msgstr "Une technique dit ce que la faille permet, jamais que quelqu'un l'a fait ici."
 
+msgid "A test without its result"
+msgstr "Un test sans son résultat"
+
 msgid "A threat actor weighs less as its latest known activity ages. The half-life is the number of days after which that weight is halved. Observed anchors come from the reported start or stop date of an activity, authored anchors only from the date the intelligence relationship was written, so they deserve a slower decay."
 msgstr "Un acteur pèse moins à mesure que sa dernière activité connue vieillit. La demi-vie est le nombre de jours au bout duquel ce poids est divisé par deux. Les ancrages observés proviennent de la date de début ou de fin rapportée d'une activité, les ancrages déclarés uniquement de la date de rédaction de la relation de renseignement, ils méritent donc une décroissance plus lente."
 
@@ -2972,9 +2975,6 @@ msgstr "Une erreur est survenue lors de la lecture des CVE de cette menace. Veui
 
 msgid "An exact value holds {MAPPING_RULE_TEXT_MAX_LENGTH} characters at most."
 msgstr "Une valeur exacte compte {MAPPING_RULE_TEXT_MAX_LENGTH} caractères au plus."
-
-msgid "An expectation without its result"
-msgstr "Une attente sans son résultat"
 
 msgid "An expression cannot refer back to an earlier group, which would slow every sync."
 msgstr "Une expression ne peut pas renvoyer à un groupe précédent, ce qui ralentirait chaque synchronisation."
@@ -3654,6 +3654,12 @@ msgstr "Simulation d'attaque"
 
 msgid "Attack simulation finding"
 msgstr "Finding de simulation d'attaque"
+
+msgid "Attack simulations that test a defence by detection, held of total: the attacks a simulation ran against it."
+msgstr "Simulations d'attaque qui testent une défense par la détection, tenues sur le total : les attaques qu'une simulation a lancées contre elle."
+
+msgid "Attack simulations that test a defence by prevention, held of total: the attacks a simulation ran against it."
+msgstr "Simulations d'attaque qui testent une défense par la prévention, tenues sur le total : les attaques qu'une simulation a lancées contre elle."
 
 msgid "Attack surface"
 msgstr "Surface d'attaque"
@@ -4503,6 +4509,9 @@ msgstr "Vérification de conformité : aucune en échec ici"
 
 msgid "Compliance check: not counted by the filter"
 msgstr "Vérification de conformité : non comptée par le filtre"
+
+msgid "Compliance checks, held of total: the post-quantum TLS checks, for one."
+msgstr "Vérifications de conformité, tenues sur le total : les contrôles TLS post-quantiques, par exemple."
 
 msgid "Compliant"
 msgstr "Conformes"
@@ -6414,15 +6423,6 @@ msgstr "Attente"
 
 msgid "Expectations across the estate"
 msgstr "Les attentes sur le parc"
-
-msgid "Expectations that test a defence by detection, held of total: the attacks a simulation ran against it."
-msgstr "Attentes qui testent une défense par la détection, tenues sur le total : les attaques qu'une simulation a lancées contre elle."
-
-msgid "Expectations that test a defence by prevention, held of total: the attacks a simulation ran against it."
-msgstr "Attentes qui testent une défense par la prévention, tenues sur le total : les attaques qu'une simulation a lancées contre elle."
-
-msgid "Expectations that test no defence, held of total: the post-quantum TLS checks, for one."
-msgstr "Attentes qui ne testent aucune défense, tenues sur le total : les contrôles TLS post-quantiques, par exemple."
 
 msgid "Expected"
 msgstr "Attendu"
@@ -16995,8 +16995,8 @@ msgstr "Pèse sur"
 msgid "weight"
 msgstr "poids"
 
-msgid "What a bad outcome lowers, opens or, for an expectation, measures."
-msgstr "Ce qu'un mauvais résultat abaisse, ouvre ou, pour une attente, mesure."
+msgid "What a bad outcome lowers, opens or, for an attack simulation or a compliance check, measures."
+msgstr "Ce qu'un mauvais résultat abaisse, ouvre ou, pour une simulation d'attaque ou une vérification de conformité, mesure."
 
 msgid "What a landed attempt costs. The potential impact is what the asset is worth, narrowed by how much of it this flaw reaches, before any control. What the controls let through on the techniques that follow the breach then narrows it. Those techniques run wherever the attacker goes next, so their controls are measured on the whole estate, never on this asset's family alone."
 msgstr "Ce que coûte une tentative qui aboutit. L'impact potentiel est ce que vaut l'actif, réduit à la part que cette faille en atteint, avant tout contrôle. Ce que les contrôles laissent passer sur les techniques qui suivent la compromission le réduit ensuite. Ces techniques s'exécutent partout où l'attaquant va ensuite, donc leurs contrôles sont mesurés sur tout le parc, jamais sur la seule famille de cet actif."

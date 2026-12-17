@@ -2333,6 +2333,9 @@ msgstr "A technique out of category stays visible but never counts in the tiles.
 msgid "A technique states what the flaw allows, never that anyone did it here."
 msgstr "A technique states what the flaw allows, never that anyone did it here."
 
+msgid "A test without its result"
+msgstr "A test without its result"
+
 msgid "A threat actor weighs less as its latest known activity ages. The half-life is the number of days after which that weight is halved. Observed anchors come from the reported start or stop date of an activity, authored anchors only from the date the intelligence relationship was written, so they deserve a slower decay."
 msgstr "A threat actor weighs less as its latest known activity ages. The half-life is the number of days after which that weight is halved. Observed anchors come from the reported start or stop date of an activity, authored anchors only from the date the intelligence relationship was written, so they deserve a slower decay."
 
@@ -2972,9 +2975,6 @@ msgstr "An error occurred while reading this threat's CVEs. Please try again."
 
 msgid "An exact value holds {MAPPING_RULE_TEXT_MAX_LENGTH} characters at most."
 msgstr "An exact value holds {MAPPING_RULE_TEXT_MAX_LENGTH} characters at most."
-
-msgid "An expectation without its result"
-msgstr "An expectation without its result"
 
 msgid "An expression cannot refer back to an earlier group, which would slow every sync."
 msgstr "An expression cannot refer back to an earlier group, which would slow every sync."
@@ -3654,6 +3654,12 @@ msgstr "Attack simulation"
 
 msgid "Attack simulation finding"
 msgstr "Attack simulation finding"
+
+msgid "Attack simulations that test a defence by detection, held of total: the attacks a simulation ran against it."
+msgstr "Attack simulations that test a defence by detection, held of total: the attacks a simulation ran against it."
+
+msgid "Attack simulations that test a defence by prevention, held of total: the attacks a simulation ran against it."
+msgstr "Attack simulations that test a defence by prevention, held of total: the attacks a simulation ran against it."
 
 msgid "Attack surface"
 msgstr "Attack surface"
@@ -4503,6 +4509,9 @@ msgstr "Compliance check: none fails here"
 
 msgid "Compliance check: not counted by the filter"
 msgstr "Compliance check: not counted by the filter"
+
+msgid "Compliance checks, held of total: the post-quantum TLS checks, for one."
+msgstr "Compliance checks, held of total: the post-quantum TLS checks, for one."
 
 msgid "Compliant"
 msgstr "Compliant"
@@ -6414,15 +6423,6 @@ msgstr "Expectation"
 
 msgid "Expectations across the estate"
 msgstr "Expectations across the estate"
-
-msgid "Expectations that test a defence by detection, held of total: the attacks a simulation ran against it."
-msgstr "Expectations that test a defence by detection, held of total: the attacks a simulation ran against it."
-
-msgid "Expectations that test a defence by prevention, held of total: the attacks a simulation ran against it."
-msgstr "Expectations that test a defence by prevention, held of total: the attacks a simulation ran against it."
-
-msgid "Expectations that test no defence, held of total: the post-quantum TLS checks, for one."
-msgstr "Expectations that test no defence, held of total: the post-quantum TLS checks, for one."
 
 msgid "Expected"
 msgstr "Expected"
@@ -16995,8 +16995,8 @@ msgstr "Weighs on"
 msgid "weight"
 msgstr "weight"
 
-msgid "What a bad outcome lowers, opens or, for an expectation, measures."
-msgstr "What a bad outcome lowers, opens or, for an expectation, measures."
+msgid "What a bad outcome lowers, opens or, for an attack simulation or a compliance check, measures."
+msgstr "What a bad outcome lowers, opens or, for an attack simulation or a compliance check, measures."
 
 msgid "What a landed attempt costs. The potential impact is what the asset is worth, narrowed by how much of it this flaw reaches, before any control. What the controls let through on the techniques that follow the breach then narrows it. Those techniques run wherever the attacker goes next, so their controls are measured on the whole estate, never on this asset's family alone."
 msgstr "What a landed attempt costs. The potential impact is what the asset is worth, narrowed by how much of it this flaw reaches, before any control. What the controls let through on the techniques that follow the breach then narrows it. Those techniques run wherever the attacker goes next, so their controls are measured on the whole estate, never on this asset's family alone."

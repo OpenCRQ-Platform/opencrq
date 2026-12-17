@@ -111,7 +111,7 @@ export const MeasurementRuleControls: FunctionComponent<MeasurementRuleControlsP
     <section className="flex flex-col gap-3" aria-labelledby="measurement-rule-touches">
       <div className="flex flex-col gap-1">
         <Text as="h3" variant="title-xs" id="measurement-rule-touches">{t`What it touches`}</Text>
-        <Text variant="content-compact" className="text-default-secondary">{t`What a bad outcome lowers, opens or, for an expectation, measures.`}</Text>
+        <Text variant="content-compact" className="text-default-secondary">{t`What a bad outcome lowers, opens or, for an attack simulation or a compliance check, measures.`}</Text>
       </div>
       <Text as="h4" variant="content-compact" className="font-medium">{t`Controls and layers`}</Text>
       {controls.fields.length === 0 && (
