@@ -82,8 +82,10 @@ const insertToken = (tenantId: string, accountId: string) => sql`INSERT INTO ser
 describe('service account references', () => {
   let tenantId: string;
   let ids: Ids;
+  let frameworkId: string | undefined;
 
   beforeEach(async () => {
+    frameworkId = undefined;
     await truncateAllTables(db);
     const setup = await createTenantWithAdmin(services);
     tenantId = setup.tenantId;
@@ -92,9 +94,10 @@ describe('service account references', () => {
     await scoped.serviceAccounts.createServiceAccount({ id: accountId, name: 'Bot' });
     const organizationId = uuidv7();
     await scoped.organizations.createOrganizations([{ id: organizationId, name: 'Scope' }]);
-    const frameworkId = uuidv7();
+    const newFrameworkId = uuidv7();
     await db.execute(sql`INSERT INTO compliance_frameworks (id, key, title, version, oscal_catalog_uuid)
-      VALUES (${frameworkId}, ${`framework-${frameworkId}`}, 'Framework', '1', ${uuidv7()})`);
+      VALUES (${newFrameworkId}, ${`framework-${newFrameworkId}`}, 'Framework', '1', ${uuidv7()})`);
+    frameworkId = newFrameworkId;
     ids = { tenantId, accountId, organizationId, frameworkId };
   });
 
@@ -102,7 +105,9 @@ describe('service account references', () => {
   // bundled ones would be the first one every later file on this worker database finds.
   afterEach(async () => {
     await truncateAllTables(db);
-    await db.delete(schema.complianceFrameworks).where(eq(schema.complianceFrameworks.id, ids.frameworkId));
+    if (frameworkId !== undefined) {
+      await db.delete(schema.complianceFrameworks).where(eq(schema.complianceFrameworks.id, frameworkId));
+    }
   });
 
   describe('deleting a service account', () => {
