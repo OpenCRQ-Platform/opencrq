@@ -7,11 +7,22 @@ import { getTestServer } from '../../setup/test-server';
 import { signInAsFirstAdmin } from '../../helpers/sign-in';
 
 const ADMIN_EMAIL = 'admin@test.com';
+const NIST_CSF_2_0_KEY = 'nist-csf-2.0';
 
 describe('Compliance assessments (HTTP/tRPC)', () => {
   const services = createTestServices(db);
   let client: ReturnType<typeof createTrpcTestClient>;
   let tenantId: string;
+
+  // The catalogue is shared by every file on the worker database: its first framework is not necessarily NIST.
+  const nistFrameworkId = async (): Promise<string> => {
+    const frameworks = await client.query('complianceAssessments.getFrameworks', undefined, { tenantId });
+    const nist = frameworks.json.result.data.find((framework: { key: string }) => framework.key === NIST_CSF_2_0_KEY);
+    if (!nist) {
+      throw new Error(`The seeded catalogue has no ${NIST_CSF_2_0_KEY} framework`);
+    }
+    return nist.id;
+  };
 
   beforeEach(async () => {
     await truncateAllTables(db);
@@ -23,8 +34,7 @@ describe('Compliance assessments (HTTP/tRPC)', () => {
   });
 
   it('should create and list an assessment', async () => {
-    const frameworks = await client.query('complianceAssessments.getFrameworks', undefined, { tenantId });
-    const frameworkId: string = frameworks.json.result.data[0].id;
+    const frameworkId = await nistFrameworkId();
 
     await client.mutation('complianceAssessments.createAssessment', { name: 'NIST CSF 2.0 · T4 2026', frameworkId }, { tenantId });
     const list = await client.query('complianceAssessments.getAssessments', undefined, { tenantId });
@@ -34,8 +44,7 @@ describe('Compliance assessments (HTTP/tRPC)', () => {
   });
 
   it('should answer a published assessment with a conflict', async () => {
-    const frameworks = await client.query('complianceAssessments.getFrameworks', undefined, { tenantId });
-    const created = await client.mutation('complianceAssessments.createAssessment', { name: 'T2', frameworkId: frameworks.json.result.data[0].id }, { tenantId });
+    const created = await client.mutation('complianceAssessments.createAssessment', { name: 'T2', frameworkId: await nistFrameworkId() }, { tenantId });
     const id: string = created.json.result.data;
     await client.mutation('complianceAssessments.publishAssessment', { id }, { tenantId });
 
@@ -46,8 +55,7 @@ describe('Compliance assessments (HTTP/tRPC)', () => {
   });
 
   it('should answer the deletion of a published assessment with a conflict, and of an unknown one with not found', async () => {
-    const frameworks = await client.query('complianceAssessments.getFrameworks', undefined, { tenantId });
-    const created = await client.mutation('complianceAssessments.createAssessment', { name: 'T2', frameworkId: frameworks.json.result.data[0].id }, { tenantId });
+    const created = await client.mutation('complianceAssessments.createAssessment', { name: 'T2', frameworkId: await nistFrameworkId() }, { tenantId });
     const id: string = created.json.result.data;
     await client.mutation('complianceAssessments.publishAssessment', { id }, { tenantId });
 
@@ -70,8 +78,7 @@ describe('Compliance assessments (HTTP/tRPC)', () => {
     }, { tenantId });
 
     beforeEach(async () => {
-      const frameworks = await client.query('complianceAssessments.getFrameworks', undefined, { tenantId });
-      const created = await client.mutation('complianceAssessments.createAssessment', { name: 'T4', frameworkId: frameworks.json.result.data[0].id }, { tenantId });
+      const created = await client.mutation('complianceAssessments.createAssessment', { name: 'T4', frameworkId: await nistFrameworkId() }, { tenantId });
       assessmentId = created.json.result.data;
       const assessment = await client.query('complianceAssessments.getAssessment', { id: assessmentId }, { tenantId });
       requirementId = assessment.json.result.data.nodes.find((node: { isRequirement: boolean }) => node.isRequirement).id;

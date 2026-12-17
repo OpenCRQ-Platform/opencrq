@@ -92,10 +92,8 @@ describe('service account references', () => {
     await scoped.serviceAccounts.createServiceAccount({ id: accountId, name: 'Bot' });
     const organizationId = uuidv7();
     await scoped.organizations.createOrganizations([{ id: organizationId, name: 'Scope' }]);
-    const frameworkId = uuidv7();
-    await db.execute(sql`INSERT INTO compliance_frameworks (id, key, title, version, oscal_catalog_uuid)
-      VALUES (${frameworkId}, ${`framework-${frameworkId}`}, 'Framework', '1', ${uuidv7()})`);
-    ids = { tenantId, accountId, organizationId, frameworkId };
+    const [framework] = await db.select({ id: schema.complianceFrameworks.id }).from(schema.complianceFrameworks).limit(1);
+    ids = { tenantId, accountId, organizationId, frameworkId: framework.id };
   });
 
   describe('deleting a service account', () => {
