@@ -1,5 +1,5 @@
 import type { MappingRuleTextMatch } from '@app/module/client';
-import { EXPECTATION_FUNCTION_VALUES, FINDING_DEFINITION_KIND_VALUES, MAPPING_RULE_TEXT_MATCHES } from '@app/module/client';
+import { EXPECTATION_FUNCTION_VALUES, FINDING_DEFINITION_KIND_VALUES, isTestFindingKind, MAPPING_RULE_TEXT_MATCHES } from '@app/module/client';
 import { Alert, Button, Icon, IconButton, Input, Menu, MenuContent, MenuItem, MenuTrigger, Radio, RadioGroup, Text } from '@filigran/design-system';
 import { t } from '@lingui/core/macro';
 import type { FunctionComponent, ReactNode } from 'react';
@@ -36,12 +36,12 @@ const conditionDescription = (key: RuleConditionKey): string => {
     case 'subSource':
       return t`The tool behind the source: github, tls-pqc`;
     case 'kind':
-      return t`Vulnerability, misconfiguration or expectation`;
+      return t`Vulnerability, misconfiguration, attack simulation or compliance check`;
     case 'code':
     case 'name':
       return t`Exact, or a regular expression`;
     case 'tests':
-      return t`For an expectation: the defence family and the function`;
+      return t`For an attack simulation: the defence family and the function`;
   }
 };
 
@@ -120,14 +120,14 @@ export const MeasurementRuleConditions: FunctionComponent<MeasurementRuleConditi
 
   const setConditions = (next: Array<RuleConditionKey>) => setValue('conditions', next, { shouldDirty: true, shouldValidate: error !== undefined });
   const add = (key: RuleConditionKey) => {
-    // Only an expectation tests a defence, so asking what it tests shows its type as one.
+    // Only an attack simulation tests a defence, so asking what it tests shows its type as one.
     if (key === 'tests' && !shown.includes('kind')) {
-      setValue('kind', 'expectation', { shouldDirty: true });
+      setValue('kind', 'attack_simulation', { shouldDirty: true });
       setConditions([...shown, 'kind', 'tests']);
       return;
     }
     if (key === 'tests') {
-      setValue('kind', 'expectation', { shouldDirty: true });
+      setValue('kind', 'attack_simulation', { shouldDirty: true });
     }
     setConditions([...shown, key]);
   };
@@ -228,7 +228,7 @@ export const MeasurementRuleConditions: FunctionComponent<MeasurementRuleConditi
                 onChange={(next) => {
                   const kind = oneOf(FINDING_DEFINITION_KIND_VALUES, next);
                   field.onChange(kind);
-                  if (kind !== 'expectation' && shown.includes('tests')) {
+                  if (!isTestFindingKind(kind) && shown.includes('tests')) {
                     remove('tests');
                   }
                 }}

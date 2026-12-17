@@ -152,7 +152,7 @@ describe('testedTechniqueIds', () => {
 describe('resultLineFindingType', () => {
   it('types a defect as a misconfiguration, a check and the simulated attacks as expectations', () => {
     expect(resultLineFindingType('defect')).toBe('misconfiguration');
-    expect(resultLineFindingType('check')).toBe('expectation');
-    expect(resultLineFindingType('simulated-attacks')).toBe('expectation');
+    expect(resultLineFindingType('check')).toBe('compliance_check');
+    expect(resultLineFindingType('simulated-attacks')).toBe('attack_simulation');
   });
 });

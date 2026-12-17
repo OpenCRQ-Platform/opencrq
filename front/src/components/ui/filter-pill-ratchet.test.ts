@@ -22,7 +22,7 @@ const PENDING: Record<string, number> = {
   'features/threats/components/threat-targets-tab.tsx': 1,
   'features/threats/components/threat-techniques-view.tsx': 1,
   'routes/_auth/$tenantId/{-$organizationId}/findings/cve/$cveId/assets.tsx': 1,
-  'routes/_auth/$tenantId/{-$organizationId}/findings/technique/$externalId/$expectationType/assets.tsx': 1,
+  'routes/_auth/$tenantId/{-$organizationId}/findings/attack_simulation/$externalId/$expectationType/assets.tsx': 1,
 };
 
 const SRC = resolve(process.cwd(), 'src');

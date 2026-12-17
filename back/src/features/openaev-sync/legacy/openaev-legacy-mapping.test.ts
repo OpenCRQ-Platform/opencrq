@@ -322,7 +322,7 @@ describe('buildExpectationMessages', () => {
       relevant: [expectation({ inject_expectation_status: 'FAILED', inject_expectation_results: [{ sourceId: 'x', sourcePlatform: 'SIEM', score: 0 }, { sourceId: 'y', sourcePlatform: 'EDR', score: 100 }] })],
     });
     expect(rows).toHaveLength(4); // 2 techniques × 2 platform types
-    expect(rows.every((row) => row.kind === 'expectation' && 'assetId' in row.asset && row.asset.assetId === 'sa-1')).toBe(true);
+    expect(rows.every((row) => row.kind === 'attack_simulation' && 'assetId' in row.asset && row.asset.assetId === 'sa-1')).toBe(true);
     expect(rows.find((row) => row.tests?.techniques?.[0] === 'T1110.001' && row.tests.defenceFamily === 'SIEM')).toMatchObject({ result: 'fail', tests: { function: 'detect' } });
     expect(rows.find((row) => row.tests?.techniques?.[0] === 'T1110.001' && row.tests.defenceFamily === 'EDR')).toMatchObject({ result: 'pass' });
   });

@@ -831,7 +831,7 @@ observation when its message entered (`observation_rule_effects`, `matchMappingR
 rule's id and name. A rule reads the message and its sender, never another observation; an observation
 a `replace` rule entered on asserts its source's values for nothing. Creating, editing, disabling or
 deleting a rule writes no mapping: it applies to the messages entering after it, and an older message
-changes nothing. A row a removal drops counts for nothing. An expectation testing a technique for a defence family is a
+changes nothing. A row a removal drops counts for nothing. An attack simulation testing a technique for a defence family is a
 vote in tested efficacy and decides no asset alone. No tenant starts with a rule: the OpenAEV
 connector and the platform seed declare in each message's `effects` what it touches, through one
 function (`tlsPqcCheckEffects`, `defenceFamilyEffects`, `supporting-assets/openaev-effects.ts`): no
@@ -859,7 +859,7 @@ its primary assets with a role of `HARVEST_TARGET_LINK_ROLES` (third-party endpo
 its result read from its findings (`findScenarioDataCarrierVerdicts`, `findAssetFindingVerdicts`), never
 stored: the rows the layer's Findings tab lists, the findings whose definition the mapping counts
 against the layer, on an asset of a family it protects (`findCountedFindings`). Only an Applicable or
-Passed finding counts, through its open observations: an expectation's fails on a `fail` result and
+Passed finding counts, through its open observations: a test's (an attack simulation or a compliance check) fails on a `fail` result and
 passes on a `pass`, a defect's always fails, and a Resolved or Set aside finding counts for nothing. An
 asset of a family the layer does not protect is neither scored nor counted, so it leaves `assets`.
 Whatever produced a finding (an OpenAEV scenario, a simulation, an atomic testing, another source)
@@ -879,7 +879,7 @@ never sees its SSH or IKE flows):
 
 | The asset | Score |
 | --- | --- |
-| no fresh verdict: no counted observation, or every one an expectation's last seen longer ago than the tenant's `measuredValidityDays` (each ages on its own, `decidingChecks`, `allExpired`; a defect never ages; null never expiring), which the Findings tab says on the row | `d` |
+| no fresh verdict: no counted observation, or every one a test's last seen longer ago than the tenant's `measuredValidityDays` (each ages on its own, `decidingChecks`, `allExpired`; a defect never ages; null never expiring), which the Findings tab says on the row | `d` |
 | passed | `r + (1 - r) x d` |
 | failed: a fresh observation the mapping counts against the layer fails | `0` |
 

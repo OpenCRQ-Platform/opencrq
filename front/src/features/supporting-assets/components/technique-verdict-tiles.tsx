@@ -97,7 +97,7 @@ export const TechniqueVerdictLegend: FunctionComponent<{ categoryLabel: string }
     </span>
     <span className="flex items-center gap-1.5">
       <Icon name="list-checks" size={LEGEND_ICON_SIZE} />
-      <Trans>Expectation</Trans>
+      <Trans>Compliance check</Trans>
     </span>
     <span className="flex items-center gap-1.5">
       <Icon name="shield" size={LEGEND_ICON_SIZE} />

@@ -26,7 +26,7 @@ const UniqueTechniqueFindingOverview = () => {
   return <UniqueTechniqueOverview tenantId={tenantId} finding={finding} reading={reading} />;
 };
 
-export const Route = createFileRoute('/_auth/$tenantId/{-$organizationId}/findings/technique/$externalId/$expectationType/overview')({
+export const Route = createFileRoute('/_auth/$tenantId/{-$organizationId}/findings/attack_simulation/$externalId/$expectationType/overview')({
   loader: () => ({ crumb: t`Overview` }),
   component: UniqueTechniqueFindingOverview,
 });

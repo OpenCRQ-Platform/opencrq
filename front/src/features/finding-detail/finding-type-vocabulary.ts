@@ -6,7 +6,8 @@ export const findingTypeOverline = (type: FindingDefinitionKind): string => {
   switch (type) {
     case 'vulnerability': return t`Vulnerability finding`;
     case 'misconfiguration': return t`Misconfiguration finding`;
-    case 'expectation': return t`Expectation finding`;
+    case 'attack_simulation': return t`Attack simulation finding`;
+    case 'compliance_check': return t`Compliance check finding`;
     default: return type satisfies never;
   }
 };
@@ -16,7 +17,8 @@ export const uniqueFindingTypeOverline = (type: FindingDefinitionKind): string =
   switch (type) {
     case 'vulnerability': return t`Unique vulnerability finding`;
     case 'misconfiguration': return t`Unique misconfiguration finding`;
-    case 'expectation': return t`Unique expectation finding`;
+    case 'attack_simulation': return t`Unique attack simulation finding`;
+    case 'compliance_check': return t`Unique compliance check finding`;
     default: return type satisfies never;
   }
 };

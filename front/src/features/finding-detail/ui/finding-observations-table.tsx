@@ -1,6 +1,7 @@
 import { Chip, Icon } from '@filigran/design-system';
 import { t } from '@lingui/core/macro';
 import type { ObservationResult, ObservationSource, ObservationStatus } from '@app/module/client';
+import { isTestFindingKind } from '@app/module/client';
 import type { TRPCRouter } from '@app/back/src/types/trpc-router';
 import type { inferRouterOutputs } from '@trpc/server';
 import type { FunctionComponent, ReactElement, ReactNode } from 'react';
@@ -182,7 +183,7 @@ interface FindingObservationsTableProps {
 
 /** One row per observation, one datum per cell, whatever the finding's type. */
 export const FindingObservationsTable: FunctionComponent<FindingObservationsTableProps> = ({ data, isLoading, openaevUrl, chip, onChipChange }) => {
-  const expectation = data?.findingKind === 'expectation';
+  const expectation = isTestFindingKind(data?.findingKind);
   const rows: Array<ObservationRow> = (data?.observations ?? []).map((observation) => ({
     ...observation,
     where: observationWhere(observation),

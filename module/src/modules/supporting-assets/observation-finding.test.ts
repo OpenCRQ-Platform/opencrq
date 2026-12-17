@@ -33,7 +33,7 @@ describe('findingColumnsOf', () => {
 
   it('files a tested technique under the technique, the function, the defence family and the scenario it was played in', () => {
     const message = valid({
-      kind: 'expectation',
+      kind: 'attack_simulation',
       subject: { code: 'T1059.001:detection:SIEM' },
       tests: { techniques: ['T1059.001'], function: 'detect', defenceFamily: 'SIEM' },
       result: 'fail',
@@ -51,7 +51,7 @@ describe('findingColumnsOf', () => {
   });
 
   it('files a tls-pqc check under its kind, read back from its code, on the port of its location', () => {
-    const check = valid({ kind: 'expectation', subSource: 'tls-pqc', subject: { code: 'tls13_supported' }, result: 'pass', location: { port: 443 } });
+    const check = valid({ kind: 'compliance_check', subSource: 'tls-pqc', subject: { code: 'tls13_supported' }, result: 'pass', location: { port: 443 } });
 
     expect(findingColumnsOf('openaev', check, references))
       .toEqual({ ...none, misconfigurationCheck: 'tls-pqc', misconfigurationKind: 'no_tls13', misconfigurationPort: 443 });

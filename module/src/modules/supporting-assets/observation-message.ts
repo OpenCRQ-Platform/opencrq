@@ -4,9 +4,10 @@ import { CATALOGUE_EDGE_FUNCTIONS } from '../controls/capability/constants';
 import {
   EXPECTATION_FUNCTION_VALUES,
   FINDING_DEFINITION_DESCRIPTION_MAX_LENGTH,
-  FINDING_DEFINITION_KIND_VALUES,
+  isTestFindingKind,
   MISCONFIGURATION_DETAIL_MAX_LENGTH,
   OBSERVATION_CVSS_MAX,
+  OBSERVATION_KIND_VALUES,
   OBSERVATION_RESULT_VALUES,
   OBSERVATION_SEVERITY_LEVELS,
   OBSERVATION_SOURCE_ASSET_ID_MAX_BYTES,
@@ -77,6 +78,16 @@ const observedAsset = z.union([
 
 const scope = textValue().max(OBSERVATION_TEXT_MAX_LENGTH);
 
+const fileKind = (
+  kind: (typeof OBSERVATION_KIND_VALUES)[number],
+  tests: { techniques?: ReadonlyArray<string>, function?: string | null } | undefined,
+): FindingDefinitionKind => {
+  if (kind !== 'expectation') {
+    return kind;
+  }
+  return (tests?.techniques?.length ?? 0) > 0 || (tests?.function ?? null) !== null ? 'attack_simulation' : 'compliance_check';
+};
+
 /**
  * A field the schema does not know is refused at every level, so a field that exists for one source
  * cannot slip in.
@@ -87,7 +98,7 @@ export const observationMessageSchema = z.strictObject({
   observedAt: z.union([z.date(), z.iso.datetime({ offset: true }).transform((value) => new Date(value))]).nullable().optional(),
   status: z.enum(OBSERVATION_STATUS_VALUES).default('open'),
   asset: observedAsset,
-  kind: z.enum(FINDING_DEFINITION_KIND_VALUES),
+  kind: z.enum(OBSERVATION_KIND_VALUES),
   subSource: z.string().max(64).regex(/^[a-z0-9._-]+$/).nullable().optional(),
   subject: z.strictObject({
     code: text(MISCONFIGURATION_DETAIL_MAX_LENGTH),
@@ -140,7 +151,7 @@ export const observationMessageSchema = z.strictObject({
   evidence: text(),
   remediation: text(),
   tags: z.array(textValue().min(1).max(LIST_MAX_LENGTH)).max(LIST_MAX_LENGTH).optional(),
-});
+}).transform(({ kind, ...message }) => ({ ...message, kind: fileKind(kind, message.tests) }));
 
 /**
  * What one source says about one observation, as it sends it. The tenant, the source and its
@@ -170,7 +181,8 @@ export const isObservationClosing = (input: unknown): boolean => typeof input ==
 export const OBSERVATION_STATUSES_BY_KIND: Readonly<Record<FindingDefinitionKind, ReadonlyArray<ObservationStatus>>> = {
   vulnerability: ['open', 'fixed', 'withdrawn', 'not_reported'],
   misconfiguration: ['open', 'fixed', 'withdrawn', 'not_reported'],
-  expectation: ['open', 'retired'],
+  attack_simulation: ['open', 'retired'],
+  compliance_check: ['open', 'retired'],
 };
 
 export const isClosingStatus = (status: ObservationStatus): boolean => status !== 'open';
@@ -234,8 +246,9 @@ export const validateObservationMessage = (message: ValidObservationMessage): Ob
     return 'unknown_version';
   }
   const hasResult = message.result !== undefined && message.result !== null;
-  if (message.kind === 'expectation' ? !hasResult : hasResult) {
-    return message.kind === 'expectation' ? 'result_missing' : 'result_not_allowed';
+  const test = isTestFindingKind(message.kind);
+  if (test ? !hasResult : hasResult) {
+    return test ? 'result_missing' : 'result_not_allowed';
   }
   if (!OBSERVATION_STATUSES_BY_KIND[message.kind].includes(message.status)) {
     return 'status_not_allowed';

@@ -574,7 +574,7 @@ describe('buildAttackMessages', () => {
       id: 'asset-1:T1110.001:detection:SIEM:scenario-1',
       observedAt: new Date('2026-05-02T09:30:00Z'),
       asset: { assetId: 'sa-1' },
-      kind: 'expectation',
+      kind: 'attack_simulation',
       subject: { code: 'T1110.001:detection:SIEM', name: 'Password Guessing' },
       tests: { techniques: ['T1110.001'], function: 'detect', defenceFamily: 'SIEM' },
       result: 'fail',

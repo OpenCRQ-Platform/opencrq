@@ -217,7 +217,7 @@ describe('SupportingAssetTtps', () => {
     const failedCheck = (mitreTechniqueId: string, techniqueExternalId: string) => ({
       ...opened(mitreTechniqueId, techniqueExternalId, 'prevent', 'tls13'),
       kind: 'no_tls13',
-      findingKind: 'expectation',
+      findingKind: 'compliance_check',
     });
 
     it('should read Expectation on its own cell and column, and leave the misconfiguration reading alone', async () => {
@@ -226,7 +226,7 @@ describe('SupportingAssetTtps', () => {
 
       expect(verdicts(props)).toMatchObject({ t1078: 'open_untested' });
       expect(readings?.[1]).toMatchObject({ label: 'Misconfiguration: none opens it here', figure: '' });
-      expect(readings?.[2]).toMatchObject({ label: 'Expectation: 1 fails here', figure: '1', color: 'var(--color-feedback-error-tertiary)' });
+      expect(readings?.[2]).toMatchObject({ label: 'Compliance check: 1 fails here', figure: '1', color: 'var(--color-feedback-error-tertiary)' });
       renderCell(props!, 'expectation', 't1078');
       renderCell(props!, 'misconfiguration', 't1078');
       expect(screen.getByText('TLS 1.3 supported')).toBeTruthy();
@@ -243,7 +243,7 @@ describe('SupportingAssetTtps', () => {
     });
 
     it('should name a failed expectation as the door of a technique only it opens, and a misconfiguration where both do', async () => {
-      const failedExpectation = (mitreTechniqueId: string, externalId: string, evidenceId: string) => ({ ...opened(mitreTechniqueId, externalId, 'prevent', evidenceId), kind: 'no_tls13', findingKind: 'expectation' });
+      const failedExpectation = (mitreTechniqueId: string, externalId: string, evidenceId: string) => ({ ...opened(mitreTechniqueId, externalId, 'prevent', evidenceId), kind: 'no_tls13', findingKind: 'compliance_check' });
       const props = await renderTab(NO_SCORES, TESTS, [failedExpectation('t1595', 'T1595', 'check')]);
 
       expect(verdicts(props)).toMatchObject({ t1595: 'exposed' });
@@ -403,7 +403,7 @@ describe('SupportingAssetTtps', () => {
       expect(readingLabels(highlight)).toEqual([
         'Vulnerability: 98 out of 100, Critical band',
         'Misconfiguration: none opens it here',
-        'Expectation: none fails here',
+        'Compliance check: none fails here',
         'Prevention: never tested here',
         'Detection: never tested here',
       ]);
@@ -428,7 +428,7 @@ describe('SupportingAssetTtps', () => {
       expect(readingLabels(highlight)).toEqual([
         'Vulnerability: no finding',
         'Misconfiguration: none opens it here',
-        'Expectation: none fails here',
+        'Compliance check: none fails here',
         'Prevention: prevented 23/100 on this asset',
         'Detection: never tested here',
       ]);

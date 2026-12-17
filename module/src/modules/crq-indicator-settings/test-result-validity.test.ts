@@ -6,7 +6,7 @@ const NOW = new Date('2026-12-13T12:00:00Z');
 const daysAgo = (days: number) => new Date(NOW.getTime() - days * 86_400_000);
 
 const expectation = (lastTested: number | null, listState: FindingListState = 'applicable', firstSeen = 200) => ({
-  type: 'expectation' as const, listState, lastEvaluatedAt: lastTested === null ? null : daysAgo(lastTested), firstSeenAt: daysAgo(firstSeen),
+  type: 'attack_simulation' as const, listState, lastEvaluatedAt: lastTested === null ? null : daysAgo(lastTested), firstSeenAt: daysAgo(firstSeen),
 });
 
 describe('staleTest', () => {

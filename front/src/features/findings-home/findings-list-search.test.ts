@@ -78,10 +78,16 @@ describe('findingsListSearchSchema', () => {
     expect(router.state.matches.at(-1)?.search).toEqual({ search: '', state: 'applicable', source: 'all', type: 'all' });
   });
 
-  it('should open a saved address on the technique type as the expectations', async () => {
+  it('should open a saved address on the technique type as the attack simulations', async () => {
     const router = await at('/findings?type=technique');
 
-    expect(router.state.matches.at(-1)?.search).toMatchObject({ type: 'expectation' });
+    expect(router.state.matches.at(-1)?.search).toMatchObject({ type: 'attack_simulation' });
+  });
+
+  it('should open a saved address on the former expectation type as the attack simulations', async () => {
+    const router = await at('/findings?type=expectation');
+
+    expect(router.state.matches.at(-1)?.search).toMatchObject({ type: 'attack_simulation' });
   });
 
   it.each(['vulnerability', 'misconfiguration'])('should open an address asking Passed of the %s type without it', async (type) => {

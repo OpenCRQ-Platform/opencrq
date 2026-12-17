@@ -56,7 +56,7 @@ import { assetHintIdentities, matchAssetHints, readAssetHints } from './asset-hi
 import { compareFindingKeys } from './finding-lock-order';
 import { deriveFindingRow, isEntryRow, standingOfObservation } from './finding-state';
 import { observationScope } from './observation-reading';
-import { findingIsExpectation, observationResult, observationStatus } from './observation-status';
+import { findingIsTest, observationResult, observationStatus } from './observation-status';
 import { isClosingStatus, isObservationClosing, observationClosingSchema, parseObservationMessage } from './observation-message';
 import { latestObservation, observationEffect } from './observation-ordering';
 import { decodeObservationJournalValue, journalOfMessage, observationActorOf, personActor } from './observation-journal';
@@ -513,7 +513,7 @@ const upsertEvidenceBatch = async (
       return [];
     }
     const { origin, message } = e;
-    const expectation = findingIsExpectation(e);
+    const expectation = findingIsTest(e);
     return [{ software: e.software, effects: e.effects, ruleEffects: e.ruleEffects, older: e.older === true, definitionId: e.definitionId, row: {
       id: uuidv7(),
       tenantId: eventOrigin.tenantId,
@@ -1602,7 +1602,7 @@ const closeUnreportedInScopes = async (
   const lockedIds = new Set((await repo.lockFindingsOnAssets(assetIds)).map(({ id }) => id));
   const unreported = (await repo.findUnreportedObservations(reporter, assetIds, asOf))
     .filter((row) => scopesByAssetId.get(row.supportingAssetId)?.has(row.scope));
-  for (const [expectation, rows] of Map.groupBy(unreported, (row) => findingIsExpectation(row))) {
+  for (const [expectation, rows] of Map.groupBy(unreported, (row) => findingIsTest(row))) {
     for (let j = 0; j < rows.length; j += BATCH_CHUNK_SIZE) {
       await repo.closeUnreportedObservations(rows.slice(j, j + BATCH_CHUNK_SIZE).map((row) => row.id), expectation ? 'retired' : 'not_reported', asOf, actor);
     }
@@ -1786,7 +1786,7 @@ const applyObservationBatch = async (
       }
     }
   }
-  for (const [expectation, rows] of Map.groupBy(movedAway, (row) => findingIsExpectation(row))) {
+  for (const [expectation, rows] of Map.groupBy(movedAway, (row) => findingIsTest(row))) {
     await repo.closeUnreportedObservations(rows.map((row) => row.id), expectation ? 'retired' : 'not_reported', receivedAt, actor);
   }
   if (movedAway.length > 0) {

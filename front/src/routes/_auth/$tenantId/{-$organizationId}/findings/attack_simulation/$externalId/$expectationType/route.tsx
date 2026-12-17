@@ -8,7 +8,7 @@ import { canonicalExternalIdHref } from '../../../../../../../../features/mitre-
 import { UniqueTechniqueFindingHeaderPanel } from '../../../../../../../../features/unique-technique-finding';
 import { readByAddress, trpcClient, useTRPC } from '../../../../../../../../lib';
 
-const UNIQUE_TECHNIQUE_FINDING_ROUTE = '/$tenantId/{-$organizationId}/findings/technique/$externalId/$expectationType';
+const UNIQUE_TECHNIQUE_FINDING_ROUTE = '/$tenantId/{-$organizationId}/findings/attack_simulation/$externalId/$expectationType';
 
 const UniqueTechniqueFindingLayout = () => {
   const trpc = useTRPC();
@@ -61,7 +61,7 @@ const UniqueTechniqueFindingNotFound = () => (
   />
 );
 
-export const Route = createFileRoute('/_auth/$tenantId/{-$organizationId}/findings/technique/$externalId/$expectationType')({
+export const Route = createFileRoute('/_auth/$tenantId/{-$organizationId}/findings/attack_simulation/$externalId/$expectationType')({
   beforeLoad: ({ params, location }) => {
     const href = canonicalExternalIdHref(location, params.externalId);
     if (href !== null) {

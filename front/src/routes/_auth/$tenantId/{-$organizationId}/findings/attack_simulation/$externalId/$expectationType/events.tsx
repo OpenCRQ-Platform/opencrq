@@ -16,7 +16,7 @@ const UniqueTechniqueFindingEventsTab = () => {
   );
 };
 
-export const Route = createFileRoute('/_auth/$tenantId/{-$organizationId}/findings/technique/$externalId/$expectationType/events')({
+export const Route = createFileRoute('/_auth/$tenantId/{-$organizationId}/findings/attack_simulation/$externalId/$expectationType/events')({
   loader: () => ({ crumb: t`Events` }),
   component: UniqueTechniqueFindingEventsTab,
 });

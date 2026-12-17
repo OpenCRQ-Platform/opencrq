@@ -17,7 +17,7 @@ const wrapper = ({ children }: { children: ReactNode }) => <I18nProvider i18n={i
 
 const COUNTS = { applicable: 2, passed: 5, resolved: 4, set_aside: 1 };
 
-const openMenu = async (type?: 'all' | 'vulnerability' | 'misconfiguration' | 'expectation') => {
+const openMenu = async (type?: 'all' | 'vulnerability' | 'misconfiguration' | 'attack_simulation' | 'compliance_check') => {
   const onChange = vi.fn();
   render(<FindingListStateFilter value={['applicable']} counts={COUNTS} type={type} onChange={onChange} />, { wrapper });
   fireEvent.keyDown(screen.getByRole('button', { name: /^State/ }), { key: 'Enter' });
@@ -30,7 +30,7 @@ describe('FindingListStateFilter', () => {
 
     expect(passed.getAttribute('aria-disabled')).toBeNull();
     expect(passed.textContent).toContain('(5)');
-    expect(screen.queryByText('Only an expectation passes')).toBeNull();
+    expect(screen.queryByText('Only an attack simulation or a compliance check passes')).toBeNull();
     fireEvent.click(passed);
     expect(onChange).toHaveBeenCalledWith(['applicable', 'passed']);
   });
@@ -39,7 +39,7 @@ describe('FindingListStateFilter', () => {
     const { onChange, passed } = await openMenu('vulnerability');
 
     expect(passed.getAttribute('aria-disabled')).toBe('true');
-    expect(passed.textContent).toContain('Only an expectation passes');
+    expect(passed.textContent).toContain('Only an attack simulation or a compliance check passes');
     expect(passed.textContent).not.toContain('(5)');
     expect(screen.getAllByRole('menuitemcheckbox').map((item) => /^(Applicable|Passed|Resolved|Set aside)/.exec(item.textContent ?? '')?.[1])).toEqual(['Applicable', 'Passed', 'Resolved', 'Set aside']);
     fireEvent.click(passed);
@@ -47,7 +47,7 @@ describe('FindingListStateFilter', () => {
   });
 
   it.each([
-    ['expectation', 'Failed'],
+    ['attack_simulation', 'Failed'],
     ['misconfiguration', 'Applicable'],
     ['vulnerability', 'Applicable'],
     ['all', 'Applicable or failed'],

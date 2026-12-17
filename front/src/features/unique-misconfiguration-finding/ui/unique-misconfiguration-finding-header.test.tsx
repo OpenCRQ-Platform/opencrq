@@ -16,12 +16,12 @@ afterEach(() => {
   cleanup();
 });
 
-const BASE = '/tenant-1/findings/expectation/tls-pqc/no_hybrid_key_exchange';
+const BASE = '/tenant-1/findings/compliance_check/tls-pqc/no_hybrid_key_exchange';
 
 const renderHeader = (
   counts: { affected: number, passed: number, thirdParty: number },
   detail: string | null = null,
-  type: 'misconfiguration' | 'expectation' = 'expectation',
+  type: 'misconfiguration' | 'compliance_check' = 'compliance_check',
   posted?: { sources: Array<string> },
 ) => {
   const rootRoute = createRootRoute({ component: Outlet });
@@ -55,7 +55,7 @@ describe('UniqueMisconfigurationFindingHeader', () => {
   it('should name the check by its untranslated identifier, with no score, no fix gain and no rerun', async () => {
     renderHeader({ affected: 4, passed: 9, thirdParty: 1 });
 
-    expect(await screen.findByText('Unique expectation finding')).toBeTruthy();
+    expect(await screen.findByText('Unique compliance check finding')).toBeTruthy();
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Hybrid key exchange');
     expect(screen.queryByText(/score|fix gain|rerun/i)).toBeNull();
   });

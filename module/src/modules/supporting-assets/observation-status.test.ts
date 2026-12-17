@@ -1,18 +1,18 @@
 import { describe, expect, it } from 'vitest';
-import { findingIsExpectation, observationResult, observationStatus } from './observation-status';
+import { findingIsTest, observationResult, observationStatus } from './observation-status';
 
 const reported = { withdrawn: false };
 
-describe('findingIsExpectation', () => {
+describe('findingIsTest', () => {
   it('reads a technique expectation and a tls-pqc check as expectations', () => {
-    expect(findingIsExpectation({ mitreTechniqueId: 't1' })).toBe(true);
-    expect(findingIsExpectation({ mitreTechniqueId: null, misconfigurationCheck: 'tls-pqc', misconfigurationKind: 'no_tls13' })).toBe(true);
+    expect(findingIsTest({ mitreTechniqueId: 't1' })).toBe(true);
+    expect(findingIsTest({ mitreTechniqueId: null, misconfigurationCheck: 'tls-pqc', misconfigurationKind: 'no_tls13' })).toBe(true);
   });
 
   it('reads a CVE, a weakness and an unrecognised tls-pqc line as defects', () => {
-    expect(findingIsExpectation({ mitreTechniqueId: null })).toBe(false);
-    expect(findingIsExpectation({ mitreTechniqueId: null, misconfigurationCheck: 'openaev-weakness', misconfigurationKind: 'openaev_weakness' })).toBe(false);
-    expect(findingIsExpectation({ mitreTechniqueId: null, misconfigurationCheck: 'tls-pqc', misconfigurationKind: 'unrecognised_line' })).toBe(false);
+    expect(findingIsTest({ mitreTechniqueId: null })).toBe(false);
+    expect(findingIsTest({ mitreTechniqueId: null, misconfigurationCheck: 'openaev-weakness', misconfigurationKind: 'openaev_weakness' })).toBe(false);
+    expect(findingIsTest({ mitreTechniqueId: null, misconfigurationCheck: 'tls-pqc', misconfigurationKind: 'unrecognised_line' })).toBe(false);
   });
 });
 

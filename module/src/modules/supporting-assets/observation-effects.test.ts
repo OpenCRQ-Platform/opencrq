@@ -8,23 +8,23 @@ const catalogue = {
   knownTechniques: new Set(['T1040', 'T1557']),
 };
 
-const messageOf = (kind: 'expectation' | 'misconfiguration', effects: unknown): ValidObservationMessage => observationMessageSchema.parse({
+const messageOf = (kind: 'compliance_check' | 'misconfiguration', effects: unknown): ValidObservationMessage => observationMessageSchema.parse({
   version: '1.0',
   id: 'obs-1',
   asset: { sourceAssetId: 'a-1' },
   kind,
   subject: { code: 'hybrid_key_exchange' },
-  ...(kind === 'expectation' ? { result: 'fail' } : {}),
+  ...(kind === 'compliance_check' ? { result: 'fail' } : {}),
   effects,
 });
 
 describe('observationEffectsOf', () => {
-  it('writes a row per control and per technique through it, a pass measuring on an expectation only', () => {
+  it('writes a row per control and per technique through it, a pass measuring on a test only', () => {
     const effects = {
       controls: [{ id: 'DIT-PQC', techniques: [{ id: 'T1040', function: 'renders_unusable' }], measures: { reach: 0.8 } }],
     };
 
-    expect(observationEffectsOf(messageOf('expectation', effects), catalogue).rows).toEqual([
+    expect(observationEffectsOf(messageOf('compliance_check', effects), catalogue).rows).toEqual([
       { capabilityId: 'cap-pqc', techniqueExternalId: null, function: null, measures: true, reach: 0.8 },
       { capabilityId: 'cap-pqc', techniqueExternalId: 'T1040', function: 'renders_unusable', measures: false, reach: null },
     ]);
@@ -47,7 +47,7 @@ describe('observationEffectsOf', () => {
   });
 
   it('reads a control named twice as one row at the lowest reach', () => {
-    const { rows } = observationEffectsOf(messageOf('expectation', {
+    const { rows } = observationEffectsOf(messageOf('compliance_check', {
       controls: [{ id: 'DIT-PQC', measures: { reach: 0.8 } }, { id: 'DIT-PQC', measures: { reach: 0.5 } }],
     }), catalogue);
 

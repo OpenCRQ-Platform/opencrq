@@ -80,19 +80,19 @@ const renderColumns = (rows: Array<FindingTableRow>, ids: Array<string>) => {
 describe('findingsTableColumns type, state and last seen', () => {
   it('should show one chip of the three types', () => {
     renderColumns([
-      { ...MISCONFIGURATION_ROW, id: 'a', kind: 'expectation' },
+      { ...MISCONFIGURATION_ROW, id: 'a', kind: 'attack_simulation' },
       { ...MISCONFIGURATION_ROW, id: 'b', kind: 'misconfiguration' },
       { ...MISCONFIGURATION_ROW, id: 'c', kind: 'vulnerability' },
     ], ['kind']);
 
-    expect(screen.getAllByText(/^(Expectation|Misconfiguration|Vulnerability)$/).map((chip) => chip.textContent)).toEqual(['Expectation', 'Misconfiguration', 'Vulnerability']);
+    expect(screen.getAllByText(/^(Attack simulation|Misconfiguration|Vulnerability)$/).map((chip) => chip.textContent)).toEqual(['Attack simulation', 'Misconfiguration', 'Vulnerability']);
     expect(screen.queryByText(/Control Response|Configuration check/)).toBeNull();
   });
 
   it('should read the list state the server returned, whatever the type', () => {
     renderColumns([
       { ...MISCONFIGURATION_ROW, id: 'a', kind: 'vulnerability', currentState: 'dismissed', listState: 'resolved', stateOrigin: 'not_exposed' },
-      { ...MISCONFIGURATION_ROW, id: 'b', kind: 'expectation', currentState: 'dismissed', listState: 'passed', stateOrigin: 'not_exposed' },
+      { ...MISCONFIGURATION_ROW, id: 'b', kind: 'attack_simulation', currentState: 'dismissed', listState: 'passed', stateOrigin: 'not_exposed' },
     ], ['currentState']);
 
     expect(screen.getByText('Resolved')).toBeTruthy();
@@ -101,7 +101,7 @@ describe('findingsTableColumns type, state and last seen', () => {
 
   it('should show the age of a stale expectation in place of its date, and the date of any other row', () => {
     renderColumns([
-      { ...MISCONFIGURATION_ROW, id: 'a', kind: 'expectation', lastEvaluatedAt: new Date('2026-09-10T12:00:00Z'), staleTest: { since: new Date('2026-09-10T12:00:00Z'), days: 94, afterDays: 35, counts: true } },
+      { ...MISCONFIGURATION_ROW, id: 'a', kind: 'attack_simulation', lastEvaluatedAt: new Date('2026-09-10T12:00:00Z'), staleTest: { since: new Date('2026-09-10T12:00:00Z'), days: 94, afterDays: 35, counts: true } },
       { ...MISCONFIGURATION_ROW, id: 'b', kind: 'vulnerability', lastEvaluatedAt: new Date('2026-08-01T12:00:00Z'), staleTest: null },
     ], ['lastEvaluatedAt']);
 

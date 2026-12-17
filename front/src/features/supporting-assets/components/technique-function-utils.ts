@@ -4,14 +4,14 @@ import type { TechniqueTests } from './technique-tests-utils';
 
 /**
  * One applicable finding of the asset opening a technique through one function of its rule's
- * control or layer: a misconfiguration, or an expectation whose check failed.
+ * control or layer: a misconfiguration, or a compliance check that failed.
  */
 export interface TechniqueMisconfiguration {
   evidenceId: string,
   check: MisconfigurationCheck | null,
   kind: MisconfigurationKind | null,
   findingName: string,
-  findingKind: Extract<FindingDefinitionKind, 'misconfiguration' | 'expectation'>,
+  findingKind: Exclude<FindingDefinitionKind, 'vulnerability'>,
   port: number | null,
   function: CatalogueEdgeFunction,
   sources: ReadonlyArray<string>,

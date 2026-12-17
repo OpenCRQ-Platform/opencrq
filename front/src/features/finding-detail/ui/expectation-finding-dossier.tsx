@@ -137,7 +137,7 @@ export const ExpectationFindingDossier: FunctionComponent<ExpectationFindingDoss
     <div className="flex flex-col gap-6">
       <EntityHero
         kindIcon="radar"
-        overline={findingTypeOverline('expectation')}
+        overline={findingTypeOverline('attack_simulation')}
         title={assetNameDisplay({ name: finding.assetName, derivedName: finding.assetDerivedName }).kind === 'unnamed' ? technique : (
           // One message rather than two names around a translated preposition: the pair reads in
           // its own order in a language that does not put the technique first.
@@ -200,7 +200,7 @@ export const ExpectationFindingDossier: FunctionComponent<ExpectationFindingDoss
             counts={otherAssets}
             link={techniqueExternalId === null ? null : (
               <Link
-                to="/$tenantId/{-$organizationId}/findings/technique/$externalId/$expectationType"
+                to="/$tenantId/{-$organizationId}/findings/attack_simulation/$externalId/$expectationType"
                 params={(prev) => ({ ...prev, tenantId: prev.tenantId ?? '', externalId: techniqueExternalId, expectationType })}
               />
             )}

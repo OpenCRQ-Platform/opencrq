@@ -1,5 +1,5 @@
 import type { AssetCategory, CatalogueEdgeFunction, HiddenTechniqueVerdict } from '@app/module/client';
-import { listedTechniqueIds, techniquePertinence, techniqueVerdict, withCarriedParents } from '@app/module/client';
+import { isTestFindingKind, listedTechniqueIds, techniquePertinence, techniqueVerdict, withCarriedParents } from '@app/module/client';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import type { DrawerTechnique } from './technique-reading-drawer';
 import type { TechniqueScoreFinding } from './technique-scores-utils';
@@ -81,7 +81,7 @@ export const useAssetTechniqueReadings = (
     const counted = countedTests(tests, kept);
     const openers = countedMisconfigurations(misconfigurations, kept);
     const misconfigured = openers.length > 0;
-    const failedExpectationOnly = openers.every((opener) => opener.findingKind === 'expectation');
+    const failedExpectationOnly = openers.every((opener) => isTestFindingKind(opener.findingKind));
     const pertinence = techniquePertinence(categoryId, categoryIds, id, { vulnerable: scores !== null, misconfigured, failedExpectationOnly });
     const inCategory = pertinence !== null;
     return [{

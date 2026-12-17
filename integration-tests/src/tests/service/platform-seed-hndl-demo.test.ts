@@ -365,7 +365,7 @@ describe('Platform Seed - harvest now, decrypt later profile', { timeout: 120_00
     const mapped = Map.groupBy(await db.select().from(findingDefinitionMappings), (row) => row.definitionId);
 
     const declaredOf = (definition: (typeof definitions)[number]) => {
-      if (definition.kind !== 'expectation') {
+      if (definition.kind !== 'attack_simulation' && definition.kind !== 'compliance_check') {
         return [];
       }
       const checkKind = TLS_PQC_CHECK_KINDS.find((kind) => kind === definition.misconfigurationKind);
@@ -394,7 +394,7 @@ describe('Platform Seed - harvest now, decrypt later profile', { timeout: 120_00
     for (const definition of definitions) {
       expect({ definition: definition.id, ...actualOf(definition.id) }).toEqual({ definition: definition.id, ...expectedOf(definition) });
     }
-    const checks = definitions.filter((definition) => definition.check === 'tls-pqc' && definition.kind === 'expectation');
+    const checks = definitions.filter((definition) => definition.check === 'tls-pqc' && definition.kind === 'compliance_check');
     expect(new Set(checks.map((definition) => definition.misconfigurationKind)).size).toBe(6);
     expect(checks.map((definition) => actualOf(definition.id).controls[capabilityIdOf.get('DIT-PQC')!]))
       .toEqual(checks.map(() => ({ measures: true, reach: 0.8 })));

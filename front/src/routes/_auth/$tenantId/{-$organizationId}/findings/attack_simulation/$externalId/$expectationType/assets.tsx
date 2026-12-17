@@ -111,7 +111,7 @@ const UniqueTechniqueFindingAssets = () => {
   );
 };
 
-export const Route = createFileRoute('/_auth/$tenantId/{-$organizationId}/findings/technique/$externalId/$expectationType/assets')({
+export const Route = createFileRoute('/_auth/$tenantId/{-$organizationId}/findings/attack_simulation/$externalId/$expectationType/assets')({
   validateSearch: uniqueTechniqueFindingAssetsListSearchSchema,
   search: { middlewares: [stripSearchParams(UNIQUE_TECHNIQUE_FINDING_ASSETS_LIST_SEARCH_DEFAULTS)] },
   loader: () => ({ crumb: t`Assets` }),

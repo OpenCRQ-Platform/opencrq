@@ -100,7 +100,7 @@ describe('ExpectationFindingDossier', () => {
   it('should open on the hero of a technique finding: the technique on its asset and what the test expected and got', async () => {
     renderDossier({});
 
-    expect(await screen.findByText('Expectation finding')).toBeTruthy();
+    expect(await screen.findByText('Attack simulation finding')).toBeTruthy();
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('T1059.001 PowerShell on ACME-SRV-0412');
     expect(screen.getAllByText('Prevention expected: the execution was not prevented').length).toBeGreaterThan(0);
     expect(screen.queryByText(/finding score/i)).toBeNull();
@@ -114,7 +114,7 @@ describe('ExpectationFindingDossier', () => {
     expect(screen.getByText('Failed')).toBeTruthy();
     expect(hrefOf('Host asset')).toBe(`/${TENANT_ID}/assets/${ASSET_ID}/overview`);
     expect(hrefOf('Counts against')).toBe(`/${TENANT_ID}/controls/${CONTROL_ID}`);
-    expect(hrefOf('other failed assets · 12 passed')).toBe(`/${TENANT_ID}/findings/technique/T1059.001/prevention`);
+    expect(hrefOf('other failed assets · 12 passed')).toBe(`/${TENANT_ID}/findings/attack_simulation/T1059.001/prevention`);
     expect(screen.getByText('1 observation')).toBeTruthy();
   });
 

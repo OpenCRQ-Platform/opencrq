@@ -22,7 +22,7 @@ import { defineRepository } from '../../registry';
 import { estateFilter, estateOfMappedScope } from '../organizations/estate-filter';
 import { assetReadable } from '../supporting-assets/asset-readable';
 import { EXPECTATION_TYPE_TO_FUNCTION } from '../control-validation/constants';
-import { DEFAULT_EVIDENCE_STATE, isTlsPqcCheckKind, NO_SOURCE_NAMES, TESTED_MISCONFIGURATION_CHECK, UNRECOGNISED_LINE_KIND } from '../supporting-assets/constants';
+import { DEFAULT_EVIDENCE_STATE, isTestFindingKind, isTlsPqcCheckKind, NO_SOURCE_NAMES, TESTED_MISCONFIGURATION_CHECK, UNRECOGNISED_LINE_KIND } from '../supporting-assets/constants';
 import { assetEvidence } from '../supporting-assets/schema';
 import { enabledIdentitiesOf } from '../supporting-assets/enabled-identities';
 import { definitionDescriptions } from '../supporting-assets/definition-descriptions';
@@ -1382,7 +1382,7 @@ export const findingScoreRepository = defineRepository({
       .from(perAsset);
     return {
       impacted: counts?.impacted ?? 0,
-      passed: finding.kind === 'expectation' ? counts?.passed ?? 0 : null,
+      passed: isTestFindingKind(finding.kind) ? counts?.passed ?? 0 : null,
     };
   },
 
@@ -1650,6 +1650,11 @@ export const findingScoreRepository = defineRepository({
         uniqueFindingScores.misconfigurationCheck,
         uniqueFindingScores.misconfigurationKind,
         uniqueFindingScores.misconfigurationDetail,
+        uniqueFindingScores.attackCapabilityId,
+        uniqueFindingScores.attackFunction,
+        uniqueFindingScores.attackTechnique,
+        uniqueFindingScores.attackProcedureId,
+        uniqueFindingScores.checkName,
       ],
       set: {
         score: sql`excluded.score`,
@@ -2379,7 +2384,7 @@ export const findingScoreRepository = defineRepository({
       return [{
         ...group,
         ...(countedAssetCount > 0 ? { affectedAssetCount: countedAffectedAssetCount, passedAssetCount: countedPassedAssetCount } : {}),
-        type: cve === undefined ? 'expectation' as const : 'vulnerability' as const,
+        type: cve === undefined ? 'attack_simulation' as const : 'vulnerability' as const,
         cveId: cve?.cveId ?? null,
         cveTitle: cve?.cveTitle ?? null,
         mitreTechniqueExternalId: technique?.externalId ?? null,

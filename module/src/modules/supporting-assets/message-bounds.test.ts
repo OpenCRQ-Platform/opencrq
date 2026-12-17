@@ -11,7 +11,7 @@ const technique: ObservationMessage = {
   id: 'oaev-asset-7:T1059.001:prevention:EDR:scenario-1',
   observedAt: new Date('2026-12-01T10:00:00Z'),
   asset: { assetId: ASSET_ID },
-  kind: 'expectation',
+  kind: 'attack_simulation',
   subject: { code: 'T1059.001:prevention:EDR', name: 'PowerShell' },
   tests: { techniques: ['T1059.001'], function: 'prevent', defenceFamily: 'EDR' },
   result: 'fail',

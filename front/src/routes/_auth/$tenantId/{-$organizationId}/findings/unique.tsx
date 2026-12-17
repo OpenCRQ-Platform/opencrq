@@ -138,7 +138,7 @@ const UniqueFindingsList = () => {
           if (kind === 'technique' && expectationType !== null) {
             void navigate({
               from: '/$tenantId/{-$organizationId}/findings/unique',
-              to: '/$tenantId/{-$organizationId}/findings/technique/$externalId/$expectationType/overview',
+              to: '/$tenantId/{-$organizationId}/findings/attack_simulation/$externalId/$expectationType/overview',
               params: { externalId: name, expectationType },
             });
             return;

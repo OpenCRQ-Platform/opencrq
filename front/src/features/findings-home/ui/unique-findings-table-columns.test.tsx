@@ -49,7 +49,7 @@ const MISCONFIGURATION_ROW: UniqueFindingTableRow = {
   name: 'no_hybrid_key_exchange',
   detail: 'tls-pqc',
   kind: 'misconfiguration',
-  type: 'expectation',
+  type: 'compliance_check',
   misconfigurationCheck: 'tls-pqc',
   misconfigurationKind: 'no_hybrid_key_exchange',
   score: null,
@@ -99,7 +99,7 @@ describe('uniqueFindingsTableColumns row marks', () => {
     render(<DataPageLayout data={[CVE_ROW, MISCONFIGURATION_ROW]} columns={columns} storageKey="unique-findings-type-test" hideToolbar />);
 
     expect(screen.getByText('Vulnerability')).toBeTruthy();
-    expect(screen.getByText('Expectation')).toBeTruthy();
+    expect(screen.getByText('Compliance check')).toBeTruthy();
     expect(screen.getByText('tls-pqc')).toBeTruthy();
     expect(uniqueFindingsTableColumns().some((column) => column.id === 'type' || column.id === 'test')).toBe(false);
   });

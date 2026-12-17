@@ -124,7 +124,7 @@ describe('UniqueTechniqueOverview', () => {
     const [, prevention, detection] = screen.getAllByRole('row');
     expect(within(prevention).queryByRole('link')).toBeNull();
     const link = within(detection).getByText('Detection').closest('a');
-    expect(link?.getAttribute('data-to')).toBe('/$tenantId/{-$organizationId}/findings/technique/$externalId/$expectationType/overview');
+    expect(link?.getAttribute('data-to')).toBe('/$tenantId/{-$organizationId}/findings/attack_simulation/$externalId/$expectationType/overview');
     expect(JSON.parse(link?.getAttribute('data-params') ?? '{}')).toMatchObject({ externalId: 'T1059.001', expectationType: 'detection' });
   });
 

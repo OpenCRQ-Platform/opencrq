@@ -84,7 +84,7 @@ const linkOf = (id: string) => cell(id, 'link').querySelector('a')?.getAttribute
 
 describe('FindingObservationsTable', () => {
   it('lists one row per observation, a check seen on two ports giving two rows, ten to a page', () => {
-    renderTable(data('expectation', [
+    renderTable(data('attack_simulation', [
       observation('port-443', { subSource: 'tls-pqc', locationPort: 443, locationProtocol: 'tcp', result: 'fail' }),
       observation('port-8443', { subSource: 'tls-pqc', locationPort: 8443, locationProtocol: 'tcp', result: 'fail' }),
     ]));
@@ -97,7 +97,7 @@ describe('FindingObservationsTable', () => {
   });
 
   it('opens on the open first, then the failed, then the newest', () => {
-    renderTable(data('expectation', [
+    renderTable(data('attack_simulation', [
       observation('retired', { status: 'retired', result: 'fail', observedAt: '2026-12-12T00:00:00Z' }),
       observation('passed', { result: 'pass', observedAt: '2026-12-11T00:00:00Z' }),
       observation('failed-old', { result: 'fail', observedAt: '2026-11-01T00:00:00Z' }),
@@ -132,7 +132,7 @@ describe('FindingObservationsTable', () => {
   });
 
   it('filters on a chip, and reports a click on another', () => {
-    const onChipChange = renderTable(data('expectation', [
+    const onChipChange = renderTable(data('attack_simulation', [
       observation('open', { result: 'fail' }),
       observation('closed', { status: 'retired', result: 'pass' }),
     ]), 'closed');
@@ -150,7 +150,7 @@ describe('FindingObservationsTable', () => {
   });
 
   it('reads an expectation never tested since the validity as first seen, in place of its date', () => {
-    renderTable(data('expectation', [observation('stale', {
+    renderTable(data('attack_simulation', [observation('stale', {
       result: 'pass',
       evaluatedAt: null,
       staleTest: { since: '2026-10-13T00:00:00Z', days: 61, afterDays: 35, counts: true },
@@ -160,7 +160,7 @@ describe('FindingObservationsTable', () => {
   });
 
   it('reads an expectation last tested before the validity as last tested N days ago', () => {
-    renderTable(data('expectation', [observation('stale', {
+    renderTable(data('attack_simulation', [observation('stale', {
       result: 'pass',
       evaluatedAt: '2026-10-13T00:00:00Z',
       staleTest: { since: '2026-10-13T00:00:00Z', days: 61, afterDays: 35, counts: true },
@@ -170,7 +170,7 @@ describe('FindingObservationsTable', () => {
   });
 
   it('opens each test of the testing connector at its own inject in its own run', () => {
-    renderTable(data('expectation', [
+    renderTable(data('attack_simulation', [
       observation('first-scenario', { result: 'fail', scope: 'Credential theft', runId: 'run-1', injectId: 'inject-1', openaevTenantId: 'aev' }),
       observation('second-scenario', { result: 'pass', scope: 'Lateral movement', runId: 'run-2', injectId: 'inject-2', openaevTenantId: 'aev' }),
     ]));
@@ -182,7 +182,7 @@ describe('FindingObservationsTable', () => {
   });
 
   it('opens a post-quantum TLS check at its inject\'s own page, which has no Findings tab', () => {
-    renderTable(data('expectation', [observation('tls', { result: 'pass', subSource: 'tls-pqc', runId: 'run-1', injectId: 'inject-1', openaevTenantId: 'aev' })]));
+    renderTable(data('attack_simulation', [observation('tls', { result: 'pass', subSource: 'tls-pqc', runId: 'run-1', injectId: 'inject-1', openaevTenantId: 'aev' })]));
 
     expect(linkOf('tls')).toBe(`${OPENAEV_URL}/aev/admin/simulations/run-1/injects/inject-1`);
   });

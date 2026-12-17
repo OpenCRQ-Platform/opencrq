@@ -9,7 +9,7 @@ interface LocationParts {
 
 /**
  * A check's unique finding is addressed under the type its findings are filed under, so an address
- * naming the other type (one bookmarked before expectations had their own) is sent to the right one,
+ * naming the other type (one bookmarked before compliance checks had their own, or under their former name `expectation`) is sent to the right one,
  * keeping the tab, the search and the hash. Null when the address already names it.
  */
 export const canonicalCheckTypeHref = (
@@ -19,7 +19,7 @@ export const canonicalCheckTypeHref = (
   kind: MisconfigurationKind,
 ): string | null => {
   const canonical = checkFindingType(check, kind);
-  if (canonical === findingType || (findingType !== 'misconfiguration' && findingType !== 'expectation')) {
+  if (canonical === findingType || (findingType !== 'misconfiguration' && findingType !== 'compliance_check' && findingType !== 'expectation')) {
     return null;
   }
   const segments = location.pathname.split('/');

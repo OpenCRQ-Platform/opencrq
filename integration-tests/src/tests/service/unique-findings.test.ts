@@ -264,15 +264,16 @@ describe('Unique findings', () => {
         await storeCheck('no_tls13');
         await storeCheck('unrecognised_line');
 
-        const typeOf = async (type: 'vulnerability' | 'misconfiguration' | 'expectation' | null) => Object.fromEntries((await services.withOrigin(adminOrigin).findingScore.listUniqueFindings({
+        const typeOf = async (type: 'vulnerability' | 'misconfiguration' | 'attack_simulation' | 'compliance_check' | null) => Object.fromEntries((await services.withOrigin(adminOrigin).findingScore.listUniqueFindings({
           page: 1, limit: 50, source: null, mappedToOrganizationId: null, search: null, type, sortBy: 'score', sortDesc: true,
         })).items.map((row) => [row.cveId ?? row.mitreTechniqueExternalId ?? row.misconfigurationKind, row.type]));
 
         expect(await typeOf(null)).toEqual({
           'CVE-2026-1000': 'vulnerability', 'CVE-2026-2000': 'vulnerability', 'CVE-2026-4000': 'vulnerability',
-          T1003: 'expectation', no_tls13: 'expectation', unrecognised_line: 'misconfiguration',
+          T1003: 'attack_simulation', no_tls13: 'compliance_check', unrecognised_line: 'misconfiguration',
         });
-        expect(Object.keys(await typeOf('expectation')).sort()).toEqual(['T1003', 'no_tls13']);
+        expect(Object.keys(await typeOf('attack_simulation'))).toEqual(['T1003']);
+        expect(Object.keys(await typeOf('compliance_check'))).toEqual(['no_tls13']);
         expect(Object.keys(await typeOf('misconfiguration'))).toEqual(['unrecognised_line']);
       });
 

@@ -63,7 +63,7 @@ describe('The findings lists by list state', () => {
     return id;
   };
 
-  const listPage = (type: 'vulnerability' | 'misconfiguration' | 'expectation' | null, states: Array<FindingListState> | null = null) =>
+  const listPage = (type: 'vulnerability' | 'misconfiguration' | 'attack_simulation' | 'compliance_check' | null, states: Array<FindingListState> | null = null) =>
     services.withOrigin(adminOrigin).findingScore.listScoredFindings({
       page: 1, limit: 50, state: null, states, source: null, type, mappedToOrganizationId: null, sortBy: 'score', sortDesc: true,
     });
@@ -202,7 +202,7 @@ describe('The findings lists by list state', () => {
       await recordCauses(failedTechnique, 'exposed');
       const read = services.withOrigin(adminOrigin).findingScore;
 
-      for (const type of [null, 'misconfiguration', 'expectation', 'vulnerability'] as const) {
+      for (const type of [null, 'misconfiguration', 'attack_simulation', 'compliance_check', 'vulnerability'] as const) {
         const [tile, list] = await Promise.all([
           read.getFindingsPanelCounts(null, type),
           read.listScoredFindings({
@@ -211,16 +211,17 @@ describe('The findings lists by list state', () => {
         ]);
         expect({ type, tile: tile.findings }).toEqual({ type, tile: list.stateCounts.applicable });
       }
-      expect((await read.getFindingsPanelCounts(null, 'expectation')).findings).toBe(2);
+      expect((await read.getFindingsPanelCounts(null, 'attack_simulation')).findings).toBe(1);
+      expect((await read.getFindingsPanelCounts(null, 'compliance_check')).findings).toBe(1);
       expect((await read.getFindingsPanelCounts(null, 'misconfiguration')).findings).toBe(0);
       expect((await read.getFindingsPanelCounts(null)).findings).toBe(2);
     });
 
     it('should count each state within the type and the source on the findings page', async () => {
-      const page = await listPage('expectation', ['passed']);
+      const page = await listPage('compliance_check', ['passed']);
 
       expect(page.items.map((row) => row.evidenceId)).toEqual([passedCheck]);
-      expect(page.stateCounts).toEqual({ applicable: 0, passed: 1, resolved: 0, set_aside: 1 });
+      expect(page.stateCounts).toEqual({ applicable: 0, passed: 1, resolved: 0, set_aside: 0 });
     });
   });
 
@@ -288,13 +289,13 @@ describe('The findings lists by list state', () => {
       await recordCauses(setAsideCve, 'exposed', 'user');
     });
 
-    it('should type each finding by its definition, a tls-pqc check an expectation and its unrecognised line a misconfiguration', async () => {
+    it('should type each finding by its definition, a technique test an attack simulation, a tls-pqc check a compliance check and its unrecognised line a misconfiguration', async () => {
       const page = await listAsset(null);
 
       expect(Object.fromEntries(page.items.map((row) => [row.evidenceId, [row.type, row.listState]]))).toEqual({
-        [passedTechnique]: ['expectation', 'passed'],
-        [retiredTechnique]: ['expectation', 'resolved'],
-        [passedCheck]: ['expectation', 'passed'],
+        [passedTechnique]: ['attack_simulation', 'passed'],
+        [retiredTechnique]: ['attack_simulation', 'resolved'],
+        [passedCheck]: ['compliance_check', 'passed'],
         [closedUnrecognisedLine]: ['misconfiguration', 'resolved'],
         [fixedWeakness]: ['misconfiguration', 'resolved'],
         [resolvedCve]: ['vulnerability', 'resolved'],
@@ -302,9 +303,9 @@ describe('The findings lists by list state', () => {
       });
     });
 
-    it('should narrow on each type, and count Passed for the expectations alone', async () => {
-      const [all, vulnerabilities, misconfigurations, expectations] = await Promise.all([
-        listPage(null), listPage('vulnerability'), listPage('misconfiguration'), listPage('expectation'),
+    it('should narrow on each type, and count Passed for the tests alone', async () => {
+      const [all, vulnerabilities, misconfigurations, attacks, checks] = await Promise.all([
+        listPage(null), listPage('vulnerability'), listPage('misconfiguration'), listPage('attack_simulation'), listPage('compliance_check'),
       ]);
 
       expect(all.stateCounts).toEqual({ applicable: 0, passed: 2, resolved: 4, set_aside: 1 });
@@ -312,8 +313,10 @@ describe('The findings lists by list state', () => {
       expect(vulnerabilities.stateCounts).toEqual({ applicable: 0, passed: 0, resolved: 1, set_aside: 1 });
       expect(misconfigurations.items.map((row) => row.evidenceId).sort()).toEqual([closedUnrecognisedLine, fixedWeakness].sort());
       expect(misconfigurations.stateCounts).toEqual({ applicable: 0, passed: 0, resolved: 2, set_aside: 0 });
-      expect(expectations.items.map((row) => row.evidenceId).sort()).toEqual([passedTechnique, retiredTechnique, passedCheck].sort());
-      expect(expectations.stateCounts).toEqual({ applicable: 0, passed: 2, resolved: 1, set_aside: 0 });
+      expect(attacks.items.map((row) => row.evidenceId).sort()).toEqual([passedTechnique, retiredTechnique].sort());
+      expect(attacks.stateCounts).toEqual({ applicable: 0, passed: 1, resolved: 1, set_aside: 0 });
+      expect(checks.items.map((row) => row.evidenceId)).toEqual([passedCheck]);
+      expect(checks.stateCounts).toEqual({ applicable: 0, passed: 1, resolved: 0, set_aside: 0 });
     });
 
     it('should sort on the kind of the definition', async () => {
@@ -322,7 +325,7 @@ describe('The findings lists by list state', () => {
       });
 
       expect(page.items.map((row) => row.type)).toEqual([
-        'expectation', 'expectation', 'expectation', 'misconfiguration', 'misconfiguration', 'vulnerability', 'vulnerability',
+        'attack_simulation', 'attack_simulation', 'compliance_check', 'misconfiguration', 'misconfiguration', 'vulnerability', 'vulnerability',
       ]);
     });
   });

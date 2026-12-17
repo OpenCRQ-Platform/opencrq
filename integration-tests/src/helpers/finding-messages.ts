@@ -59,7 +59,7 @@ export const techniqueMessage = (fixture: Observed & {
   const family = fixture.family === undefined ? undefined : fitDefenceFamily(fixture.family);
   return {
     ...observed({ ...fixture, scope: fixture.scenario ?? fixture.scope }),
-    kind: 'expectation',
+    kind: 'attack_simulation',
     subject: { code: `${fixture.technique}:${fixture.tested === 'detect' ? 'detection' : 'prevention'}:${family ?? ''}`, name: fixture.name },
     tests: { techniques: [fixture.technique], function: fixture.tested, ...(family === undefined ? {} : { defenceFamily: family }) },
     result: fixture.passed ? 'pass' : 'fail',
@@ -78,7 +78,7 @@ export const tlsPqcMessage = (fixture: Observed & { kind: MisconfigurationKind, 
   ...(fixture.port === null ? {} : { location: { port: fixture.port } }),
   status: 'open',
   ...(isTlsPqcCheckKind(fixture.kind)
-    ? { kind: 'expectation' as const, subject: { code: TLS_PQC_CHECK_CODES[fixture.kind], name: TLS_PQC_CHECK_NAMES[fixture.kind] }, result: fixture.failed ? 'fail' as const : 'pass' as const, effects: tlsPqcCheckEffects(fixture.kind) }
+    ? { kind: 'compliance_check' as const, subject: { code: TLS_PQC_CHECK_CODES[fixture.kind], name: TLS_PQC_CHECK_NAMES[fixture.kind] }, result: fixture.failed ? 'fail' as const : 'pass' as const, effects: tlsPqcCheckEffects(fixture.kind) }
     : { kind: 'misconfiguration' as const, subject: { code: fixture.kind, name: fixture.kind === UNRECOGNISED_LINE_KIND ? UNRECOGNISED_LINE_NAME : null } }),
 });
 

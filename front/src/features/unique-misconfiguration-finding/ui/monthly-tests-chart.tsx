@@ -15,14 +15,14 @@ const CHART_HEIGHT = 220;
 /** How many assets the check's runs tested each month, those it failed apart from those it passed. */
 export const MonthlyTestsChart: FunctionComponent<{
   months: ReadonlyArray<MonthlyTests>,
-  type: Extract<FindingDefinitionKind, 'misconfiguration' | 'expectation'>,
+  type: Extract<FindingDefinitionKind, 'misconfiguration' | 'compliance_check'>,
 }> = ({ months, type }) => {
   const { effectiveTheme } = useTheme();
   const failedName = applicableStateLabel(type);
   const passedName = t`Passed`;
   return (
     <TimeSeriesChart
-      ariaLabel={type === 'expectation'
+      ariaLabel={type === 'compliance_check'
         ? t`Assets the check tested per month over the last 12 months, failed and passed`
         : t`Assets the check tested per month over the last 12 months, applicable and passed`}
       height={CHART_HEIGHT}

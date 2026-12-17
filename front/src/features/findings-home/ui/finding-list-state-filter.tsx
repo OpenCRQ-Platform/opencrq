@@ -27,7 +27,7 @@ export const FindingListStateFilter: FunctionComponent<FindingListStateFilterPro
             key={state}
             checked={value.includes(state)}
             disabled={unreachable}
-            hint={unreachable ? t`Only an expectation passes` : undefined}
+            hint={unreachable ? t`Only an attack simulation or a compliance check passes` : undefined}
             onToggle={() => onChange(toggleFindingListState(value, state))}
           >
             <span className="flex items-center gap-1.5">

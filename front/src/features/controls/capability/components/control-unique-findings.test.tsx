@@ -66,7 +66,7 @@ const NONE = { cveId: null, cveTitle: null, mitreTechniqueExternalId: null, mitr
 
 const GROUP = {
   ...NONE,
-  type: 'expectation',
+  type: 'compliance_check',
   definitionId: '00000000-0000-7000-8000-0000000000d1',
   check: 'tls-pqc',
   kind: 'no_hybrid_key_exchange',
@@ -109,7 +109,7 @@ describe('ControlUniqueFindings', () => {
     const affected = within(row.querySelector('[data-column="affectedAssetCount"]') ?? row).getByRole('link');
     const passed = within(row.querySelector('[data-column="passedAssetCount"]') ?? row).getByRole('link');
     expect(affected.dataset.to).toBe('/$tenantId/{-$organizationId}/findings/$findingType/$check/$kind/assets');
-    expect(JSON.parse(affected.dataset.params ?? '')).toMatchObject({ findingType: 'expectation', check: 'tls-pqc' });
+    expect(JSON.parse(affected.dataset.params ?? '')).toMatchObject({ findingType: 'compliance_check', check: 'tls-pqc' });
     expect(JSON.parse(affected.dataset.search ?? '')).toEqual({ state: 'applicable', protectedBy: 'DIT-PQC' });
     expect(passed.textContent).toBe('3');
     expect(JSON.parse(passed.dataset.search ?? '')).toEqual({ state: 'passed', protectedBy: 'DIT-PQC' });

@@ -21,8 +21,8 @@ export const verdictLabel = (verdict: TechniqueVerdict): string => {
 
 export const tileSubtitle = (verdict: TileVerdict): string => {
   switch (verdict) {
-    case 'exposed': return t`opened by a vulnerability, a misconfiguration or a failed expectation, neither prevented nor detected`;
-    case 'open_untested': return t`opened by a vulnerability, a misconfiguration or a failed expectation, never tested here`;
+    case 'exposed': return t`opened by a vulnerability, a misconfiguration or a failed compliance check, neither prevented nor detected`;
+    case 'open_untested': return t`opened by a vulnerability, a misconfiguration or a failed compliance check, never tested here`;
     case 'not_held': return t`tested, neither prevented nor detected`;
     case 'held': return t`tested, every prevention or every detection test held`;
     case 'not_assessed': return t`carried by the category, no finding and no test here`;
@@ -92,7 +92,7 @@ export const pertinenceLabel = (pertinence: TechniquePertinence | null, category
     case 'category': return categoryCarriesLabel(categoryLabel);
     case 'vulnerability': return t`Opened by a vulnerability`;
     case 'misconfiguration': return t`Opened by a misconfiguration`;
-    case 'failed_expectation': return t`Opened by a failed expectation`;
+    case 'failed_expectation': return t`Opened by a failed compliance check`;
     case null: return verdictLabel('out_of_category');
   }
 };

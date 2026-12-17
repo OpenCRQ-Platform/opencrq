@@ -31,13 +31,13 @@ export const isPostedWeakness = (check: MisconfigurationCheck): boolean => check
 export const configurationCheckLabel = (check?: MisconfigurationCheck): string =>
   (check !== undefined && isPostedWeakness(check) ? t`Reported weakness` : t`Configuration check`);
 
-/** As the backend files it: a `tls-pqc` check's own result is an expectation, a line its connector does not recognise a misconfiguration. */
-export const checkFindingType = (check: MisconfigurationCheck, kind: MisconfigurationKind): Extract<FindingDefinitionKind, 'misconfiguration' | 'expectation'> =>
-  (check === TESTED_MISCONFIGURATION_CHECK && kind !== UNRECOGNISED_LINE_KIND ? 'expectation' : 'misconfiguration');
+/** As the backend files it: a `tls-pqc` check's own result is a compliance check, a line its connector does not recognise a misconfiguration. */
+export const checkFindingType = (check: MisconfigurationCheck, kind: MisconfigurationKind): Extract<FindingDefinitionKind, 'misconfiguration' | 'compliance_check'> =>
+  (check === TESTED_MISCONFIGURATION_CHECK && kind !== UNRECOGNISED_LINE_KIND ? 'compliance_check' : 'misconfiguration');
 
 /** Only a check that tests can pass: one that reports defects alone, an unrecognised line among them, reads as a CVE does. */
 export const misconfigurationFlawKind = (check: MisconfigurationCheck, kind: MisconfigurationKind): FlawKind =>
-  (checkFindingType(check, kind) === 'expectation' ? 'technique' : 'cve');
+  (checkFindingType(check, kind) === 'compliance_check' ? 'technique' : 'cve');
 
 /**
  * A finding's name with its port, which tells two findings of one check on one asset apart. A defect

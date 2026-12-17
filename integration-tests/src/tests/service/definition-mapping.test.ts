@@ -120,7 +120,7 @@ describe('Definition mapping', () => {
 
   it('should map what a technique test votes on by the controls OpenAEV declares for its family, a rule adding its own', async () => {
     const assetId = await asset();
-    await scoped().createMappingRule(ruleInput('Detecting EDR', await capabilityIdOf('SIEM'), { kind: 'expectation', testsFamily: 'XDR', testsFunction: 'detect' }));
+    await scoped().createMappingRule(ruleInput('Detecting EDR', await capabilityIdOf('SIEM'), { kind: 'attack_simulation', testsFamily: 'XDR', testsFunction: 'detect' }));
     await fileObservations(services.withOrigin(connectorOrigin), connectorId, [
       techniqueTested(assetId, 'prevent', 'EDR'), techniqueTested(assetId, 'detect', 'XDR'), techniqueTested(assetId, 'detect', 'SOAR'),
     ]);
@@ -213,7 +213,7 @@ describe('Definition mapping', () => {
     await scoped().removeMappingValue({ definitionId, capabilityId: layerId, techniqueExternalId: null });
     await scoped().createMappingRule({
       name: 'Hybrid key exchange', enabled: true, mode: 'add',
-      condition: condition({ kind: 'expectation', code: { match: 'exact', value: 'hybrid_key_exchange' } }),
+      condition: condition({ kind: 'compliance_check', code: { match: 'exact', value: 'hybrid_key_exchange' } }),
       controls: [{ capabilityId: layerId, measures: false, reach: null, techniques: [{ techniqueExternalId: 'T1040', function: 'renders_unusable' }] }],
     });
     await syncMisconfiguration(assetId, 'tls-pqc', 'no_hybrid_key_exchange');
@@ -409,7 +409,7 @@ describe('Definition mapping', () => {
 
     it('should show a rule\'s reach over a source\'s on the control both measure', async () => {
       const assetId = await asset();
-      await scoped().createMappingRule(ruleInput('Half the layer', await capabilityIdOf('DIT-PQC'), { kind: 'expectation', code: { match: 'exact', value: 'tls13_supported' } }, { measures: 0.5 }));
+      await scoped().createMappingRule(ruleInput('Half the layer', await capabilityIdOf('DIT-PQC'), { kind: 'compliance_check', code: { match: 'exact', value: 'tls13_supported' } }, { measures: 0.5 }));
       await syncMisconfiguration(assetId, 'tls-pqc', 'no_tls13');
 
       const [control] = (await scoped().getFindingMapping({ type: 'misconfiguration', check: 'tls-pqc', kind: 'no_tls13', detail: null })).controls;
@@ -425,7 +425,7 @@ describe('Definition mapping', () => {
       const address = { type: 'misconfiguration' as const, check: 'tls-pqc' as const, kind: 'weak_certificate' as const, detail: null };
       expect((await scoped().getFindingMapping(address)).controls.map((control) => control.externalId).sort()).toEqual(['DIT', 'DIT-PQC']);
 
-      await scoped().createMappingRule(ruleInput('Certificates', await capabilityIdOf('PKI'), { kind: 'expectation', code: { match: 'exact', value: 'certificate_not_weak' } }, { mode: 'replace' }));
+      await scoped().createMappingRule(ruleInput('Certificates', await capabilityIdOf('PKI'), { kind: 'compliance_check', code: { match: 'exact', value: 'certificate_not_weak' } }, { mode: 'replace' }));
       expect((await scoped().getFindingMapping(address)).controls.map((control) => control.externalId).sort()).toEqual(['DIT', 'DIT-PQC']);
       await certificate(2);
 

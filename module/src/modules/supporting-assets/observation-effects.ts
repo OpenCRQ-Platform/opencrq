@@ -1,6 +1,7 @@
 import type { CatalogueEdgeFunction } from '../controls/capability/constants';
 import type { MappingRuleMode } from '../control-points/constants';
 import type { IgnoredEffects, ValidObservationMessage } from './observation-message';
+import { isTestFindingKind } from './constants';
 
 /** One row of `asset_evidence_source_effects`: a control or layer, or one technique opened through it. */
 export interface ObservationEffectRow {
@@ -52,7 +53,7 @@ export const observationEffectsOf = (
       ignored.controls.push(control.id);
       continue;
     }
-    const reach = message.kind === 'expectation' ? control.measures?.reach ?? null : null;
+    const reach = isTestFindingKind(message.kind) ? control.measures?.reach ?? null : null;
     const own: ObservationEffectRow = { capabilityId, techniqueExternalId: null, function: null, measures: reach !== null, reach };
     const held = rows.get(rowKey(own));
     rows.set(rowKey(own), held === undefined ? own : {

@@ -356,9 +356,28 @@ export const UNRECOGNISED_LINE_NAME = 'Unrecognised line';
 export const MISCONFIGURATION_KIND_VALUES = [...MISCONFIGURATION_DEFECT_KIND_VALUES, UNRECOGNISED_LINE_KIND] as const;
 export type MisconfigurationKind = (typeof MISCONFIGURATION_KIND_VALUES)[number];
 
-/** An expectation is what a test expects to hold: a `tls-pqc` check, a technique OpenAEV tests. */
-export const FINDING_DEFINITION_KIND_VALUES = ['vulnerability', 'misconfiguration', 'expectation'] as const;
+/**
+ * A test is what can pass: an attack played against a defence (a technique OpenAEV tests), or a check
+ * that a control is in place (a `tls-pqc` check).
+ */
+export const TEST_FINDING_KIND_VALUES = ['attack_simulation', 'compliance_check'] as const;
+export type TestFindingKind = (typeof TEST_FINDING_KIND_VALUES)[number];
+
+export const FINDING_DEFINITION_KIND_VALUES = ['vulnerability', 'misconfiguration', ...TEST_FINDING_KIND_VALUES] as const;
 export type FindingDefinitionKind = (typeof FINDING_DEFINITION_KIND_VALUES)[number];
+
+export const isTestFindingKind = (kind: string | null | undefined): kind is TestFindingKind =>
+  (TEST_FINDING_KIND_VALUES as ReadonlyArray<string | null | undefined>).includes(kind);
+
+/**
+ * The kinds a message may name. A sender still naming `expectation` has its message filed as an
+ * attack when it says what it tests, else as a check.
+ */
+export const OBSERVATION_KIND_VALUES = [...FINDING_DEFINITION_KIND_VALUES, 'expectation'] as const;
+
+/** The roles a technique takes in what a weakness or a failed test touches. */
+export const TECHNIQUE_ROLE_VALUES = ['exploitation', 'primary_impact', 'secondary_impact'] as const;
+export type TechniqueRole = (typeof TECHNIQUE_ROLE_VALUES)[number];
 
 export const EXPECTATION_FUNCTION_VALUES = ['prevent', 'detect'] as const;
 export type ExpectationFunction = (typeof EXPECTATION_FUNCTION_VALUES)[number];

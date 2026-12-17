@@ -1,5 +1,5 @@
 import type { MisconfigurationCheck, MisconfigurationKind } from './constants';
-import { findingIsExpectation } from './observation-status';
+import { findingIsTest } from './observation-status';
 
 interface DatedVerdict {
   evaluatedAt?: Date | null,
@@ -53,7 +53,7 @@ export const loggedVerdicts = <T extends ObservedVerdict>(rows: ReadonlyArray<T>
     if (standing && !supersedes(row, standing)) {
       continue;
     }
-    const recordsEveryRun = (row.misconfigurationCheck ?? null) !== null || findingIsExpectation(row);
+    const recordsEveryRun = (row.misconfigurationCheck ?? null) !== null || findingIsTest(row);
     const isNewRun = recordsEveryRun && (standing === undefined || isMoreRecent(row.evaluatedAt, standing.evaluatedAt));
     if (standing?.isExposed !== row.isExposed || isNewRun) {
       logged.push(row);
