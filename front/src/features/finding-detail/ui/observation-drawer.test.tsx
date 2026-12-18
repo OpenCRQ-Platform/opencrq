@@ -152,6 +152,7 @@ describe('ObservationDrawer', () => {
 
     expect(screen.getByText('Controls it checks')).toBeTruthy();
     expect(screen.getByText('DIT-PQC Post-quantum TLS')).toBeTruthy();
+    expect(screen.getByText('80%')).toBeTruthy();
     expect(screen.getByText('CIS')).toBeTruthy();
     expect(screen.getByText('9.1.1')).toBeTruthy();
     expect(screen.getAllByText('Undetermined').length).toBeGreaterThan(0);

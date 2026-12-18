@@ -12,7 +12,7 @@ import { CutText, DisplayDrawer, TooltipHintProvider } from '../../../components
 import { DataPageLayout } from '../../../components/ui/data-page-layout';
 import { EmptyValue } from '../../../components/ui/empty-value';
 import { useTRPC } from '../../../lib';
-import { formatDate, formatDateTime, formatNumber, sourceLinkOf } from '../../../utils';
+import { formatDate, formatDateMinute, formatFractionAsPercent, formatNumber, sourceLinkOf } from '../../../utils';
 import { ReportingSourceIcon, reportingSourceName } from '../../integrations/components/source-stack';
 import { historyLinesOf, JOURNAL_PAGE_LIMIT } from '../observation-history-utils';
 import { observationMetadataParts, observationSourceSlug, standardText } from '../observations-utils';
@@ -91,7 +91,7 @@ const cellColumns = (cell: AttackCell): Array<ColumnDefWithOptionsHeader<CellRow
 
 const checkColumns = (): Array<ColumnDefWithOptionsHeader<CheckRow, unknown>> => [
   { id: 'control', header: t`Control`, size: 420, cell: ({ row }) => <CutText value={`${row.original.controlExternalId} ${row.original.controlName}`} /> },
-  { id: 'reach', header: t`Reach`, size: 120, cell: ({ row }) => (row.original.reach === null ? <EmptyValue /> : <span className="tabular-nums">{formatNumber(row.original.reach)}</span>) },
+  { id: 'reach', header: t`Reach`, size: 120, cell: ({ row }) => (row.original.reach === null ? <EmptyValue /> : <span className="tabular-nums">{formatFractionAsPercent(row.original.reach, 0)}</span>) },
 ];
 
 const standardColumns = (): Array<ColumnDefWithOptionsHeader<StandardRow, unknown>> => [
@@ -154,11 +154,11 @@ const changeLabel = (line: HistoryLine): string => {
 };
 
 const historyColumns = (): Array<ColumnDefWithOptionsHeader<HistoryLine, unknown>> => [
-  { id: 'when', header: t`When`, size: 170, cell: ({ row }) => <span className="tabular-nums">{formatDateTime(row.original.observedAt)}</span> },
-  { id: 'change', header: t`Change`, size: 170, cell: ({ row }) => <CutText value={changeLabel(row.original)} /> },
-  { id: 'before', header: t`Before`, size: 200, cell: ({ row }) => textCell(valueText(row.original.before)) },
-  { id: 'after', header: t`After`, size: 200, cell: ({ row }) => textCell(valueText(row.original.after)) },
-  { id: 'by', header: t`By`, size: 180, cell: ({ row }) => textCell(row.original.by) },
+  { id: 'when', header: t`When`, size: 170, cell: ({ row }) => <span className="tabular-nums">{formatDateMinute(row.original.observedAt)}</span> },
+  { id: 'change', header: t`Change`, size: 150, cell: ({ row }) => <CutText value={changeLabel(row.original)} /> },
+  { id: 'before', header: t`Before`, size: 185, cell: ({ row }) => textCell(valueText(row.original.before)) },
+  { id: 'after', header: t`After`, size: 185, cell: ({ row }) => textCell(valueText(row.original.after)) },
+  { id: 'by', header: t`By`, size: 200, cell: ({ row }) => textCell(row.original.by) },
 ];
 
 const ObservationHistory: FunctionComponent<{ observationId: string }> = ({ observationId }) => {
