@@ -6,25 +6,41 @@ type RouterOutputs = inferRouterOutputs<TRPCRouter>;
 export type MisconfigurationTarget = RouterOutputs['measurementRules']['getMisconfigurationTargets'][number];
 export type CheckRun = RouterOutputs['supportingAssets']['listEvidenceRuns'][number];
 
-export type CheckRunReading = 'first-failed' | 'first-passed' | 'failed' | 'failed-again' | 'passed' | 'passed-again';
+export type CheckRunReading =
+  | 'first-failed' | 'first-passed' | 'first-undetermined'
+  | 'failed' | 'failed-again' | 'passed' | 'passed-again'
+  | 'undetermined' | 'undetermined-again';
+
+/** What a run found: a defect, nothing, or no way to tell. */
+export type CheckResult = 'failed' | 'undetermined' | 'passed';
+type RunResult = CheckResult;
+
+/** A run that could not tell has no verdict: its `isExposed` is null. */
+export const runResultOf = ({ isExposed }: Pick<CheckRun, 'isExposed'>): RunResult => {
+  if (isExposed === null) {
+    return 'undetermined';
+  }
+  return isExposed ? 'failed' : 'passed';
+};
 
 /**
  * Each run read against the one before it, in the order given, newest first. The oldest run reads as
  * the first only when `complete` says no older run was left out.
  */
 export const checkRunReadings = (runs: ReadonlyArray<Pick<CheckRun, 'isExposed'>>, complete: boolean): Array<CheckRunReading> =>
-  runs.map((run, index) => {
+  runs.map((run, index): CheckRunReading => {
+    const result = runResultOf(run);
     const previous = runs.at(index + 1);
     if (previous === undefined) {
       if (complete) {
-        return run.isExposed ? 'first-failed' : 'first-passed';
+        return `first-${result}`;
       }
-      return run.isExposed ? 'failed' : 'passed';
+      return result;
     }
-    if (run.isExposed) {
-      return previous.isExposed ? 'failed-again' : 'failed';
+    if (result === 'passed') {
+      return runResultOf(previous) === 'passed' ? 'passed-again' : 'passed';
     }
-    return previous.isExposed ? 'passed' : 'passed-again';
+    return runResultOf(previous) === result ? `${result}-again` : result;
   });
 
 /**

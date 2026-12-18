@@ -4,7 +4,7 @@ import { and, desc, eq, inArray, is, isNotNull, max, ne, notInArray, SQL, sql } 
 import type { RepositoryContext } from '../../registry';
 import type { CheckVerdict, OpenaevCheckName } from '../openaev-connector/schema';
 import type { MisconfigurationCheck, MisconfigurationKind } from '../supporting-assets/constants';
-import { REPORTED_WEAKNESS } from '../supporting-assets/constants';
+import { REPORTED_WEAKNESS, STANDING_TEST_LIST_STATES } from '../supporting-assets/constants';
 import { LATERAL_ON } from '../../db/lateral';
 import { inUuids } from '../../db/uuid-array';
 import { protectedFamilies } from '../crq-indicators/misconfigured-controls';
@@ -314,13 +314,13 @@ const findCountingObservations = async (
       eq(observation.tenantId, evidence.tenantId),
       eq(observation.assetEvidenceId, evidence.id),
       eq(observation.status, 'open'),
-      sql`(not ${isExpectation} or ${observation.result} is not null)`,
+      sql`(not ${isExpectation} or ${observation.result} in ('pass', 'fail'))`,
     ))
     .where(and(
       where,
       observations,
       creditedTo === undefined ? undefined : sql`(${definitions.kind} <> 'compliance_check' or ${observationCredits(views, observation.id, creditedTo)})`,
-      inArray(findingListState(views, definitions.kind), ['applicable', 'passed']),
+      inArray(findingListState(views, definitions.kind), [...STANDING_TEST_LIST_STATES]),
       assetFilter(evidence.supportingAssetId),
     ));
 };

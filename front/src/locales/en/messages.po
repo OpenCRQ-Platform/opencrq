@@ -828,6 +828,9 @@ msgstr "{days, plural, one {Red for # day} other {Red for # days}}"
 msgid "{days, plural, one {Set aside # day ago} other {Set aside # days ago}}"
 msgstr "{days, plural, one {Set aside # day ago} other {Set aside # days ago}}"
 
+msgid "{days, plural, one {Undetermined for # day} other {Undetermined for # days}}"
+msgstr "{days, plural, one {Undetermined for # day} other {Undetermined for # days}}"
+
 msgid "{daysLeft, plural, one {{until} (# day left)} other {{until} (# days left)}}"
 msgstr "{daysLeft, plural, one {{until} (# day left)} other {{until} (# days left)}}"
 
@@ -6961,6 +6964,9 @@ msgstr "First test: no defect seen, the check passes."
 msgid "First test: the defect is seen, the finding is applicable."
 msgstr "First test: the defect is seen, the finding is applicable."
 
+msgid "First test: the test could not tell, the finding is undetermined, to check."
+msgstr "First test: the test could not tell, the finding is undetermined, to check."
+
 msgid "First-year cost"
 msgstr "First-year cost"
 
@@ -10675,6 +10681,9 @@ msgstr "One-year return"
 msgid "Only"
 msgstr "Only"
 
+msgid "Only an attack simulation or a compliance check can be undetermined"
+msgstr "Only an attack simulation or a compliance check can be undetermined"
+
 msgid "Only an attack simulation or a compliance check passes"
 msgstr "Only an attack simulation or a compliance check passes"
 
@@ -11304,10 +11313,6 @@ msgid "Passed"
 msgstr "Passed"
 
 msgctxt "layer assets"
-msgid "Passed"
-msgstr "Passed"
-
-msgctxt "misconfiguration asset state"
 msgid "Passed"
 msgstr "Passed"
 
@@ -13676,8 +13681,8 @@ msgstr "Set aside or no longer reported: {dismissed}"
 msgid "Set aside or resolved"
 msgstr "Set aside or resolved"
 
-msgid "Set aside, resolved or passed"
-msgstr "Set aside, resolved or passed"
+msgid "Set aside, resolved, passed or undetermined"
+msgstr "Set aside, resolved, passed or undetermined"
 
 msgid "Set at least one condition"
 msgstr "Set at least one condition"
@@ -15566,6 +15571,12 @@ msgstr "The TEF is now read from catalog version {to}, it was {from}"
 msgid "The tenant's latest compliance assessments, with their mean maturity and how far they are answered. A framework assessed in Drata shows how many of its in-scope requirements are ready instead."
 msgstr "The tenant's latest compliance assessments, with their mean maturity and how far they are answered. A framework assessed in Drata shows how many of its in-scope requirements are ready instead."
 
+msgid "The test could not tell again: the finding stays undetermined, to check."
+msgstr "The test could not tell again: the finding stays undetermined, to check."
+
+msgid "The test could not tell: the finding is undetermined, to check."
+msgstr "The test could not tell: the finding is undetermined, to check."
+
 msgid "The test's expectations"
 msgstr "The test's expectations"
 
@@ -16551,6 +16562,18 @@ msgstr "Unchanged"
 
 msgid "Unclassified actor"
 msgstr "Unclassified actor"
+
+msgctxt "observation filter"
+msgid "Undetermined"
+msgstr "Undetermined"
+
+msgctxt "observation result"
+msgid "Undetermined"
+msgstr "Undetermined"
+
+msgctxt "finding state"
+msgid "Undetermined, to check"
+msgstr "Undetermined, to check"
 
 msgid "Undo a merge into “{name}”"
 msgstr "Undo a merge into “{name}”"

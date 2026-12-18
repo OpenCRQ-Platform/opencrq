@@ -26,6 +26,7 @@ import { SILENT_FLAW_THREAT } from '../cve/silent-flaw-threat';
 import { estateFilter } from '../organizations/estate-filter';
 import { enabledIdentitiesOf } from '../supporting-assets/enabled-identities';
 import { findingListState } from '../supporting-assets/latest-evidence-state';
+import { STANDING_TEST_LIST_STATES } from '../supporting-assets/constants';
 import { playedTechniquesOf } from '../threat-analyses/played-techniques';
 import { isScoredEdge, resolveEffectiveEdges } from '../controls/capability/effective-coverage';
 import { isBlockOrDetectEdge, isReadEdge, readEdgeFunctionSql } from '../controls/capability/edge-reading';
@@ -1056,7 +1057,7 @@ export const crqIndicatorsRepository = defineRepository({
       .where(and(
         eq(views.supportingAssets.tenantId, tenantId),
         isOneOfDefinitions(evidence.definitionId, definitionsDecidingControls({ db, views })),
-        inArray(findingListState(views, definitions.kind), ['applicable', 'passed']),
+        inArray(findingListState(views, definitions.kind), [...STANDING_TEST_LIST_STATES]),
         freshSince === null
           ? sql`(not ${isExpectation} or ${observation.result} = 'fail')`
           : sql`(not ${isExpectation} or (${observation.result} = 'fail' and ${observedAt} >= ${freshSince}))`,

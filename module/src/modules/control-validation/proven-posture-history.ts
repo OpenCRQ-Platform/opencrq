@@ -80,7 +80,8 @@ export const linesOwed = (
 
 export interface TimelineVerdict {
   id: string,
-  state: EvidenceState,
+  /** Null for a test that could not tell, which casts no vote. */
+  state: EvidenceState | null,
   /** When the test ran. */
   observedAt: Date,
   /** When a sync delivered it, which is what the replay reads the past by. */
@@ -129,7 +130,7 @@ export const evidenceAsOf = (
   since?: Date,
 ): Array<ValidationEvidenceRow> => timeline.flatMap(({ verdicts, standing, observations, ...row }): Array<ValidationEvidenceRow> => {
   const verdict = verdicts.findLast((candidate) => candidate.recordedAt.getTime() <= at.getTime());
-  if (verdict === undefined || !standsAt(standing, at) || !observedOpenAt(observations, at, since)) {
+  if (verdict?.state === undefined || verdict.state === null || !standsAt(standing, at) || !observedOpenAt(observations, at, since)) {
     return [];
   }
   return [{

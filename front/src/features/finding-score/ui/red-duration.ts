@@ -44,7 +44,10 @@ export const stateDurationLabel = (
   if (days === null) {
     return null;
   }
-  return dismissalCause(kind, latest.origin) === 'not_exposed'
-    ? plural(days, { one: 'Not exposed for # day', other: 'Not exposed for # days' })
-    : plural(days, { one: 'Not reported for # day', other: 'Not reported for # days' });
+  switch (dismissalCause(kind, latest.origin)) {
+    case 'not_exposed': return plural(days, { one: 'Not exposed for # day', other: 'Not exposed for # days' });
+    case 'undetermined': return plural(days, { one: 'Undetermined for # day', other: 'Undetermined for # days' });
+    case 'no_longer_reported':
+    case 'set_aside': return plural(days, { one: 'Not reported for # day', other: 'Not reported for # days' });
+  }
 };

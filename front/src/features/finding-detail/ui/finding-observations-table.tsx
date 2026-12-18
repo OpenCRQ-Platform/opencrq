@@ -60,8 +60,21 @@ const techniqueRoleLabel = (role: TechniqueRole): string => {
 
 const listText = (values: ReadonlyArray<string>): string | null => (values.length === 0 ? null : values.join(', '));
 
-const resultLabel = (result: ObservationResult): string =>
-  (result === 'fail' ? t({ message: 'Failed', context: 'observation result' }) : t({ message: 'Passed', context: 'observation result' }));
+const resultLabel = (result: ObservationResult): string => {
+  switch (result) {
+    case 'fail': return t({ message: 'Failed', context: 'observation result' });
+    case 'warning': return t({ message: 'Undetermined', context: 'observation result' });
+    case 'pass': return t({ message: 'Passed', context: 'observation result' });
+  }
+};
+
+const resultSeverity = (result: ObservationResult): 'critical' | 'medium' | 'low' => {
+  switch (result) {
+    case 'fail': return 'critical';
+    case 'warning': return 'medium';
+    case 'pass': return 'low';
+  }
+};
 
 const chipLabel = (chip: ObservationChip): string => {
   switch (chip) {
@@ -69,6 +82,7 @@ const chipLabel = (chip: ObservationChip): string => {
     case 'open': return t({ message: 'Open', context: 'observation filter' });
     case 'closed': return t({ message: 'Closed', context: 'observation filter' });
     case 'fail': return t({ message: 'Failed', context: 'observation filter' });
+    case 'warning': return t({ message: 'Undetermined', context: 'observation filter' });
     case 'pass': return t({ message: 'Passed', context: 'observation filter' });
   }
 };
@@ -197,7 +211,7 @@ const observationColumns = (): Array<ColumnDefWithOptionsHeader<ObservationRow, 
       <Muted closed={isClosedObservation(row.original.status)}>
         {row.original.result === null
           ? <EmptyValue />
-          : <Chip severity={row.original.result === 'fail' ? 'critical' : 'low'} label={resultLabel(row.original.result)} />}
+          : <Chip severity={resultSeverity(row.original.result)} label={resultLabel(row.original.result)} />}
       </Muted>
     ),
   },

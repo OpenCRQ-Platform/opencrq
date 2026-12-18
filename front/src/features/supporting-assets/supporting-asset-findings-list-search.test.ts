@@ -29,10 +29,10 @@ const at = async (pathname: string) => {
 };
 
 describe('supportingAssetFindingsListSearchSchema', () => {
-  it('should show the applicable findings from a bare address', async () => {
+  it('should show the applicable and undetermined findings from a bare address', async () => {
     const router = await at('/findings');
 
-    expect(router.state.matches.at(-1)?.search).toEqual({ search: '', state: 'applicable' });
+    expect(router.state.matches.at(-1)?.search).toEqual({ search: '', state: 'applicable,undetermined' });
   });
 
   it('should keep default values out of the address', async () => {
@@ -43,10 +43,10 @@ describe('supportingAssetFindingsListSearchSchema', () => {
     expect(new URLSearchParams(router.history.location.href.split('?')[1] ?? '').toString()).toBe('');
   });
 
-  it('should fall back to the applicable findings for a state that names none', async () => {
+  it('should fall back to the applicable and undetermined findings for a state that names none', async () => {
     const router = await at('/findings?state=bogus');
 
-    expect(router.state.matches.at(-1)?.search).toEqual({ search: '', state: 'applicable' });
+    expect(router.state.matches.at(-1)?.search).toEqual({ search: '', state: 'applicable,undetermined' });
   });
 
   it('should read the checked states in the order the filter lists them', async () => {
@@ -60,21 +60,21 @@ describe('supportingAssetFindingsListSearchSchema', () => {
     const tooLong = await at(`/findings?technique=${'T'.repeat(33)}`);
 
     expect([empty, tooLong].map((router) => router.state.matches.at(-1)?.search)).toEqual([
-      { search: '', state: 'applicable' },
-      { search: '', state: 'applicable' },
+      { search: '', state: 'applicable,undetermined' },
+      { search: '', state: 'applicable,undetermined' },
     ]);
   });
 
   it('should cut a search to the length the server takes', async () => {
     const router = await at(`/findings?search=${'a'.repeat(250)}`);
 
-    expect(router.state.matches.at(-1)?.search).toEqual({ search: 'a'.repeat(200), state: 'applicable' });
+    expect(router.state.matches.at(-1)?.search).toEqual({ search: 'a'.repeat(200), state: 'applicable,undetermined' });
   });
 
   it('should read a numeric search term as text', async () => {
     const router = await at('/findings?search=3389');
 
-    expect(router.state.matches.at(-1)?.search).toEqual({ search: '3389', state: 'applicable' });
+    expect(router.state.matches.at(-1)?.search).toEqual({ search: '3389', state: 'applicable,undetermined' });
   });
 
   it('should read a control and its layers, and drop a control list the server would refuse', async () => {
@@ -83,9 +83,9 @@ describe('supportingAssetFindingsListSearchSchema', () => {
     const empty = await at('/findings?control=,');
 
     expect([both, tooLong, empty].map((router) => router.state.matches.at(-1)?.search)).toEqual([
-      { search: '', state: 'applicable', control: 'DIT,DIT-PQC' },
-      { search: '', state: 'applicable' },
-      { search: '', state: 'applicable' },
+      { search: '', state: 'applicable,undetermined', control: 'DIT,DIT-PQC' },
+      { search: '', state: 'applicable,undetermined' },
+      { search: '', state: 'applicable,undetermined' },
     ]);
   });
 });

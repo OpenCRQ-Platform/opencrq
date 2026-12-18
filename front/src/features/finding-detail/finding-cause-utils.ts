@@ -22,6 +22,7 @@ export const causeFacts = (origin: EvidenceHistoryOrigin): CauseFacts => {
   switch (origin) {
     case 'exposed':
     case 'not_exposed':
+    case 'undetermined':
       return { bySync: true, byTest: true, retirement: false, decision: false, handover: false, entry: false };
     case 'no_longer_reported':
       return { bySync: true, byTest: false, retirement: true, decision: false, handover: false, entry: false };
@@ -57,15 +58,18 @@ export const enteredBefore = (history: ReadonlyArray<MarkedHistoryRow>, index: n
 
 /**
  * Why a dismissed finding is dismissed: no connector reports it any more, its last test was
- * prevented or detected, or a person set it aside. A source reports a CVE or a weakness exposed or
+ * prevented or detected, its last test could not tell, or a person set it aside. A source reports a CVE or a weakness exposed or
  * not at all, so neither ever reads as not exposed. A finding with no history reads as set aside.
  */
-export type DismissalCause = 'no_longer_reported' | 'not_exposed' | 'set_aside';
+export type DismissalCause = 'no_longer_reported' | 'not_exposed' | 'undetermined' | 'set_aside';
 
 export const dismissalCause = (kind: FlawKind, origin: EvidenceHistoryOrigin | null | undefined): DismissalCause => {
   const facts = origin == null ? null : causeFacts(origin);
   if (facts?.retirement || (facts?.byTest && kind === 'cve')) {
     return 'no_longer_reported';
   }
-  return facts?.byTest ? 'not_exposed' : 'set_aside';
+  if (facts?.byTest) {
+    return origin === 'undetermined' ? 'undetermined' : 'not_exposed';
+  }
+  return 'set_aside';
 };

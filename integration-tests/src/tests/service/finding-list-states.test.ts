@@ -16,6 +16,7 @@ const daysAgo = (days: number) => new Date(NOW - days * DAY_MS);
 
 const STATE_OF_ORIGIN: Record<EvidenceHistoryOrigin, 'applicable' | 'dismissed'> = {
   exposed: 'applicable',
+  undetermined: 'dismissed',
   not_exposed: 'dismissed',
   no_longer_reported: 'dismissed',
   user: 'dismissed',
@@ -182,14 +183,14 @@ describe('The findings lists by list state', () => {
 
       expect(page.items.map((row) => row.evidenceId).sort()).toEqual([applicable, resolvedCve, silentCve].sort());
       expect(page.total).toBe(3);
-      expect(page.stateCounts).toEqual({ applicable: 1, passed: 1, resolved: 2, set_aside: 1 });
+      expect(page.stateCounts).toEqual({ applicable: 1, undetermined: 0, passed: 1, resolved: 2, set_aside: 1 });
     });
 
     it('should count each state within the search, whatever states are checked', async () => {
       const page = await listAsset(['applicable'], 'CVE-202');
 
       expect(page.total).toBe(1);
-      expect(page.stateCounts).toEqual({ applicable: 1, passed: 0, resolved: 2, set_aside: 0 });
+      expect(page.stateCounts).toEqual({ applicable: 1, undetermined: 0, passed: 0, resolved: 2, set_aside: 0 });
     });
 
     it('should give the applicable findings tile the list\'s Applicable count under the same type, misconfigurations included', async () => {
@@ -221,7 +222,7 @@ describe('The findings lists by list state', () => {
       const page = await listPage('compliance_check', ['passed']);
 
       expect(page.items.map((row) => row.evidenceId)).toEqual([passedCheck]);
-      expect(page.stateCounts).toEqual({ applicable: 0, passed: 1, resolved: 0, set_aside: 0 });
+      expect(page.stateCounts).toEqual({ applicable: 0, undetermined: 0, passed: 1, resolved: 0, set_aside: 0 });
     });
   });
 
@@ -308,15 +309,15 @@ describe('The findings lists by list state', () => {
         listPage(null), listPage('vulnerability'), listPage('misconfiguration'), listPage('attack_simulation'), listPage('compliance_check'),
       ]);
 
-      expect(all.stateCounts).toEqual({ applicable: 0, passed: 2, resolved: 4, set_aside: 1 });
+      expect(all.stateCounts).toEqual({ applicable: 0, undetermined: 0, passed: 2, resolved: 4, set_aside: 1 });
       expect(vulnerabilities.items.map((row) => row.evidenceId).sort()).toEqual([resolvedCve, setAsideCve].sort());
-      expect(vulnerabilities.stateCounts).toEqual({ applicable: 0, passed: 0, resolved: 1, set_aside: 1 });
+      expect(vulnerabilities.stateCounts).toEqual({ applicable: 0, undetermined: 0, passed: 0, resolved: 1, set_aside: 1 });
       expect(misconfigurations.items.map((row) => row.evidenceId).sort()).toEqual([closedUnrecognisedLine, fixedWeakness].sort());
-      expect(misconfigurations.stateCounts).toEqual({ applicable: 0, passed: 0, resolved: 2, set_aside: 0 });
+      expect(misconfigurations.stateCounts).toEqual({ applicable: 0, undetermined: 0, passed: 0, resolved: 2, set_aside: 0 });
       expect(attacks.items.map((row) => row.evidenceId).sort()).toEqual([passedTechnique, retiredTechnique].sort());
-      expect(attacks.stateCounts).toEqual({ applicable: 0, passed: 1, resolved: 1, set_aside: 0 });
+      expect(attacks.stateCounts).toEqual({ applicable: 0, undetermined: 0, passed: 1, resolved: 1, set_aside: 0 });
       expect(checks.items.map((row) => row.evidenceId)).toEqual([passedCheck]);
-      expect(checks.stateCounts).toEqual({ applicable: 0, passed: 1, resolved: 0, set_aside: 0 });
+      expect(checks.stateCounts).toEqual({ applicable: 0, undetermined: 0, passed: 1, resolved: 0, set_aside: 0 });
     });
 
     it('should sort on the kind of the definition', async () => {

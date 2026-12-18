@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { findingIsTest, observationResult, observationStatus } from './observation-status';
+import { exposureOf, findingIsTest, observationResult, observationStatus } from './observation-status';
 
 const reported = { withdrawn: false };
 
@@ -22,9 +22,27 @@ describe('observationResult', () => {
     expect(observationResult(true, false)).toBe('pass');
   });
 
+  it('reads no exposure as a test that could not tell', () => {
+    expect(observationResult(true, null)).toBe('warning');
+  });
+
   it('gives no result to a defect', () => {
     expect(observationResult(false, true)).toBeNull();
     expect(observationResult(false, false)).toBeNull();
+  });
+});
+
+describe('exposureOf', () => {
+  it('exposes on a fail and on a defect still reported, never on a pass', () => {
+    expect(exposureOf({ status: 'open', result: 'fail' })).toBe(true);
+    expect(exposureOf({ status: 'open', result: null })).toBe(true);
+    expect(exposureOf({ status: 'open', result: 'pass' })).toBe(false);
+  });
+
+  it('says nothing of a test that could not tell, and nothing exposes once closed', () => {
+    expect(exposureOf({ status: 'open', result: 'warning' })).toBeNull();
+    expect(exposureOf({ status: 'retired', result: 'fail' })).toBe(false);
+    expect(exposureOf({ status: 'fixed' })).toBe(false);
   });
 });
 

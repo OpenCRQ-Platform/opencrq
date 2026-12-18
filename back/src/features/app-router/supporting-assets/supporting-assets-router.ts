@@ -772,7 +772,8 @@ export const supportingAssetsRouter = (procedure: TenantProcedure, securityProce
     .input(z.object({ evidenceId: z.uuid(), limit: z.number().int().min(1).max(200).default(100) }))
     .output(z.array(z.object({
       id: z.uuid(),
-      isExposed: z.boolean(),
+      /** Null for a test that ran and could not tell. */
+      isExposed: z.boolean().nullable(),
       observedAt: z.date(),
       recordedAt: z.date(),
       source: z.string().nullable(),

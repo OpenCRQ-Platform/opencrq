@@ -1,4 +1,5 @@
 import type { EvidenceHistoryOrigin, EvidenceState, ObservationResult, ObservationStatus, SYNC_ORIGINS } from './constants';
+import { exposureOf } from './observation-status';
 
 /** Where one source of a finding stands, as `standingOfObservation` reads it. */
 export interface SourceStanding {
@@ -6,8 +7,11 @@ export interface SourceStanding {
   id: string,
   /** When the source last said where it stands: its test, or the statement that closed it. */
   verdictAt: Date,
-  /** What its latest verdict said, whether or not the source still stands behind it. */
-  exposed: boolean,
+  /**
+   * What its latest verdict said, whether or not the source still stands behind it: null for a test
+   * that ran and could not tell.
+   */
+  exposed: boolean | null,
   reporting: boolean,
   reason: string | null,
 }
@@ -63,7 +67,7 @@ export const standingOfObservation = (observation: {
   return {
     id: observation.id,
     verdictAt: observation.observedAt,
-    exposed: reporting ? observation.status === 'open' && observation.result !== 'pass' : observation.isExposed,
+    exposed: reporting ? exposureOf(observation) : observation.isExposed,
     reporting,
     reason: historyReasonOf(observation.reason, observation.campaignName),
   };
@@ -99,9 +103,10 @@ const latest = (sources: ReadonlyArray<SourceStanding>): SourceStanding =>
  * The history row a finding's sources call for, or null when its latest row already says it.
  *
  * A finding is exposed while any source still reports it exposed: one open attack path is enough.
- * Otherwise it is not exposed while a source still reports it, and no longer reported once none
- * does. A person's decision stands until handed back, and a handed-back finding hears only what a
- * source said after the handover, keeping the person's state until one has.
+ * Otherwise it is undetermined while a source still reports a test that could not tell, not exposed
+ * while a source still reports it, and no longer reported once none does. A person's decision stands
+ * until handed back, and a handed-back finding hears only what a source said after the handover,
+ * keeping the person's state until one has.
  *
  * `observedAt` is when the change happened by the sources' own clocks: the first exposed verdict
  * opens an exposure, and the last verdict closes one, counting the silence of a source that last
@@ -125,14 +130,17 @@ export const deriveFindingState = (params: {
   }
 
   const reporting = heard.filter((source) => source.reporting);
-  const exposed = reporting.filter((source) => source.exposed);
+  const exposed = reporting.filter((source) => source.exposed === true);
+  const undetermined = reporting.filter((source) => source.exposed === null);
   let derived: DerivedFindingState;
   if (exposed.length > 0) {
     const opening = earliest(exposed);
     derived = { state: 'applicable', origin: 'exposed', observedAt: opening.verdictAt, reason: opening.reason };
   } else if (reporting.length > 0) {
-    const closing = latest(heard.filter((source) => source.reporting || source.exposed));
-    derived = { state: 'dismissed', origin: 'not_exposed', observedAt: closing.verdictAt, reason: latest(reporting).reason };
+    const closing = latest(heard.filter((source) => source.reporting || source.exposed === true));
+    derived = undetermined.length > 0
+      ? { state: 'dismissed', origin: 'undetermined', observedAt: closing.verdictAt, reason: latest(undetermined).reason }
+      : { state: 'dismissed', origin: 'not_exposed', observedAt: closing.verdictAt, reason: latest(reporting).reason };
   } else {
     derived = { state: 'dismissed', origin: 'no_longer_reported', observedAt: latest(heard).verdictAt, reason: params.retirementReason };
   }

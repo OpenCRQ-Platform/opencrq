@@ -7,7 +7,7 @@ import type { FunctionComponent, ReactElement } from 'react';
 import { useState } from 'react';
 import type { ColumnDefWithOptionsHeader } from '../../../components/ui/data-table-types';
 import type { UniqueMisconfigurationAsset } from '../unique-misconfiguration-finding-utils';
-import type { MisconfigurationAssetStateFilter, MisconfigurationOperatorFilter } from '../unique-misconfiguration-finding-list-search';
+import type { MisconfigurationOperatorFilter } from '../unique-misconfiguration-finding-list-search';
 import type { CheckRef } from '../../finding-detail/check-ref';
 import type { FlawKind } from '../../finding-detail/dismissal-vocabulary';
 import { SectionCard } from '../../../components/shared';
@@ -17,22 +17,29 @@ import { EmptyValue } from '../../../components/ui/empty-value';
 import { FilterPill, FilterPillItem } from '../../../components/ui/filter-pill';
 import { usePersistedPageSize } from '../../../hooks';
 import { useTRPC } from '../../../lib';
-import { formatDate, getAssetCategoryLabel } from '../../../utils';
+import { findingListStatesForType, formatDate, formatFindingListStates, getAssetCategoryLabel, listsBeyondApplicable, parseFindingListStates } from '../../../utils';
 import { assetNameText } from '../../../utils/asset-name-utils';
 import { daysSince } from '../../../utils/date-utils';
-import { applicableStateLabel, dismissedStateFilterLabel } from '../../finding-detail/dismissal-vocabulary';
 import { checkRefInput } from '../../finding-detail/check-ref';
 import { checkRefFlawKind } from '../../finding-detail/misconfiguration-vocabulary';
 import { EvidenceStateChip } from '../../finding-detail/ui/finding-chips';
 import { controlFilterIds } from '../../supporting-assets/supporting-asset-findings-list-search';
-import { MISCONFIGURATION_ASSET_STATE_FILTERS, MISCONFIGURATION_OPERATOR_FILTERS } from '../unique-misconfiguration-finding-list-search';
+import { FindingListStateFilter } from '../../findings-home';
+import { MISCONFIGURATION_OPERATOR_FILTERS } from '../unique-misconfiguration-finding-list-search';
 
 const TABLE_ID = 'unique-misconfiguration-finding.assets';
 const PAGE_LIMIT = 50;
 
 type AssetRow = UniqueMisconfigurationAsset & { id: string };
 
-const columns = (flawKind: FlawKind): Array<ColumnDefWithOptionsHeader<AssetRow, unknown>> => [
+const assetOrigin = ({ undetermined, passed }: { undetermined: boolean, passed: boolean }): 'undetermined' | 'not_exposed' | null => {
+  if (undetermined) {
+    return 'undetermined';
+  }
+  return passed ? 'not_exposed' : null;
+};
+
+const columns = (flawKind: FlawKind, showState: boolean): Array<ColumnDefWithOptionsHeader<AssetRow, unknown>> => [
   {
     id: 'assetName',
     accessorFn: (row) => assetNameText({ name: row.assetName, derivedName: row.assetDerivedName }, t`Unnamed asset`),
@@ -56,14 +63,14 @@ const columns = (flawKind: FlawKind): Array<ColumnDefWithOptionsHeader<AssetRow,
       ? <span>{t`You`}</span>
       : <Chip label={row.original.thirdParty.name} />),
   },
-  {
+  ...(showState ? [{
     id: 'currentState',
-    accessorFn: (row) => row.currentState,
+    accessorFn: (row: AssetRow) => row.currentState,
     header: t`State`,
     size: 150,
-    // A passed asset reads as its test left it; a finding set aside by a person reads as set aside.
-    cell: ({ row }): ReactElement => <EvidenceStateChip state={row.original.currentState} kind={flawKind} origin={row.original.passed ? 'not_exposed' : null} dismissalType={null} />,
-  },
+    // A passed or undetermined asset reads as its test left it; a finding set aside by a person reads as set aside.
+    cell: ({ row }: { row: { original: AssetRow } }): ReactElement => <EvidenceStateChip state={row.original.currentState} kind={flawKind} origin={assetOrigin(row.original)} dismissalType={null} />,
+  }] : []),
   {
     id: 'duration',
     accessorFn: (row) => daysSince(row.stateChangedAt ?? row.createdAt),
@@ -91,24 +98,15 @@ const operatorLabel = (operator: MisconfigurationOperatorFilter): string => {
   }
 };
 
-/** Undefined for every state, which the pill shows as its bare label. */
-const stateLabel = (state: MisconfigurationAssetStateFilter, flawKind: FlawKind): string | undefined => {
-  switch (state) {
-    case 'applicable': return applicableStateLabel(flawKind);
-    case 'dismissed': return dismissedStateFilterLabel(flawKind);
-    case 'passed': return t({ message: 'Passed', context: 'misconfiguration asset state' });
-    case 'all': return undefined;
-  }
-};
-
 interface UniqueMisconfigurationAssetsProps {
   checkRef: CheckRef,
   organizationId: string | null,
-  state: MisconfigurationAssetStateFilter,
+  /** The list states, as `formatFindingListStates` writes them. */
+  state: string,
   operatedBy: MisconfigurationOperatorFilter,
   /** Controls' catalogue ids, comma-separated, whose protected families alone are listed. */
   protectedBy: string | undefined,
-  onFiltersChange: (filters: { state?: MisconfigurationAssetStateFilter, operatedBy?: MisconfigurationOperatorFilter, protectedBy?: undefined }) => void,
+  onFiltersChange: (filters: { state?: string, operatedBy?: MisconfigurationOperatorFilter, protectedBy?: undefined }) => void,
 }
 
 /** Each asset the check covers, in the state of its worst port; a row opens that port's finding. */
@@ -116,6 +114,8 @@ export const UniqueMisconfigurationAssets: FunctionComponent<UniqueMisconfigurat
   checkRef, organizationId, state, operatedBy, protectedBy, onFiltersChange,
 }) => {
   const flawKind = checkRefFlawKind(checkRef);
+  const listedType = flawKind === 'technique' ? 'compliance_check' : 'misconfiguration';
+  const states = findingListStatesForType(parseFindingListStates(state), listedType);
   const protectingControls = protectedBy === undefined ? null : controlFilterIds(protectedBy);
   const protectingLabel = protectingControls?.join(', ') ?? '';
   const trpc = useTRPC();
@@ -129,7 +129,7 @@ export const UniqueMisconfigurationAssets: FunctionComponent<UniqueMisconfigurat
       organizationId,
       page,
       limit: pageSize,
-      state: state === 'all' ? null : state,
+      states,
       operatedBy,
       protectedBy: protectingControls,
     },
@@ -142,7 +142,7 @@ export const UniqueMisconfigurationAssets: FunctionComponent<UniqueMisconfigurat
       <DataPageLayout
         data={rows}
         total={data?.total ?? 0}
-        columns={columns(flawKind)}
+        columns={columns(flawKind, listsBeyondApplicable(state))}
         isLoading={isLoading}
         isPlaceholderData={isPlaceholderData}
         isFetching={isFetching}
@@ -158,20 +158,15 @@ export const UniqueMisconfigurationAssets: FunctionComponent<UniqueMisconfigurat
         )}
         leftHeaderContent={(
           <div className="flex flex-wrap items-center gap-3">
-            <FilterPill label={t`State`} valueLabel={stateLabel(state, flawKind)}>
-              {MISCONFIGURATION_ASSET_STATE_FILTERS.map((option) => (
-                <FilterPillItem
-                  key={option}
-                  selected={state === option}
-                  onSelect={() => {
-                    onFiltersChange({ state: option });
-                    setPage(1);
-                  }}
-                >
-                  {stateLabel(option, flawKind) ?? t`All states`}
-                </FilterPillItem>
-              ))}
-            </FilterPill>
+            <FindingListStateFilter
+              value={states}
+              counts={undefined}
+              type={listedType}
+              onChange={(next) => {
+                onFiltersChange({ state: formatFindingListStates(next) });
+                setPage(1);
+              }}
+            />
             <FilterPill label={t`Operated by`} valueLabel={operatedBy === 'all' ? undefined : operatorLabel(operatedBy)}>
               {MISCONFIGURATION_OPERATOR_FILTERS.map((operator) => (
                 <FilterPillItem

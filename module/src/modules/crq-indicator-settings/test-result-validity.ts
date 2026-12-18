@@ -1,6 +1,6 @@
 import type { FindingDefinitionKind, FindingListState } from '../supporting-assets/constants';
 import { SCAN_RECENCY_DAYS } from '../controls/capability/scan-reading';
-import { isTestFindingKind } from '../supporting-assets/constants';
+import { isTestFindingKind, STANDING_TEST_LIST_STATES } from '../supporting-assets/constants';
 
 const DAY_MS = 86_400_000;
 
@@ -25,7 +25,7 @@ export interface StaleTest {
 }
 
 /**
- * Null unless an applicable or passed expectation, the findings the engine counts, was last tested
+ * Null unless a test still standing (`STANDING_TEST_LIST_STATES`), the findings the engine counts, was last tested
  * before the tenant's validity, or before `SCAN_RECENCY_DAYS` while none is set, when
  * `isWithinValidity` keeps a result of any age: `counts` tells the two apart. A finding never tested
  * is aged from its first sighting, as the engine reads it.
@@ -35,7 +35,7 @@ export const staleTest = (
   validity: TestResultValidity,
   now: Date,
 ): StaleTest | null => {
-  if (!isTestFindingKind(finding.type) || (finding.listState !== 'applicable' && finding.listState !== 'passed')) {
+  if (!isTestFindingKind(finding.type) || !(STANDING_TEST_LIST_STATES as ReadonlyArray<FindingListState>).includes(finding.listState)) {
     return null;
   }
   const since = finding.lastEvaluatedAt ?? finding.firstSeenAt;

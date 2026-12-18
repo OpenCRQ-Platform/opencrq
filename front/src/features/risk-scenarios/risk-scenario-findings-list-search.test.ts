@@ -37,28 +37,28 @@ describe('riskScenarioFindingsListSearchSchema', () => {
     expect(new URLSearchParams(router.history.location.href.split('?')[1] ?? '').toString()).toBe('');
   });
 
-  it('should show the applicable findings from a bare address, as the tab always has', async () => {
+  it('should show the applicable and undetermined findings from a bare address', async () => {
     const router = await at('/findings');
 
-    expect(router.state.matches.at(-1)?.search).toEqual({ state: 'applicable', severity: 'all', type: 'all', operatedBy: 'all', view: 'all' });
+    expect(router.state.matches.at(-1)?.search).toEqual({ state: 'applicable,undetermined', severity: 'all', type: 'all', operatedBy: 'all', view: 'all' });
   });
 
   it('should fall back to the default state for a value the schema rejects, without throwing', async () => {
     const router = await at('/findings?state=bogus');
 
-    expect(router.state.matches.at(-1)?.search).toEqual({ state: 'applicable', severity: 'all', type: 'all', operatedBy: 'all', view: 'all' });
+    expect(router.state.matches.at(-1)?.search).toEqual({ state: 'applicable,undetermined', severity: 'all', type: 'all', operatedBy: 'all', view: 'all' });
   });
 
   it('should fall back to the default severity for a value the schema rejects, without throwing', async () => {
     const router = await at('/findings?severity=bogus');
 
-    expect(router.state.matches.at(-1)?.search).toEqual({ state: 'applicable', severity: 'all', type: 'all', operatedBy: 'all', view: 'all' });
+    expect(router.state.matches.at(-1)?.search).toEqual({ state: 'applicable,undetermined', severity: 'all', type: 'all', operatedBy: 'all', view: 'all' });
   });
 
-  it('should read a state and a severity from the address', async () => {
+  it('should read a state written before the states split, and a severity, from the address', async () => {
     const router = await at('/findings?state=dismissed&severity=high');
 
-    expect(router.state.matches.at(-1)?.search).toEqual({ state: 'dismissed', severity: 'high', type: 'all', operatedBy: 'all', view: 'all' });
+    expect(router.state.matches.at(-1)?.search).toEqual({ state: 'undetermined,passed,resolved,set_aside', severity: 'high', type: 'all', operatedBy: 'all', view: 'all' });
   });
 
   it('should keep an explicit every-state view in the address, since it is not the default', async () => {
@@ -66,16 +66,16 @@ describe('riskScenarioFindingsListSearchSchema', () => {
 
     await router.navigate({ to: '.', search: (prev) => ({ ...prev, state: 'all' as const }), replace: true });
 
-    expect(new URLSearchParams(router.history.location.href.split('?')[1] ?? '').get('state')).toBe('all');
+    expect(new URLSearchParams(router.history.location.href.split('?')[1] ?? '').get('state')).toBe('applicable,undetermined,passed,resolved,set_aside');
   });
 
   it('should read the by-fix view from the address', async () => {
     const router = await at('/findings?view=fixes');
 
-    expect(router.state.matches.at(-1)?.search).toEqual({ state: 'applicable', severity: 'all', type: 'all', operatedBy: 'all', view: 'fixes' });
+    expect(router.state.matches.at(-1)?.search).toEqual({ state: 'applicable,undetermined', severity: 'all', type: 'all', operatedBy: 'all', view: 'fixes' });
   });
 
-  it('should read a type and an operator from the address', async () => {
+  it('should read a type and an operator from the address, the default state dropping Undetermined for a type no test reports', async () => {
     const router = await at('/findings?type=misconfiguration&operatedBy=third-party');
 
     expect(router.state.matches.at(-1)?.search).toEqual({ state: 'applicable', severity: 'all', type: 'misconfiguration', operatedBy: 'third-party', view: 'all' });
@@ -84,13 +84,13 @@ describe('riskScenarioFindingsListSearchSchema', () => {
   it('should fall back to every type and every operator for values the schema rejects, without throwing', async () => {
     const router = await at('/findings?type=bogus&operatedBy=bogus');
 
-    expect(router.state.matches.at(-1)?.search).toEqual({ state: 'applicable', severity: 'all', type: 'all', operatedBy: 'all', view: 'all' });
+    expect(router.state.matches.at(-1)?.search).toEqual({ state: 'applicable,undetermined', severity: 'all', type: 'all', operatedBy: 'all', view: 'all' });
   });
 
   it('should fall back to the every-finding view for a view the schema rejects, without throwing', async () => {
     const router = await at('/findings?view=bogus');
 
-    expect(router.state.matches.at(-1)?.search).toEqual({ state: 'applicable', severity: 'all', type: 'all', operatedBy: 'all', view: 'all' });
+    expect(router.state.matches.at(-1)?.search).toEqual({ state: 'applicable,undetermined', severity: 'all', type: 'all', operatedBy: 'all', view: 'all' });
   });
 
   it('should strip an explicit view=all from the address, since it is the default', async () => {

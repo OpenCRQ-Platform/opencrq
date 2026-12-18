@@ -641,7 +641,7 @@ export const riskScenariosRepository = defineRepository({
 
   /** Every finding `query` keeps, misconfigurations included, by the band of its score, and every finding whatever the filters. */
   countScenarioFindings: async (
-    { db, views }, primaryAssetIds: Array<string>, query: Pick<ScenarioFindingsQuery, 'state' | 'severity' | 'type' | 'operatedBy'>,
+    { db, views }, primaryAssetIds: Array<string>, query: Pick<ScenarioFindingsQuery, 'states' | 'severity' | 'type' | 'operatedBy'>,
   ): Promise<ScenarioFindingsSummary> => {
     const findings = scenarioFindings({ db, views }, primaryAssetIds, { withMisconfigurations: true });
     const kept = scenarioFindingsWhere({ db, views }, findings, query) ?? sql`true`;

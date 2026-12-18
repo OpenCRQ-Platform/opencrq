@@ -23,6 +23,6 @@ describe('controlFindingsQueryInput', () => {
 
 describe('listedTotal', () => {
   it('adds up the findings of the checked states', () => {
-    expect(listedTotal({ applicable: 3, passed: 5, resolved: 1, set_aside: 2 }, ['applicable', 'passed'])).toBe(8);
+    expect(listedTotal({ applicable: 3, undetermined: 0, passed: 5, resolved: 1, set_aside: 2 }, ['applicable', 'passed'])).toBe(8);
   });
 });

@@ -31,6 +31,7 @@ export const dismissedStateLabel = ({ kind, origin, dismissalType }: {
   switch (cause) {
     case 'no_longer_reported': return t`Resolved`;
     case 'not_exposed': return t({ message: 'Passed', context: 'finding state' });
+    case 'undetermined': return t({ message: 'Undetermined, to check', context: 'finding state' });
     case 'set_aside': return dismissalType == null ? t`Set aside` : dismissalTypeLabel(dismissalType);
     default: return cause satisfies never;
   }
@@ -41,7 +42,7 @@ export const dismissedStateFilterLabel = (kind: FlawKind | 'both'): string => {
   switch (kind) {
     case 'cve': return t`Set aside or resolved`;
     case 'technique':
-    case 'both': return t`Set aside, resolved or passed`;
+    case 'both': return t`Set aside, resolved, passed or undetermined`;
     default: return kind satisfies never;
   }
 };
@@ -57,6 +58,7 @@ export const findingListStateLabel = (state: FindingListState, type: FindingDefi
   switch (state) {
     case 'applicable': return applicableStateLabel(type);
     case 'passed': return t({ message: 'Passed', context: 'finding state' });
+    case 'undetermined': return t({ message: 'Undetermined, to check', context: 'finding state' });
     case 'resolved': return t`Resolved`;
     case 'set_aside': return t`Set aside`;
     default: return state satisfies never;

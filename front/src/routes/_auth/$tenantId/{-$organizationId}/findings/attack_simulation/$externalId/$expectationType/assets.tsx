@@ -5,9 +5,7 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { SectionCard } from '../../../../../../../../components/shared';
 import { DataPageLayout } from '../../../../../../../../components/ui/data-page-layout';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../../../../../../../components/ui/select';
-import { applicableStateLabel, dismissedStateFilterLabel } from '../../../../../../../../features/finding-detail';
-import { toFindingSort } from '../../../../../../../../features/findings-home';
+import { FindingListStateFilter, toFindingSort } from '../../../../../../../../features/findings-home';
 import { toUniqueTechniqueFindingAssetRow, uniqueTechniqueFindingAssetsColumns } from '../../../../../../../../features/unique-technique-finding';
 import {
   UNIQUE_TECHNIQUE_FINDING_ASSETS_LIST_SEARCH_DEFAULTS,
@@ -15,7 +13,7 @@ import {
 } from '../../../../../../../../features/unique-technique-finding/unique-technique-finding-list-search';
 import { usePersistedPageSize, usePersistedSorting, useUrlListFilters } from '../../../../../../../../hooks';
 import { useTRPC } from '../../../../../../../../lib';
-import { isEvidenceStateFilter } from '../../../../../../../../utils';
+import { formatFindingListStates, listsBeyondApplicable, parseFindingListStates } from '../../../../../../../../utils';
 import { Route as UniqueTechniqueFindingRoute } from './route';
 
 const TABLE_ID = 'unique-technique-finding.assets';
@@ -38,7 +36,8 @@ const UniqueTechniqueFindingAssets = () => {
     {
       page,
       limit: pageSize,
-      state: filters.state === 'all' ? null : filters.state,
+      state: null,
+      states: parseFindingListStates(filters.state),
       source: null,
       vulnerability: { kind: 'technique', externalId: finding.externalId, expectationType: finding.expectationType },
       organizationId: organizationId ?? null,
@@ -64,7 +63,7 @@ const UniqueTechniqueFindingAssets = () => {
       <DataPageLayout
         data={rows}
         total={data?.total ?? 0}
-        columns={uniqueTechniqueFindingAssetsColumns({ showState: filters.state !== 'applicable' })}
+        columns={uniqueTechniqueFindingAssetsColumns({ showState: listsBeyondApplicable(filters.state) })}
         isLoading={isLoading}
         isPlaceholderData={isPlaceholderData}
         isFetching={isFetching}
@@ -80,24 +79,15 @@ const UniqueTechniqueFindingAssets = () => {
           </div>
         )}
         leftHeaderContent={(
-          <Select
-            value={filters.state}
-            onValueChange={(value) => {
-              if (isEvidenceStateFilter(value)) {
-                setFilters({ state: value });
-                setPage(1);
-              }
+          <FindingListStateFilter
+            value={parseFindingListStates(filters.state)}
+            counts={data?.stateCounts}
+            type="attack_simulation"
+            onChange={(next) => {
+              setFilters({ state: formatFindingListStates(next) });
+              setPage(1);
             }}
-          >
-            <SelectTrigger className="w-80" aria-label={t`Filter by state`}>
-              <SelectValue placeholder={t`Filter by state`} />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="applicable">{applicableStateLabel('technique')}</SelectItem>
-              <SelectItem value="dismissed">{dismissedStateFilterLabel('technique')}</SelectItem>
-              <SelectItem value="all"><Trans>All states</Trans></SelectItem>
-            </SelectContent>
-          </Select>
+          />
         )}
         onClickRow={(row) => {
           void navigate({

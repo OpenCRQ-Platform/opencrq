@@ -52,7 +52,7 @@ any field the schema does not know, is refused.
 | `subject.code`, `subject.name` | at least one, `name` for a compliance check, none on an attack simulation | A vulnerability's `code` is a CVE id. A misconfiguration is filed under its `code`, else its `name`: two external connectors sending the same code make one finding with two sources. A compliance check is filed under its `name` alone, case and runs of spaces aside, whatever its source: two tools naming a check alike meet on one finding, and its `code` is a label. An attack simulation is named after its `test`, and its subject is ignored. | On the definition, from the first message. |
 | `subject.description` | no | What the finding is. | On the observation, and the latest of each source on the definition. |
 | `subject.cwe` | no | The CWE ids of the weakness, up to 10. | On the observation. |
-| `result` | for a test | `pass` or `fail`; refused on any other kind. | On the observation. |
+| `result` | for a test | `pass`, `fail`, or `warning` for a test that ran and could not tell; refused on any other kind. | On the observation. |
 | `severity.level` | no | `critical`, `high`, `medium`, `low` or `info`. | On the observation. |
 | `severity.reported` | no | The severity in the source's own words. | On the observation. |
 | `severity.cvss` | no | A CVSS score, 0 to 10. | On the observation. |
@@ -95,6 +95,11 @@ An `attack_simulation` is recognized by the cell it tests, never by its `id`, it
 subject: two tools sending the same cell on the same asset make one finding with two observations, and
 one test played in two campaigns is two observations of that finding. Each open observation is one
 vote with its latest result, and the finding is in the worst state its open observations give.
+
+A `warning` is a test that ran and could not tell. It counts for no control and no technique, the
+pass it replaces stops counting, and a finding whose worst open result is a warning reads
+**Undetermined, to check**. The worst result is `fail`, then `warning`, then `pass`, on an asset and
+across the assets of a finding.
 
 ```json
 { "version": "1.0", "id": "dc01:T1003.001:prevent:EDR", "kind": "attack_simulation", "status": "open",

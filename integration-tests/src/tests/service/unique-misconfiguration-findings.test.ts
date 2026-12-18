@@ -237,7 +237,7 @@ describe('Misconfigurations as unique findings', () => {
         .toMatchObject({ affectedAssetCount: 1, passedAssetCount: 0, thirdPartyAssetCount: 1 });
 
       const assets = await scoped().findingScore.listUniqueMisconfigurationAssets({
-        ...weaknessRef('Self-signed certificate'), state: null, operatedBy: 'all', page: 1, limit: 50,
+        ...weaknessRef('Self-signed certificate'), states: null, operatedBy: 'all', page: 1, limit: 50,
       });
       expect(assets.items.map((row) => [row.supportingAssetId, row.currentState, row.passed])).toEqual(expect.arrayContaining([
         [assetIds[2], 'applicable', false],
@@ -252,7 +252,7 @@ describe('Misconfigurations as unique findings', () => {
 
       expect(await service.getUniqueMisconfigurationFinding(unworded)).toBeNull();
       expect(await service.getUniqueMisconfigurationAssetIds(unworded)).toEqual([]);
-      expect((await service.listUniqueMisconfigurationAssets({ ...unworded, state: null, operatedBy: 'all', page: 1, limit: 50 })).total).toBe(0);
+      expect((await service.listUniqueMisconfigurationAssets({ ...unworded, states: null, operatedBy: 'all', page: 1, limit: 50 })).total).toBe(0);
       expect(await service.getUniqueMisconfigurationMonthlyTests({ ...unworded, timeZone: 'UTC' })).toEqual([]);
       expect((await service.listUniqueMisconfigurationEvents({ ...unworded, page: 1, limit: 50 })).total).toBe(0);
     });
@@ -276,7 +276,7 @@ describe('Misconfigurations as unique findings', () => {
     });
 
     it('should list each asset once, in the state asked, with the third party operating it', async () => {
-      const applicable = await scoped().findingScore.listUniqueMisconfigurationAssets({ ...ref, state: 'applicable', operatedBy: 'all', page: 1, limit: 50 });
+      const applicable = await scoped().findingScore.listUniqueMisconfigurationAssets({ ...ref, states: ['applicable'], operatedBy: 'all', page: 1, limit: 50 });
       expect(applicable.total).toBe(3);
       expect(applicable.items.map((row) => [row.supportingAssetId, row.thirdParty?.name ?? null])).toEqual([
         [assetIds[0], null],
@@ -284,7 +284,7 @@ describe('Misconfigurations as unique findings', () => {
         [assetIds[1], null],
       ]);
 
-      const dismissed = await scoped().findingScore.listUniqueMisconfigurationAssets({ ...ref, state: 'dismissed', operatedBy: 'all', page: 1, limit: 50 });
+      const dismissed = await scoped().findingScore.listUniqueMisconfigurationAssets({ ...ref, states: ['undetermined', 'passed', 'resolved', 'set_aside'], operatedBy: 'all', page: 1, limit: 50 });
       expect(dismissed.items.map((row) => [row.evidenceId, row.passed])).toEqual([[dismissedId, false]]);
     });
 
@@ -293,7 +293,7 @@ describe('Misconfigurations as unique findings', () => {
       await run(gatewayId, false, daysAgo(1), 9443);
       await run(dismissedId, false, daysAgo(1));
 
-      const assets = async () => (await scoped().findingScore.listUniqueMisconfigurationAssets({ ...ref, state: null, operatedBy: 'all', page: 1, limit: 50 })).items;
+      const assets = async () => (await scoped().findingScore.listUniqueMisconfigurationAssets({ ...ref, states: null, operatedBy: 'all', page: 1, limit: 50 })).items;
       const all = await assets();
       expect(all).toHaveLength(4);
       expect(all.find((row) => row.supportingAssetId === assetIds[0])).toMatchObject({ evidenceId: gatewayId, currentState: 'applicable', passed: false });
@@ -343,15 +343,15 @@ describe('Misconfigurations as unique findings', () => {
       await scoped().thirdParties.createThirdParty({ id: otherId, name: 'Alpha Hosting', description: null, relationship: 'provider', domains: [], openctiOrganizationStixId: null });
       await db.insert(thirdPartyAssets).values({ tenantId, thirdPartyId: otherId, supportingAssetId: assetIds[2] });
 
-      const operated = await scoped().findingScore.listUniqueMisconfigurationAssets({ ...ref, state: null, operatedBy: 'third-party', page: 1, limit: 50 });
+      const operated = await scoped().findingScore.listUniqueMisconfigurationAssets({ ...ref, states: null, operatedBy: 'third-party', page: 1, limit: 50 });
       expect(operated.items.map((row) => row.thirdParty)).toEqual([{ id: otherId, name: 'Alpha Hosting' }]);
     });
 
     it('should narrow the affected assets to the tenant\'s or to the third parties\'', async () => {
-      const operated = await scoped().findingScore.listUniqueMisconfigurationAssets({ ...ref, state: null, operatedBy: 'third-party', page: 1, limit: 50 });
+      const operated = await scoped().findingScore.listUniqueMisconfigurationAssets({ ...ref, states: null, operatedBy: 'third-party', page: 1, limit: 50 });
       expect(operated.items.map((row) => row.supportingAssetId)).toEqual([assetIds[2]]);
 
-      const own = await scoped().findingScore.listUniqueMisconfigurationAssets({ ...ref, state: null, operatedBy: 'tenant', page: 1, limit: 50 });
+      const own = await scoped().findingScore.listUniqueMisconfigurationAssets({ ...ref, states: null, operatedBy: 'tenant', page: 1, limit: 50 });
       expect(own.total).toBe(3);
       expect(own.items.every((row) => row.thirdParty === null)).toBe(true);
     });

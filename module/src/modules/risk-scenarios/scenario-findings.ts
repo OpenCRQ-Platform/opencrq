@@ -7,7 +7,7 @@ import { orderByFolded } from '../../db/fold-text';
 import { LATERAL_ON } from '../../db/lateral';
 import { inUuids } from '../../db/uuid-array';
 import { cisaListedSql } from '../cve/cisa-listing';
-import { latestEvidenceState } from '../supporting-assets/latest-evidence-state';
+import { latestEvidenceState, listStateOf } from '../supporting-assets/latest-evidence-state';
 
 type ReadContext = Pick<RepositoryContext, 'db' | 'views'>;
 
@@ -57,6 +57,7 @@ export const scenarioFindings = ({ db, views }: ReadContext, primaryAssetIds: Ar
       createdAt: views.assetEvidence.createdAt,
       evaluatedAt: views.assetEvidence.evaluatedAt,
       currentState: views.assetEvidence.currentState,
+      currentStateOrigin: views.assetEvidence.currentStateOrigin,
       stateChangedAt: views.assetEvidence.currentStateChangedAt,
       stateReason: latest.reason,
       stateOrigin: latest.origin,
@@ -105,19 +106,17 @@ export const scenarioFindingColumns = (findings: ScenarioFindings) => ({
   dismissalType: findings.dismissalType,
 });
 
-const applicableFinding = (findings: ScenarioFindings) => sql`${findings.currentState} <> 'dismissed'`;
-
 /** On the finding's score row, which a `findings` read left-joins: a finding no score reached has no band. */
 export const scenarioFindingsWhere = (
   { db, views }: ReadContext,
   findings: ScenarioFindings,
-  { state, severity, type = 'all', operatedBy = 'all' }: Pick<ScenarioFindingsQuery, 'state' | 'severity' | 'type' | 'operatedBy'>,
+  { states, severity, type = 'all', operatedBy = 'all' }: Pick<ScenarioFindingsQuery, 'states' | 'severity' | 'type' | 'operatedBy'>,
 ) => {
   const operated = exists(db.select({ id: views.thirdPartyAssets.supportingAssetId })
     .from(views.thirdPartyAssets)
     .where(eq(views.thirdPartyAssets.supportingAssetId, findings.supportingAssetId)));
   return and(
-    state === 'all' ? undefined : state === 'dismissed' ? sql`${findings.currentState} = 'dismissed'` : applicableFinding(findings),
+    states === null ? undefined : inArray(listStateOf(findings.currentState, findings.currentStateOrigin, findings.kind), [...states]),
     severity === 'all' ? undefined : severity === 'unscored' ? isNull(views.findingScores.band) : eq(views.findingScores.band, severity),
     type === 'all' ? undefined : eq(findings.kind, type),
     operatedBy === 'all' ? undefined : operatedBy === 'third-party' ? operated : sql`not ${operated}`,

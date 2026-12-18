@@ -706,7 +706,8 @@ export const assetEvidence = pgTable('asset_evidence', {
    * The finding's latest test verdict (latest `recorded_at`, then `observed_at`, then `id` of
    * `asset_evidence_verdicts`), re-read by `asset_evidence_verdicts_refresh_latest` after every insert
    * into that table. Both are null while no line is logged: a finding a person entered holds the line
-   * their entry logged until a source reports on it.
+   * their entry logged until a source reports on it. The exposure alone is null when the latest test
+   * could not tell.
    */
   latestVerdictExposed: boolean('latest_verdict_exposed'),
   latestVerdictObservedAt: timestamp('latest_verdict_observed_at', { withTimezone: true }),
@@ -798,7 +799,7 @@ export const assetEvidenceSources = pgTable('asset_evidence_sources', {
   source: text('source').notNull().$type<ObservationSource>(),
   /** Written by the source's own messages, and closed from its silence only by its statement. */
   status: text('status').notNull().default('open').$type<ObservationStatus>(),
-  /** On an expectation's observation only. */
+  /** On a test's observation only: `is_exposed` is its exposure read by `exposureOf`, false on a warning. */
   result: text('result').$type<ObservationResult>(),
   /** When the source made the observation: `evaluatedAt`, or the sync that sent it when the source dates none. */
   observedAt: timestamp('observed_at', { withTimezone: true }).notNull().defaultNow(),
@@ -1246,7 +1247,8 @@ export const assetEvidenceVerdicts = pgTable('asset_evidence_verdicts', {
   /** Null on a verdict logged before sources were told apart, and once the connector is deleted. */
   connectorId: uuid('connector_id').references(() => integrationSettings.id, { onDelete: 'set null' }),
   sourceFindingId: text('source_finding_id'),
-  isExposed: boolean('is_exposed').notNull(),
+  /** Null for a test that ran and could not tell (`warning`), which argues for no state. */
+  isExposed: boolean('is_exposed'),
   /** When the test was made. */
   observedAt: timestamp('observed_at', { withTimezone: true }).notNull(),
   /** When the sync delivered it: what a reading of the past at a given instant filters on. */

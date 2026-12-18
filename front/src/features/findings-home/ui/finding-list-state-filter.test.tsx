@@ -15,7 +15,7 @@ afterEach(cleanup);
 
 const wrapper = ({ children }: { children: ReactNode }) => <I18nProvider i18n={i18n}>{children}</I18nProvider>;
 
-const COUNTS = { applicable: 2, passed: 5, resolved: 4, set_aside: 1 };
+const COUNTS = { applicable: 2, undetermined: 1, passed: 5, resolved: 4, set_aside: 1 };
 
 const openMenu = async (type?: 'all' | 'vulnerability' | 'misconfiguration' | 'attack_simulation' | 'compliance_check') => {
   const onChange = vi.fn();
@@ -41,7 +41,7 @@ describe('FindingListStateFilter', () => {
     expect(passed.getAttribute('aria-disabled')).toBe('true');
     expect(passed.textContent).toContain('Only an attack simulation or a compliance check passes');
     expect(passed.textContent).not.toContain('(5)');
-    expect(screen.getAllByRole('menuitemcheckbox').map((item) => /^(Applicable|Passed|Resolved|Set aside)/.exec(item.textContent ?? '')?.[1])).toEqual(['Applicable', 'Passed', 'Resolved', 'Set aside']);
+    expect(screen.getAllByRole('menuitemcheckbox').map((item) => /^(Applicable|Undetermined, to check|Passed|Resolved|Set aside)/.exec(item.textContent ?? '')?.[1])).toEqual(['Applicable', 'Undetermined, to check', 'Passed', 'Resolved', 'Set aside']);
     fireEvent.click(passed);
     expect(onChange).not.toHaveBeenCalled();
   });

@@ -136,7 +136,7 @@ describe('Risk scenario findings (HTTP/tRPC)', () => {
   });
 
   it('should rank exploiting threat actors by relevance and list each of them once', async () => {
-    const res = await client.query('riskScenarios.listFindingsForRiskScenario', { riskScenarioId, state: 'all' }, { tenantId });
+    const res = await client.query('riskScenarios.listFindingsForRiskScenario', { riskScenarioId, states: null }, { tenantId });
 
     expect(res.status).toBe(200);
     const findings = res.json.result.data.items;
@@ -149,7 +149,7 @@ describe('Risk scenario findings (HTTP/tRPC)', () => {
 
   it('should keep a CVE finding under the vulnerability type and on the tenant\'s own assets, and drop it under the other filters', async () => {
     const read = async (input: Record<string, unknown>) =>
-      (await client.query('riskScenarios.listFindingsForRiskScenario', { riskScenarioId, state: 'all', ...input }, { tenantId })).json.result.data;
+      (await client.query('riskScenarios.listFindingsForRiskScenario', { riskScenarioId, states: null, ...input }, { tenantId })).json.result.data;
 
     const vulnerabilities = await read({ type: 'vulnerability', operatedBy: 'own' });
     expect(vulnerabilities.items.map((row: { id: string }) => row.id)).toEqual([evidenceId]);
@@ -161,7 +161,7 @@ describe('Risk scenario findings (HTTP/tRPC)', () => {
   });
 
   it('should leave the score reading empty on a finding no recompute has scored yet', async () => {
-    const res = await client.query('riskScenarios.listFindingsForRiskScenario', { riskScenarioId, state: 'all' }, { tenantId });
+    const res = await client.query('riskScenarios.listFindingsForRiskScenario', { riskScenarioId, states: null }, { tenantId });
 
     expect(res.status).toBe(200);
     expect(res.json.result.data.items[0]).toMatchObject({
@@ -172,7 +172,7 @@ describe('Risk scenario findings (HTTP/tRPC)', () => {
   it('should carry the score, the band and the asset type of a scored finding', async () => {
     await services.withOrigin(origin).findingScore.recomputeFindingScores();
 
-    const res = await client.query('riskScenarios.listFindingsForRiskScenario', { riskScenarioId, state: 'all' }, { tenantId });
+    const res = await client.query('riskScenarios.listFindingsForRiskScenario', { riskScenarioId, states: null }, { tenantId });
 
     expect(res.status).toBe(200);
     const [finding] = res.json.result.data.items;
@@ -188,12 +188,12 @@ describe('Risk scenario findings (HTTP/tRPC)', () => {
     await db.insert(assetEvidenceHistory).values({
       id: uuidv7(), tenantId, assetEvidenceId: evidenceId, state: 'dismissed', stateChangedAt: retiredAt, observedAt: retiredAt, reason: 'No longer reported by Microsoft Defender', origin: 'no_longer_reported',
     });
-    const retired = await client.query('riskScenarios.listFindingsForRiskScenario', { riskScenarioId, state: 'all' }, { tenantId });
+    const retired = await client.query('riskScenarios.listFindingsForRiskScenario', { riskScenarioId, states: null }, { tenantId });
 
     await services.withOrigin(origin).supportingAssets.dismissEvidence({
       evidenceId, dismissalType: 'risk_accepted', reasonCode: 'wont_fix', reason: 'Accepted', changedByUserId: adminId,
     });
-    const setAside = await client.query('riskScenarios.listFindingsForRiskScenario', { riskScenarioId, state: 'all' }, { tenantId });
+    const setAside = await client.query('riskScenarios.listFindingsForRiskScenario', { riskScenarioId, states: null }, { tenantId });
 
     expect(retired.json.result.data.items[0]).toMatchObject({ currentState: 'dismissed', stateOrigin: 'no_longer_reported', dismissalType: null });
     expect(setAside.json.result.data.items[0]).toMatchObject({ currentState: 'dismissed', stateOrigin: 'user', dismissalType: 'risk_accepted' });

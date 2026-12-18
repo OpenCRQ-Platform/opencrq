@@ -8,6 +8,8 @@ const exposed = (n: number, reason: string | null = `exposed on ${n}`): SourceSt
   ({ id: `exposed-${n}`, verdictAt: day(n), exposed: true, reporting: true, reason });
 const notExposed = (n: number, reason: string | null = `held on ${n}`): SourceStanding =>
   ({ id: `held-${n}`, verdictAt: day(n), exposed: false, reporting: true, reason });
+const undecided = (n: number, reason: string | null = `could not tell on ${n}`): SourceStanding =>
+  ({ id: `undecided-${n}`, verdictAt: day(n), exposed: null, reporting: true, reason });
 const silent = (n: number, lastSaidExposed = false): SourceStanding =>
   ({ id: `silent-${n}`, verdictAt: day(n), exposed: lastSaidExposed, reporting: false, reason: 'stale wording' });
 
@@ -22,6 +24,8 @@ const toExposed = (n: number): DerivedFindingState =>
   ({ state: 'applicable', origin: 'exposed', observedAt: day(n), reason: `exposed on ${n}` });
 const toNotExposed = (n: number): DerivedFindingState =>
   ({ state: 'dismissed', origin: 'not_exposed', observedAt: day(n), reason: `held on ${n}` });
+const toUndetermined = (n: number, reason = `could not tell on ${n}`): DerivedFindingState =>
+  ({ state: 'dismissed', origin: 'undetermined', observedAt: day(n), reason });
 const toNoLongerReported = (n: number): DerivedFindingState =>
   ({ state: 'dismissed', origin: 'no_longer_reported', observedAt: day(n), reason: RETIRED });
 
@@ -86,6 +90,21 @@ describe('deriveFindingState', () => {
     });
   });
 
+  describe('a test that could not tell', () => {
+    it.each<[string, FindingStateRow | null, Array<SourceStanding>, DerivedFindingState | null]>([
+      ['opens a new finding as undetermined, not exposed', null, [undecided(1)], toUndetermined(1)],
+      ['stops an earlier pass from counting', row('dismissed', 'not_exposed'), [undecided(3)], toUndetermined(3)],
+      ['closes an exposed finding as undetermined, never as passed', row('applicable', 'exposed'), [undecided(3)], toUndetermined(3)],
+      ['writes nothing while an undetermined finding stays so', row('dismissed', 'undetermined'), [undecided(4)], null],
+      ['passes an undetermined finding a test reports not exposed', row('dismissed', 'undetermined'), [notExposed(5)], toNotExposed(5)],
+      ['keeps a failure over a test that could not tell', null, [undecided(2), exposed(1)], toExposed(1)],
+      ['keeps a test that could not tell over a pass', row('dismissed', 'not_exposed'), [notExposed(4), undecided(2)], toUndetermined(4, 'could not tell on 2')],
+      ['retires an undetermined finding no source reports any more', row('dismissed', 'undetermined'), [silent(6)], toNoLongerReported(6)],
+    ])('%s', (_, latest, sources, expected) => {
+      expect(derive(latest, sources)).toEqual(expected);
+    });
+  });
+
   describe('a person\'s decision', () => {
     it.each<[string, FindingStateRow]>([
       ['set aside', row('dismissed', 'user')],
@@ -127,11 +146,12 @@ describe('deriveFindingState', () => {
 describe('standingOfObservation', () => {
   const observation = { id: 'o', isExposed: true, observedAt: day(4), reason: 'r', campaignName: null };
 
-  it.each<[string, Parameters<typeof standingOfObservation>[0]['status'], 'pass' | 'fail' | null, boolean, boolean, boolean]>([
+  it.each<[string, Parameters<typeof standingOfObservation>[0]['status'], 'pass' | 'fail' | 'warning' | null, boolean, boolean, boolean | null]>([
     ['an open defect reports exposed', 'open', null, true, true, true],
     ['a fixed defect reports not exposed', 'fixed', null, false, true, false],
     ['a failing expectation reports exposed', 'open', 'fail', true, true, true],
     ['a passing expectation reports not exposed', 'open', 'pass', false, true, false],
+    ['a test that could not tell reports neither', 'open', 'warning', false, true, null],
     ['a withdrawn defect no longer reports, keeping its last verdict', 'withdrawn', null, true, false, true],
     ['an unreported defect no longer reports, keeping its last verdict', 'not_reported', null, true, false, true],
     ['a retired expectation no longer reports, keeping its last verdict', 'retired', 'pass', false, false, false],

@@ -1,13 +1,13 @@
 import { Link } from '@tanstack/react-router';
 import type { MouseEventHandler, ReactElement, ReactNode } from 'react';
-import type { MisconfigurationAssetStateFilter } from '../../unique-misconfiguration-finding/unique-misconfiguration-finding-list-search';
 import type { CheckRef } from '../check-ref';
 import { isCheckNameRef } from '../check-ref';
 
 interface UniqueCheckLinkOptions {
   page?: 'overview' | 'assets',
   /** Narrows the assets page. */
-  assetsSearch?: { state?: MisconfigurationAssetStateFilter, protectedBy?: string },
+  /** `state` is a list of list states, as `formatFindingListStates` writes it. */
+  assetsSearch?: { state?: string, protectedBy?: string },
   className?: string,
   label?: string,
   onClick?: MouseEventHandler<HTMLAnchorElement>,

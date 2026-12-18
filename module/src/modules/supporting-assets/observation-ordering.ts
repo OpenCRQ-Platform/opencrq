@@ -18,12 +18,16 @@ const REPORTS: ReadonlyArray<ObservationStatus> = ['open', 'fixed'];
 const closesSilence = (observation: OrderedObservation): boolean =>
   observation.origin === 'connector' && SILENCE_CLOSINGS.includes(observation.status);
 
-// At one instant one failing test of a run is enough, and a source still reporting outweighs its closing.
+// At one instant the worst result stands, a failure over a test that could not tell over a pass, and a
+// source still reporting outweighs its closing.
 const weightAtOneInstant = (observation: OrderedObservation): number => {
   if (observation.status !== 'open') {
     return 0;
   }
-  return observation.result === 'pass' ? 1 : 2;
+  if (observation.result === 'pass') {
+    return 1;
+  }
+  return observation.result === 'warning' ? 2 : 3;
 };
 
 /**
@@ -66,7 +70,7 @@ const rowOf = (row: string) => {
     observedAt: column('observed_at'),
     closesSilence: sql`(${column('origin')} = 'connector' AND ${column('status')} IN (${statusIn(SILENCE_CLOSINGS)}))`,
     isReport: sql`(${column('status')} IN (${statusIn(REPORTS)}))`,
-    weight: sql`(CASE WHEN ${column('status')} <> 'open' THEN 0 WHEN ${column('result')} = 'pass' THEN 1 ELSE 2 END)`,
+    weight: sql`(CASE WHEN ${column('status')} <> 'open' THEN 0 WHEN ${column('result')} = 'pass' THEN 1 WHEN ${column('result')} = 'warning' THEN 2 ELSE 3 END)`,
   };
 };
 

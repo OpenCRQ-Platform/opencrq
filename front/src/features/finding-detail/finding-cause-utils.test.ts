@@ -40,6 +40,11 @@ describe('dismissalCause', () => {
     expect(dismissalCause('technique', 'reset')).toBe('set_aside');
     expect(dismissalCause('cve', null)).toBe('set_aside');
   });
+
+  it('reads a technique whose test could not tell as undetermined, and a CVE never', () => {
+    expect(dismissalCause('technique', 'undetermined')).toBe('undetermined');
+    expect(dismissalCause('cve', 'undetermined')).toBe('no_longer_reported');
+  });
 });
 
 describe('describeHistoryRow: actor', () => {
