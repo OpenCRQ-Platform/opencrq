@@ -279,3 +279,13 @@ export interface OpenaevSyncState extends Record<string, unknown>, Partial<Opena
    */
   inventoryComplete: boolean,
 }
+
+/** `GET /injector_contracts/{id}`: its attack patterns, which OpenAEV serializes as its own ids. */
+export const injectorContractAttackPatternsSchema = z.looseObject({
+  injector_contract_attack_patterns: z.array(z.string()).default([]),
+});
+
+/** `GET /attack_patterns/{id}`: the ATT&CK id behind OpenAEV's own. */
+export const attackPatternExternalIdSchema = z.looseObject({
+  attack_pattern_external_id: z.string(),
+});

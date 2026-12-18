@@ -32,6 +32,8 @@ export interface FiledDefinition {
   attackCapabilityId: string | null,
   attackFunction: ExpectationFunction | null,
   attackTechnique: string | null,
+  attackProcedureId: string | null,
+  attackProcedureName: string | null,
 }
 
 export type DefinitionTests = Pick<FiledDefinition, 'testsTechniques' | 'testsFunction' | 'testsFamily'>;
@@ -43,13 +45,16 @@ const messageCode = (message: ValidObservationMessage): string | null => {
 
 /**
  * What an attack's definition is filed under: the levels of its cell down to the last it names, the
- * control left empty when it names none (`EDR:prevent:T1003.001`, `:prevent:T1003`, `SAT`).
+ * control left empty when it names none (`EDR:prevent:T1003.001:openaev:7ae7102c`, `:prevent:T1003`, `SAT`).
  */
 export const attackCellIdentifier = (cell: AttackCell): string =>
-  [cell.control ?? '', cell.function, cell.technique].filter((level, index) => index === 0 || level !== null).join(':');
+  [cell.control ?? '', cell.function, cell.technique, cell.procedure?.id ?? null].filter((level, index) => index === 0 || level !== null).join(':');
 
-/** The name an attack is shown by: its technique's, else its control and function. */
+/** The name an attack is shown by: its procedure's, else its technique's, else its control and function. */
 const attackName = (cell: AttackCell, techniqueNames: ReadonlyMap<string, string>): string => {
+  if (cell.procedure !== null) {
+    return cell.procedure.name;
+  }
   const technique = cell.technique === null ? undefined : techniqueNames.get(cell.technique) ?? cell.technique;
   return technique ?? [cell.control, cell.function].filter((level) => level !== null).join(' ');
 };
@@ -112,6 +117,8 @@ export const findingDefinitionOfMessage = (
     attackCapabilityId: cell === null ? null : finding.attackCapabilityId ?? null,
     attackFunction: cell?.function ?? null,
     attackTechnique: cell?.technique ?? null,
+    attackProcedureId: cell?.procedure?.id ?? null,
+    attackProcedureName: cell?.procedure?.name ?? null,
   };
 };
 

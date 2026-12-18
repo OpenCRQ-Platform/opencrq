@@ -535,7 +535,7 @@ describe('buildAttackMessages', () => {
       observedAt: new Date('2026-05-02T09:30:00Z'),
       asset: { assetId: 'sa-1' },
       kind: 'attack_simulation',
-      test: { control: 'SIEM', function: 'detect', technique: 'T1110.001' },
+      test: { control: 'SIEM', function: 'detect', technique: 'T1110.001', procedure: null },
       result: 'fail',
       status: 'open',
       provenance: { campaign: { id: 'scenario-1', name: 'Credential Harvesting' }, link: INJECT_LINK },
@@ -700,6 +700,28 @@ describe('buildAttackMessages', () => {
     expect(rows.map((row) => row.test?.control)).toEqual(['EDR']);
   });
 
+  it('names the procedure in the test and in the id of every message of the observation', () => {
+    const procedure = { id: 'openaev:contract-1', name: 'Brute force' };
+    const rows = buildAttackMessages({
+      ...baseParams,
+      observations: [observation({ platform_types_reporting: ['SIEM', 'EDR'] })],
+      procedureOf: () => procedure,
+    });
+    expect(rows).toHaveLength(2);
+    expect(rows.map((row) => row.test?.procedure)).toEqual([procedure, procedure]);
+    expect(rows.every((row) => row.id.endsWith(':openaev:contract-1'))).toBe(true);
+  });
+
+  it('leaves the procedure out of the test and of the id when none is named', () => {
+    const rows = buildAttackMessages({
+      ...baseParams,
+      observations: [observation()],
+      procedureOf: () => null,
+    });
+    expect(rows.map((row) => row.test?.procedure)).toEqual([null]);
+    expect(rows[0].id).toBe('asset-1:T1110.001:detection:SIEM:scenario-1:SIEM');
+  });
+
   it('sends one message per technique-bearing observation, not per observation of the same scenario', () => {
     const rows = buildAttackMessages({
       ...baseParams,
@@ -737,7 +759,7 @@ describe('buildAttackMessages', () => {
       });
 
       expect(row.id).toBe('asset-1:T1110.001:detection:unknown:scenario-1');
-      expect(row.test).toEqual({ control: null, function: 'detect', technique: 'T1110.001' });
+      expect(row.test).toEqual({ control: null, function: 'detect', technique: 'T1110.001', procedure: null });
     });
 
     it('treats a list of blanks as no platform type', () => {

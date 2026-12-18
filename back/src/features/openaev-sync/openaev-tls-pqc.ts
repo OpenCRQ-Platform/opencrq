@@ -41,6 +41,7 @@ export const openaevInjectResultSchema = z.looseObject({
   inject_updated_at: z.string().nullable().optional(),
   inject_injector_contract: z.looseObject({
     injector_contract_id: z.string().nullable().optional(),
+    injector_contract_labels: z.record(z.string(), z.string().nullable()).nullable().optional(),
   }).nullable().optional(),
 });
 export type OpenaevInjectResult = z.infer<typeof openaevInjectResultSchema>;

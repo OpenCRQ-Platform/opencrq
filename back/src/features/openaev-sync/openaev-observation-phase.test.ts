@@ -115,6 +115,9 @@ const makeClient = () => ({
   searchVulnerabilityObservations: vi.fn<Client['searchVulnerabilityObservations']>().mockImplementation(
     (_tenantId, { cursor }) => Promise.resolve(makePage<VulnerabilityObservation>([], { next: cursor })),
   ),
+  searchSimulationInjects: vi.fn<Client['searchSimulationInjects']>().mockResolvedValue({ content: [], last: true }),
+  getInjectorContractAttackPatterns: vi.fn<Client['getInjectorContractAttackPatterns']>().mockResolvedValue([]),
+  getAttackPatternExternalId: vi.fn<Client['getAttackPatternExternalId']>().mockResolvedValue(''),
 });
 
 const makeHarness = (
@@ -373,8 +376,8 @@ describe('syncObservationStreams', () => {
       const [evidence] = expectationWrites(svc);
       expect(evidence).toHaveLength(2);
       expect(evidence).toEqual(expect.arrayContaining([
-        expect.objectContaining({ asset: { assetId: 'sa-1' }, test: { control: 'SIEM', function: 'detect', technique: 'T1110.001' }, result: 'fail' }),
-        expect.objectContaining({ asset: { assetId: 'sa-1' }, test: { control: 'EDR', function: 'detect', technique: 'T1110.001' }, result: 'pass' }),
+        expect.objectContaining({ asset: { assetId: 'sa-1' }, test: { control: 'SIEM', function: 'detect', technique: 'T1110.001', procedure: null }, result: 'fail' }),
+        expect.objectContaining({ asset: { assetId: 'sa-1' }, test: { control: 'EDR', function: 'detect', technique: 'T1110.001', procedure: null }, result: 'pass' }),
       ]));
       expect(svc.openaevConnector.markEvidenceWritten).toHaveBeenCalledWith({
         connectorId: CONNECTOR_ID,
