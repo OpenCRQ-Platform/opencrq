@@ -367,7 +367,7 @@ export type MisconfigurationKind = (typeof MISCONFIGURATION_KIND_VALUES)[number]
  * that a control is in place (a `tls-pqc` check).
  */
 export const TEST_FINDING_KIND_VALUES = ['attack_simulation', 'compliance_check'] as const;
-export type TestFindingKind = (typeof TEST_FINDING_KIND_VALUES)[number];
+type TestFindingKind = (typeof TEST_FINDING_KIND_VALUES)[number];
 
 export const FINDING_DEFINITION_KIND_VALUES = ['vulnerability', 'misconfiguration', ...TEST_FINDING_KIND_VALUES] as const;
 export type FindingDefinitionKind = (typeof FINDING_DEFINITION_KIND_VALUES)[number];

@@ -1,6 +1,6 @@
 import type { MappingRuleTextMatch } from './constants';
 import type { ExpectationFunction, FindingDefinitionKind, MisconfigurationCheck, MisconfigurationDefectKind, ObservationSource } from '../supporting-assets/constants';
-import { isTlsPqcCheckKind, REPORTED_WEAKNESS, TESTED_MISCONFIGURATION_CHECK, TLS_PQC_CHECK_CODES, TLS_PQC_CHECK_KINDS } from '../supporting-assets/constants';
+import { isTlsPqcCheckKind, REPORTED_WEAKNESS, TESTED_MISCONFIGURATION_CHECK, TLS_PQC_CHECK_CODES } from '../supporting-assets/constants';
 
 export interface MappingRuleText {
   readonly match: MappingRuleTextMatch,
@@ -71,22 +71,4 @@ export const conditionOfLegacyPair = ({ check, kind }: LegacyPair): MappingRuleC
     kind: 'compliance_check',
     code: { match: 'exact', value: isTlsPqcCheckKind(kind) ? TLS_PQC_CHECK_CODES[kind] : kind },
   };
-};
-
-/**
- * The check and kind the engine reads a rule by, when its condition targets exactly the findings of
- * one: null for a condition the engine has no reading of, whose rule then fills the mapping alone. A
- * weakness rule has none, since its condition targets the weaknesses of every source. Only OpenAEV
- * reports a `tls-pqc` check, so naming it or its tool narrows nothing.
- */
-export const legacyPairOf = (condition: MappingRuleCondition): LegacyPair | null => {
-  if (condition.testsFunction !== null || condition.name !== null
-    || condition.kind !== 'compliance_check' || condition.code?.match !== 'exact'
-    || (condition.source !== null && condition.source !== 'openaev')
-    || (condition.subSource !== null && condition.subSource !== TESTED_MISCONFIGURATION_CHECK)) {
-    return null;
-  }
-  const code = condition.code.value.replace(/\s/g, '').toLowerCase();
-  const kind = TLS_PQC_CHECK_KINDS.find((candidate) => TLS_PQC_CHECK_CODES[candidate] === code);
-  return kind === undefined ? null : { check: TESTED_MISCONFIGURATION_CHECK, kind };
 };

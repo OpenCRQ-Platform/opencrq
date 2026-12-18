@@ -8,7 +8,6 @@ import {
   findingDefinitionMappings,
   findingDefinitions,
   isTlsPqcCheckKind,
-  MEASURED_CONTROLS,
   measurementRules,
   measurementRuleTechniques,
   MISCONFIGURATION_DEFECT_KIND_VALUES,
@@ -172,8 +171,6 @@ describe('Definition mapping', () => {
     expect(await controlsOf(definitionId)).toEqual([]);
     await push();
     expect(await controlsOf(definitionId)).toEqual(['OSH']);
-    const [rule] = await db.select({ type: measurementRules.type, check: measurementRules.misconfigurationCheck }).from(measurementRules).where(eq(measurementRules.id, id));
-    expect(rule).toEqual({ type: 'mapping', check: null });
 
     await unchangedBy(() => scoped().updateMappingRule(id, { ...input, condition: condition({ kind: 'misconfiguration', code: { match: 'regex', value: '^rdp.' } }) }));
     await push();
@@ -235,8 +232,7 @@ describe('Definition mapping', () => {
     await db.insert(measurementRules).values(legacy.map(({ id, check, kind }) => {
       const { kind: definitionKind, code } = conditionOfLegacyPair({ check, kind });
       return {
-        id, ruleGroupId: id, tenantId, name: `Older ${check} ${kind}`, type: 'misconfiguration' as const, capabilityId: ndr, enabled: true,
-        misconfigurationCheck: check, misconfigurationKind: kind, definitionKind, codeMatch: code?.match ?? null, codeValue: code?.value ?? null,
+        id, ruleGroupId: id, tenantId, name: `Older ${check} ${kind}`, capabilityId: ndr, enabled: true, definitionKind, codeMatch: code?.match ?? null, codeValue: code?.value ?? null,
       };
     }));
     await db.insert(measurementRuleTechniques).values(legacy.map(({ id }) => ({ tenantId, ruleId: id, techniqueExternalId: 'T1040', function: 'detect' as const })));
@@ -247,11 +243,9 @@ describe('Definition mapping', () => {
     ]);
     await syncMisconfiguration(assetId, 'reported-weakness', 'reported_weakness', 'SMB signing not required');
 
-    const rules = await db.select({ id: measurementRules.id, capabilityId: measurementRules.capabilityId, check: measurementRules.misconfigurationCheck, kind: measurementRules.misconfigurationKind })
-      .from(measurementRules).where(and(eq(measurementRules.tenantId, tenantId), eq(measurementRules.type, 'misconfiguration'), eq(measurementRules.enabled, true)));
+    const rules = legacy.map(({ id, check, kind }) => ({ id, capabilityId: ndr, check, kind }));
     const ruleTechniques = Map.groupBy(await db.select().from(measurementRuleTechniques).where(eq(measurementRuleTechniques.tenantId, tenantId)), (row) => row.ruleId);
     const cellControls = new Map(await Promise.all(['EDR', 'NDR', 'SOC'].map(async (control) => [control, await capabilityIdOf(control)] as const)));
-    const measured = await Promise.all(MEASURED_CONTROLS.map(async (control) => ({ ...control, capabilityId: await capabilityIdOf(control.capabilityExternalId) })));
     const [layer, inTransit] = [await capabilityIdOf('DIT-PQC'), await capabilityIdOf('DIT')];
     const defects: Partial<Record<MisconfigurationKind, Array<string>>> = {
       no_hybrid_key_exchange: ['T1040', 'T1557', 'T1020.001'].map((technique) => `${layer}:${technique}:renders_unusable`),
@@ -281,9 +275,9 @@ describe('Definition mapping', () => {
       if (cell !== undefined) {
         controls[cell] = { measures: false, reach: null };
       }
-      measured.filter((control) => control.checkName === finding.check && finding.kind !== null && isTlsPqcCheckKind(finding.kind)).forEach((control) => {
-        controls[control.capabilityId] = { measures: true, reach: TLS_PQC_REACH };
-      });
+      if (finding.check === 'tls-pqc' && finding.kind !== null && isTlsPqcCheckKind(finding.kind)) {
+        controls[layer] = { measures: true, reach: TLS_PQC_REACH };
+      }
       for (const defect of defects[finding.kind ?? 'unrecognised_line'] ?? []) {
         const [capabilityId] = defect.split(':');
         controls[capabilityId] ??= { measures: false, reach: null };

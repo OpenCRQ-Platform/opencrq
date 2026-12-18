@@ -2,7 +2,8 @@ import { sql } from 'drizzle-orm';
 import { PgDialect } from 'drizzle-orm/pg-core';
 import type { SQL } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
-import { assetEnumerations, assetEvidenceSources } from '../modules/supporting-assets/schema';
+import { measurementRuleTechniques } from '../modules/control-points/schema';
+import { assetEvidenceSources } from '../modules/supporting-assets/schema';
 import { dataChanges, updatedAtOnDataChange, valuesChange } from './write-guards';
 
 const render = (fragment: SQL) => new PgDialect().sqlToQuery(fragment);
@@ -80,7 +81,7 @@ describe('updatedAtOnDataChange', () => {
   });
 
   it('should throw on a table with no updated_at column', () => {
-    expect(() => updatedAtOnDataChange(assetEnumerations, { scope: sql`excluded.scope` })).toThrow();
+    expect(() => updatedAtOnDataChange(measurementRuleTechniques, { function: sql`excluded.function` })).toThrow();
   });
 
   it('should throw on a key the table has no column for', () => {

@@ -57,8 +57,6 @@ const BESIDE_OWN_SOURCE = 'Written beside the tenant\'s own source row, created 
  * one stays only with the reason no write can put another tenant's id in it.
  */
 const PLAIN_TENANT_REFERENCES: Record<string, string> = {
-  'asset_enumerations.connector_id -> integration_settings': CONNECTOR_OF_THE_SYNC,
-  'asset_enumerations.supporting_asset_id -> supporting_assets': READ_THROUGH_VIEWS,
   'asset_evidence_sources.connector_id -> integration_settings': CONNECTOR_OF_THE_SYNC,
   'asset_evidence_verdicts.connector_id -> integration_settings': CONNECTOR_OF_THE_SYNC,
   'asset_group_members.connector_id -> integration_settings': CONNECTOR_OF_THE_SYNC,
@@ -157,7 +155,6 @@ const PARENT_SCOPED_TABLES = [
  * `asset-children-markings.test.ts` reads each guarded statement as a member cleared for nothing.
  */
 const ASSET_CHILDREN_WITHOUT_MARKING_POLICY: Record<string, string> = {
-  asset_enumerations: 'Read by no member: unread and unwritten since the statement replaced the walk mark, kept until the old columns are dropped.',
   asset_evidence_history: 'Every member read joins views.assetEvidence (findApplicableSpans, latestEvidenceState, findEvidenceStateChanges, the dashboard\'s findingTransitions, ale-change-explain, findValidationEvidenceTimeline) or takes its finding ids from findEvidenceById (getEvidenceDetail, resetEvidenceState).',
   asset_evidence_source_events: 'Written by the findings writer alone. Its one member read, findObservationJournalPage, reads the lines of an observation only once views.assetEvidence has admitted its finding.',
   asset_evidence_source_effects: 'Read only by apply_mapping_rules, which folds it into the mapping of a finding definition: knowledge about the definition, shared in the tenant whatever the markings of the assets it was observed on, as a rule\'s values are, naming a source type and never an asset, an observation or a scope. writeEvidenceSourceEffects reads back only the rows of the observations the sending source is writing.',

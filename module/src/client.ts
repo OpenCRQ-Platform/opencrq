@@ -34,9 +34,8 @@ export {
   MAPPING_RULE_TEXT_MAX_LENGTH,
   MEASUREMENT_RULE_NAME_MAX_LENGTH,
   MEASUREMENT_RULE_PREVIEW_LIMIT,
-  MEASUREMENT_RULE_TYPES,
 } from './modules/control-points/constants';
-export type { MappingChange, MappingChangeCause, MappingOrigin, MappingRuleMode, MappingRuleTextMatch, MeasurementRuleType } from './modules/control-points/constants';
+export type { MappingChange, MappingChangeCause, MappingOrigin, MappingRuleMode, MappingRuleTextMatch } from './modules/control-points/constants';
 export type { MappingEffect } from './modules/control-points/definition-mapping';
 export { hasRegularExpressionBackreference } from './modules/control-points/mapping-rules';
 export { CRITERION_GRADE_VALUES, IMPACT_HOP_FACTOR, wholePercent } from './modules/risk-scenarios/impact';
@@ -158,7 +157,6 @@ export type { CrqControlWhatIfKind, CrqControlWhatIfDimension, CrqControlWhatIfZ
 export { pricedFraction } from './modules/crq-indicators/engine/priced-fraction';
 export { CONTROL_ASSET_VERDICTS } from './modules/crq-indicators/control-asset-verdicts';
 export type { ControlAssetVerdict } from './modules/crq-indicators/control-asset-verdicts';
-export { measuredCheckOf } from './modules/controls/capability/measured-coverage';
 export type { StaleTest } from './modules/crq-indicator-settings/test-result-validity';
 export { DEFAULT_REACTION_TIME_HOURS } from './modules/crq-indicators/engine/attack-run-constants';
 export type { PhishingStageName } from './modules/crq-indicators/engine/attack-run-constants';
@@ -283,7 +281,6 @@ export type {
   ObservationSource,
   ObservationStatus,
   TechniqueRole,
-  TestFindingKind,
   TlsPqcCheckKind,
 } from './modules/supporting-assets/constants';
 export type { ObservationRefusal } from './modules/supporting-assets/observation-message';

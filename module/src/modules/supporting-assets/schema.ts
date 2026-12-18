@@ -1165,28 +1165,6 @@ export const findingSourceAssetPairings = pgTable('finding_source_asset_pairings
 defineSecurityPolicies(findingSourceAssetPairings, tenantIsolationPolicy);
 
 /**
- * When a connector last walked one asset's findings whole, which is what turns its silence about a
- * finding into evidence that the finding is gone. A run does not always walk the whole estate —
- * OpenAEV mostly reads the observations changed since its cursor — so this is recorded per asset
- * and never per connector. The scope splits it further where a run only probes part of an asset:
- * an OpenAEV scenario says nothing about what another scenario found, so it enumerates under its
- * own scenario id.
- */
-export const assetEnumerations = pgTable('asset_enumerations', {
-  tenantId: uuid('tenant_id').notNull().references(() => tenants.id, { onDelete: 'cascade' }),
-  connectorId: uuid('connector_id').notNull().references(() => integrationSettings.id, { onDelete: 'cascade' }),
-  supportingAssetId: uuid('supporting_asset_id').notNull().references(() => supportingAssets.id, { onDelete: 'cascade' }),
-  scope: text('scope').notNull().default(''),
-  lastReportedAt: timestamp('last_reported_at', { withTimezone: true }).notNull(),
-}, (table) => [
-  primaryKey({ columns: [table.connectorId, table.supportingAssetId, table.scope] }),
-  // The primary key leads with the connector, so it cannot serve the cascade from a deleted asset.
-  index('asset_enumerations_supporting_asset_idx').on(table.supportingAssetId),
-]);
-
-defineSecurityPolicies(assetEnumerations, tenantIsolationPolicy);
-
-/**
  * A finding's state, one row per change of its state or cause. A row is dated when the change was
  * learned, never back-dated: a history once shown is never rewritten.
  */

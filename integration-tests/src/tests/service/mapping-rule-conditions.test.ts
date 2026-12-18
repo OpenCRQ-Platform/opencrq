@@ -146,6 +146,21 @@ describe('Mapping rules on what a source says', () => {
     expect(await scoped().listMeasurementRules()).toHaveLength(before.length);
   });
 
+  it('should refuse a second rule holding the same conditions on one of its controls, and let a rule keep its own', async () => {
+    const [osh, ndr] = [await capabilityIdOf('OSH'), await capabilityIdOf('NDR')];
+    const smbCode = { kind: 'misconfiguration' as const, code: { match: 'regex' as const, value: '^SMB ' } };
+    const { id } = await scoped().createMappingRule(ruleInput('SMB on OSH', osh, smbCode));
+
+    const twice = ruleInput('SMB again', ndr, smbCode);
+    await expect(scoped().createMappingRule({ ...twice, controls: [...twice.controls, { capabilityId: osh, measures: false, reach: null }] }))
+      .rejects.toThrow(/these conditions already exists/);
+    await expect(scoped().createMappingRule(ruleInput('SMB replaced', osh, smbCode, { mode: 'replace' }))).rejects.toThrow(/these conditions already exists/);
+    await expect(scoped().createMappingRule(ruleInput('SMB on NDR', ndr, smbCode))).resolves.toMatchObject({ id: expect.any(String) });
+    await expect(scoped().createMappingRule(ruleInput('SMB by name', osh, { ...smbCode, name: { match: 'exact', value: 'SMB signing not required' } })))
+      .resolves.toMatchObject({ id: expect.any(String) });
+    await expect(scoped().updateMappingRule(id, ruleInput('SMB on OSH, renamed', osh, smbCode))).resolves.toBeUndefined();
+  });
+
   it('should read a source condition on the sender of each message, and let the value fall when the observation that carried it closes', async () => {
     const assetId = await asset();
     const osh = await capabilityIdOf('OSH');

@@ -3,7 +3,6 @@ import {
   countedCarriers,
   countMeasuredAssets,
   countMeasuredCarriers,
-  measuredCheckOf,
   measuredCoverage,
   measuredCoverageOfWorld,
   measuredCoverageRange,
@@ -163,13 +162,7 @@ describe('countedCarriers', () => {
   });
 });
 
-describe('measuredCheckOf', () => {
-  it('measures the post-quantum control with the tls-pqc check, and no other control', () => {
-    expect(measuredCheckOf('DIT-PQC')).toBe('tls-pqc');
-    expect(measuredCheckOf('DIT')).toBeNull();
-    expect(measuredCheckOf('EDR')).toBeNull();
-  });
-
+describe('TLS_PQC_REACH', () => {
   it('gives the default tls-pqc rule a reach of 0.8', () => {
     expect(TLS_PQC_REACH).toBe(0.8);
   });

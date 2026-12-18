@@ -664,6 +664,13 @@
       "when": 1797625200259,
       "tag": "0094_rules_on_a_family_retired",
       "breakpoints": true
+    },
+    {
+      "idx": 95,
+      "version": "7",
+      "when": 1797631774588,
+      "tag": "0095_rules_are_their_conditions",
+      "breakpoints": true
     }
   ],
   "version": "7",

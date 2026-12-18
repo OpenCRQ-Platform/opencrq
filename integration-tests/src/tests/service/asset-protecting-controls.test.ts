@@ -1,5 +1,5 @@
 import type { AssetCategory, EventOrigin } from '@app/module';
-import { assetEvidence, assetEvidenceHistory, measurementRules, mitreTechniquesData, RiskScopeNotFoundError, SupportingAssetNotFoundError } from '@app/module';
+import { assetEvidence, assetEvidenceHistory, mitreTechniquesData, RiskScopeNotFoundError, SupportingAssetNotFoundError } from '@app/module';
 import { eq } from 'drizzle-orm';
 import { uuidv7 } from 'uuidv7';
 import { beforeEach, describe, expect, it } from 'vitest';
@@ -461,12 +461,10 @@ describe('Asset protecting controls', () => {
       expect(await control('DIT')).toMatchObject({ result: 'untested', compliance: null, results: [] });
     });
 
-    /** A weakness rule written before the re-keying keeps the check and kind the engine reads; one written since has none. */
     const weaknessRuleOnDit = async () => {
-      const { id } = await services.withOrigin(adminOrigin).controlPoints.createMappingRule(legacyRuleInput({
+      await services.withOrigin(adminOrigin).controlPoints.createMappingRule(legacyRuleInput({
         name: 'OpenAEV weakness', capabilityId: capabilityIds.get('DIT')!, enabled: true, check: 'reported-weakness', kind: 'reported_weakness',
       }));
-      await db.update(measurementRules).set({ type: 'misconfiguration', misconfigurationCheck: 'reported-weakness', misconfigurationKind: 'reported_weakness' }).where(eq(measurementRules.id, id));
     };
 
     it('should count an applicable misconfiguration a rule names and no run passes as a defect', async () => {

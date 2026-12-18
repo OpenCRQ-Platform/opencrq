@@ -3,7 +3,7 @@ import type { InferRepository } from '../../registry';
 import type { MappingValueRef, MeasurementRuleRow } from './repository';
 import type { ExpectationType, MisconfigurationCheck, MisconfigurationKind } from '../supporting-assets/constants';
 import type { ControlCountedKinds, MisconfigurationTarget } from './misconfiguration-rules';
-import type { MappingRuleMode, MeasurementRuleTechnique, MeasurementRuleType } from './constants';
+import type { MappingRuleMode, MeasurementRuleTechnique } from './constants';
 import type { MappingRuleCondition, MappingRuleText } from './mapping-rules';
 import type { FindingMapping } from './definition-mapping';
 import type { CheckRef } from './check-ref';
@@ -13,7 +13,7 @@ import { originUserId, requireTenantId } from '../../security';
 import { isMisconfigurationDefectKind, isTestFindingKind } from '../supporting-assets/constants';
 import { isCheckNameRef, namesADefinition } from './check-ref';
 import { controlMembersOf, countedDefinitionTargetsOf, misconfigurationTargetsOf } from './misconfiguration-rules';
-import { hasMappingRuleCondition, hasRegularExpressionBackreference, legacyPairOf } from './mapping-rules';
+import { hasMappingRuleCondition, hasRegularExpressionBackreference } from './mapping-rules';
 import { MAPPING_CHANGE_LIMIT } from './constants';
 import { findingMappingOf } from './definition-mapping';
 import {
@@ -52,9 +52,6 @@ export interface MeasurementRuleGroupControl {
   capabilityId: string,
   capabilityExternalId: string,
   enabled: boolean,
-  type: MeasurementRuleType,
-  misconfigurationCheck: MeasurementRuleRow['misconfigurationCheck'],
-  misconfigurationKind: MeasurementRuleRow['misconfigurationKind'],
   measures: boolean,
   reach: number | null,
   techniques: Array<MeasurementRuleTechnique>,
@@ -81,7 +78,6 @@ export type FindingMappingAddress =
   | { type: 'technique', externalId: string, expectationType: ExpectationType };
 
 const MEASUREMENT_RULE_NAME_UNIQUE = 'measurement_rules_tenant_name_uq';
-const MISCONFIGURATION_RULE_UNIQUE = 'measurement_rules_misconfiguration_idx';
 /** How long a preview or the list's counts may evaluate the conditions on the tenant's definitions. */
 const MAPPING_RULE_READ_TIMEOUT = '5s';
 
@@ -154,18 +150,17 @@ const checkMappingRuleInput = async (repo: Repo, input: MappingRuleInput, ruleGr
   if (await repo.isRuleNameTaken(input.name.trim(), ruleGroupId)) {
     throw new MeasurementRuleRefusedError('A rule with this name already exists');
   }
+  if (await repo.isRuleConditionTaken(condition, input.controls.map((control) => control.capabilityId), ruleGroupId)) {
+    throw new MeasurementRuleRefusedError('A rule with these conditions already exists on one of these controls or layers');
+  }
 };
 
 const ruleColumnsOf = (input: MappingRuleInput, control: MappingRuleControl) => {
   const { condition } = input;
-  const pair = legacyPairOf(condition);
   return {
     name: input.name.trim(),
-    type: pair === null ? 'mapping' as const : 'misconfiguration' as const,
     capabilityId: control.capabilityId,
     enabled: input.enabled,
-    misconfigurationCheck: pair?.check ?? null,
-    misconfigurationKind: pair?.kind ?? null,
     source: condition.source,
     subSource: condition.subSource,
     definitionKind: condition.kind,
@@ -199,9 +194,6 @@ const writeRule = async <T>(write: () => Promise<T>): Promise<T> => {
   } catch (error) {
     if (isUniqueViolationOf(error, MEASUREMENT_RULE_NAME_UNIQUE)) {
       throw new MeasurementRuleRefusedError('A rule with this name already exists');
-    }
-    if (isUniqueViolationOf(error, MISCONFIGURATION_RULE_UNIQUE)) {
-      throw new MeasurementRuleRefusedError('A rule already counts this misconfiguration against this control');
     }
     throw error;
   }
@@ -249,9 +241,6 @@ const groupsOf = (
       capabilityId: row.capabilityId,
       capabilityExternalId: row.capabilityExternalId,
       enabled: row.enabled,
-      type: row.type,
-      misconfigurationCheck: row.misconfigurationCheck,
-      misconfigurationKind: row.misconfigurationKind,
       measures: row.measures,
       reach: row.reach,
       techniques: [...(techniquesByRule.get(row.id) ?? [])],
