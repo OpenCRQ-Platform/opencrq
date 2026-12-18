@@ -35,7 +35,7 @@ import type { AssetHintMatch, NormalizedAssetHints } from './asset-hints';
 import type { FindingColumns } from './observation-finding';
 import type { ObservationActor } from './observation-journal';
 import type { StoredMetadataEntry } from './observation-metadata';
-import type { ObservationEffectRow, ObservationRuleEffectRow } from './observation-effects';
+import type { ObservationEffectRow, ObservationRuleEffectRow, ObservationTechniqueRow } from './observation-effects';
 import type { EventOrigin } from '../../security';
 import { isUniqueViolationOf } from '../../db/pg-errors';
 import { defineService } from '../../registry';
@@ -198,6 +198,7 @@ type BulkEvidenceRow = FindingColumns & {
   software?: ReadonlyArray<ReportedSoftware>,
   metadata?: ReadonlyArray<StoredMetadataEntry>,
   effects?: ReadonlyArray<ObservationEffectRow>,
+  techniques?: ReadonlyArray<ObservationTechniqueRow>,
   /** Older than the message its observation holds: it dates the observation and changes nothing it carries. */
   older?: boolean,
 };
@@ -515,7 +516,7 @@ const upsertEvidenceBatch = async (
     }
     const { origin, message } = e;
     const expectation = findingIsTest(e);
-    return [{ software: e.software, metadata: e.metadata, effects: e.effects, ruleEffects: e.ruleEffects, older: e.older === true, definitionId: e.definitionId, row: {
+    return [{ software: e.software, metadata: e.metadata, effects: e.effects, techniques: e.techniques, ruleEffects: e.ruleEffects, older: e.older === true, definitionId: e.definitionId, row: {
       id: uuidv7(),
       tenantId: eventOrigin.tenantId,
       assetEvidenceId: upserted.id,
@@ -569,7 +570,7 @@ const upsertEvidenceBatch = async (
   });
   const effectWrites = (reports: typeof sourceReports) => ({
     rules: reports.flatMap((report) => (report.older || report.ruleEffects === undefined ? [] : [{ ...observationOf(report), effects: report.ruleEffects }])),
-    sources: reports.flatMap((report) => (report.older || report.effects === undefined ? [] : [{ ...observationOf(report), effects: report.effects }])),
+    sources: reports.flatMap((report) => (report.older || report.effects === undefined ? [] : [{ ...observationOf(report), effects: report.effects, techniques: report.techniques }])),
   });
   // The rules' first: a `replace` rule then sets aside what the source declares before it is written.
   const writeEffects = async ({ rules, sources }: ReturnType<typeof effectWrites>) => {
@@ -1776,6 +1777,7 @@ const applyObservationBatch = async (
         software: older ? undefined : entry.message.software ?? [],
         metadata: older ? undefined : storedMetadataOf(entry.message.metadata ?? []),
         effects: effectsById.get(entry.message.id)?.rows,
+        techniques: effectsById.get(entry.message.id)?.techniques,
         older,
       },
     }));
@@ -2888,13 +2890,14 @@ export const supportingAssetsService = defineService(
     if (!evidence) {
       return null;
     }
-    const [history, sources, software, observationSources, held, descriptions] = await Promise.all([
+    const [history, sources, software, observationSources, held, descriptions, tags] = await Promise.all([
       repo.findEvidenceHistoryByEvidenceId(evidenceId),
       repo.findEvidenceSourcesByEvidenceIds([evidenceId]),
       repo.findEvidenceSoftwareByEvidenceIds([evidenceId]),
       repo.findEvidenceObservationSources(evidenceId),
       repo.findHandObservation(evidenceId),
       repo.findDefinitionDescriptions(evidence.definitionId),
+      repo.findOpenObservationTags(evidenceId),
     ]);
     const currentState = history.at(-1)?.state ?? null;
     return {
@@ -2906,18 +2909,21 @@ export const supportingAssetsService = defineService(
       hasOpenHandEntry: held?.status === 'open',
       observationSources:observationSources.map(({ source }) => source),
       software: software.map(({ vendor, name, version }) => ({ vendor, name, version })),
+      tags,
     };
   },
 
   /** What each source says about the finding, one entry per observation. */
   listEvidenceObservations: async ({ repo }, evidenceId: string) => {
-    const [evidence, observations] = await Promise.all([
+    const [evidence, observations, techniques] = await Promise.all([
       repo.findEvidenceById(evidenceId),
       repo.findEvidenceObservations(evidenceId),
+      repo.findEvidenceObservationTechniques(evidenceId),
     ]);
     if (!evidence) {
       return null;
     }
+    const techniquesOf = Map.groupBy(techniques, (row) => row.assetEvidenceSourceId);
     const metadataOf = Map.groupBy(await repo.findObservationMetadata(observations.map(({ id }) => id)), (entry) => entry.assetEvidenceSourceId);
     return {
       findingKind: evidence.definitionKind,
@@ -2937,6 +2943,8 @@ export const supportingAssetsService = defineService(
         externalReference: observation.externalReference,
         runId: observation.runId,
         injectId: observation.injectId,
+        tags: observation.tags ?? [],
+        techniques: (techniquesOf.get(observation.id) ?? []).map(({ techniqueExternalId, role }) => ({ techniqueExternalId, role })),
         openaevTenantId: observation.openaevTenantId,
       })),
     };

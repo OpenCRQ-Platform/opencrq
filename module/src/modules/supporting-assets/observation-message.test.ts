@@ -33,8 +33,9 @@ const everyField = {
   result: 'fail',
   tests: { techniques: ['T1059.001'], function: 'prevent', defenceFamily: 'EDR' },
   effects: {
-    controls: [{ id: 'DIT-PQC', techniques: [{ id: 'T1040', function: 'renders_unusable' }], measures: { reach: 0.8 } }],
-    techniques: [{ id: 'T1190' }],
+    controls: [{ id: 'DIT-PQC', measures: { reach: 0.8 } }],
+    degrades: [{ control: 'DIT-PQC', function: 'renders_unusable', technique: 'T1040' }],
+    techniques: [{ id: 'T1190', role: 'exploitation' }],
   },
   scope: 'oaev-asset-7:8443',
   metadata: [{ label: 'Port', value: 8443, type: 'number' }, { label: 'Protocol', value: 'tcp', type: 'text' }],

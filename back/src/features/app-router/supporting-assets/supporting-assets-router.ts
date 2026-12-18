@@ -40,6 +40,7 @@ import {
   TagNameTakenError,
   TagNotFoundError,
   TECHNIQUE_AFFECTED_ASSET_SORT_KEYS,
+  TECHNIQUE_ROLE_VALUES,
 } from '@app/module';
 import { TRPCError } from '@trpc/server';
 import { uuidv7 } from 'uuidv7';
@@ -738,6 +739,8 @@ export const supportingAssetsRouter = (procedure: TenantProcedure, securityProce
         /** The run and the inject the observation's latest message named. */
         runId: z.string().nullable(),
         injectId: z.string().nullable(),
+        tags: z.array(z.string()),
+        techniques: z.array(z.object({ techniqueExternalId: z.string(), role: z.enum(TECHNIQUE_ROLE_VALUES) })),
         openaevTenantId: z.string().nullable(),
       })),
     }).nullable())

@@ -54,6 +54,8 @@ const observation = (id: string, overrides: Partial<Observation> = {}): Observat
   externalReference: null,
   runId: null,
   injectId: null,
+  tags: [],
+  techniques: [],
   openaevTenantId: null,
   ...overrides,
 });
@@ -140,10 +142,20 @@ describe('FindingObservationsTable', () => {
     expect(onChipChange).toHaveBeenCalledWith('open');
   });
 
-  it('searches on Metadata and Scope', () => {
+  it('searches on Metadata, Scope, Tags and Techniques', () => {
     renderTable(data('misconfiguration', [observation('url', { metadata: [{ label: 'Page', value: 'https://partners.example.com/backup/', type: 'url' }], scope: 'Partner portal sweep' })]));
 
-    expect(layoutProps.current?.searchTexts).toEqual([['Page: https://partners.example.com/backup/', 'Partner portal sweep']]);
+    expect(layoutProps.current?.searchTexts).toEqual([['Page: https://partners.example.com/backup/', 'Partner portal sweep', null, null]]);
+  });
+
+  it('lists the tags and the techniques with their role as text', () => {
+    renderTable(data('vulnerability', [observation('cve', {
+      tags: ['dmz', 'pci'],
+      techniques: [{ techniqueExternalId: 'T1059', role: 'primary_impact' }, { techniqueExternalId: 'T1190', role: 'exploitation' }],
+    })]));
+
+    expect(screen.getByText('dmz, pci')).toBeTruthy();
+    expect(screen.getByText('T1059 (primary impact), T1190 (exploitation)')).toBeTruthy();
   });
 
   it('reads an expectation never tested since the validity as first seen, in place of its date', () => {

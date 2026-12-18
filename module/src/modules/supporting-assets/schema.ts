@@ -1007,6 +1007,29 @@ export const assetEvidenceSourceEffects = pgTable('asset_evidence_source_effects
 defineSecurityPolicies(assetEvidenceSourceEffects, tenantIsolationPolicy);
 
 /**
+ * The techniques an observation's last message names, each with the role it takes in what the
+ * finding touches. Kept and shown: no computation reads them.
+ */
+export const assetEvidenceSourceTechniques = pgTable('asset_evidence_source_techniques', {
+  id: uuid('id').primaryKey(),
+  tenantId: uuid('tenant_id').notNull().references(() => tenants.id, { onDelete: 'cascade' }),
+  assetEvidenceSourceId: uuid('asset_evidence_source_id').notNull(),
+  techniqueExternalId: text('technique_external_id').notNull(),
+  role: text('role').notNull().$type<TechniqueRole>(),
+}, (table) => [
+  foreignKey({
+    name: 'asset_evidence_source_techniques_source_fk',
+    columns: [table.assetEvidenceSourceId, table.tenantId],
+    foreignColumns: [assetEvidenceSources.id, assetEvidenceSources.tenantId],
+  }).onDelete('cascade'),
+  unique('asset_evidence_source_techniques_uq').on(table.assetEvidenceSourceId, table.techniqueExternalId, table.role),
+  index('asset_evidence_source_techniques_tenant_idx').on(table.tenantId),
+  check('asset_evidence_source_techniques_role_ck', sql`${table.role} IN (${literals(TECHNIQUE_ROLE_VALUES)})`),
+]);
+
+defineSecurityPolicies(assetEvidenceSourceTechniques, tenantIsolationPolicy);
+
+/**
  * What the mapping rules enabled when an observation's last message entered added to it, one row per
  * control or layer and per technique opened through one, apart from what its source declared. A row
  * outlives its rule, whose id and name it keeps as they were.

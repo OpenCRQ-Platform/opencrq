@@ -283,6 +283,7 @@ export type {
   ObservationResult,
   ObservationSource,
   ObservationStatus,
+  TechniqueRole,
   TestFindingKind,
   TlsPqcCheckKind,
 } from './modules/supporting-assets/constants';

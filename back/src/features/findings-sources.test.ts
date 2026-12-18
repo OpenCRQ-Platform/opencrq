@@ -34,7 +34,7 @@ describe('the effects the platform seed declares', () => {
 
     expect(seeded.size).toBeGreaterThan(0);
     for (const [code, effects] of seeded) {
-      expect(effects?.controls?.length).toBeGreaterThan(0);
+      expect((effects?.controls?.length ?? 0) + (effects?.degrades?.length ?? 0)).toBeGreaterThan(0);
       expect(declared.get(code)).toEqual(effects);
     }
   });

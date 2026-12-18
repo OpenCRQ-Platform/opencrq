@@ -57,13 +57,13 @@ any field the schema does not know, is refused.
 | `severity.reported` | no | The severity in the source's own words. | On the observation. |
 | `severity.cvss` | no | A CVSS score, 0 to 10. | On the observation. |
 | `scope` | no | The part of the asset this observation belongs to, for a source that sends closing statements. | On the observation. |
-| `effects` | no | The controls and techniques the finding touches: see [Effects](#effects). | On the observation, which writes them on the definition's mapping. |
+| `effects` | no | The cells a defect or a failure weakens, and the techniques it plays a role in: see [Effects](#effects). | On the observation, whose cells write the definition's mapping. |
 | `metadata` | no | Whatever else the source says about the observation, up to 64 entries, each `{ "label", "value", "type" }`: a port, a protocol, an agent, a plugin id. See [Metadata](#metadata). | On the observation, shown as sent. Nothing names, groups or counts a finding by it. |
 | `software` | no | The products, as `vendor`, `name` and `version`, that carry the finding. | On the observation. |
 | `versions` | no | `installed`, `fixed`, `fixAvailable`, and `read` when the source reads installed versions. | On the observation. |
 | `evidence` | no | Why the source reports it, naming no run: `provenance.runName` names it. | On the observation, and in the history line the observation writes on its finding. |
 | `remediation` | no | How to fix it, in the source's words. | On the observation. |
-| `tags` | no | The source's own labels. | On the observation. |
+| `tags` | no | The source's own labels. | On the observation. Its finding carries the tags of its open observations, and its unique finding those of its findings. |
 | `tests` | for a test | `techniques`, `function` and `defenceFamily`: the defence tested. | On the definition, from the first message. |
 | `provenance.product` | no | The source's product that made the observation. | On the observation. |
 | `provenance.link` | no | A link back to the observation at the source. | On the observation. |
@@ -84,8 +84,8 @@ alone. A message older than the one the observation holds is answered `ignored` 
 it only moves two dates, the source's last report and, when it is earlier, the first sighting. A
 definition keeps what its first message said: a later message naming it otherwise changes nothing on
 it. An empty `tags` list is kept as no tags, and read back as none rather than as an empty list.
-`severity.level`, `severity.cvss`, `remediation`, `tags` and `provenance.product` are kept and shown
-on no page yet.
+`severity.level`, `severity.cvss`, `remediation` and `provenance.product` are kept and shown
+on no page yet. The finding's **Observations** tab lists each observation's tags.
 
 When an observation changes the state of its finding, the line it adds to the finding's history reads
 its `evidence` followed by `in simulation` and its `provenance.runName`, or its `evidence` alone when
@@ -207,26 +207,35 @@ A source that sends its own closings gets it refused with `closing_not_allowed`.
 
 ## Effects
 
-`effects` says which controls of the OpenCRQ catalogue a finding touches, and through which ATT&CK
-techniques. It is written on the mapping of the finding's definition, with the connector as origin:
-the unique finding's **Mapping** tab shows it, without any rule. A value stays while an open
-observation of the connector carries it, and falls when none does.
+`effects` says which cells of the OpenCRQ catalogue a defect or a failed test weakens, and which
+ATT&CK techniques it plays a role in. The cells are written on the mapping of the finding's
+definition, with the connector as origin: the unique finding's **Mapping** tab shows them, without
+any rule. A value stays while an open observation of the connector carries it, and falls when none
+does.
 
 ```json
 "effects": {
-  "controls": [
-    { "id": "OSH", "techniques": [ { "id": "T1021.002", "function": "prevent" } ] }
+  "degrades": [
+    { "control": "OSH", "function": "prevent", "technique": "T1557.001" }
+  ],
+  "techniques": [
+    { "id": "T1557.001", "role": "exploitation" },
+    { "id": "T1003", "role": "primary_impact" }
   ]
 }
 ```
 
-- `controls[].id`: a control's id in the catalogue.
-- `controls[].techniques`: the techniques the control acts on for this finding, each with its
-  `function`: `prevent`, `detect` or `renders_unusable`.
-- `controls[].measures`: `{ "reach": 0 to 1 }`, read on a test only.
-- `techniques[].id`: a technique the finding touches with no control named. A mapping links a
-  technique through a control, so such a technique is written nowhere and comes back in
-  `ignoredEffects`.
+- `degrades[].control`: a control's id in the catalogue.
+- `degrades[].function`: `prevent`, `detect` or `renders_unusable`, the function of the control the
+  defect weakens.
+- `degrades[].technique`: the technique the control acts on for this finding. It needs a `function`.
+  A cell naming no technique weakens its control whole, whatever its `function`.
+- `techniques[].id` and `techniques[].role`: a technique the finding plays a role in, `exploitation`,
+  `primary_impact` or `secondary_impact`. Kept on the observation and listed on its finding's
+  **Observations** tab; no risk figure reads it.
+- `controls[].id` and `controls[].measures`: `{ "reach": 0 to 1 }`, read on a test only, the share of
+  the control a pass speaks for. A control's `techniques`, `{ "id", "function" }`, are still read as
+  the cells it lists, as before `degrades`.
 
 An id OpenCRQ does not know is written nowhere and comes back in the answer:
 

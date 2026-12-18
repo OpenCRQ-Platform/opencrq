@@ -542,6 +542,7 @@ const UniqueTechniqueFindingSchema = z.object({
   affectedAssetCount: z.number().int(),
   platforms: z.array(z.string()),
   sources: z.array(z.string()),
+  tags: z.array(z.string()),
   firstSeenAt: z.date().nullable(),
   lastSeenAt: z.date().nullable(),
 });
@@ -560,6 +561,7 @@ const UniqueMisconfigurationFindingSchema = z.object({
   passedAssetCount: z.number().int(),
   thirdPartyAssetCount: z.number().int(),
   sources: z.array(z.string()),
+  tags: z.array(z.string()),
   descriptions: z.array(DefinitionDescriptionSchema),
   firstSeenAt: z.date().nullable(),
   lastSeenAt: z.date().nullable(),
@@ -626,6 +628,7 @@ const UniqueCveFindingSchema = z.object({
   nvdRecordMissing: z.boolean(),
   affectedAssetCount: z.number().int(),
   sources: z.array(z.string()),
+  tags: z.array(z.string()),
   descriptions: z.array(DefinitionDescriptionSchema),
   firstSeenAt: z.date().nullable(),
   composition: z.object({

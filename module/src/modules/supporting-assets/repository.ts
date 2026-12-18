@@ -8,7 +8,7 @@ import type { DependencyCandidateRelation } from '../asset-dependencies/constant
 import type { AffectedAssetsFlaw, AffectedAssetSortKey, AssetCategory, AssetManualAttribute, AssetRelationKind, AssetSourceOrigin, EvidenceActivityScope, FindingDefinitionKind, FindingSourcePushIdentity, ObservationSource, ObservationStatus } from './constants';
 import type { ApplicableSpan } from './evidence-activity';
 import type { ReportedSoftware } from './types';
-import type { ObservationEffectRow, ObservationRuleEffectRow } from './observation-effects';
+import type { ObservationEffectRow, ObservationRuleEffectRow, ObservationTechniqueRow } from './observation-effects';
 import type { OwnerCandidate } from './owner-resolution';
 import type { DefinitionTests, FiledDefinition, MappingSubject } from './finding-definition';
 import type { JournaledObservation, JournaledProperty, ObservationActor, ObservationJournalLine } from './observation-journal';
@@ -37,7 +37,7 @@ import { definitionDescriptions } from './definition-descriptions';
 import { compareFindingDefinitionKeys, findingLockOrder } from './finding-lock-order';
 import { historyRowEnteredAt, latestEvidenceState } from './latest-evidence-state';
 import { ASSET_CRITICALITY_SEVERITY, DEFAULT_EVIDENCE_STATE, FINDING_SOURCE_PUSH_IDENTITY_VALUES, NO_SOURCE_NAMES } from './constants';
-import { effectJournalValue, journalChanges, journalSetChanges, OBSERVATION_JOURNAL_FIELDS, OBSERVATION_JOURNAL_SET_FIELDS, softwareJournalValue, statusLine } from './observation-journal';
+import { effectJournalValue, journalChanges, journalSetChanges, OBSERVATION_JOURNAL_FIELDS, OBSERVATION_JOURNAL_SET_FIELDS, softwareJournalValue, statusLine, techniqueJournalValue } from './observation-journal';
 import { metadataJournalValue } from './observation-metadata';
 import { isReportSql, reopensSilenceSql, standingOrderSql, supersedesObservationSql } from './observation-ordering';
 import {
@@ -49,6 +49,7 @@ import {
   assetEvidenceSourceMetadata,
   assetEvidenceSources,
   assetEvidenceSourceSoftware,
+  assetEvidenceSourceTechniques,
   assetEvidenceVerdicts,
   assetGroupMembers,
   assetGroups,
@@ -622,6 +623,43 @@ const writeMergeJournal = async (raw: Executor, actor: ObservationActor, entries
   `);
 };
 
+/** Replaces the techniques each observation's last message names, as a diff, journaled as its effects are. */
+const writeEvidenceSourceTechniques = async (
+  { db, views }: Pick<RepositoryContext, 'db' | 'views'>,
+  tenantId: string,
+  reported: ReadonlyArray<{ assetEvidenceSourceId: string, techniques: ReadonlyArray<ObservationTechniqueRow>, journalAt: Date | null }>,
+  actor: ObservationActor,
+) => {
+  if (reported.length === 0) {
+    return;
+  }
+  const techniques = views.assetEvidenceSourceTechniques;
+  const held = await db
+    .select({
+      id: techniques.id,
+      assetEvidenceSourceId: techniques.assetEvidenceSourceId,
+      techniqueExternalId: techniques.techniqueExternalId,
+      role: techniques.role,
+    })
+    .from(techniques)
+    .where(inUuids(techniques.assetEvidenceSourceId, [...new Set(reported.map((report) => report.assetEvidenceSourceId))]));
+  const wanted = reported.flatMap(({ assetEvidenceSourceId, techniques: sent }) => sent.map((technique) => ({ tenantId, assetEvidenceSourceId, ...technique })));
+  const valueKey = (row: { assetEvidenceSourceId: string } & ObservationTechniqueRow) => JSON.stringify([row.assetEvidenceSourceId, row.techniqueExternalId, row.role]);
+  const { stale, missing } = diffRows(held, wanted, valueKey, valueKey);
+  const heldOf = Map.groupBy(held, (row) => row.assetEvidenceSourceId);
+  await writeObservationJournal({ db }, actor, reported.flatMap(({ assetEvidenceSourceId, techniques: sent, journalAt }) => (journalAt === null ? [] : journalSetChanges(
+    OBSERVATION_JOURNAL_SET_FIELDS.techniques,
+    (heldOf.get(assetEvidenceSourceId) ?? []).map(techniqueJournalValue),
+    sent.map(techniqueJournalValue),
+  ).map((line) => ({ ...line, tenantId, assetEvidenceSourceId, observedAt: journalAt })))));
+  if (stale.length > 0) {
+    await db.delete(assetEvidenceSourceTechniques).where(inUuids(assetEvidenceSourceTechniques.id, stale.map((row) => row.id)));
+  }
+  for (let i = 0; i < missing.length; i += EFFECT_INSERT_CHUNK) {
+    await db.insert(assetEvidenceSourceTechniques).values(missing.slice(i, i + EFFECT_INSERT_CHUNK).map((row) => ({ ...row, id: uuidv7() })));
+  }
+};
+
 /**
  * What each folded observation said that its kept one does not, as the lines that take the folded one
  * to the kept one, each naming the folded one in `handed_over_from`: its handed-over lines then end on
@@ -646,6 +684,11 @@ const foldJournal = async (raw: Executor, folds: ReadonlyArray<{ foldedId: strin
     from asset_evidence_source_effects e
     where e.asset_evidence_source_id = any(${ids})
   `);
+  const techniques = await raw.execute<Pick<ObservationTechniqueRow, keyof ObservationTechniqueRow> & { id: string }>(sql`
+    select t.asset_evidence_source_id as id, t.technique_external_id as "techniqueExternalId", t.role
+    from asset_evidence_source_techniques t
+    where t.asset_evidence_source_id = any(${ids})
+  `);
   const metadata = await raw.execute<Pick<StoredMetadataEntry, keyof StoredMetadataEntry> & { id: string }>(sql`
     select m.asset_evidence_source_id as id, m.label, m.value, m.type
     from asset_evidence_source_metadata m
@@ -655,6 +698,7 @@ const foldJournal = async (raw: Executor, folds: ReadonlyArray<{ foldedId: strin
   const saidOf = new Map(said.rows.map((row) => [row.id, row]));
   const softwareOf = Map.groupBy(software.rows, (row) => row.id);
   const effectsOf = Map.groupBy(effects.rows, (row) => row.id);
+  const techniquesOf = Map.groupBy(techniques.rows, (row) => row.id);
   const metadataOf = Map.groupBy(metadata.rows, (row) => row.id);
   return folds.flatMap(({ foldedId, keeperId }) => {
     const folded = saidOf.get(foldedId);
@@ -666,6 +710,7 @@ const foldJournal = async (raw: Executor, folds: ReadonlyArray<{ foldedId: strin
       ...journalChanges(folded, kept),
       ...journalSetChanges(OBSERVATION_JOURNAL_SET_FIELDS.software, (softwareOf.get(foldedId) ?? []).map(softwareJournalValue), (softwareOf.get(keeperId) ?? []).map(softwareJournalValue)),
       ...journalSetChanges(OBSERVATION_JOURNAL_SET_FIELDS.effects, (effectsOf.get(foldedId) ?? []).map(effectJournalValue), (effectsOf.get(keeperId) ?? []).map(effectJournalValue)),
+      ...journalSetChanges(OBSERVATION_JOURNAL_SET_FIELDS.techniques, (techniquesOf.get(foldedId) ?? []).map(techniqueJournalValue), (techniquesOf.get(keeperId) ?? []).map(techniqueJournalValue)),
       ...journalSetChanges(OBSERVATION_JOURNAL_SET_FIELDS.metadata, (metadataOf.get(foldedId) ?? []).map(metadataJournalValue), (metadataOf.get(keeperId) ?? []).map(metadataJournalValue)),
     ].map((line) => ({ ...line, tenantId: kept.tenantId, assetEvidenceSourceId: keeperId, handedOverFrom: foldedId }));
   });
@@ -722,6 +767,11 @@ const foldCollidingObservations = async (raw: Executor, groups: SQL, actor: Obse
         select e.capability_id, e.technique_external_id, e.function from asset_evidence_source_effects e where e.asset_evidence_source_id = fo.id
         except
         select e.capability_id, e.technique_external_id, e.function from asset_evidence_source_effects e where e.asset_evidence_source_id = k.id
+      )
+      or exists (
+        select t.technique_external_id, t.role from asset_evidence_source_techniques t where t.asset_evidence_source_id = fo.id
+        except
+        select t.technique_external_id, t.role from asset_evidence_source_techniques t where t.asset_evidence_source_id = k.id
       )
       or exists (
         select w.vendor, w.name, w.version from asset_evidence_source_software w where w.asset_evidence_source_id = fo.id
@@ -2591,6 +2641,7 @@ export const supportingAssetsRepository = defineRepository({
         scenarioName: observation.scenarioName,
         runId: observation.runId,
         injectId: observation.injectId,
+        tags: observation.tags,
         openaevTenantId: openaevTenantOfAsset({ db, views }, views.assetEvidence.supportingAssetId, observation.connectorId),
       })
       .from(observation)
@@ -2598,6 +2649,31 @@ export const supportingAssetsRepository = defineRepository({
       .leftJoin(views.users, eq(views.users.id, observation.createdBy))
       .where(eq(observation.assetEvidenceId, evidenceId))
       .orderBy(asc(observation.id));
+  },
+  findEvidenceObservationTechniques: ({ db, views }, evidenceId: string) => {
+    const techniques = views.assetEvidenceSourceTechniques;
+    return db
+      .select({
+        assetEvidenceSourceId: techniques.assetEvidenceSourceId,
+        techniqueExternalId: techniques.techniqueExternalId,
+        role: techniques.role,
+      })
+      .from(techniques)
+      .innerJoin(views.assetEvidenceSources, eq(views.assetEvidenceSources.id, techniques.assetEvidenceSourceId))
+      .innerJoin(views.assetEvidence, eq(views.assetEvidence.id, views.assetEvidenceSources.assetEvidenceId))
+      .where(eq(views.assetEvidenceSources.assetEvidenceId, evidenceId))
+      .orderBy(asc(techniques.assetEvidenceSourceId), asc(techniques.techniqueExternalId), asc(techniques.role));
+  },
+  /** The tags a finding carries: those of its open observations, each once, in order. */
+  findOpenObservationTags: async ({ db, views }, evidenceId: string): Promise<Array<string>> => {
+    const observation = views.assetEvidenceSources;
+    const rows = await db
+      .selectDistinct({ tag: sql<string>`unnest(${observation.tags})` })
+      .from(observation)
+      .innerJoin(views.assetEvidence, eq(views.assetEvidence.id, observation.assetEvidenceId))
+      .where(and(eq(observation.assetEvidenceId, evidenceId), eq(observation.status, 'open')))
+      .orderBy(sql`1`);
+    return rows.map(({ tag }) => tag);
   },
   /** The metadata of observations whose ids a read of their findings gave, each observation's in the order its message sent it. */
   findObservationMetadata: ({ db, views }, observationIds: ReadonlyArray<string>) => {
@@ -2796,7 +2872,14 @@ export const supportingAssetsRepository = defineRepository({
   writeEvidenceSourceEffects: async (
     { db, views },
     tenantId: string,
-    reports: ReadonlyArray<{ assetEvidenceId: string, connectorId: string | null, sourceFindingId: string, effects: ReadonlyArray<ObservationEffectRow>, journalAt: Date | null }>,
+    reports: ReadonlyArray<{
+      assetEvidenceId: string,
+      connectorId: string | null,
+      sourceFindingId: string,
+      effects: ReadonlyArray<ObservationEffectRow>,
+      techniques?: ReadonlyArray<ObservationTechniqueRow>,
+      journalAt: Date | null,
+    }>,
     actor: ObservationActor,
   ) => {
     if (reports.length === 0) {
@@ -2816,7 +2899,7 @@ export const supportingAssetsRepository = defineRepository({
     const sourceIdByKey = new Map(sources.map((source) => [sourceKey(source), source.id]));
     const reported = reports.flatMap((report) => {
       const assetEvidenceSourceId = sourceIdByKey.get(sourceKey(report));
-      return assetEvidenceSourceId === undefined ? [] : [{ assetEvidenceSourceId, effects: report.effects, journalAt: report.journalAt }];
+      return assetEvidenceSourceId === undefined ? [] : [{ assetEvidenceSourceId, effects: report.effects, techniques: report.techniques, journalAt: report.journalAt }];
     });
     const wanted = reported.flatMap(({ assetEvidenceSourceId, effects: sent }) => sent.map((effect) => ({ tenantId, assetEvidenceSourceId, ...effect })));
     const effects = views.assetEvidenceSourceEffects;
@@ -2859,6 +2942,7 @@ export const supportingAssetsRepository = defineRepository({
     for (let i = 0; i < missing.length; i += EFFECT_INSERT_CHUNK) {
       await db.insert(assetEvidenceSourceEffects).values(missing.slice(i, i + EFFECT_INSERT_CHUNK).map((row) => ({ ...row, id: uuidv7() })));
     }
+    await writeEvidenceSourceTechniques({ db, views }, tenantId, reported.flatMap(({ techniques, ...report }) => (techniques === undefined ? [] : [{ ...report, techniques }])), actor);
   },
   /**
    * What the tenant's enabled mapping rules add to each message, by its index in `subjects`: a rule's
