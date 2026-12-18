@@ -38,14 +38,21 @@ export const openaevSimulationSchema = z.looseObject({
   exercise_updated_at: z.string().nullable().optional(),
 });
 
-/** `RelatedFindingOutput`, as `POST /findings/injects/{id}/search` serves it. */
+/** `FindingSimple`, as `POST /findings/injects/{id}/search` serves it. */
 export const openaevInjectFindingSchema = z.looseObject({
   finding_id: z.string(),
   finding_type: z.string().nullable().optional(),
   finding_value: z.string().nullable().optional(),
-  finding_assets: z.array(z.looseObject({ asset_id: z.string() })).default([]),
+  finding_asset: z.looseObject({ asset_id: z.string() }).nullable().optional(),
+  finding_assets: z.array(z.looseObject({ asset_id: z.string() })).nullable().optional(),
 });
 export type OpenaevInjectFinding = z.infer<typeof openaevInjectFindingSchema>;
+
+// An OpenAEV from before its findings rework sends only the deprecated `finding_assets`.
+const assetIdsOf = (finding: OpenaevInjectFinding): Array<string> => {
+  const assetId = finding.finding_asset?.asset_id;
+  return assetId === undefined ? (finding.finding_assets ?? []).map(({ asset_id: id }) => id) : [assetId];
+};
 
 const KIND_BY_STATUS: Record<string, MisconfigurationKind> = {
   'handshake failed': 'handshake_failed',
@@ -176,7 +183,7 @@ export const toTlsPqcInjectRun = (
 };
 
 const reportedAssetsOf = (run: TlsPqcInjectRun): Array<string> =>
-  run.findings.flatMap((finding) => finding.finding_assets.map(({ asset_id: assetId }) => assetId));
+  run.findings.flatMap(assetIdsOf);
 
 const finishedAfter = (run: TlsPqcInjectRun, other: TlsPqcInjectRun): boolean =>
   run.finishedAt.getTime() > other.finishedAt.getTime()
@@ -316,7 +323,7 @@ export const tlsPqcVerdictOf = (
   traces: ReadonlyArray<OpenaevExecutionTrace>,
 ): TlsPqcAssetVerdict => {
   const kinds = run.findings
-    .filter((finding) => finding.finding_assets.some(({ asset_id: assetId }) => assetId === openaevAssetId))
+    .filter((finding) => assetIdsOf(finding).includes(openaevAssetId))
     .flatMap((finding) => parseTlsPqcFindingValue(finding.finding_value, finding.finding_type)?.kind ?? []);
   const untested = traces.some(isUntestedTrace);
   const source = untested || traces.some(isCheckedTrace) ? 'trace' : 'deduction';
@@ -369,7 +376,7 @@ export const buildTlsPqcEvidenceRows = (params: {
   const { run, openaevAssetId, supportingAssetId, connectorId } = params;
   const rows = new Map<string, MisconfigurationEvidenceRow>();
   for (const finding of run.findings) {
-    if (!finding.finding_assets.some(({ asset_id: assetId }) => assetId === openaevAssetId)) {
+    if (!assetIdsOf(finding).includes(openaevAssetId)) {
       continue;
     }
     const defect = parseTlsPqcFindingValue(finding.finding_value, finding.finding_type);
