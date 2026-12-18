@@ -1,7 +1,6 @@
 import { openaevLink } from '@app/utils';
 import { sourceLinkOf } from './source-link-utils';
 
-export type { OpenaevObject } from '@app/utils';
 export { openaevLink } from '@app/utils';
 
 /** What a post-quantum TLS check verdict says about the test that produced it. */
