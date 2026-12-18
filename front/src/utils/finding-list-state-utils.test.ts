@@ -7,8 +7,8 @@ describe('parseFindingListStates', () => {
   });
 
   it('should read an address from before the split, every state and the dismissed ones', () => {
-    expect(parseFindingListStates('all')).toEqual(['applicable', 'passed', 'resolved', 'set_aside']);
-    expect(parseFindingListStates('dismissed')).toEqual(['passed', 'resolved', 'set_aside']);
+    expect(parseFindingListStates('all')).toEqual(['applicable', 'undetermined', 'passed', 'resolved', 'set_aside']);
+    expect(parseFindingListStates('dismissed')).toEqual(['undetermined', 'passed', 'resolved', 'set_aside']);
   });
 
   it('should fall back to the applicable findings when it names no state', () => {
@@ -46,6 +46,11 @@ describe('findingListStatesForType', () => {
   it('should keep Passed for the expectations and every type', () => {
     expect(findingListStatesForType(['applicable', 'passed'], 'attack_simulation')).toEqual(['applicable', 'passed']);
     expect(findingListStatesForType(['passed'], 'all')).toEqual(['passed']);
+  });
+
+  it('should drop Undetermined for a type that cannot pass', () => {
+    expect(findingListStatesForType(['applicable', 'undetermined'], 'vulnerability')).toEqual(['applicable']);
+    expect(findingListStatesForType(['undetermined'], 'attack_simulation')).toEqual(['undetermined']);
   });
 
   it('should drop Passed for a type that cannot pass, falling back to Applicable when nothing is left', () => {

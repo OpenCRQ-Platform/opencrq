@@ -56,6 +56,11 @@ describe('findingListStateLabel', () => {
     expect(STATES.map((state) => findingListStateLabel(state, 'misconfiguration'))).toEqual(['Applicable', 'Passed', 'Resolved', 'Set aside']);
   });
 
+  it('reads an undetermined test as undetermined, to check', () => {
+    expect(findingListStateLabel('undetermined', 'attack_simulation')).toBe('Undetermined, to check');
+    expect(dismissedStateLabel({ kind: 'technique', origin: 'undetermined' })).toBe('Undetermined, to check');
+  });
+
   it('reads a technique test or a tls-pqc check as an expectation, a CVE as a defect', () => {
     expect(applicableStateLabel('technique')).toBe('Failed');
     expect(applicableStateLabel('cve')).toBe('Applicable');
@@ -75,7 +80,7 @@ describe('findingListStateFilterLabel', () => {
 describe('dismissedStateFilterLabel', () => {
   it('names every cause a technique list can hold, a retirement included', () => {
     expect(dismissedStateFilterLabel('cve')).toBe('Set aside or resolved');
-    expect(dismissedStateFilterLabel('technique')).toBe('Set aside, resolved or passed');
+    expect(dismissedStateFilterLabel('technique')).toBe('Set aside, resolved, passed or undetermined');
   });
 });
 

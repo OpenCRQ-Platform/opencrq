@@ -20,7 +20,7 @@ import { ProtectingControlDrawer } from '../../supporting-assets/components/prot
 import { getFindingStateSince } from '../../supporting-assets/finding-dates-utils';
 import { checkRefInput, isCheckNameRef } from '../check-ref';
 import { targetDrawerControlId } from '../finding-controls-utils';
-import { latestReasonOf, testLinkOf } from '../misconfiguration-reading-utils';
+import { latestReasonOf, runResultOf, testLinkOf } from '../misconfiguration-reading-utils';
 import { checkRefFlawKind, isPostedCheckRef, unrecognisedLinesText } from '../misconfiguration-vocabulary';
 import { observationStackSources } from '../observations-utils';
 import { useCheckName } from '../use-check-name';
@@ -189,11 +189,11 @@ export const MisconfigurationOverview: FunctionComponent<MisconfigurationOvervie
   const latest = finding.history.at(-1) ?? null;
   const state = finding.currentState ?? 'applicable';
   const latestRun = runs?.at(0) ?? null;
-  const failed = runs === undefined ? null : latestRun === null ? null : latestRun.isExposed;
+  const result = runs === undefined || latestRun === null ? null : runResultOf(latestRun);
   const reason = latestReasonOf(finding.sources);
   const posted = isPostedCheckRef(checkRef);
-  // OpenAEV's own sentence, whole and untranslated. A check's pass carries words of OpenCRQ's, so a check shows it once a run is known to have failed.
-  const description = reason === null || failed === false || (isCheckNameRef(checkRef) && failed === null) ? null : (!isCheckNameRef(checkRef) && checkRef.kind === UNRECOGNISED_LINE_KIND ? unrecognisedLinesText(reason) : reason);
+  // OpenAEV's own sentence, whole and untranslated. A check's pass carries words of OpenCRQ's, so a check shows it once a run is known to have failed or could not tell.
+  const description = reason === null || result === 'passed' || (isCheckNameRef(checkRef) && result === null) ? null : (!isCheckNameRef(checkRef) && checkRef.kind === UNRECOGNISED_LINE_KIND ? unrecognisedLinesText(reason) : reason);
   const testedAt = latestRun?.observedAt ?? finding.evaluatedAt;
   const sources = observationStackSources(finding.observationSources);
 
@@ -210,7 +210,7 @@ export const MisconfigurationOverview: FunctionComponent<MisconfigurationOvervie
           footer={posted ? undefined : <OpenTestLink href={testLinkOf(finding.sources)} />}
         >
           <DossierField label={posted ? t`Reported on` : t`Tested on`}>{testedAt === null ? <EmptyValue /> : <span>{formatDate(testedAt)}</span>}</DossierField>
-          <DossierField label={t`Result`}>{runs === undefined ? null : <CheckResultChip failed={failed} />}</DossierField>
+          <DossierField label={t`Result`}>{runs === undefined ? null : <CheckResultChip result={result} />}</DossierField>
         </ConfigurationCheckCard>
         <FindingInstanceCard
           className="h-full"

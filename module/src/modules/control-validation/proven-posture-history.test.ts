@@ -210,6 +210,19 @@ describe('evidenceAsOf', () => {
     expect(evidenceAsOf([row], daysAgo(1))[0]).toMatchObject({ runVerdict: 'applicable', runAt: daysAgo(2) });
   });
 
+  it('casts no vote from the day a test could not tell, the pass before it no longer counting', () => {
+    const row = timelineRow({
+      evaluatedAt: daysAgo(2),
+      verdicts: [
+        { id: 'history-1', state: 'dismissed', observedAt: daysAgo(10), recordedAt: daysAgo(10) },
+        { id: 'history-2', state: null, observedAt: daysAgo(4), recordedAt: daysAgo(4) },
+      ],
+    });
+
+    expect(evidenceAsOf([row], daysAgo(5))[0]).toMatchObject({ runVerdict: 'dismissed', runAt: daysAgo(10) });
+    expect(evidenceAsOf([row], daysAgo(1))).toEqual([]);
+  });
+
   it('reads a late verdict from the day it was delivered, dated by its test', () => {
     const row = timelineRow({
       evaluatedAt: daysAgo(2),

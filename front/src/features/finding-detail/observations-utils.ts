@@ -60,7 +60,7 @@ export const observationSourceSlug = (source: ObservationSource): string | null 
   return source === 'manual' || source === 'unknown' ? null : source;
 };
 
-export const OBSERVATION_CHIPS = ['all', 'open', 'closed', 'fail', 'pass'] as const;
+export const OBSERVATION_CHIPS = ['all', 'open', 'closed', 'fail', 'warning', 'pass'] as const;
 export type ObservationChip = (typeof OBSERVATION_CHIPS)[number];
 
 interface ChipReadable {
@@ -76,13 +76,14 @@ export const matchesObservationChip = (observation: ChipReadable, chip: Observat
     case 'open': return !isClosedObservation(observation.status);
     case 'closed': return isClosedObservation(observation.status);
     case 'fail':
+    case 'warning':
     case 'pass': return observation.result === chip;
   }
 };
 
-/** Failed and Passed are an expectation's own: no other finding has a result. */
+/** Failed, Undetermined and Passed are an expectation's own: no other finding has a result. */
 export const observationChipsOf = (expectation: boolean): ReadonlyArray<ObservationChip> =>
-  (expectation ? OBSERVATION_CHIPS : OBSERVATION_CHIPS.filter((chip) => chip !== 'fail' && chip !== 'pass'));
+  (expectation ? OBSERVATION_CHIPS : OBSERVATION_CHIPS.filter((chip) => chip !== 'fail' && chip !== 'warning' && chip !== 'pass'));
 
 export const observationChipCount = (observations: ReadonlyArray<ChipReadable>, chip: ObservationChip): number =>
   observations.filter((observation) => matchesObservationChip(observation, chip)).length;
@@ -91,12 +92,14 @@ const STATUS_RANK: Record<ObservationStatus, number> = { open: 0, fixed: 1, with
 
 export const observationStatusRank = (status: ObservationStatus): number => STATUS_RANK[status];
 
-/** Failed first: the result a reader comes to act on. */
+/** Failed first: the result a reader comes to act on, then the one that could not tell. */
 export const observationResultRank = (result: ObservationResult | null): number => {
-  if (result === 'fail') {
-    return 0;
+  switch (result) {
+    case 'fail': return 0;
+    case 'warning': return 1;
+    case 'pass': return 2;
+    case null: return 3;
   }
-  return result === 'pass' ? 1 : 2;
 };
 
 /** Open first, then Failed first, then the newest; the order the table opens on before any column is sorted. */

@@ -12,9 +12,27 @@ export const findingIsTest = (finding: {
   || (finding.attackCapabilityId ?? null) !== null
   || (finding.checkName ?? null) !== null;
 
-export const observationResult = (expectation: boolean, exposed: boolean): ObservationResult | null => {
+/**
+ * Whether a finding's observation exposes it, read the one way every reader reads a result: a failed
+ * test, or a defect still reported, exposes it, a pass does not, and a `warning` says neither (null).
+ */
+export const exposureOf = (observation: { status: ObservationStatus, result?: ObservationResult | null }): boolean | null => {
+  if (observation.status !== 'open') {
+    return false;
+  }
+  if (observation.result === 'warning') {
+    return null;
+  }
+  return observation.result !== 'pass';
+};
+
+/** A test's result from its exposure, `exposureOf` read backwards: null is a `warning`. */
+export const observationResult = (expectation: boolean, exposed: boolean | null): ObservationResult | null => {
   if (!expectation) {
     return null;
+  }
+  if (exposed === null) {
+    return 'warning';
   }
   return exposed ? 'fail' : 'pass';
 };

@@ -3,7 +3,7 @@ import type { PgColumn } from 'drizzle-orm/pg-core';
 import { and, asc, count, countDistinct, desc, eq, exists, gt, gte, ilike, inArray, isNotNull, isNull, lt, max, ne, not, notExists, notInArray, or, sql } from 'drizzle-orm';
 import { alias, unionAll } from 'drizzle-orm/pg-core';
 import type { EvidenceState, SupportingAssetExposure } from '../supporting-assets/schema';
-import type { AssetCategory, ExpectationType, FindingDefinitionKind, FindingListState, MisconfigurationCheck, MisconfigurationKind } from '../supporting-assets/constants';
+import type { AssetCategory, EvidenceHistoryOrigin, ExpectationType, FindingDefinitionKind, FindingListState, MisconfigurationCheck, MisconfigurationKind } from '../supporting-assets/constants';
 import type { CatalogueEdgeFunction } from '../controls/capability/constants';
 import type { RepositoryContext } from '../../registry';
 import type { SeverityBand } from './bands';
@@ -598,10 +598,10 @@ export type MisconfigurationOperator = (typeof MISCONFIGURATION_OPERATORS)[numbe
 
 /**
  * What narrows the Assets tab of a misconfiguration unique finding: a null state reads every state,
- * `passed` the assets whose every finding passed.
+ * `passed` the assets whose every finding passed, `undetermined` those whose worst one could not tell.
  */
 export type UniqueMisconfigurationAssetsFilter = UniqueMisconfigurationRef & {
-  state: EvidenceState | 'passed' | null,
+  state: EvidenceState | 'passed' | 'undetermined' | null,
   operatedBy: MisconfigurationOperator,
   /** The asset families a control protects, those of the controls a link names; null reads every family. */
   families?: ReadonlyArray<AssetCategory> | null,
@@ -631,12 +631,15 @@ const uniqueMisconfigurationAssetsWhere = ({ db, views }: Pick<RepositoryContext
 };
 
 /**
- * A check's finding, worst first: applicable, then set aside or closed, then passed, which only a
- * compliance check can read, and only when none of its observations still fails under a person's decision.
+ * A check's finding, worst first: applicable, then undetermined, then set aside or closed, then
+ * passed, which only a compliance check can read, and only when none of its observations still fails
+ * under a person's decision.
  */
-const MISCONFIGURATION_PASSED_RANK = 2;
+const MISCONFIGURATION_UNDETERMINED_RANK = 1;
+const MISCONFIGURATION_PASSED_RANK = 3;
 const misconfigurationStateRank = (views: RepositoryContext['views']) => sql<number>`(case
   when ${views.assetEvidence.currentState} = ${'applicable' satisfies EvidenceState} then 0
+  when ${views.assetEvidence.currentStateOrigin} = ${'undetermined' satisfies EvidenceHistoryOrigin} then ${MISCONFIGURATION_UNDETERMINED_RANK}
   when ${views.assetEvidence.latestVerdictExposed} = false
     and ${views.assetEvidence.checkName} is not null
     and not exists (
@@ -644,7 +647,7 @@ const misconfigurationStateRank = (views: RepositoryContext['views']) => sql<num
       where ${views.assetEvidenceSources.assetEvidenceId} = ${views.assetEvidence.id}
         and ${views.assetEvidenceSources.status} = 'open' and ${views.assetEvidenceSources.isExposed}
     ) then ${MISCONFIGURATION_PASSED_RANK}
-  else 1 end)`;
+  else 2 end)`;
 
 /** Each asset carrying a finding of the kind in the estate, in the state of its worst one. */
 const worstMisconfigurationPerAsset = ({ db, views }: Pick<RepositoryContext, 'db' | 'views'>, filter: Omit<UniqueMisconfigurationAssetsFilter, 'state'> & { definitionId: string | null }) => {
@@ -656,6 +659,7 @@ const worstMisconfigurationPerAsset = ({ db, views }: Pick<RepositoryContext, 'd
       supportingAssetId: views.assetEvidence.supportingAssetId,
       currentState: views.assetEvidence.currentState,
       passed: sql<boolean>`(${rank} = ${MISCONFIGURATION_PASSED_RANK})`.as('passed'),
+      undetermined: sql<boolean>`(${rank} = ${MISCONFIGURATION_UNDETERMINED_RANK})`.as('undetermined'),
       stateChangedAt: views.assetEvidence.currentStateChangedAt,
       createdAt: views.assetEvidence.createdAt,
       evaluatedAt: views.assetEvidence.evaluatedAt,
@@ -1357,6 +1361,7 @@ export const findingScoreRepository = defineRepository({
           else coalesce((select ${latest.dismissalType} from ${latest}) = 'risk_accepted', false)
         end)`.as('impacted'),
         passed: sql<boolean>`bool_or(${listedState(views)} = 'passed')`.as('passed'),
+        undetermined: sql<boolean>`bool_or(${listedState(views)} = 'undetermined')`.as('undetermined'),
       })
       .from(views.assetEvidence)
       .innerJoin(...definitionJoin(views))
@@ -1370,7 +1375,7 @@ export const findingScoreRepository = defineRepository({
     const [counts] = await db
       .select({
         impacted: sql<number>`count(*) filter (where ${perAsset.impacted})`.mapWith(Number),
-        passed: sql<number>`count(*) filter (where ${perAsset.passed} and not ${perAsset.impacted})`.mapWith(Number),
+        passed: sql<number>`count(*) filter (where ${perAsset.passed} and not ${perAsset.impacted} and not ${perAsset.undetermined})`.mapWith(Number),
       })
       .from(perAsset);
     return {
@@ -2315,6 +2320,7 @@ export const findingScoreRepository = defineRepository({
         cveRef: sql<string | null>`max(${views.assetEvidence.cveId}::text)`.as('cve_ref'),
         applicable: sql<boolean>`bool_or(${state} = 'applicable')`.as('applicable'),
         passed: sql<boolean>`bool_or(${state} = 'passed')`.as('passed'),
+        undetermined: sql<boolean>`bool_or(${state} = 'undetermined')`.as('undetermined'),
         inStates: (states === null
           ? sql<boolean>`true`
           : states.length === 0 ? sql<boolean>`false` : sql<boolean>`bool_or(${inArray(state, [...states])})`).as('in_states'),
@@ -2329,7 +2335,7 @@ export const findingScoreRepository = defineRepository({
       .groupBy(views.assetEvidence.definitionId, views.assetEvidence.supportingAssetId, views.supportingAssets.categoryId)
       .as('definition_per_asset');
     const isApplicable = sql`${perAsset.applicable}`;
-    const isPassed = sql`(${perAsset.passed} and not ${perAsset.applicable})`;
+    const isPassed = sql`(${perAsset.passed} and not ${perAsset.applicable} and not ${perAsset.undetermined})`;
     const groups = await db
       .select({
         definitionId: perAsset.definitionId,
@@ -2869,7 +2875,13 @@ export const findingScoreRepository = defineRepository({
   ) => {
     const params = await resolveMisconfiguration({ db, views }, filter);
     const worst = worstMisconfigurationPerAsset({ db, views }, params);
-    const where = params.state === null ? undefined : (params.state === 'passed' ? eq(worst.passed, true) : eq(worst.currentState, params.state));
+    const where = params.state === null
+      ? undefined
+      : params.state === 'passed'
+        ? eq(worst.passed, true)
+        : params.state === 'undetermined'
+          ? eq(worst.undetermined, true)
+          : and(eq(worst.currentState, params.state), eq(worst.undetermined, false));
     const [rows, [total]] = await Promise.all([
       db
         .select({
@@ -2880,6 +2892,7 @@ export const findingScoreRepository = defineRepository({
           assetCategoryId: views.supportingAssets.categoryId,
           currentState: worst.currentState,
           passed: worst.passed,
+          undetermined: worst.undetermined,
           stateChangedAt: worst.stateChangedAt,
           createdAt: worst.createdAt,
           evaluatedAt: worst.evaluatedAt,

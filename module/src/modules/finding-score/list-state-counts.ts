@@ -3,7 +3,7 @@ import { FINDING_LIST_STATES } from '../supporting-assets/constants';
 
 /** Every list state, a state no finding stands in at zero. */
 export const tallyListStates = (rows: ReadonlyArray<{ state: FindingListState, value: number }>): Record<FindingListState, number> => {
-  const counts: Record<FindingListState, number> = { applicable: 0, passed: 0, resolved: 0, set_aside: 0 };
+  const counts: Record<FindingListState, number> = { applicable: 0, undetermined: 0, passed: 0, resolved: 0, set_aside: 0 };
   for (const { state, value } of rows) {
     counts[state] += Number(value);
   }

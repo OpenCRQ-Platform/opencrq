@@ -516,6 +516,7 @@ const ControlUniqueFindingRowSchema = z.object({
 
 const ListStateCountsSchema = z.object({
   applicable: z.number().int(),
+  undetermined: z.number().int(),
   passed: z.number().int(),
   resolved: z.number().int(),
   set_aside: z.number().int(),
@@ -586,6 +587,7 @@ const UniqueMisconfigurationAssetSchema = z.object({
   assetCategoryId: z.enum(ASSET_CATEGORY_VALUES),
   currentState: z.enum(EVIDENCE_STATE_VALUES),
   passed: z.boolean(),
+  undetermined: z.boolean(),
   stateChangedAt: z.date().nullable(),
   createdAt: z.date(),
   evaluatedAt: z.date().nullable(),
@@ -900,8 +902,8 @@ export const findingScoreRouter = (procedure: TenantProcedure) => router({
     .input(uniqueMisconfigurationInput.extend({
       page: z.number().int().min(1).default(1),
       limit: z.number().int().min(1).max(100).default(50),
-      /** `passed`: the assets whose every finding passed the check. */
-      state: z.enum([...EVIDENCE_STATE_VALUES, 'passed']).nullable().default('applicable'),
+      /** `passed`: the assets whose every finding passed the check; `undetermined`: those whose worst finding could not tell. */
+      state: z.enum([...EVIDENCE_STATE_VALUES, 'passed', 'undetermined']).nullable().default('applicable'),
       operatedBy: z.enum(MISCONFIGURATION_OPERATORS).default('all'),
       /** Controls' catalogue ids: the assets of the families they protect alone. */
       protectedBy: z.array(z.string().min(1).max(CONTROL_EXTERNAL_ID_MAX_LENGTH)).min(1).max(CONTROL_FILTER_MAX_CONTROLS).nullable().default(null),

@@ -10,7 +10,7 @@ const isFindingListState = (value: string): value is FindingListState =>
 /** The single states an address carried before the list states split the dismissed one. */
 const LEGACY_STATES: Record<string, ReadonlyArray<FindingListState>> = {
   all: FINDING_LIST_STATES,
-  dismissed: ['passed', 'resolved', 'set_aside'],
+  dismissed: ['undetermined', 'passed', 'resolved', 'set_aside'],
 };
 
 /** The states a `state` param names, in the order the menu lists them; never empty, since the filter never empties. */
@@ -44,8 +44,8 @@ export const findingListStatesParam = z.coerce.string()
   .catch(DEFAULT_FINDING_LIST_STATES)
   .default(DEFAULT_FINDING_LIST_STATES);
 
-/** Only a test that holds reads Passed. */
+/** Only a test reads Passed or Undetermined. */
 export const typeCanPass = (type: FindingDefinitionKind | 'all'): boolean => type === 'all' || isTestFindingKind(type);
 
 export const findingListStatesForType = (states: ReadonlyArray<FindingListState>, type: FindingDefinitionKind | 'all'): Array<FindingListState> =>
-  (typeCanPass(type) ? [...states] : parseFindingListStates(states.filter((state) => state !== 'passed').join(',')));
+  (typeCanPass(type) ? [...states] : parseFindingListStates(states.filter((state) => state !== 'passed' && state !== 'undetermined').join(',')));

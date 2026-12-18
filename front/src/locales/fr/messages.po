@@ -828,6 +828,9 @@ msgstr "{days, plural, one {Rouge depuis # jour} other {Rouge depuis # jours}}"
 msgid "{days, plural, one {Set aside # day ago} other {Set aside # days ago}}"
 msgstr "{days, plural, one {Mis de côté il y a # jour} other {Mis de côté il y a # jours}}"
 
+msgid "{days, plural, one {Undetermined for # day} other {Undetermined for # days}}"
+msgstr "{days, plural, one {Indéterminé depuis # jour} other {Indéterminé depuis # jours}}"
+
 msgid "{daysLeft, plural, one {{until} (# day left)} other {{until} (# days left)}}"
 msgstr "{daysLeft, plural, one {{until} (# jour restant)} other {{until} (# jours restants)}}"
 
@@ -6961,6 +6964,9 @@ msgstr "Premier test : aucun défaut vu, la vérification est réussie."
 msgid "First test: the defect is seen, the finding is applicable."
 msgstr "Premier test : le défaut est vu, le finding est applicable."
 
+msgid "First test: the test could not tell, the finding is undetermined, to check."
+msgstr "Premier test : le test n'a pas pu trancher, le finding est indéterminé, à vérifier."
+
 msgid "First-year cost"
 msgstr "Coût de la première année"
 
@@ -10675,6 +10681,9 @@ msgstr "Retour sur un an"
 msgid "Only"
 msgstr "Uniquement"
 
+msgid "Only an attack simulation or a compliance check can be undetermined"
+msgstr "Seule une simulation d'attaque ou une vérification de conformité peut être indéterminée"
+
 msgid "Only an attack simulation or a compliance check passes"
 msgstr "Seule une simulation d'attaque ou une vérification de conformité peut être réussie"
 
@@ -13676,8 +13685,8 @@ msgstr "Mis de côté ou plus signalés : {dismissed}"
 msgid "Set aside or resolved"
 msgstr "Mis de côté ou résolu"
 
-msgid "Set aside, resolved or passed"
-msgstr "Mis de côté, résolu ou réussi"
+msgid "Set aside, resolved, passed or undetermined"
+msgstr "Mis de côté, résolu, réussi ou indéterminé"
 
 msgid "Set at least one condition"
 msgstr "Définissez au moins une condition"
@@ -15566,6 +15575,12 @@ msgstr "TEF désormais lue dans la version {to} du catalogue, auparavant {from}"
 msgid "The tenant's latest compliance assessments, with their mean maturity and how far they are answered. A framework assessed in Drata shows how many of its in-scope requirements are ready instead."
 msgstr "Les dernières évaluations de conformité du tenant, avec leur maturité moyenne et leur avancement. Un référentiel évalué dans Drata montre à la place combien de ses exigences dans le périmètre sont prêtes."
 
+msgid "The test could not tell again: the finding stays undetermined, to check."
+msgstr "Le test n'a de nouveau pas pu trancher : le finding reste indéterminé, à vérifier."
+
+msgid "The test could not tell: the finding is undetermined, to check."
+msgstr "Le test n'a pas pu trancher : le finding est indéterminé, à vérifier."
+
 msgid "The test's expectations"
 msgstr "Les attentes du test"
 
@@ -16551,6 +16566,22 @@ msgstr "Inchangé"
 
 msgid "Unclassified actor"
 msgstr "Acteur non classé"
+
+msgctxt "observation filter"
+msgid "Undetermined"
+msgstr "Indéterminé"
+
+msgctxt "observation result"
+msgid "Undetermined"
+msgstr "Indéterminé"
+
+msgctxt "finding state"
+msgid "Undetermined, to check"
+msgstr "Indéterminé, à vérifier"
+
+msgctxt "misconfiguration asset state"
+msgid "Undetermined, to check"
+msgstr "Indéterminé, à vérifier"
 
 msgid "Undo a merge into “{name}”"
 msgstr "Annuler une fusion dans « {name} »"

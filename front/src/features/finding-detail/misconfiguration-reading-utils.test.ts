@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { checkRunReadings, latestReasonOf, testLinkOf } from './misconfiguration-reading-utils';
 
-const runs = (...exposed: Array<boolean>) => exposed.map((isExposed) => ({ isExposed }));
+const runs = (...exposed: Array<boolean | null>) => exposed.map((isExposed) => ({ isExposed }));
 
 describe('checkRunReadings', () => {
   it('reads each run against the one before it, newest first', () => {
@@ -12,6 +12,12 @@ describe('checkRunReadings', () => {
   it('reads the oldest run as a first test only when no older run was left out', () => {
     expect(checkRunReadings(runs(false, true), false)).toEqual(['passed', 'failed']);
     expect(checkRunReadings(runs(false), false)).toEqual(['passed']);
+  });
+
+  it('reads a run that could not tell as its own result, never as a pass or a failure again', () => {
+    expect(checkRunReadings(runs(null, null, true), true)).toEqual(['undetermined-again', 'undetermined', 'first-failed']);
+    expect(checkRunReadings(runs(false, null), true)).toEqual(['passed', 'first-undetermined']);
+    expect(checkRunReadings(runs(true, null), false)).toEqual(['failed', 'undetermined']);
   });
 
   it('reads no run as nothing', () => {

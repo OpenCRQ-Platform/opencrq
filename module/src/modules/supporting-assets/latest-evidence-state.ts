@@ -45,7 +45,7 @@ export const historyRowEnteredAt = ({ views }: Pick<RepositoryContext, 'views'>)
   ))`.mapWith(history.stateChangedAt);
 };
 
-/** A test verdict as the state it argues for: an expectation that held is `dismissed`, and no verdict argues for none. */
+/** A test verdict as the state it argues for: a test that held is `dismissed`, and a test that could not tell, or no verdict, argues for none. */
 export const verdictState = (isExposed: SQLWrapper) =>
   sql<EvidenceState>`case when ${isExposed} then 'applicable' when not ${isExposed} then 'dismissed' end`;
 
@@ -113,6 +113,7 @@ export const findingListState = (views: RepositoryContext['views'], definitionKi
 /** `findingListState` of any state and cause, such as a history row's. */
 export const listStateOf = (state: SQLWrapper, origin: SQLWrapper, definitionKind: SQLWrapper) => sql<FindingListState>`case
   when ${state} = 'applicable' then 'applicable'
+  when ${origin} = 'undetermined' then 'undetermined'
   when ${origin} = 'not_exposed' and ${isTestKind(definitionKind)} then 'passed'
   when ${origin} in ('not_exposed', 'no_longer_reported') then 'resolved'
   else 'set_aside'

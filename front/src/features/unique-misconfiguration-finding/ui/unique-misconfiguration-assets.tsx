@@ -32,6 +32,13 @@ const PAGE_LIMIT = 50;
 
 type AssetRow = UniqueMisconfigurationAsset & { id: string };
 
+const assetOrigin = ({ undetermined, passed }: { undetermined: boolean, passed: boolean }): 'undetermined' | 'not_exposed' | null => {
+  if (undetermined) {
+    return 'undetermined';
+  }
+  return passed ? 'not_exposed' : null;
+};
+
 const columns = (flawKind: FlawKind): Array<ColumnDefWithOptionsHeader<AssetRow, unknown>> => [
   {
     id: 'assetName',
@@ -61,8 +68,8 @@ const columns = (flawKind: FlawKind): Array<ColumnDefWithOptionsHeader<AssetRow,
     accessorFn: (row) => row.currentState,
     header: t`State`,
     size: 150,
-    // A passed asset reads as its test left it; a finding set aside by a person reads as set aside.
-    cell: ({ row }): ReactElement => <EvidenceStateChip state={row.original.currentState} kind={flawKind} origin={row.original.passed ? 'not_exposed' : null} dismissalType={null} />,
+    // A passed or undetermined asset reads as its test left it; a finding set aside by a person reads as set aside.
+    cell: ({ row }): ReactElement => <EvidenceStateChip state={row.original.currentState} kind={flawKind} origin={assetOrigin(row.original)} dismissalType={null} />,
   },
   {
     id: 'duration',
@@ -96,6 +103,7 @@ const stateLabel = (state: MisconfigurationAssetStateFilter, flawKind: FlawKind)
   switch (state) {
     case 'applicable': return applicableStateLabel(flawKind);
     case 'dismissed': return dismissedStateFilterLabel(flawKind);
+    case 'undetermined': return t({ message: 'Undetermined, to check', context: 'misconfiguration asset state' });
     case 'passed': return t({ message: 'Passed', context: 'misconfiguration asset state' });
     case 'all': return undefined;
   }

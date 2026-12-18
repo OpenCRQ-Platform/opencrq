@@ -16,6 +16,17 @@ describe('supersedesObservation', () => {
     expect(supersedesObservation({ observedAt: t0, status: 'open', result: 'pass' }, { observedAt: t0, status: 'open', result: 'fail' })).toBe(false);
   });
 
+  it('puts the worst result first at the same instant: a fail, then a test that could not tell, then a pass', () => {
+    expect(supersedesObservation({ observedAt: t0, status: 'open', result: 'warning' }, { observedAt: t0, status: 'open', result: 'pass' })).toBe(true);
+    expect(supersedesObservation({ observedAt: t0, status: 'open', result: 'pass' }, { observedAt: t0, status: 'open', result: 'warning' })).toBe(false);
+    expect(supersedesObservation({ observedAt: t0, status: 'open', result: 'fail' }, { observedAt: t0, status: 'open', result: 'warning' })).toBe(true);
+    expect(supersedesObservation({ observedAt: t0, status: 'open', result: 'warning' }, { observedAt: t0, status: 'open', result: 'fail' })).toBe(false);
+  });
+
+  it('lets a later test that could not tell replace an earlier pass', () => {
+    expect(supersedesObservation({ observedAt: t1, status: 'open', result: 'warning' }, { observedAt: t0, status: 'open', result: 'pass' })).toBe(true);
+  });
+
   it('puts an open over a closing at the same instant', () => {
     expect(supersedesObservation({ observedAt: t0, status: 'open' }, { observedAt: t0, status: 'withdrawn' })).toBe(true);
     expect(supersedesObservation({ observedAt: t0, status: 'fixed' }, { observedAt: t0, status: 'open' })).toBe(false);

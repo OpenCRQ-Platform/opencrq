@@ -867,9 +867,9 @@ measured where a row of the mapping measures it, with a reach and no technique (
 its primary assets with a role of `HARVEST_TARGET_LINK_ROLES` (third-party endpoints included), each at
 its result read from its findings (`findScenarioDataCarrierVerdicts`, `findAssetFindingVerdicts`), never
 stored: the rows the layer's Findings tab lists, the findings whose definition the mapping counts
-against the layer, on an asset of a family it protects (`findCountedFindings`). Only an Applicable or
-Passed finding counts, through its open observations: a test's (an attack simulation or a compliance check) fails on a `fail` result and
-passes on a `pass`, a defect's always fails, and a Resolved or Set aside finding counts for nothing. An
+against the layer, on an asset of a family it protects (`findCountedFindings`). Only an Applicable,
+Undetermined or Passed finding counts (`STANDING_TEST_LIST_STATES`), through its open observations: a test's (an attack simulation or a compliance check) fails on a `fail` result,
+passes on a `pass` and counts for nothing on a `warning`, a defect's always fails, and a Resolved or Set aside finding counts for nothing. An
 observation of a compliance check counts only for the controls it credits (`observationCredits`,
 `control-points/check-runs.ts`): those its rules added when it entered, and those its source declared
 unless a `replace` rule entered on it, so two checks from two tools filed under one name never credit
@@ -1016,8 +1016,9 @@ and whichever sources report it, a lab VM only OpenAEV knows included. A test is
 of a host of that population: the finding is the cell (control, function, technique or sub-technique),
 each source's test in each scenario one of its observations (`viewsByTestRun`,
 `supporting-assets/test-runs.ts`), read at its latest result, so a replay of the scenario refreshes
-the test rather than adding one, and every open observation is one vote. Only an open observation carrying a result, of a finding still
-standing, votes (`standingVote`, `control-validation/repository.ts`): Applicable or Passed. A Resolved or Set aside finding and
+the test rather than adding one, and every open observation is one vote. Only an open observation carrying a `pass` or a `fail`, of a finding still
+standing, votes (`standingVote`, `control-validation/repository.ts`): Applicable, Undetermined or Passed. A `warning`, a test that ran
+and could not tell, casts no vote, so the pass it replaced stops counting, and the replay reads its logged verdict the same way. A Resolved or Set aside finding and
 one whose observations are all retired, fixed or withdrawn cast none. Every vote counts in `T`, none
 deduplicated per host: a host tested on two sub-techniques, or by two scenarios, weighs two tests,
 and a failure on one is never hidden by a success on the other. `n` counts the distinct hosts among

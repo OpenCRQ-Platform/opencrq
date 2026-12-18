@@ -19,7 +19,7 @@ import type {
   supportingAssetMachineProperties,
   supportingAssetSources,
 } from './schema';
-import type { AffectedAssetsFlaw, AffectedAssetSortKey, AssetCriticalityRule, AssetIdentityProvider, AssetRelationKind, AssetRelationSource, DismissalReasonCode, DismissalType, EvidenceActivityScope, EvidenceSourceOrigin, FindingSourcePushIdentity, MisconfigurationCheck, MisconfigurationKind, ObservationSource, OutsideSourceType } from './constants';
+import type { AffectedAssetsFlaw, AffectedAssetSortKey, AssetCriticalityRule, AssetIdentityProvider, AssetRelationKind, AssetRelationSource, DismissalReasonCode, DismissalType, EvidenceActivityScope, EvidenceHistoryOrigin, EvidenceSourceOrigin, FindingSourcePushIdentity, MisconfigurationCheck, MisconfigurationKind, ObservationSource, OutsideSourceType } from './constants';
 import type { EvidenceActivityDay } from './evidence-activity';
 import type { ExtractPublicFromDef, InferRepository, ServiceContext } from '../../registry';
 import type { AssetManualValue, AssetObservation, AssetObservationProperties, ConnectorAssetInput, ConnectorAssetProperties, ManualAssetProperties, PushedAssetInput, PushedEvidenceInput, ReportedSoftware } from './types';
@@ -57,7 +57,7 @@ import { assetHintIdentities, matchAssetHints, readAssetHints } from './asset-hi
 import { compareFindingKeys } from './finding-lock-order';
 import { deriveFindingRow, isEntryRow, standingOfObservation } from './finding-state';
 import { observationScope } from './observation-reading';
-import { findingIsTest, observationResult, observationStatus } from './observation-status';
+import { exposureOf, findingIsTest, observationResult, observationStatus } from './observation-status';
 import { isClosingStatus, isObservationClosing, observationClosingSchema, parseObservationMessage } from './observation-message';
 import { latestObservation, observationEffect } from './observation-ordering';
 import { decodeObservationJournalValue, journalOfMessage, observationActorOf, personActor } from './observation-journal';
@@ -183,7 +183,8 @@ const evidenceUniqueKey = (row: { supportingAssetId: string, definitionId: strin
 type BulkEvidenceRow = FindingColumns & {
   id: string,
   supportingAssetId: string,
-  isExposed: boolean,
+  /** Null for a test that ran and could not tell (`exposureOf`). */
+  isExposed: boolean | null,
   /** When the source observed it. Required, or the verdict log and the source would date it differently. */
   evaluatedAt: Date,
   /** Null on an XTM One push, which names no connector of this instance (`origin` `xtm_one`), and on an outside source. */
@@ -264,7 +265,15 @@ const dedupeSourcesByMostRecent = (evidences: Array<FiledEvidenceRow>): Array<Fi
 const sourceKey = (assetEvidenceId: string, connectorId: string | null, sourceFindingId: string | null, campaignId: string | null) =>
   JSON.stringify([assetEvidenceId, connectorId, sourceFindingId, campaignId]);
 
-type SourceStandingRow = { id: string, isExposed: boolean, evaluatedAt: Date | null };
+/** The exposure an observation agreeing with a finding's sync cause reports. */
+const exposureOfOrigin = (origin: EvidenceHistoryOrigin): boolean | null => {
+  if (origin === 'undetermined') {
+    return null;
+  }
+  return origin === 'exposed' || origin === 'entered';
+};
+
+type SourceStandingRow = { id: string, isExposed: boolean | null, evaluatedAt: Date | null };
 
 const buildVerdictChanges = (params: {
   evidences: Array<FiledEvidenceRow>,
@@ -532,7 +541,7 @@ const upsertEvidenceBatch = async (
       campaignId: e.campaignId,
       origin,
       source: sourceOf(e),
-      status: observationStatus({ expectation, withdrawn: false, exposed: e.isExposed, reporting: true }),
+      status: observationStatus({ expectation, withdrawn: false, exposed: e.isExposed === true, reporting: true }),
       result: observationResult(expectation, e.isExposed),
       observedAt: e.evaluatedAt,
       subSource: message.subSource ?? null,
@@ -541,7 +550,7 @@ const upsertEvidenceBatch = async (
       createdBy: e.createdBy ?? null,
       withdrawnAt: null,
       scope: message.scope ?? '',
-      isExposed: e.isExposed,
+      isExposed: e.isExposed === true,
       reason: e.reason,
       link: message.provenance?.link ?? null,
       campaignName: message.provenance?.campaign?.name ?? null,
@@ -647,12 +656,12 @@ const upsertEvidenceBatch = async (
   // A finding whose state this batch moved points at the observation of the batch that agrees
   // with its new state, the latest one, rather than at the one it last pointed to.
   const changedEvidenceIds = new Map((await rederiveFindings(repo, eventOrigin.tenantId, { evidenceIds }, null, replay?.at ?? new Date()))
-    .map(({ row }) => [row.assetEvidenceId, row.state]));
+    .map(({ row }) => [row.assetEvidenceId, exposureOfOrigin(row.origin)]));
   const agreeingByEvidenceId = new Map<string, BulkEvidenceRow>();
   for (const evidence of filed) {
     const evidenceId = upsertedByKey.get(evidenceUniqueKey(evidence))?.id;
     const changedTo = evidenceId === undefined ? undefined : changedEvidenceIds.get(evidenceId);
-    if (evidenceId === undefined || changedTo === undefined || evidence.isExposed !== (changedTo === 'applicable')) {
+    if (evidenceId === undefined || changedTo === undefined || evidence.isExposed !== changedTo) {
       continue;
     }
     const current = agreeingByEvidenceId.get(evidenceId);
@@ -1693,7 +1702,7 @@ const rowOfMessage = (
   attackTechnique: target.attackTechnique ?? null,
   attackProcedureId: target.attackProcedureId ?? null,
   checkName: target.checkName ?? null,
-  isExposed: message.status === 'open' && message.result !== 'pass',
+  isExposed: exposureOf(message),
   evaluatedAt: observedAt,
   connectorId: sender.kind === 'connector' ? sender.connectorId : null,
   sourceFindingId: storedObservationId(sender, message.id),

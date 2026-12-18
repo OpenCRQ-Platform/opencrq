@@ -152,8 +152,11 @@ export type EvidenceSourceOrigin = (typeof EVIDENCE_SOURCE_ORIGIN_VALUES)[number
 export const OBSERVATION_STATUS_VALUES = ['open', 'fixed', 'withdrawn', 'not_reported', 'retired'] as const;
 export type ObservationStatus = (typeof OBSERVATION_STATUS_VALUES)[number];
 
-/** What a test said, on an expectation's observation only. */
-export const OBSERVATION_RESULT_VALUES = ['pass', 'fail'] as const;
+/**
+ * What a test said, on a test's observation only. `warning` is a test that ran and could not tell: it
+ * argues for no state, so it is neither a failure nor a pass.
+ */
+export const OBSERVATION_RESULT_VALUES = ['pass', 'fail', 'warning'] as const;
 export type ObservationResult = (typeof OBSERVATION_RESULT_VALUES)[number];
 
 /** The source type a person registered for a connector written outside OpenCRQ, matching `FINDING_SOURCE_TYPE_PATTERN`. */
@@ -440,9 +443,11 @@ export type EvidenceState = (typeof EVIDENCE_STATES)[number];
 export const DEFAULT_EVIDENCE_STATE: EvidenceState = 'applicable';
 
 /**
- * Why a finding is in the state its history row records. The three sync causes are derived from the
- * finding's sources: one still reports it exposed (`exposed`), one still reports it and none exposed
- * (`not_exposed`), or none reports it any more (`no_longer_reported`). The others are a person's
+ * Why a finding is in the state its history row records. The four sync causes are derived from the
+ * finding's sources, the worst first: one still reports it exposed (`exposed`), one still reports a
+ * test that could not tell and none exposed (`undetermined`), one still reports it and none exposed
+ * (`not_exposed`), or none reports it any more (`no_longer_reported`). An undetermined finding is
+ * dismissed, since a test without a result exposes nothing. The others are a person's
  * decision (`user`), a person handing the finding back to its sources (`reset`), and a person
  * entering the finding by hand (`entered`), which is no decision: it holds the finding only while
  * the observation entered by hand stays open. An entry stored before `entered` existed is a `user`
@@ -450,18 +455,22 @@ export const DEFAULT_EVIDENCE_STATE: EvidenceState = 'applicable';
  *
  * A history row is never a test run: those are `asset_evidence_verdicts`.
  */
-export const EVIDENCE_HISTORY_ORIGINS = ['exposed', 'not_exposed', 'no_longer_reported', 'user', 'reset', 'entered'] as const;
+export const EVIDENCE_HISTORY_ORIGINS = ['exposed', 'undetermined', 'not_exposed', 'no_longer_reported', 'user', 'reset', 'entered'] as const;
 export type EvidenceHistoryOrigin = (typeof EVIDENCE_HISTORY_ORIGINS)[number];
 
 /** The causes derived from a finding's sources, as opposed to a person's decision or handover. */
-export const SYNC_ORIGINS = ['exposed', 'not_exposed', 'no_longer_reported'] as const satisfies ReadonlyArray<EvidenceHistoryOrigin>;
+export const SYNC_ORIGINS = ['exposed', 'undetermined', 'not_exposed', 'no_longer_reported'] as const satisfies ReadonlyArray<EvidenceHistoryOrigin>;
 
 /**
  * A finding's state as the findings lists filter on it: the dismissed state split by what dismissed
- * it. A run that proved the check held is `passed`, a source that reports only problems and stopped
+ * it. A test whose latest run could not tell, with none failing, is `undetermined`, a run that
+ * proved the check held is `passed`, a source that reports only problems and stopped
  * reporting this one is `resolved`, and a person's decision, still in force after a handover the
  * sources have not answered yet, is `set_aside`. A connector reports a CVE exposed or not at all, so a
- * CVE is never `passed`.
+ * CVE is never `passed` nor `undetermined`.
  */
-export const FINDING_LIST_STATES = ['applicable', 'passed', 'resolved', 'set_aside'] as const;
+export const FINDING_LIST_STATES = ['applicable', 'undetermined', 'passed', 'resolved', 'set_aside'] as const;
 export type FindingListState = (typeof FINDING_LIST_STATES)[number];
+
+/** The states of a test finding whose observations still vote: neither resolved nor set aside by a person. */
+export const STANDING_TEST_LIST_STATES = ['applicable', 'undetermined', 'passed'] as const satisfies ReadonlyArray<FindingListState>;

@@ -1,10 +1,9 @@
 import { CONTROL_EXTERNAL_ID_MAX_LENGTH, CONTROL_FILTER_MAX_CONTROLS } from '@app/module/client';
 import { z } from 'zod';
-import { EVIDENCE_STATE_FILTERS } from '../../utils/evidence-state-utils';
 import { controlFilterIds } from '../supporting-assets/supporting-asset-findings-list-search';
 
-/** Every state, and the assets every port of which passed the check. */
-export const MISCONFIGURATION_ASSET_STATE_FILTERS = [...EVIDENCE_STATE_FILTERS, 'passed'] as const;
+/** Every state, the assets whose worst port could not tell, and the assets every port of which passed the check. */
+export const MISCONFIGURATION_ASSET_STATE_FILTERS = ['all', 'applicable', 'undetermined', 'dismissed', 'passed'] as const;
 
 export type MisconfigurationAssetStateFilter = (typeof MISCONFIGURATION_ASSET_STATE_FILTERS)[number];
 

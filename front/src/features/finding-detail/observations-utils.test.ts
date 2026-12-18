@@ -6,6 +6,7 @@ import {
   observationChipsOf,
   observationMetadataLine,
   observationMetadataParts,
+  observationResultRank,
   observationSourceSlug,
   observationStackSources,
   reportingSourceNamesOf,
@@ -80,7 +81,7 @@ describe('the chips', () => {
   const retired = { status: 'retired', result: 'pass' } as const;
 
   it('offer Failed and Passed on an expectation only', () => {
-    expect(observationChipsOf(true)).toEqual(['all', 'open', 'closed', 'fail', 'pass']);
+    expect(observationChipsOf(true)).toEqual(['all', 'open', 'closed', 'fail', 'warning', 'pass']);
     expect(observationChipsOf(false)).toEqual(['all', 'open', 'closed']);
   });
 
@@ -92,6 +93,18 @@ describe('the chips', () => {
     expect(observationChipCount(observations, 'fail')).toBe(1);
     expect(observationChipCount(observations, 'pass')).toBe(2);
     expect(matchesObservationChip(retired, 'open')).toBe(false);
+  });
+
+  it('count an undetermined result under its own chip', () => {
+    const warning = { status: 'open', result: 'warning' } as const;
+    expect(observationChipCount([open, warning, passed], 'warning')).toBe(1);
+    expect(matchesObservationChip(warning, 'fail')).toBe(false);
+  });
+});
+
+describe('observationResultRank', () => {
+  it('ranks Failed, then Undetermined, then Passed, then no result', () => {
+    expect([observationResultRank('pass'), observationResultRank(null), observationResultRank('warning'), observationResultRank('fail')]).toEqual([2, 3, 1, 0]);
   });
 });
 

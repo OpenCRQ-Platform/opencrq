@@ -19,7 +19,7 @@ const findingsRoute = createRoute({
 });
 const routeTree = rootRoute.addChildren([findingsRoute]);
 
-const ALL_STATES = 'applicable,passed,resolved,set_aside';
+const ALL_STATES = 'applicable,undetermined,passed,resolved,set_aside';
 
 const at = async (pathname: string) => {
   const router = createRouter({ routeTree, history: createMemoryHistory({ initialEntries: [pathname] }) });

@@ -1069,14 +1069,16 @@ export const mergeFindings = async (
       cross join lateral (
         select
           case when o.opened_at is not null then 'applicable' else 'dismissed' end as state,
-          case when o.opened_at is not null then 'exposed' when o.reporting then 'not_exposed' else 'no_longer_reported' end as origin,
+          case when o.opened_at is not null then 'exposed' when o.undetermined then 'undetermined' when o.reporting then 'not_exposed' else 'no_longer_reported' end as origin,
           case when o.opened_at is not null then o.opened_at when o.reporting then o.closed_at else o.silent_at end as observed_at,
-          case when o.opened_at is not null then o.opening_reason when o.reporting then o.closing_reason end as reason
+          case when o.opened_at is not null then o.opening_reason when o.undetermined then o.undetermined_reason when o.reporting then o.closing_reason end as reason
         from (
           select
             (array_agg(s.observed_at order by s.observed_at, s.id) filter (where s.reporting and s.exposed))[1] as opened_at,
             (array_agg(s.reason order by s.observed_at, s.id) filter (where s.reporting and s.exposed))[1] as opening_reason,
             bool_or(s.reporting) as reporting,
+            coalesce(bool_or(s.reporting and s.exposed is null), false) as undetermined,
+            (array_agg(s.reason order by s.observed_at desc, s.id desc) filter (where s.reporting and s.exposed is null))[1] as undetermined_reason,
             max(s.observed_at) filter (where s.reporting or s.exposed) as closed_at,
             (array_agg(s.reason order by s.observed_at desc, s.id desc) filter (where s.reporting))[1] as closing_reason,
             max(s.observed_at) as silent_at
@@ -1085,7 +1087,11 @@ export const mergeFindings = async (
               case when src.reason is null or nullif(btrim(src.campaign_name), '') is null then src.reason
                 else src.reason || ' in campaign ' || btrim(src.campaign_name) end as reason,
               src.status in ('open', 'fixed') as reporting,
-              case when src.status in ('open', 'fixed') then src.status = 'open' and src.result is distinct from 'pass' else src.is_exposed end as exposed
+              case
+                when src.status = 'fixed' then false
+                when src.status = 'open' then case src.result when 'pass' then false when 'warning' then null else true end
+                else src.is_exposed
+              end as exposed
             from asset_evidence_sources src
             where src.tenant_id = e.tenant_id and src.asset_evidence_id = e.id and src.origin <> 'manual'
           ) s
@@ -3345,7 +3351,8 @@ export const supportingAssetsRepository = defineRepository({
         connectorId: held.connectorId,
         sourceFindingId: held.sourceFindingId,
         campaignId: held.campaignId,
-        isExposed: held.isExposed,
+        // A test that could not tell holds no exposure, as the verdict it logged does not.
+        isExposed: sql<boolean | null>`case when ${held.result} = 'warning' then null else ${held.isExposed} end`,
         evaluatedAt: held.evaluatedAt,
         origin: held.origin,
         observedAt: held.observedAt,

@@ -3,7 +3,7 @@ import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import type { FunctionComponent, ReactNode } from 'react';
 import type { CheckRef } from '../check-ref';
-import type { CheckRun, CheckRunReading } from '../misconfiguration-reading-utils';
+import type { CheckResult, CheckRun, CheckRunReading } from '../misconfiguration-reading-utils';
 import { TooltipHintProvider } from '../../../components/shared';
 import { formatDate, formatDateTime } from '../../../utils';
 import { getConnectorIconBySource, getConnectorNameBySource } from '../../integrations';
@@ -53,12 +53,14 @@ export const ConfigurationCheckCard: FunctionComponent<ConfigurationCheckCardPro
   );
 };
 
-/** The result of a check's latest run, null before any run spoke about it. */
-export const CheckResultChip: FunctionComponent<{ failed: boolean | null }> = ({ failed }) => {
-  if (failed === null) {
-    return <Chip label={t`Not tested yet`} />;
+/** The result of a check's latest run, null before any run spoke about it, `undetermined` when it could not tell. */
+export const CheckResultChip: FunctionComponent<{ result: CheckResult | null }> = ({ result }) => {
+  switch (result) {
+    case null: return <Chip label={t`Not tested yet`} />;
+    case 'failed': return <Chip severity="critical" label={t`Defect seen`} />;
+    case 'undetermined': return <Chip severity="medium" label={t({ message: 'Undetermined', context: 'observation result' })} />;
+    case 'passed': return <Chip severity="low" label={t`No defect seen`} />;
   }
-  return failed ? <Chip severity="critical" label={t`Defect seen`} /> : <Chip severity="low" label={t`No defect seen`} />;
 };
 
 export const OpenTestLink: FunctionComponent<{ href: string | null }> = ({ href }) => (href === null
@@ -74,10 +76,13 @@ const checkRunText = (reading: CheckRunReading): string => {
   switch (reading) {
     case 'first-failed': return t`First test: the defect is seen, the finding is applicable.`;
     case 'first-passed': return t`First test: no defect seen, the check passes.`;
+    case 'first-undetermined': return t`First test: the test could not tell, the finding is undetermined, to check.`;
     case 'failed': return t`The defect is seen: the finding becomes applicable.`;
     case 'failed-again': return t`The defect is seen again: the finding stays applicable.`;
     case 'passed': return t`No defect seen: the check passes.`;
     case 'passed-again': return t`Still no defect seen: the check still passes.`;
+    case 'undetermined': return t`The test could not tell: the finding is undetermined, to check.`;
+    case 'undetermined-again': return t`The test could not tell again: the finding stays undetermined, to check.`;
   }
 };
 

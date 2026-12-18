@@ -14,7 +14,7 @@ import { inUuids } from '../../db/uuid-array';
 import { defineRepository } from '../../registry';
 import { orderByFolded } from '../../db/fold-text';
 import { estateFilter } from '../organizations/estate-filter';
-import { EXPECTATION_TYPE_VALUES } from '../supporting-assets/constants';
+import { EXPECTATION_TYPE_VALUES, STANDING_TEST_LIST_STATES } from '../supporting-assets/constants';
 import { findingListState, listStateOf, storedFindingVerdict, verdictState } from '../supporting-assets/latest-evidence-state';
 import { observationScenario, testRunLink, testRunSeenAt, verdictScenario, viewsByTestRun } from '../supporting-assets/test-runs';
 import { isReadEdge, readEdgeFunctionSql } from '../controls/capability/edge-reading';
@@ -84,7 +84,7 @@ const measuredSince = (ctx: Pick<RepositoryContext, 'views'>, since: Date | unde
  * seen since `since` when the tenant has a window.
  */
 const standingVote = ({ views }: Pick<RepositoryContext, 'views'>, since: Date | undefined): SQL => and(
-  sql`${findingListState(views, sql`'attack_simulation'`)} in ('applicable', 'passed')`,
+  inArray(findingListState(views, sql`'attack_simulation'`), [...STANDING_TEST_LIST_STATES]),
   since === undefined ? undefined : sql`${testRunSeenAt} >= ${since.toISOString()}::timestamptz`,
 )!;
 
@@ -1192,7 +1192,7 @@ export const controlValidationRepository = defineRepository({
    * is the whole finding's.
    */
   findValidationEvidenceTimeline: async ({ db, views }, estate: ResolvedEstate) => {
-    const runs = viewsByTestRun({ db, views });
+    const runs = viewsByTestRun({ db, views }, { undecided: true });
     const rows = await db
       .select({ id: runs.assetEvidence.id, ...validationEvidenceColumns({ views: runs }) })
       .from(runs.assetEvidence)
@@ -1228,7 +1228,7 @@ export const controlValidationRepository = defineRepository({
         marked: sql<boolean>`${sources.id} is not null`,
         scenario: observationScenario({ views }),
         at: history.stateChangedAt,
-        standing: sql<boolean>`${listStateOf(history.state, history.origin, sql`'attack_simulation'`)} in ('applicable', 'passed')`,
+        standing: sql<boolean>`${inArray(listStateOf(history.state, history.origin, sql`'attack_simulation'`), [...STANDING_TEST_LIST_STATES])}`,
       })
       .from(history)
       .innerJoin(views.assetEvidence, eq(views.assetEvidence.id, history.assetEvidenceId))
