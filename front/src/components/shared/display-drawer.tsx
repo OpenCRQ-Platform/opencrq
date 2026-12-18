@@ -11,6 +11,8 @@ interface DisplayDrawerProps {
   overline?: string,
   /** A short status after the title, a `Badge` or a `Chip`. */
   badge?: ReactNode,
+  /** The header's actions: at most three icon buttons and one text button. */
+  actions?: ReactNode,
   size?: DrawerSize,
   children: ReactNode,
   open?: boolean,
@@ -27,6 +29,7 @@ export const DisplayDrawer: FunctionComponent<DisplayDrawerProps> = ({
   title,
   overline,
   badge,
+  actions,
   size,
   children,
   onClose,
@@ -39,7 +42,7 @@ export const DisplayDrawer: FunctionComponent<DisplayDrawerProps> = ({
     <Drawer open={currentOpen} onOpenChange={handleOpenChange}>
       {trigger && <DrawerTrigger asChild>{trigger}</DrawerTrigger>}
       <DrawerContent size={size} onOpenAutoFocus={onOpenAutoFocus} onCloseAutoFocus={onCloseAutoFocus}>
-        <DrawerHeader overline={overline} title={title} badge={badge} closeLabel={t`Close`} backLabel={t`Back`} />
+        <DrawerHeader overline={overline} title={title} badge={badge} actions={actions} closeLabel={t`Close`} backLabel={t`Back`} />
         <DrawerBody>{children}</DrawerBody>
       </DrawerContent>
     </Drawer>

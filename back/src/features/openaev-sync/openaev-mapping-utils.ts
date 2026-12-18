@@ -23,6 +23,8 @@ import {
   OBSERVATION_MESSAGE_VERSION,
   OBSERVATION_TECHNIQUE_ID,
   openaevPlatformTypeControls,
+  REPORTED_BY_OPENAEV,
+  testVerdictWording,
   TLS_PQC_INJECTOR_TYPE,
 } from '@app/module';
 import type { OpenaevObject } from '@app/utils';
@@ -525,9 +527,6 @@ export const techniqueTestMessage = (test: TechniqueTest): ObservationMessage =>
   evidence: test.reason,
 });
 
-/** The verdict of a CVE or a weakness OpenAEV reports. */
-const REPORTED_BY_OPENAEV = 'Reported by OpenAEV';
-
 /** The message of a CVE OpenAEV found on an asset, keyed and scoped by the id OpenAEV gives the asset. */
 export const openaevCveMessage = (finding: {
   openaevAssetId: string,
@@ -630,7 +629,7 @@ export const buildAttackMessages = (params: {
           scenarioId: observation.scenario_id,
           scenarioName: observation.scenario_name,
           link: techniqueTestLink(linkTo, { injectId: observation.last_inject_id, simulationId: observation.last_simulation_id }),
-          reason: `${verb} by ${securityPlatformType}`,
+          reason: testVerdictWording(verb, securityPlatformType),
         }));
       }
     }

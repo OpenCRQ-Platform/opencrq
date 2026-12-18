@@ -1,5 +1,5 @@
 import type { AssetCategory, AssetSubcategory, ObservationMessage, ReportedSoftware, SupportingAssetExposure } from '@app/module';
-import { OBSERVATION_MESSAGE_VERSION, SUBCATEGORY_TO_CATEGORY } from '@app/module';
+import { OBSERVATION_MESSAGE_VERSION, REPORTED_BY_DEFENDER, SUBCATEGORY_TO_CATEGORY } from '@app/module';
 
 export const mapDeviceCategory = (deviceCategory: string, deviceType: string): AssetCategory => {
   const cat = deviceCategory.toLowerCase();
@@ -215,7 +215,7 @@ export const defenderVulnerabilityMessages = (read: {
       provenance: { link: defenderCveLink(finding.CveId) },
       severity: { reported: finding.VulnerabilitySeverityLevel ?? null },
       software: [...finding.software],
-      evidence: 'Reported by Microsoft Defender',
+      evidence: REPORTED_BY_DEFENDER,
     }];
   });
 };

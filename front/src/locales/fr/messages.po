@@ -4751,6 +4751,9 @@ msgstr "Contrôles alimentés"
 msgid "Controls fed · {count}"
 msgstr "Contrôles alimentés · {count}"
 
+msgid "Controls it checks"
+msgstr "Contrôles qu'elle vérifie"
+
 msgid "controls let through"
 msgstr "passage des contrôles"
 
@@ -5101,6 +5104,10 @@ msgstr "critiques"
 msgid "Critical"
 msgstr "Critique"
 
+msgctxt "reported severity"
+msgid "Critical"
+msgstr "Critique"
+
 msgctxt "XTM One CTEM case priority"
 msgid "Critical"
 msgstr "Critique"
@@ -5253,8 +5260,14 @@ msgstr "CVE à synchroniser"
 msgid "CVSS"
 msgstr "CVSS"
 
+msgid "CVSS {cvss}"
+msgstr "CVSS {cvss}"
+
 msgid "CVSS base"
 msgstr "Score de base CVSS"
+
+msgid "CVSS score"
+msgstr "Score CVSS"
 
 msgid "CVSS vector"
 msgstr "Vecteur CVSS"
@@ -5646,6 +5659,10 @@ msgstr "Détectée par {detectedBy}"
 msgid "Detected, {rate} success rate"
 msgstr "Détecté, {rate} de réussite"
 
+msgid "Detection"
+msgstr "Détection"
+
+msgctxt "tested function"
 msgid "Detection"
 msgstr "Détection"
 
@@ -6379,6 +6396,9 @@ msgstr "Tout ce que cette tâche lit et écrit est enregistré, afin que le rép
 msgid "Evicted in time"
 msgstr "Évincées à temps"
 
+msgid "Evidence"
+msgstr "Preuve"
+
 msgid "Evolution"
 msgstr "Évolution"
 
@@ -6919,6 +6939,13 @@ msgstr "Première posture : {score}."
 msgid "First posture. Worst finding: {name}, exploitability {exploitability}."
 msgstr "Première posture. Pire finding : {name}, exploitabilité {exploitability}."
 
+msgid "First received"
+msgstr "Première réception"
+
+msgctxt "observation history"
+msgid "First received"
+msgstr "Première réception"
+
 msgid "First reported by {name}."
 msgstr "Signalé pour la première fois par {name}."
 
@@ -6961,6 +6988,9 @@ msgstr "Début de l'exercice"
 msgid "Fix"
 msgstr "Correction"
 
+msgid "Fix available"
+msgstr "Correctif disponible"
+
 msgid "Fix gain"
 msgstr "Gain de la correction"
 
@@ -6973,6 +7003,9 @@ msgstr "Corriger vos actifs en échec"
 msgctxt "observation status"
 msgid "Fixed"
 msgstr "Corrigée"
+
+msgid "Fixed version"
+msgstr "Version corrigée"
 
 msgid "Fixed when the scenario was created: the timing assumptions and the threat intelligence attached to this scenario are derived from it."
 msgstr "Figé à la création du scénario : les hypothèses de délai et le renseignement sur la menace rattachés à ce scénario en découlent."
@@ -7348,6 +7381,10 @@ msgstr "élevés"
 msgid "High"
 msgstr "Élevé"
 
+msgctxt "reported severity"
+msgid "High"
+msgstr "Haute"
+
 msgctxt "XTM One CTEM case priority"
 msgid "High"
 msgstr "Haute"
@@ -7695,6 +7732,10 @@ msgstr "Inféré"
 msgid "Inferred by OpenCTI"
 msgstr "Inféré par OpenCTI"
 
+msgctxt "reported severity"
+msgid "Info"
+msgstr "Info"
+
 msgid "Information"
 msgstr "Informations"
 
@@ -7742,6 +7783,9 @@ msgstr "Installer la licence dans XTM One"
 
 msgid "Installed on this instance"
 msgstr "Installée sur cette instance"
+
+msgid "Installed version"
+msgstr "Version installée"
 
 msgid "Installed vulnerable software"
 msgstr "Logiciel vulnérable installé"
@@ -8116,6 +8160,9 @@ msgstr "Dernière observation"
 msgid "Last read {lastRead}"
 msgstr "Dernière lecture {lastRead}"
 
+msgid "Last received"
+msgstr "Dernière réception"
+
 msgid "Last reported"
 msgstr "Dernier signalement"
 
@@ -8474,6 +8521,10 @@ msgstr "faibles"
 
 msgid "Low"
 msgstr "Faible"
+
+msgctxt "reported severity"
+msgid "Low"
+msgstr "Basse"
 
 msgctxt "XTM One CTEM case priority"
 msgid "Low"
@@ -8842,6 +8893,10 @@ msgstr "moyens"
 
 msgid "Medium"
 msgstr "Moyen"
+
+msgctxt "reported severity"
+msgid "Medium"
+msgstr "Moyenne"
 
 msgctxt "XTM One CTEM case priority"
 msgid "Medium"
@@ -10525,6 +10580,9 @@ msgstr "Objectif"
 msgid "Objects"
 msgstr "Objets"
 
+msgid "Observation"
+msgstr "Observation"
+
 msgid "Observation message reference"
 msgstr "Référence du message d'observation"
 
@@ -10737,6 +10795,9 @@ msgstr "Ouverts depuis plus de {days} jours"
 
 msgid "Open in {name}"
 msgstr "Ouvrir dans {name}"
+
+msgid "Open in {tool}"
+msgstr "Ouvrir dans {tool}"
 
 msgid "Open in ATT&CK"
 msgstr "Ouvrir dans ATT&CK"
@@ -11602,6 +11663,10 @@ msgstr "Bloqué, {rate} de réussite"
 msgid "Prevention"
 msgstr "Prévention"
 
+msgctxt "tested function"
+msgid "Prevention"
+msgstr "Prévention"
+
 msgid "Prevention expected: no test has spoken yet"
 msgstr "Prévention attendue : aucun test ne s'est encore prononcé"
 
@@ -11744,6 +11809,9 @@ msgstr "Probabilité que la perte de l'année dépasse chaque montant : {atRefer
 
 msgid "probably true (60)"
 msgstr "probablement vrai (60)"
+
+msgid "Procedure"
+msgstr "Procédure"
 
 msgid "Processed"
 msgstr "Traités"
@@ -12068,6 +12136,9 @@ msgstr "consulte"
 msgid "Reads / renders"
 msgstr "Consulte / restitue"
 
+msgid "Reads installed versions"
+msgstr "Lit les versions installées"
+
 msgid "Ready"
 msgstr "Prêt"
 
@@ -12389,6 +12460,9 @@ msgstr "Remonté par {connector}"
 
 msgid "Reported on"
 msgstr "Signalé le"
+
+msgid "Reported severity"
+msgstr "Sévérité signalée"
 
 msgid "Reported weakness"
 msgstr "Faiblesse signalée"
@@ -13724,6 +13798,9 @@ msgstr "Paramètres"
 msgid "Severity"
 msgstr "Sévérité"
 
+msgid "Severity level"
+msgstr "Niveau de sévérité"
+
 msgid "Share"
 msgstr "Part"
 
@@ -13935,6 +14012,9 @@ msgstr "Service SOAP ou autre service HTTP"
 
 msgid "SOAR"
 msgstr "SOAR"
+
+msgid "Software"
+msgstr "Logiciel"
 
 msgid "Software package"
 msgstr "Paquet logiciel"
@@ -14468,6 +14548,10 @@ msgstr "Tags fusionnés avec succès."
 msgid "Tags reported by a connector aren't shown here — they follow their own sync and can't be edited by hand."
 msgstr "Les tags rapportés par un connecteur n'apparaissent pas ici — ils suivent leur propre synchronisation et ne sont pas modifiables à la main."
 
+msgctxt "observation history"
+msgid "Taken over"
+msgstr "Reprise"
+
 msgid "Taken: another connector of this tenant already uses it."
 msgstr "Déjà pris : un autre connecteur de ce tenant l'utilise."
 
@@ -14731,6 +14815,9 @@ msgstr "La catégorie {categoryLabel} ne porte pas cette technique : ses résult
 
 msgid "The {listed} most recent are listed."
 msgstr "Les {listed} plus récents sont listés."
+
+msgid "The {shown} most recent changes of {total}."
+msgstr "Les {shown} changements les plus récents sur {total}."
 
 msgid "The accumulator's gain is a chosen constant, not a fitted one, and zero gain is its exact road back. The run re-evaluates the scenario at zero gain so the choice is measured against something."
 msgstr "Le gain de l'accumulateur est une constante choisie, pas ajustée, et un gain nul est son point de retour exact. La simulation réévalue le scénario à gain nul pour que le choix soit mesuré contre quelque chose."
@@ -17158,6 +17245,9 @@ msgstr "Ce que couvre la fourchette"
 
 msgid "What the risk tolerance is"
 msgstr "Ce qu'est la tolérance au risque"
+
+msgid "What the source says"
+msgstr "Ce que dit la source"
 
 msgid "What the sources of these findings say about them from now on no longer counts. The rules that target them decide alone."
 msgstr "Ce que les sources de ces findings en disent désormais ne compte plus. Les règles qui les ciblent décident seules."

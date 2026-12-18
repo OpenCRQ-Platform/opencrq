@@ -24,6 +24,7 @@ export const OBSERVATION_JOURNAL_FIELDS = {
   installedVersion: 'installed_version',
   fixedVersion: 'fixed_version',
   fixAvailable: 'fix_available',
+  reportedDescription: 'reported_description',
   reportedSeverity: 'reported_severity',
   severityLevel: 'severity_level',
   cvssScore: 'cvss_score',

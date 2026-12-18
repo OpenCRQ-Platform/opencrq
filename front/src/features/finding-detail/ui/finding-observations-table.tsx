@@ -1,13 +1,12 @@
 import { Chip, Icon } from '@filigran/design-system';
 import { t } from '@lingui/core/macro';
-import type { ObservationResult, ObservationSource, ObservationStatus, TechniqueRole } from '@app/module/client';
+import type { ObservationSource } from '@app/module/client';
 import { isTestFindingKind } from '@app/module/client';
 import type { TRPCRouter } from '@app/back/src/types/trpc-router';
 import type { inferRouterOutputs } from '@trpc/server';
 import type { FunctionComponent, ReactElement, ReactNode } from 'react';
-import { Fragment } from 'react';
 import type { ColumnDefWithOptionsHeader } from '../../../components/ui/data-table-types';
-import type { ObservationChip, ObservationMetadataPart } from '../observations-utils';
+import type { ObservationChip } from '../observations-utils';
 import { CutText, TooltipHintProvider } from '../../../components/shared';
 import { DataPageLayout } from '../../../components/ui/data-page-layout';
 import { EmptyValue } from '../../../components/ui/empty-value';
@@ -28,53 +27,21 @@ import {
   observationStatusRank,
   standardText,
 } from '../observations-utils';
+import { observationResultLabel, observationResultSeverity, observationStatusLabel, techniqueRoleLabel } from './observation-labels';
+import { ObservationDrawer, reportedSeverityText } from './observation-drawer';
 
 type EvidenceObservations = NonNullable<inferRouterOutputs<TRPCRouter>['supportingAssets']['listEvidenceObservations']>;
 type Observation = EvidenceObservations['observations'][number];
 type ObservationRow = Observation & {
-  parts: Array<ObservationMetadataPart>,
   metadataLine: string | null,
   tagsText: string | null,
   techniquesText: string | null,
   standardsText: string | null,
+  severityText: string | null,
   link: string | null,
 };
 
-const statusLabel = (status: ObservationStatus): string => {
-  switch (status) {
-    case 'open': return t({ message: 'Open', context: 'observation status' });
-    case 'fixed': return t({ message: 'Fixed', context: 'observation status' });
-    case 'withdrawn': return t({ message: 'Withdrawn', context: 'observation status' });
-    case 'not_reported': return t({ message: 'Not reported', context: 'observation status' });
-    case 'retired': return t({ message: 'Retired', context: 'observation status' });
-  }
-};
-
-const techniqueRoleLabel = (role: TechniqueRole): string => {
-  switch (role) {
-    case 'exploitation': return t({ message: 'exploitation', context: 'technique role' });
-    case 'primary_impact': return t({ message: 'primary impact', context: 'technique role' });
-    case 'secondary_impact': return t({ message: 'secondary impact', context: 'technique role' });
-  }
-};
-
 const listText = (values: ReadonlyArray<string>): string | null => (values.length === 0 ? null : values.join(', '));
-
-const resultLabel = (result: ObservationResult): string => {
-  switch (result) {
-    case 'fail': return t({ message: 'Failed', context: 'observation result' });
-    case 'warning': return t({ message: 'Undetermined', context: 'observation result' });
-    case 'pass': return t({ message: 'Passed', context: 'observation result' });
-  }
-};
-
-const resultSeverity = (result: ObservationResult): 'critical' | 'medium' | 'low' => {
-  switch (result) {
-    case 'fail': return 'critical';
-    case 'warning': return 'medium';
-    case 'pass': return 'low';
-  }
-};
 
 const chipLabel = (chip: ObservationChip): string => {
   switch (chip) {
@@ -115,26 +82,18 @@ const valueCell = (value: string | null, closed: boolean): ReactElement => (
   <Muted closed={closed}>{value === null ? <EmptyValue /> : <CutText value={value} />}</Muted>
 );
 
-const MetadataCell: FunctionComponent<{ parts: ReadonlyArray<ObservationMetadataPart>, line: string | null }> = ({ parts, line }) => {
-  if (line === null) {
-    return <EmptyValue />;
-  }
-  return (
-    <span className="min-w-0 truncate" title={line}>
-      {parts.map(({ label, text, href }, index) => (
-        <Fragment key={`${label}:${index}`}>
-          {index > 0 && ', '}
-          {`${label}: `}
-          {href === null ? text : (
-            <a href={href} target="_blank" rel="noopener noreferrer" className="text-filigran-brand-primary hover:underline" onClick={(event) => event.stopPropagation()}>{text}</a>
-          )}
-        </Fragment>
-      ))}
-    </span>
-  );
+type ObservationColumn = ColumnDefWithOptionsHeader<ObservationRow, unknown> & { id: string };
+
+/** A column shows only when one of its observations fills it: a source, a status and a date every one has. */
+const FILLED_BY: Readonly<Record<string, (row: ObservationRow) => boolean>> = {
+  subSource: (row) => row.subSource !== null,
+  campaign: (row) => row.campaign !== null,
+  reportedSeverity: (row) => row.severityText !== null,
+  result: (row) => row.result !== null,
+  link: (row) => row.link !== null,
 };
 
-const observationColumns = (): Array<ColumnDefWithOptionsHeader<ObservationRow, unknown>> => [
+const observationColumns = (test: boolean): Array<ObservationColumn> => [
   {
     id: 'source',
     accessorKey: 'source',
@@ -155,63 +114,31 @@ const observationColumns = (): Array<ColumnDefWithOptionsHeader<ObservationRow, 
     ),
   },
   {
-    id: 'metadata',
-    accessorFn: (row) => row.metadataLine ?? undefined,
-    sortUndefined: 'last',
-    header: t`Metadata`,
-    size: 260,
-    cell: ({ row }) => <Muted closed={isClosedObservation(row.original.status)}><MetadataCell parts={row.original.parts} line={row.original.metadataLine} /></Muted>,
-  },
-  {
-    id: 'scope',
-    accessorFn: (row) => row.scope ?? undefined,
-    sortUndefined: 'last',
-    header: t`Scope`,
-    size: 220,
-    cell: ({ row }) => valueCell(row.original.scope, isClosedObservation(row.original.status)),
-  },
-  {
     id: 'campaign',
     accessorFn: (row) => row.campaign ?? undefined,
     sortUndefined: 'last',
     header: t`Campaign`,
-    size: 200,
+    size: 240,
     cell: ({ row }) => valueCell(row.original.campaign, isClosedObservation(row.original.status)),
   },
   {
-    id: 'tags',
-    accessorFn: (row) => row.tagsText ?? undefined,
+    id: 'reportedSeverity',
+    accessorFn: (row) => row.severityText ?? undefined,
     sortUndefined: 'last',
-    header: t`Tags`,
-    size: 180,
-    cell: ({ row }) => valueCell(row.original.tagsText, isClosedObservation(row.original.status)),
-  },
-  {
-    id: 'techniques',
-    accessorFn: (row) => row.techniquesText ?? undefined,
-    sortUndefined: 'last',
-    header: t`Techniques`,
-    size: 240,
-    cell: ({ row }) => valueCell(row.original.techniquesText, isClosedObservation(row.original.status)),
-  },
-  {
-    id: 'standards',
-    accessorFn: (row) => row.standardsText ?? undefined,
-    sortUndefined: 'last',
-    header: t`Standards`,
-    size: 220,
-    cell: ({ row }) => valueCell(row.original.standardsText, isClosedObservation(row.original.status)),
+    header: t`Reported severity`,
+    size: 160,
+    cell: ({ row }) => valueCell(row.original.severityText, isClosedObservation(row.original.status)),
   },
   {
     id: 'result',
     accessorFn: (row) => observationResultRank(row.result),
     header: t`Result`,
-    size: 100,
+    size: 130,
     cell: ({ row }) => (
       <Muted closed={isClosedObservation(row.original.status)}>
         {row.original.result === null
           ? <EmptyValue />
-          : <Chip severity={resultSeverity(row.original.result)} label={resultLabel(row.original.result)} />}
+          : <Chip severity={observationResultSeverity(row.original.result)} label={observationResultLabel(row.original.result)} />}
       </Muted>
     ),
   },
@@ -220,20 +147,28 @@ const observationColumns = (): Array<ColumnDefWithOptionsHeader<ObservationRow, 
     accessorFn: (row) => observationStatusRank(row.status),
     header: t`Status`,
     size: 130,
-    cell: ({ row }) => <Muted closed={isClosedObservation(row.original.status)}><span>{statusLabel(row.original.status)}</span></Muted>,
+    cell: ({ row }) => <Muted closed={isClosedObservation(row.original.status)}><span>{observationStatusLabel(row.original.status)}</span></Muted>,
   },
-  {
-    id: 'lastSeen',
-    accessorFn: (row) => new Date(row.observedAt).getTime(),
-    header: t`Last seen`,
-    size: 200,
-    cell: ({ row }) => (
-      <Muted closed={isClosedObservation(row.original.status)}>
-        {/* A stale reading says when the source last tested it, or that it never did. */}
-        <LastSeenCell lastEvaluatedAt={row.original.staleTest === null ? row.original.observedAt : row.original.evaluatedAt} staleTest={row.original.staleTest} />
-      </Muted>
-    ),
-  },
+  test
+    ? {
+      id: 'lastSeen',
+      accessorFn: (row) => new Date(row.evaluatedAt ?? row.observedAt).getTime(),
+      header: t`Last test`,
+      size: 200,
+      cell: ({ row }) => (
+        <Muted closed={isClosedObservation(row.original.status)}>
+          {/* A stale reading says when the source last tested it, or that it never did. */}
+          <LastSeenCell lastEvaluatedAt={row.original.staleTest === null ? row.original.evaluatedAt ?? row.original.observedAt : row.original.evaluatedAt} staleTest={row.original.staleTest} />
+        </Muted>
+      ),
+    }
+    : {
+      id: 'lastSeen',
+      accessorFn: (row) => new Date(row.lastReceivedAt).getTime(),
+      header: t`Last received`,
+      size: 200,
+      cell: ({ row }) => <Muted closed={isClosedObservation(row.original.status)}><span>{formatDate(row.original.lastReceivedAt)}</span></Muted>,
+    },
   {
     id: 'link',
     header: () => <span className="sr-only">{t`Open in its source`}</span>,
@@ -261,20 +196,24 @@ interface FindingObservationsTableProps {
   isLoading: boolean,
   chip: ObservationChip,
   onChipChange: (chip: ObservationChip) => void,
+  /** The observation whose drawer is open, as the address names it. */
+  openObservationId: string | undefined,
+  onOpenObservation: (observationId: string | undefined) => void,
+  findingTitle: string,
 }
 
 /** One row per observation, one datum per cell, whatever the finding's type. */
-export const FindingObservationsTable: FunctionComponent<FindingObservationsTableProps> = ({ data, isLoading, chip, onChipChange }) => {
+export const FindingObservationsTable: FunctionComponent<FindingObservationsTableProps> = ({ data, isLoading, chip, onChipChange, openObservationId, onOpenObservation, findingTitle }) => {
   const attack = isTestFindingKind(data?.findingKind);
   const rows: Array<ObservationRow> = (data?.observations ?? []).map((observation) => {
     const parts = observationMetadataParts(observation.metadata, { yes: t`Yes`, no: t`No`, formatDate });
     return {
       ...observation,
-      parts,
       metadataLine: observationMetadataLine(parts),
       tagsText: listText(observation.tags),
       techniquesText: listText(observation.techniques.map(({ techniqueExternalId, role }) => `${techniqueExternalId} (${techniqueRoleLabel(role)})`)),
       standardsText: listText(observation.standards.map(standardText)),
+      severityText: reportedSeverityText(observation),
       link: sourceLinkOf(observation.link),
     };
   }).sort(byObservationReading);
@@ -282,6 +221,12 @@ export const FindingObservationsTable: FunctionComponent<FindingObservationsTabl
   // A link naming a chip this finding's type has not opens the whole list.
   const activeChip = chips.includes(chip) ? chip : 'all';
   const shown = rows.filter((row) => matchesObservationChip(row, activeChip));
+  // An address naming an observation the finding does not hold opens the list alone.
+  const opened = data?.observations.find((observation) => observation.id === openObservationId);
+  const columns = observationColumns(attack).filter((column) => {
+    const filled = FILLED_BY[column.id];
+    return filled === undefined || rows.some(filled);
+  });
 
   return (
     <TooltipHintProvider>
@@ -299,13 +244,23 @@ export const FindingObservationsTable: FunctionComponent<FindingObservationsTabl
         </div>
         <DataPageLayout
           data={shown}
-          columns={observationColumns()}
+          columns={columns}
           storageKey="finding-observations"
           isLoading={isLoading}
           initialPageSize={10}
           fixedColumnWidths
-          search={{ placeholder: t`Search observations...`, texts: (row) => [row.metadataLine, row.scope, row.campaign, row.tagsText, row.techniquesText, row.standardsText] }}
+          search={{ placeholder: t`Search observations...`, texts: (row) => [row.campaign, row.severityText, row.metadataLine, row.tagsText, row.techniquesText, row.standardsText] }}
+          onClickRow={(row) => onOpenObservation(row.original.id)}
         />
+        {data !== undefined && opened !== undefined && (
+          <ObservationDrawer
+            observation={opened}
+            findingKind={data.findingKind}
+            attackCell={data.attackCell}
+            findingTitle={findingTitle}
+            onClose={() => onOpenObservation(undefined)}
+          />
+        )}
       </div>
     </TooltipHintProvider>
   );

@@ -239,10 +239,14 @@ export {
   MISCONFIGURATION_DEFECT_KIND_VALUES,
   MISCONFIGURATION_DETAIL_MAX_LENGTH,
   MISCONFIGURATION_KIND_VALUES,
+  OBSERVATION_RESULT_VALUES,
+  OBSERVATION_SEVERITY_LEVELS,
+  OBSERVATION_STATUS_VALUES,
   RESERVED_FINDING_SOURCE_TYPES,
   SUBCATEGORY_TO_CATEGORY,
   TECHNIQUE_AFFECTED_ASSET_SORT_KEYS,
   TECHNIQUE_EXTERNAL_ID_MAX_LENGTH,
+  TECHNIQUE_ROLE_VALUES,
   CONTROL_EXTERNAL_ID_MAX_LENGTH,
   CONTROL_FILTER_MAX_CONTROLS,
   TLS_PQC_CHECK_KINDS,
@@ -278,6 +282,7 @@ export type {
   MisconfigurationKind,
   ObservationMetadataType,
   ObservationResult,
+  ObservationSeverityLevel,
   ObservationSource,
   ObservationStatus,
   TechniqueRole,
@@ -288,6 +293,7 @@ export type { ObservationRefusal } from './modules/supporting-assets/observation
 export type { AssetObservationProperties } from './modules/supporting-assets/types';
 export { IDENTITY_FAMILY_VALUES, identityFamilyOf } from './modules/supporting-assets/identity-families';
 export type { IdentityFamily } from './modules/supporting-assets/identity-families';
+export { sourceWordsOf } from './modules/supporting-assets/observation-wording';
 export { INTEGRATION_SOURCES } from './modules/integration-settings/constants';
 export type { IntegrationSource } from './modules/integration-settings/constants';
 export { readCvssMetrics } from './modules/cve/cvss-vector';

@@ -13,6 +13,7 @@ const said: JournaledObservation = {
   installedVersion: '2.4.58',
   fixedVersion: '2.4.62',
   fixAvailable: false,
+  reportedDescription: 'Apache HTTP Server before 2.4.62 is affected.',
   reportedSeverity: 'HIGH',
   severityLevel: 'high',
   cvssScore: 7.5,
@@ -43,6 +44,12 @@ describe('journalChanges', () => {
 
   it('tells an empty text from no text', () => {
     expect(journalChanges(said, { ...said, reason: '' })).toEqual([{ field: 'reason', oldValue: '"Reported by the scanner"', newValue: '""' }]);
+  });
+
+  it('writes a line when the source rewords its description', () => {
+    expect(journalChanges(said, { ...said, reportedDescription: 'Apache HTTP Server before 2.4.63 is affected.' })).toEqual([
+      { field: 'reported_description', oldValue: '"Apache HTTP Server before 2.4.62 is affected."', newValue: '"Apache HTTP Server before 2.4.63 is affected."' },
+    ]);
   });
 });
 

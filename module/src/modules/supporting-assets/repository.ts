@@ -108,6 +108,7 @@ const journaledColumns = <T extends Pick<typeof assetEvidenceSources, JournaledP
   installedVersion: table.installedVersion,
   fixedVersion: table.fixedVersion,
   fixAvailable: table.fixAvailable,
+  reportedDescription: table.reportedDescription,
   reportedSeverity: table.reportedSeverity,
   severityLevel: table.severityLevel,
   cvssScore: table.cvssScore,
@@ -2648,11 +2649,22 @@ export const supportingAssetsRepository = defineRepository({
         observedAt: observation.observedAt,
         evaluatedAt: observation.evaluatedAt,
         firstSeenAt: observation.firstSeenAt,
+        lastReportedAt: observation.lastReportedAt,
         sourceFindingId: observation.sourceFindingId,
         link: observation.link,
         campaignId: observation.campaignId,
         campaignName: observation.campaignName,
         tags: observation.tags,
+        reason: observation.reason,
+        reportedDescription: observation.reportedDescription,
+        reportedSeverity: observation.reportedSeverity,
+        severityLevel: observation.severityLevel,
+        cvssScore: observation.cvssScore,
+        remediation: observation.remediation,
+        reportedCweIds: observation.reportedCweIds,
+        installedVersion: observation.installedVersion,
+        fixedVersion: observation.fixedVersion,
+        fixAvailable: observation.fixAvailable,
       })
       .from(observation)
       .innerJoin(views.assetEvidence, eq(views.assetEvidence.id, observation.assetEvidenceId))
@@ -2708,6 +2720,62 @@ export const supportingAssetsRepository = defineRepository({
       .where(inArray(table.assetEvidenceSourceId, [...observationIds]))
       .orderBy(table.assetEvidenceSourceId, table.name, table.standardId);
   },
+  /** The software of observations whose ids a read of their findings gave. */
+  findObservationSoftware: ({ db, views }, observationIds: ReadonlyArray<string>) => {
+    if (observationIds.length === 0) {
+      return Promise.resolve([]);
+    }
+    const table = views.assetEvidenceSourceSoftware;
+    return db
+      .select({ assetEvidenceSourceId: table.assetEvidenceSourceId, vendor: table.vendor, name: table.name, version: table.version })
+      .from(table)
+      .where(inArray(table.assetEvidenceSourceId, [...observationIds]))
+      .orderBy(table.assetEvidenceSourceId, table.name, table.vendor, table.version);
+  },
+  /** The controls and layers a test's observation credits on a pass, of observations whose ids a read of their findings gave. */
+  findObservationMeasures: ({ db, views }, observationIds: ReadonlyArray<string>) => {
+    if (observationIds.length === 0) {
+      return Promise.resolve([]);
+    }
+    const effects = views.assetEvidenceSourceEffects;
+    const control = views.controlCapabilities;
+    return db
+      .select({ assetEvidenceSourceId: effects.assetEvidenceSourceId, controlId: control.id, controlExternalId: control.externalId, controlName: control.name, reach: effects.reach })
+      .from(effects)
+      .innerJoin(control, eq(control.id, effects.capabilityId))
+      .where(and(inArray(effects.assetEvidenceSourceId, [...observationIds]), eq(effects.measures, true)))
+      .orderBy(effects.assetEvidenceSourceId, control.externalId);
+  },
+  /** The cell an attack is recognized by, the names of its control and technique with it; undefined on any other kind. */
+  findAttackCell: async ({ db, views }, definitionId: string) => {
+    const definition = views.findingDefinitions;
+    const [cell] = await db
+      .select({
+        controlId: definition.attackCapabilityId,
+        controlExternalId: views.controlCapabilities.externalId,
+        controlName: views.controlCapabilities.name,
+        function: definition.attackFunction,
+        techniqueExternalId: definition.attackTechnique,
+        techniqueName: views.mitreTechniques.name,
+        procedureName: definition.attackProcedureName,
+      })
+      .from(definition)
+      .leftJoin(views.controlCapabilities, eq(views.controlCapabilities.id, definition.attackCapabilityId))
+      .leftJoin(views.mitreTechniques, eq(views.mitreTechniques.externalId, definition.attackTechnique))
+      .where(and(eq(definition.id, definitionId), eq(definition.kind, 'attack_simulation')))
+      .limit(1);
+    return cell;
+  },
+  /** The names of the controls and layers an observation's history names by id. */
+  findControlLabels: ({ db, views }, controlIds: ReadonlyArray<string>) => {
+    if (controlIds.length === 0) {
+      return Promise.resolve([]);
+    }
+    return db
+      .select({ id: views.controlCapabilities.id, externalId: views.controlCapabilities.externalId, name: views.controlCapabilities.name })
+      .from(views.controlCapabilities)
+      .where(inArray(views.controlCapabilities.id, [...controlIds]));
+  },
   /** One source per observation, as `findEvidenceObservations` lists them. */
   findEvidenceObservationSources: ({ db, views }, evidenceId: string) =>
     db
@@ -2755,7 +2823,7 @@ export const supportingAssetsRepository = defineRepository({
    * A page of an observation's journal, in the order it was written, its senders by name: undefined
    * when the reader may not see the observation's finding. A sender since deleted reads with no name.
    */
-  findObservationJournalPage: async ({ db, views }, params: { observationId: string, limit: number, offset: number }) => {
+  findObservationJournalPage: async ({ db, views }, params: { observationId: string, limit: number, offset: number, newestFirst?: boolean }) => {
     const observation = views.assetEvidenceSources;
     const [readable] = await db
       .select({ id: observation.id })
@@ -2785,7 +2853,7 @@ export const supportingAssetsRepository = defineRepository({
         .leftJoin(views.users, eq(views.users.id, lines.userId))
         .leftJoin(views.serviceAccounts, eq(views.serviceAccounts.id, lines.serviceAccountId))
         .where(eq(lines.assetEvidenceSourceId, readable.id))
-        .orderBy(asc(lines.createdAt), asc(lines.id))
+        .orderBy(...(params.newestFirst === true ? [desc(lines.createdAt), desc(lines.id)] : [asc(lines.createdAt), asc(lines.id)]))
         .limit(params.limit)
         .offset(params.offset),
       db.select({ total: count() }).from(lines).where(eq(lines.assetEvidenceSourceId, readable.id)),

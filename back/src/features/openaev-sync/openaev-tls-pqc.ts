@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import type { MisconfigurationKind, ObservationMessage } from '@app/module';
 import {
+  checkPassWording,
   isTlsPqcCheckKind,
   OBSERVATION_MESSAGE_VERSION,
   portMetadata,
@@ -511,7 +512,7 @@ const tlsPqcCheckMessage = (
       subject: { code: TLS_PQC_CHECK_CODES[kind], name: TLS_PQC_CHECK_NAMES[kind] },
       result: exposure === null ? 'pass' : 'fail',
       // The finding's history line is worded from it: without one, a pass names no run.
-      evidence: exposure?.reason ?? (port === null ? TLS_PQC_CHECK_NAMES[kind] : `${TLS_PQC_CHECK_NAMES[kind]} on port ${port}`),
+      evidence: exposure?.reason ?? checkPassWording(TLS_PQC_CHECK_NAMES[kind], port),
       ...tlsPqcCheckDeclaration(kind),
     };
   }
