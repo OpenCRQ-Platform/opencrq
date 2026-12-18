@@ -1,5 +1,5 @@
 import type { ObservationMessage } from './observation-message';
-import { FINDING_DEFINITION_DESCRIPTION_MAX_LENGTH, MISCONFIGURATION_DETAIL_MAX_LENGTH, REPORTED_CWE_IDS_MAX } from './constants';
+import { FINDING_DEFINITION_DESCRIPTION_MAX_LENGTH, MISCONFIGURATION_DETAIL_MAX_LENGTH, OBSERVATION_METADATA_LABEL_MAX_LENGTH, OBSERVATION_METADATA_MAX, OBSERVATION_METADATA_VALUE_MAX_LENGTH, REPORTED_CWE_IDS_MAX } from './constants';
 import {
   OBSERVATION_CWE_ID,
   OBSERVATION_DEFENCE_FAMILY_MAX_LENGTH,
@@ -48,8 +48,8 @@ export const fitDefenceFamily = (family: string): string => {
  * A connector's message cut to the bounds of the schema, so a value a source reads past a bound is
  * cut and never refused: a CWE or a technique id the schema would refuse is left out, every text
  * and list is cut to its length and loses any U+0000, a technique id read in lower case or padded is
- * read as the id it spells. The id, the campaign's id and the location are left as they are, since
- * cutting a key or a port would make another observation.
+ * read as the id it spells. The id and the campaign's id are left as they are, since cutting a key
+ * would make another observation.
  */
 export const fitObservationMessage = (message: ObservationMessage): ObservationMessage => {
   const { subject, tests, software } = message;
@@ -87,5 +87,10 @@ export const fitObservationMessage = (message: ObservationMessage): ObservationM
     evidence: cut(message.evidence, OBSERVATION_TEXT_MAX_LENGTH),
     remediation: cut(message.remediation, OBSERVATION_TEXT_MAX_LENGTH),
     tags: message.tags?.map(clean).filter((tag) => tag.length > 0),
+    metadata: message.metadata?.slice(0, OBSERVATION_METADATA_MAX).map((entry) => ({
+      ...entry,
+      label: clean(entry.label).slice(0, OBSERVATION_METADATA_LABEL_MAX_LENGTH),
+      value: typeof entry.value === 'string' ? clean(entry.value).slice(0, OBSERVATION_METADATA_VALUE_MAX_LENGTH) : entry.value,
+    })),
   };
 };

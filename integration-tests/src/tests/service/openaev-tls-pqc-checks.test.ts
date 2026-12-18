@@ -1,11 +1,11 @@
 import type { EventOrigin, MisconfigurationKind } from '@app/module';
-import { assetEvidence, assetEvidenceSources, assetEvidenceVerdicts, supportingAssetSources } from '@app/module';
+import { assetEvidence, assetEvidenceSourceMetadata, assetEvidenceSources, assetEvidenceVerdicts, supportingAssetSources } from '@app/module';
 import type { OpenaevExecutionTrace, OpenaevInjectDetail, OpenaevInjectFinding, OpenaevInjectStatus } from '@app/back/src/features/openaev-sync/openaev-tls-pqc';
 import type { OpenaevTlsPqcClient } from '@app/back/src/features/openaev-sync/openaev-tls-pqc-client';
 import { openaevLinker } from '@app/back/src/features/openaev-sync/openaev-mapping-utils';
 import { OpenaevNotFoundError } from '@app/back/src/features/openaev-sync/openaev-api-client';
 import { syncTlsPqcChecks } from '@app/back/src/features/openaev-sync/openaev-tls-pqc-phase';
-import { and, asc, eq, isNotNull } from 'drizzle-orm';
+import { and, asc, eq, isNotNull, sql } from 'drizzle-orm';
 import { uuidv7 } from 'uuidv7';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createTenantWithAdmin } from '../../helpers/factories';
@@ -145,11 +145,12 @@ describe('OpenAEV tls-pqc checks', () => {
 
   /** Each port of each check of an asset, as `kind:port state`, by kind then port: applicable while the port's observation is open and exposed. */
   const checksOf = async (supportingAssetId: string) => (await db
-    .select({ kind: assetEvidence.misconfigurationKind, port: assetEvidenceSources.locationPort, status: assetEvidenceSources.status, isExposed: assetEvidenceSources.isExposed })
+    .select({ kind: assetEvidence.misconfigurationKind, port: assetEvidenceSourceMetadata.value, status: assetEvidenceSources.status, isExposed: assetEvidenceSources.isExposed })
     .from(assetEvidenceSources)
     .innerJoin(assetEvidence, eq(assetEvidence.id, assetEvidenceSources.assetEvidenceId))
+    .leftJoin(assetEvidenceSourceMetadata, and(eq(assetEvidenceSourceMetadata.assetEvidenceSourceId, assetEvidenceSources.id), eq(assetEvidenceSourceMetadata.label, 'Port')))
     .where(eq(assetEvidence.supportingAssetId, supportingAssetId))
-    .orderBy(asc(assetEvidence.misconfigurationKind), asc(assetEvidenceSources.locationPort)))
+    .orderBy(asc(assetEvidence.misconfigurationKind), asc(sql`cast(${assetEvidenceSourceMetadata.value} as integer)`)))
     .map(({ kind, port, status, isExposed }) => `${kind}:${port ?? ''} ${status === 'open' && isExposed ? 'applicable' : 'dismissed'}`);
 
   /** The runs of one check of an asset on one port, oldest first. */
@@ -161,7 +162,8 @@ describe('OpenAEV tls-pqc checks', () => {
       eq(assetEvidenceSources.assetEvidenceId, assetEvidence.id),
       eq(assetEvidenceSources.sourceFindingId, assetEvidenceVerdicts.sourceFindingId),
     ))
-    .where(and(eq(assetEvidence.supportingAssetId, supportingAssetId), eq(assetEvidence.misconfigurationKind, kind), eq(assetEvidenceSources.locationPort, port)))
+    .innerJoin(assetEvidenceSourceMetadata, and(eq(assetEvidenceSourceMetadata.assetEvidenceSourceId, assetEvidenceSources.id), eq(assetEvidenceSourceMetadata.label, 'Port')))
+    .where(and(eq(assetEvidence.supportingAssetId, supportingAssetId), eq(assetEvidence.misconfigurationKind, kind), eq(assetEvidenceSourceMetadata.value, String(port))))
     .orderBy(asc(assetEvidenceVerdicts.observedAt));
 
   const findingOf = async (supportingAssetId: string, kind: MisconfigurationKind): Promise<string> => (await db.select({ id: assetEvidence.id }).from(assetEvidence)
@@ -222,12 +224,13 @@ describe('OpenAEV tls-pqc checks', () => {
 
     expect((await checksOf(portalId)).filter((state) => state.startsWith('no_hybrid'))).toEqual(['no_hybrid_key_exchange:443 dismissed', 'no_hybrid_key_exchange:8443 applicable']);
     expect(await layerVerdict(portalId)).toBe('failed');
-    const locations = await db.selectDistinct({ location: assetEvidenceSources.locationPort })
-      .from(assetEvidenceSources)
+    const ports = await db.selectDistinct({ port: assetEvidenceSourceMetadata.value })
+      .from(assetEvidenceSourceMetadata)
+      .innerJoin(assetEvidenceSources, eq(assetEvidenceSources.id, assetEvidenceSourceMetadata.assetEvidenceSourceId))
       .innerJoin(assetEvidence, eq(assetEvidence.id, assetEvidenceSources.assetEvidenceId))
       .where(eq(assetEvidence.supportingAssetId, portalId))
-      .orderBy(asc(assetEvidenceSources.locationPort));
-    expect(locations).toEqual([{ location: 443 }, { location: 8443 }]);
+      .orderBy(asc(assetEvidenceSourceMetadata.value));
+    expect(ports).toEqual([{ port: '443' }, { port: '8443' }]);
   });
 
   it('fails the layer on an asset without TLS 1.3 as on one without the hybrid key exchange, and passes it on one with both', async () => {

@@ -1,22 +1,52 @@
-import type { ObservationResult, ObservationSource, ObservationStatus } from '@app/module/client';
+import type { ObservationMetadataType, ObservationResult, ObservationSource, ObservationStatus } from '@app/module/client';
 
-export interface ObservationLocation {
-  locationUrl: string | null,
-  locationPort: number | null,
-  locationProtocol: string | null,
-  locationPath: string | null,
+interface ObservationMetadataEntry {
+  label: string,
+  value: string,
+  type: ObservationMetadataType,
 }
 
-/** The most precise location the source gives: a URL, else the port and protocol, else a path. */
-export const observationWhere = ({ locationUrl, locationPort, locationProtocol, locationPath }: ObservationLocation): string | null => {
-  if (locationUrl !== null) {
-    return locationUrl;
+interface MetadataFormatters {
+  yes: string,
+  no: string,
+  formatDate: (date: string) => string,
+}
+
+export interface ObservationMetadataPart {
+  label: string,
+  text: string,
+  /** Set only on a `url` entry whose value starts with `http://` or `https://`. */
+  href: string | null,
+}
+
+const isWebUrl = (value: string): boolean => /^https?:\/\//.test(value);
+
+const metadataText = (entry: ObservationMetadataEntry, { yes, no, formatDate }: MetadataFormatters): string => {
+  if (entry.type === 'boolean') {
+    if (entry.value === 'true') {
+      return yes;
+    }
+    return entry.value === 'false' ? no : entry.value;
   }
-  if (locationPort !== null) {
-    return locationProtocol === null ? String(locationPort) : `${locationPort}/${locationProtocol}`;
+  if (entry.type === 'date') {
+    return Number.isNaN(new Date(entry.value).getTime()) ? entry.value : formatDate(entry.value);
   }
-  return locationPath;
+  return entry.value;
 };
+
+/** An observation's metadata as the source sent it, in order, each value read as its type says. */
+export const observationMetadataParts = (
+  metadata: ReadonlyArray<ObservationMetadataEntry>,
+  formatters: MetadataFormatters,
+): Array<ObservationMetadataPart> =>
+  metadata.map((entry) => ({
+    label: entry.label,
+    text: metadataText(entry, formatters),
+    href: entry.type === 'url' && isWebUrl(entry.value) ? entry.value : null,
+  }));
+
+export const observationMetadataLine = (parts: ReadonlyArray<ObservationMetadataPart>): string | null =>
+  (parts.length === 0 ? null : parts.map(({ label, text }) => `${label}: ${text}`).join(', '));
 
 /** The slug `SourceStack` draws, null for a person or a deleted connector, which it has no mark for. */
 export const observationSourceSlug = (source: ObservationSource): string | null => {

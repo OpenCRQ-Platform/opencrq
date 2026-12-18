@@ -18,7 +18,6 @@ const source = (overrides: Partial<FindingTableSource>): FindingTableSource => (
   expectationType: null,
   misconfigurationCheck: null,
   misconfigurationKind: null,
-  misconfigurationPort: null,
   misconfigurationCounted: null,
   misconfigurationLine: null,
   currentState: 'applicable',
@@ -62,11 +61,11 @@ describe('toFindingTableRow', () => {
   });
 
   it('should name a misconfiguration by the check that found it and keep its defect and port for the table to word', () => {
-    const row = toFindingTableRow(source({ type: 'compliance_check', misconfigurationCheck: 'tls-pqc', misconfigurationKind: 'no_tls13', misconfigurationPort: 443 }));
+    const row = toFindingTableRow(source({ type: 'compliance_check', misconfigurationCheck: 'tls-pqc', misconfigurationKind: 'no_tls13' }));
     expect(row).toMatchObject({
       name: 'tls-pqc',
       kind: 'compliance_check',
-      misconfiguration: { check: 'tls-pqc', kind: 'no_tls13', port: 443 },
+      misconfiguration: { check: 'tls-pqc', kind: 'no_tls13' },
     });
   });
 

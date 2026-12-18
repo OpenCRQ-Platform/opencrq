@@ -541,7 +541,7 @@ describe('buildAttackMessages', () => {
       status: 'open',
       provenance: { campaign: { id: 'scenario-1', name: 'Credential Harvesting' }, link: INJECT_LINK },
       evidence: 'Not detected by SIEM',
-      effects: { controls: [{ id: 'SIEM' }] },
+      effects: { degrades: [{ control: 'SIEM' }] },
     }]);
     expect(parsed(rows[0])).toHaveProperty('message');
   });
@@ -549,7 +549,7 @@ describe('buildAttackMessages', () => {
   it('votes on the controls the family implements, and on none for a family the catalogue does not name', () => {
     const rows = buildAttackMessages({ ...baseParams, observations: [observation({ platform_types_reporting: ['XDR', 'CASB'] })] });
 
-    expect(rows.map((row) => [row.tests?.defenceFamily, row.effects?.controls?.map((control) => control.id)])).toEqual([
+    expect(rows.map((row) => [row.tests?.defenceFamily, row.effects?.degrades?.map((cell) => cell.control)])).toEqual([
       ['XDR', ['EDR', 'NDR', 'SEG']],
       ['CASB', []],
     ]);

@@ -94,7 +94,7 @@ ALTER TABLE "asset_evidence_sources" DROP COLUMN "reporting_product";--> stateme
 ALTER TABLE "asset_evidence_verdicts" DROP COLUMN "source_simulation_id";--> statement-breakpoint
 ALTER TABLE "asset_evidence_verdicts" DROP COLUMN "source_inject_id";--> statement-breakpoint
 ALTER TABLE "asset_evidence_sources" ADD CONSTRAINT "asset_evidence_sources_uq" UNIQUE NULLS NOT DISTINCT("asset_evidence_id","connector_id","source_finding_id","campaign_id");--> statement-breakpoint
-ALTER TABLE "asset_evidence_source_events" ADD CONSTRAINT "asset_evidence_source_events_field_ck" CHECK ("asset_evidence_source_events"."field" IN ('status', 'result', 'reason', 'scope', 'sub_source', 'reads_version', 'installed_version', 'fixed_version', 'fix_available', 'reported_severity', 'severity_level', 'cvss_score', 'remediation', 'tags', 'reported_cwe_ids', 'location_port', 'location_protocol', 'location_path', 'location_url', 'campaign_name', 'software', 'effects'));--> statement-breakpoint
+ALTER TABLE "asset_evidence_source_events" ADD CONSTRAINT "asset_evidence_source_events_field_ck" CHECK ("asset_evidence_source_events"."field" IN ('status', 'result', 'reason', 'scope', 'sub_source', 'reads_version', 'installed_version', 'fixed_version', 'fix_available', 'reported_severity', 'severity_level', 'cvss_score', 'remediation', 'tags', 'reported_cwe_ids', 'campaign_name', 'software', 'effects', 'techniques', 'metadata'));--> statement-breakpoint
 ALTER TABLE "asset_evidence_sources" ENABLE TRIGGER "asset_evidence_sources_notify_data_changed";--> statement-breakpoint
 ALTER TABLE "asset_evidence_verdicts" ENABLE TRIGGER "asset_evidence_verdicts_notify_data_changed";--> statement-breakpoint
 CREATE TRIGGER openaev_check_runs_notify_data_changed

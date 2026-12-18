@@ -3,7 +3,7 @@ import { z } from 'zod';
 import type { EventOrigin } from '../../security';
 import type { JournalRecord, JournalValue } from '../../db/journal-value';
 import type { EvidenceSourceOrigin, ObservationStatus } from './constants';
-import type { ObservationEffectRow } from './observation-effects';
+import type { ObservationEffectRow, ObservationTechniqueRow } from './observation-effects';
 import type { assetEvidenceSources } from './schema';
 import type { ReportedSoftware } from './types';
 import { encodeJournalValue, journalRecordSchema, journalValueSchema } from '../../db/journal-value';
@@ -30,10 +30,6 @@ export const OBSERVATION_JOURNAL_FIELDS = {
   remediation: 'remediation',
   tags: 'tags',
   reportedCweIds: 'reported_cwe_ids',
-  locationPort: 'location_port',
-  locationProtocol: 'location_protocol',
-  locationPath: 'location_path',
-  locationUrl: 'location_url',
   campaignName: 'campaign_name',
 } as const;
 
@@ -41,6 +37,8 @@ export const OBSERVATION_JOURNAL_FIELDS = {
 export const OBSERVATION_JOURNAL_SET_FIELDS = {
   software: 'software',
   effects: 'effects',
+  techniques: 'techniques',
+  metadata: 'metadata',
 } as const;
 
 export type JournaledProperty = keyof typeof OBSERVATION_JOURNAL_FIELDS;
@@ -79,7 +77,7 @@ export interface ObservationJournalLine {
 
 const encoded = (value: JournalValue | JournalRecord | undefined): string | null => encodeJournalValue(value ?? null);
 
-/** A value of a line: a record is a value of a set field (`softwareJournalValue`, `effectJournalValue`). */
+/** A value of a line: a record is a value of a set field (`softwareJournalValue`, `effectJournalValue`, `techniqueJournalValue`, `metadataJournalValue`). */
 export const observationJournalValueSchema = z.union([journalValueSchema, journalRecordSchema]);
 
 export type ObservationJournalValue = z.infer<typeof observationJournalValueSchema>;
@@ -103,6 +101,8 @@ export const effectJournalValue = (effect: ObservationEffectRow): JournalRecord 
   measures: effect.measures,
   reach: effect.reach,
 });
+
+export const techniqueJournalValue = ({ techniqueExternalId, role }: ObservationTechniqueRow): JournalRecord => ({ techniqueExternalId, role });
 
 /**
  * A line per value `held` holds that `now` does not, then per value `now` holds that `held` does not.

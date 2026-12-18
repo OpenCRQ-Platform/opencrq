@@ -57,7 +57,6 @@ describe('Misconfigurations as unique findings', () => {
       tenantId,
       misconfigurationCheck: options.check ?? 'tls-pqc',
       misconfigurationKind: kind,
-      misconfigurationPort: port,
       misconfigurationDetail: options.detail ?? null,
       createdAt,
       evaluatedAt: options.evaluatedAt ?? createdAt,
@@ -68,7 +67,7 @@ describe('Misconfigurations as unique findings', () => {
         .where(and(eq(assetEvidence.supportingAssetId, supportingAssetId), eq(assetEvidence.misconfigurationKind, kind)));
       await db.insert(assetEvidenceSources).values([{
         source: 'openaev', id: uuidv7(), tenantId, assetEvidenceId: id, connectorId: openaevConnectorId, sourceFindingId: `finding-${id}:${port}`,
-        locationPort: port, observedAt: createdAt, evaluatedAt: options.evaluatedAt ?? createdAt,
+        observedAt: createdAt, evaluatedAt: options.evaluatedAt ?? createdAt,
       }]);
       return id;
     }
@@ -237,7 +236,7 @@ describe('Misconfigurations as unique findings', () => {
 
     it('should figure a wording\'s page over its own findings alone, and count no asset passed on a closed weakness', async () => {
       expect(await scoped().findingScore.getUniqueMisconfigurationFinding(weaknessRef('TLS 1.0 enabled')))
-        .toMatchObject({ detail: 'TLS 1.0 enabled', affectedAssetCount: 2, passedAssetCount: 0, ports: [] });
+        .toMatchObject({ detail: 'TLS 1.0 enabled', affectedAssetCount: 2, passedAssetCount: 0 });
       expect(await scoped().findingScore.getUniqueMisconfigurationFinding(weaknessRef('Self-signed certificate')))
         .toMatchObject({ affectedAssetCount: 1, passedAssetCount: 0, thirdPartyAssetCount: 1 });
 
@@ -264,7 +263,7 @@ describe('Misconfigurations as unique findings', () => {
   });
 
   describe('the misconfiguration unique finding page', () => {
-    it('should figure the kind over its applicable findings: assets, third party assets, ports, dates and sources', async () => {
+    it('should figure the kind over its applicable findings: assets, third party assets, dates and sources', async () => {
       const finding = await scoped().findingScore.getUniqueMisconfigurationFinding(ref);
 
       expect(finding).toMatchObject({
@@ -273,7 +272,6 @@ describe('Misconfigurations as unique findings', () => {
         affectedAssetCount: 3,
         passedAssetCount: 0,
         thirdPartyAssetCount: 1,
-        ports: [22, 443, 8443],
         sources: ['openaev'],
       });
       expect(finding?.firstSeenAt?.getTime()).toBeLessThan(daysAgo(39).getTime());
@@ -307,7 +305,7 @@ describe('Misconfigurations as unique findings', () => {
 
       await db.insert(assetEvidenceSources).values([{
         source: 'openaev', id: uuidv7(), tenantId, assetEvidenceId: dismissedId, connectorId: openaevConnectorId, sourceFindingId: `finding-${dismissedId}:993`,
-        locationPort: 993, isExposed: true, status: 'open', observedAt: daysAgo(2),
+        isExposed: true, status: 'open', observedAt: daysAgo(2),
       }]);
 
       expect((await assets()).find((row) => row.supportingAssetId === assetIds[3])).toMatchObject({ evidenceId: dismissedId, passed: false });
@@ -368,7 +366,7 @@ describe('Misconfigurations as unique findings', () => {
       expect(events.items).toHaveLength(2);
       const dismissal = (await scoped().findingScore.listUniqueMisconfigurationEvents({ ...ref, page: 1, limit: 50 })).items
         .find((event) => event.evidenceId === dismissedId && event.state === 'dismissed');
-      expect(dismissal).toMatchObject({ origin: 'not_exposed', previous: { state: 'applicable', origin: 'exposed' }, port: 443 });
+      expect(dismissal).toMatchObject({ origin: 'not_exposed', previous: { state: 'applicable', origin: 'exposed' } });
       const [newest, older] = events.items;
       expect(newest.stateChangedAt.getTime()).toBeGreaterThanOrEqual(older.stateChangedAt.getTime());
     });
@@ -377,12 +375,12 @@ describe('Misconfigurations as unique findings', () => {
       const other = await createTenantWithAdmin(services);
       const foreignAsset = await createAsset(other.origin, 'Foreign');
       await db.insert(assetEvidence).values(await withDefinitions([{
-        id: uuidv7(), supportingAssetId: foreignAsset, tenantId: other.tenantId, misconfigurationCheck: 'tls-pqc', misconfigurationKind: 'no_hybrid_key_exchange', misconfigurationPort: 9443,
+        id: uuidv7(), supportingAssetId: foreignAsset, tenantId: other.tenantId, misconfigurationCheck: 'tls-pqc', misconfigurationKind: 'no_hybrid_key_exchange',
       }]));
 
-      expect((await scoped().findingScore.getUniqueMisconfigurationFinding(ref))?.ports).not.toContain(9443);
+      expect((await scoped().findingScore.getUniqueMisconfigurationFinding(ref))?.affectedAssetCount).toBe(3);
       const theirs = await scoped(other.origin).findingScore.getUniqueMisconfigurationFinding(ref);
-      expect(theirs).toMatchObject({ affectedAssetCount: 1, ports: [9443], thirdPartyAssetCount: 0 });
+      expect(theirs).toMatchObject({ affectedAssetCount: 1, thirdPartyAssetCount: 0 });
       const rows = await db.select().from(assetEvidence).where(and(eq(assetEvidence.tenantId, other.tenantId), isNotNull(assetEvidence.misconfigurationKind)));
       expect(rows).toHaveLength(1);
     });

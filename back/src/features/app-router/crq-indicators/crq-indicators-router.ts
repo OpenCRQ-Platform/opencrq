@@ -339,7 +339,6 @@ const ThirdPartyPostQuantumSchema = z.object({
       id: z.uuid(),
       check: z.enum(MISCONFIGURATION_CHECK_VALUES),
       kind: z.enum(MISCONFIGURATION_KIND_VALUES),
-      port: z.number().int().nullable(),
     })),
   })),
   scenarios: z.array(z.object({
@@ -480,7 +479,6 @@ const ScenarioMeasuredControlSchema = z.object({
       name: z.string(),
       check: z.enum(MISCONFIGURATION_CHECK_VALUES).nullable(),
       kind: z.enum(MISCONFIGURATION_KIND_VALUES).nullable(),
-      port: z.number().int().nullable(),
     }).nullable(),
   })),
   assetsToComplete: z.object({ controlId: z.uuid(), organizationId: z.uuid(), count: z.number().int() }),

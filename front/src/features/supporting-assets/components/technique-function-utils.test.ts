@@ -18,7 +18,6 @@ const misconfiguration = (evidenceId: string, fn: TechniqueMisconfiguration['fun
   findingName: 'No hybrid post-quantum key exchange',
   kind: 'no_hybrid_key_exchange',
   findingKind: 'misconfiguration',
-  port: 443,
   function: fn,
   sources: ['openaev'],
 });

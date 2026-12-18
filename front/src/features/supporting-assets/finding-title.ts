@@ -10,7 +10,6 @@ interface FindingTitleSource {
   mitreTechniqueExternalId: string | null,
   expectationType: ExpectationType | null,
   misconfigurationKind?: MisconfigurationKind | null,
-  misconfigurationPort?: number | null,
   misconfigurationDetail?: string | null,
   sourceScenarioName: string | null,
   assetName?: string | null,
@@ -30,7 +29,7 @@ export const getFindingTitle = (finding: FindingTitleSource): string => {
   }
 
   if (finding.misconfigurationKind) {
-    const misconfiguration = misconfigurationLabel(finding.misconfigurationKind, finding.misconfigurationPort ?? null, finding.misconfigurationDetail ?? null);
+    const misconfiguration = misconfigurationLabel(finding.misconfigurationKind, finding.misconfigurationDetail ?? null);
     if (asset.kind === 'unnamed') {
       return misconfiguration;
     }

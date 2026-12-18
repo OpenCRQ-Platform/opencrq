@@ -1,7 +1,7 @@
 import type { AnyPgColumn } from 'drizzle-orm/pg-core';
 import { boolean, check, doublePrecision, foreignKey, index, integer, pgTable, primaryKey, text, timestamp, unique, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 import { sql } from 'drizzle-orm';
-import type { AiTargetModality, AiTargetProvider, AssetCategory, AssetCriticality, AssetCriticalityRule, AssetIdentityProvider, AssetManualAttribute, AssetRelationKind, AssetRelationSource, AssetSourceOrigin, AssetSubcategory, CloudProvider, DismissalReasonCode, DismissalType, EndpointArch, EvidenceHistoryOrigin, EvidenceSourceOrigin, EvidenceState, ExpectationFunction, ExpectationType, FindingDefinitionKind, FindingSourcePushIdentity, MisconfigurationCheck, MisconfigurationKind, ObservationResult, ObservationSeverityLevel, ObservationSource, ObservationStatus, TechniqueRole } from './constants';
+import type { AiTargetModality, AiTargetProvider, AssetCategory, AssetCriticality, AssetCriticalityRule, AssetIdentityProvider, AssetManualAttribute, AssetRelationKind, AssetRelationSource, AssetSourceOrigin, AssetSubcategory, CloudProvider, DismissalReasonCode, DismissalType, EndpointArch, EvidenceHistoryOrigin, EvidenceSourceOrigin, EvidenceState, ExpectationFunction, ExpectationType, FindingDefinitionKind, FindingSourcePushIdentity, MisconfigurationCheck, MisconfigurationKind, ObservationMetadataType, ObservationResult, ObservationSeverityLevel, ObservationSource, ObservationStatus, TechniqueRole } from './constants';
 import type { AssetOwnerSource } from './owner-resolution';
 import type { ObservationJournalField } from './observation-journal';
 import type { CatalogueEdgeFunction } from '../controls/capability/constants';
@@ -19,7 +19,7 @@ import { cve } from '../cve/schema';
 import { tenants } from '../tenants';
 import { users } from '../users';
 import { OBSERVATION_JOURNAL_FIELD_VALUES } from './observation-journal';
-import { ASSET_CRITICALITY_RULE_VALUES, ASSET_RELATION_KIND_VALUES, ASSET_RELATION_SOURCE_VALUES, DEFAULT_EVIDENCE_STATE, EVIDENCE_SOURCE_ORIGIN_VALUES, EXPECTATION_FUNCTION_VALUES, FINDING_DEFINITION_DESCRIPTION_MAX_LENGTH, FINDING_DEFINITION_KIND_VALUES, FINDING_SOURCE_PUSH_IDENTITY_VALUES, OBSERVATION_CVSS_MAX, OBSERVATION_RESULT_VALUES, OBSERVATION_SEVERITY_LEVELS, OBSERVATION_SOURCE_ASSET_ID_MAX_BYTES, OBSERVATION_STATUS_VALUES, REPORTED_CWE_IDS_MAX, TECHNIQUE_ROLE_VALUES, TEST_FINDING_KIND_VALUES } from './constants';
+import { ASSET_CRITICALITY_RULE_VALUES, ASSET_RELATION_KIND_VALUES, ASSET_RELATION_SOURCE_VALUES, DEFAULT_EVIDENCE_STATE, EVIDENCE_SOURCE_ORIGIN_VALUES, EXPECTATION_FUNCTION_VALUES, FINDING_DEFINITION_DESCRIPTION_MAX_LENGTH, FINDING_DEFINITION_KIND_VALUES, FINDING_SOURCE_PUSH_IDENTITY_VALUES, OBSERVATION_CVSS_MAX, OBSERVATION_METADATA_TYPES, OBSERVATION_RESULT_VALUES, OBSERVATION_SEVERITY_LEVELS, OBSERVATION_SOURCE_ASSET_ID_MAX_BYTES, OBSERVATION_STATUS_VALUES, REPORTED_CWE_IDS_MAX, TECHNIQUE_ROLE_VALUES, TEST_FINDING_KIND_VALUES } from './constants';
 
 export {
   AI_TARGET_MODALITY_VALUES,
@@ -664,8 +664,6 @@ export const assetEvidence = pgTable('asset_evidence', {
   attackProcedureId: text('attack_procedure_id'),
   /** A compliance check's name, folded as its definition's identifier is. */
   checkName: text('check_name'),
-  /** The port the check found the misconfiguration on, null when it named none. */
-  misconfigurationPort: integer('misconfiguration_port'),
   /**
    * What the check named the defect in its own words, when its kind alone does not tell two defects
    * apart: the weakness value of an `openaev-weakness` finding. Null on every other finding.
@@ -720,18 +718,18 @@ export const assetEvidence = pgTable('asset_evidence', {
   // by its name: exactly one of the five.
   check(
     'asset_evidence_fk_exclusive_chk',
-    sql`(${table.cveId} IS NOT NULL AND ${table.mitreTechniqueId} IS NULL AND ${table.expectationType} IS NULL AND ${table.misconfigurationCheck} IS NULL AND ${table.misconfigurationKind} IS NULL AND ${table.misconfigurationPort} IS NULL AND num_nonnulls(${table.attackCapabilityId}, ${table.attackFunction}, ${table.attackTechnique}, ${table.attackProcedureId}, ${table.checkName}) = 0)
-    OR (${table.cveId} IS NULL AND ${table.mitreTechniqueId} IS NOT NULL AND ${table.expectationType} IS NOT NULL AND ${table.misconfigurationCheck} IS NULL AND ${table.misconfigurationKind} IS NULL AND ${table.misconfigurationPort} IS NULL AND num_nonnulls(${table.attackCapabilityId}, ${table.attackFunction}, ${table.attackTechnique}, ${table.attackProcedureId}, ${table.checkName}) = 0)
+    sql`(${table.cveId} IS NOT NULL AND ${table.mitreTechniqueId} IS NULL AND ${table.expectationType} IS NULL AND ${table.misconfigurationCheck} IS NULL AND ${table.misconfigurationKind} IS NULL AND num_nonnulls(${table.attackCapabilityId}, ${table.attackFunction}, ${table.attackTechnique}, ${table.attackProcedureId}, ${table.checkName}) = 0)
+    OR (${table.cveId} IS NULL AND ${table.mitreTechniqueId} IS NOT NULL AND ${table.expectationType} IS NOT NULL AND ${table.misconfigurationCheck} IS NULL AND ${table.misconfigurationKind} IS NULL AND num_nonnulls(${table.attackCapabilityId}, ${table.attackFunction}, ${table.attackTechnique}, ${table.attackProcedureId}, ${table.checkName}) = 0)
     OR (${table.cveId} IS NULL AND ${table.mitreTechniqueId} IS NULL AND ${table.expectationType} IS NULL AND ${table.misconfigurationCheck} IS NOT NULL AND ${table.misconfigurationKind} IS NOT NULL AND num_nonnulls(${table.attackCapabilityId}, ${table.attackFunction}, ${table.attackTechnique}, ${table.attackProcedureId}, ${table.checkName}) = 0)
-    OR (num_nonnulls(${table.cveId}, ${table.mitreTechniqueId}, ${table.expectationType}, ${table.misconfigurationCheck}, ${table.misconfigurationKind}, ${table.misconfigurationPort}, ${table.misconfigurationDetail}, ${table.checkName}) = 0
+    OR (num_nonnulls(${table.cveId}, ${table.mitreTechniqueId}, ${table.expectationType}, ${table.misconfigurationCheck}, ${table.misconfigurationKind}, ${table.misconfigurationDetail}, ${table.checkName}) = 0
       AND ${table.attackCapabilityId} IS NOT NULL
       AND (${table.attackTechnique} IS NULL OR ${table.attackFunction} IS NOT NULL)
       AND (${table.attackProcedureId} IS NULL OR ${table.attackTechnique} IS NOT NULL))
-    OR (num_nonnulls(${table.cveId}, ${table.mitreTechniqueId}, ${table.expectationType}, ${table.misconfigurationCheck}, ${table.misconfigurationKind}, ${table.misconfigurationPort}, ${table.misconfigurationDetail}, ${table.attackCapabilityId}, ${table.attackFunction}, ${table.attackTechnique}, ${table.attackProcedureId}) = 0
+    OR (num_nonnulls(${table.cveId}, ${table.mitreTechniqueId}, ${table.expectationType}, ${table.misconfigurationCheck}, ${table.misconfigurationKind}, ${table.misconfigurationDetail}, ${table.attackCapabilityId}, ${table.attackFunction}, ${table.attackTechnique}, ${table.attackProcedureId}) = 0
       AND ${table.checkName} IS NOT NULL)`,
   ),
   check('asset_evidence_attack_function_ck', sql`${table.attackFunction} IN (${literals(EXPECTATION_FUNCTION_VALUES)})`),
-  // A port, a scenario or a connector is an observation of the finding, never a finding of its own.
+  // A scenario or a connector is an observation of the finding, never a finding of its own.
   unique(ASSET_EVIDENCE_UNIQUE).on(table.supportingAssetId, table.definitionId),
   // The CVE and technique pages read the findings of one flaw. A CVE row belongs to one tenant; a
   // technique is shared by every tenant, hence the tenant beside it. They prefix the state indexes
@@ -852,18 +850,12 @@ export const assetEvidenceSources = pgTable('asset_evidence_sources', {
   /** The sync clock, unlike `lastSeenAt` which carries the connector's own observation time. */
   lastReportedAt: timestamp('last_reported_at', { withTimezone: true }).notNull().defaultNow(),
   evaluatedAt: timestamp('evaluated_at', { withTimezone: true }),
-  /** Where on the asset the source made the observation, when it says. */
-  locationPort: integer('location_port'),
-  locationProtocol: text('location_protocol'),
-  locationPath: text('location_path'),
-  locationUrl: text('location_url'),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 }, (table) => [
   unique('asset_evidence_sources_uq').on(table.assetEvidenceId, table.connectorId, table.sourceFindingId, table.campaignId).nullsNotDistinct(),
   // How a message finds the observation its id is bound to, whichever finding it sits on.
   index('asset_evidence_sources_tenant_source_finding_idx').on(table.tenantId, table.source, table.sourceFindingId),
-  check('asset_evidence_sources_location_port_ck', sql`${table.locationPort} BETWEEN 1 AND 65535`),
   check('asset_evidence_sources_origin_ck', sql`${table.origin} IN (${literals(EVIDENCE_SOURCE_ORIGIN_VALUES)})`),
   check('asset_evidence_sources_pushed_ck', sql`${table.origin} = 'connector' OR ${table.connectorId} IS NULL`),
   check('asset_evidence_sources_status_ck', sql`${table.status} IN (${literals(OBSERVATION_STATUS_VALUES)})`),
@@ -909,6 +901,32 @@ export const assetEvidenceSourceSoftware = pgTable('asset_evidence_source_softwa
 ]);
 
 defineSecurityPolicies(assetEvidenceSourceSoftware, tenantIsolationPolicy);
+
+/**
+ * What the source says about the observation beyond the contract, one row per entry of its last
+ * message, in the order it sent them. Read by no computation: a port, a protocol or an agent is shown
+ * on its observation and names, groups or counts nothing.
+ */
+export const assetEvidenceSourceMetadata = pgTable('asset_evidence_source_metadata', {
+  id: uuid('id').primaryKey(),
+  tenantId: uuid('tenant_id').notNull().references(() => tenants.id, { onDelete: 'cascade' }),
+  assetEvidenceSourceId: uuid('asset_evidence_source_id').notNull(),
+  position: integer('position').notNull(),
+  label: text('label').notNull(),
+  /** The value as text, read back through `type`. */
+  value: text('value').notNull(),
+  type: text('type').notNull().$type<ObservationMetadataType>(),
+}, (table) => [
+  foreignKey({
+    name: 'asset_evidence_source_metadata_source_fk',
+    columns: [table.assetEvidenceSourceId, table.tenantId],
+    foreignColumns: [assetEvidenceSources.id, assetEvidenceSources.tenantId],
+  }).onDelete('cascade'),
+  unique('asset_evidence_source_metadata_label_uq').on(table.assetEvidenceSourceId, table.label),
+  check('asset_evidence_source_metadata_type_ck', sql`${table.type} IN (${literals(OBSERVATION_METADATA_TYPES)})`),
+]);
+
+defineSecurityPolicies(assetEvidenceSourceMetadata, tenantIsolationPolicy);
 
 /**
  * One line per change of what an observation says, each value as `encodeJournalValue` writes it, and
@@ -981,6 +999,29 @@ export const assetEvidenceSourceEffects = pgTable('asset_evidence_source_effects
 ]);
 
 defineSecurityPolicies(assetEvidenceSourceEffects, tenantIsolationPolicy);
+
+/**
+ * The techniques an observation's last message names, each with the role it takes in what the
+ * finding touches. Kept and shown: no computation reads them.
+ */
+export const assetEvidenceSourceTechniques = pgTable('asset_evidence_source_techniques', {
+  id: uuid('id').primaryKey(),
+  tenantId: uuid('tenant_id').notNull().references(() => tenants.id, { onDelete: 'cascade' }),
+  assetEvidenceSourceId: uuid('asset_evidence_source_id').notNull(),
+  techniqueExternalId: text('technique_external_id').notNull(),
+  role: text('role').notNull().$type<TechniqueRole>(),
+}, (table) => [
+  foreignKey({
+    name: 'asset_evidence_source_techniques_source_fk',
+    columns: [table.assetEvidenceSourceId, table.tenantId],
+    foreignColumns: [assetEvidenceSources.id, assetEvidenceSources.tenantId],
+  }).onDelete('cascade'),
+  unique('asset_evidence_source_techniques_uq').on(table.assetEvidenceSourceId, table.techniqueExternalId, table.role),
+  index('asset_evidence_source_techniques_tenant_idx').on(table.tenantId),
+  check('asset_evidence_source_techniques_role_ck', sql`${table.role} IN (${literals(TECHNIQUE_ROLE_VALUES)})`),
+]);
+
+defineSecurityPolicies(assetEvidenceSourceTechniques, tenantIsolationPolicy);
 
 /**
  * What the mapping rules enabled when an observation's last message entered added to it, one row per

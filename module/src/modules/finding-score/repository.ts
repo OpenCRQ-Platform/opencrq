@@ -32,7 +32,6 @@ import { findingKindOfColumns } from '../supporting-assets/finding-kind';
 import { findingListState, latestEvidenceState, latestVerdictsOf, storedFindingVerdict } from '../supporting-assets/latest-evidence-state';
 import { isEntryRow } from '../supporting-assets/finding-state';
 import { viewsByTestRun } from '../supporting-assets/test-runs';
-import { findingPort } from '../supporting-assets/finding-port';
 import { SEVERITY_BAND_MINIMUMS } from './bands';
 import {
   assetPostureHistory,
@@ -552,7 +551,7 @@ const filesADefinition = (ref: { check: MisconfigurationCheck, kind: Misconfigur
     ? isTlsPqcCheckKind(ref.kind) || ref.kind === UNRECOGNISED_LINE_KIND
     : ref.detail !== null && !DEFINITION_BLANKS.test(ref.detail));
 
-/** A misconfiguration unique finding: its check, kind and wording, whatever the port, in one estate. */
+/** A misconfiguration unique finding: its check, kind and wording, in one estate. */
 export interface UniqueMisconfigurationRef {
   check: MisconfigurationCheck,
   kind: MisconfigurationKind,
@@ -606,7 +605,7 @@ export type MisconfigurationOperator = (typeof MISCONFIGURATION_OPERATORS)[numbe
 
 /**
  * What narrows the Assets tab of a misconfiguration unique finding: a null state reads every state,
- * `passed` the assets every port of which passed.
+ * `passed` the assets whose every finding passed.
  */
 export interface UniqueMisconfigurationAssetsFilter extends UniqueMisconfigurationRef {
   state: EvidenceState | 'passed' | null,
@@ -654,10 +653,10 @@ const misconfigurationStateRank = (views: RepositoryContext['views']) => sql<num
     ) then ${MISCONFIGURATION_PASSED_RANK}
   else 1 end)`;
 
-/** Each asset carrying a finding of the kind in the estate, in the state of its worst port. */
+/** Each asset carrying a finding of the kind in the estate, in the state of its worst one. */
 const worstMisconfigurationPerAsset = ({ db, views }: Pick<RepositoryContext, 'db' | 'views'>, filter: Omit<UniqueMisconfigurationAssetsFilter, 'state'> & { definitionId: string | null }) => {
   const rank = misconfigurationStateRank(views);
-  // bounded-by: restricted inside to the findings of one check and kind in the estate, one per asset and port
+  // bounded-by: restricted inside to the findings of one check and kind in the estate, one per asset and definition
   return db
     .selectDistinctOn([views.assetEvidence.supportingAssetId], {
       evidenceId: views.assetEvidence.id,
@@ -674,7 +673,6 @@ const worstMisconfigurationPerAsset = ({ db, views }: Pick<RepositoryContext, 'd
     .orderBy(
       asc(views.assetEvidence.supportingAssetId),
       asc(rank),
-      sql`${views.assetEvidence.misconfigurationPort} asc nulls last`,
       asc(views.assetEvidence.id),
     )
     .as('worst_misconfiguration');
@@ -850,6 +848,18 @@ const reportedSourcesWhere = async ({ db, views }: Pick<RepositoryContext, 'db' 
   return uniqueNames(rows.flatMap((row) => [row.source, row.subSource].filter((name): name is string => name !== null))).sort();
 };
 
+/** The tags of the findings `where` admits: those of their open observations, each once, in order. */
+const reportedTagsWhere = async ({ db, views }: Pick<RepositoryContext, 'db' | 'views'>, where: SQL | undefined): Promise<Array<string>> => {
+  const rows = await db
+    .selectDistinct({ tag: sql<string>`unnest(${views.assetEvidenceSources.tags})` })
+    .from(views.assetEvidenceSources)
+    .innerJoin(views.assetEvidence, eq(views.assetEvidence.id, views.assetEvidenceSources.assetEvidenceId))
+    .leftJoin(views.findingScores, eq(views.findingScores.assetEvidenceId, views.assetEvidence.id))
+    .where(and(where, eq(views.assetEvidenceSources.status, 'open')))
+    .orderBy(sql`1`);
+  return rows.map(({ tag }) => tag);
+};
+
 /**
  * Every source that reports a finding, as an array on the row. One canonical finding can carry
  * several reporting connectors (CAP-3); a scalar subquery avoids grouping the whole projection
@@ -965,11 +975,6 @@ const memberEventsPage = async (
         assetName: views.supportingAssets.name,
         assetDerivedName: views.supportingAssets.derivedName,
         securityPlatformType: views.assetEvidence.securityPlatformType,
-        // A row a merge marked was made on its observation's port.
-        port: sql<number | null>`coalesce((
-          select ${views.assetEvidenceSources.locationPort} from ${views.assetEvidenceSources}
-          where ${views.assetEvidenceSources.id} = ${changesPage.sourceId}
-        ), ${views.assetEvidence.misconfigurationPort})`,
         stateChangedAt: changesPage.stateChangedAt,
         observedAt: changesPage.observedAt,
         state: changesPage.state,
@@ -2098,7 +2103,6 @@ export const findingScoreRepository = defineRepository({
         expectationType: views.assetEvidence.expectationType,
         misconfigurationCheck: views.assetEvidence.misconfigurationCheck,
         misconfigurationKind: views.assetEvidence.misconfigurationKind,
-        misconfigurationPort: findingPort(views),
         misconfigurationDetail: views.assetEvidence.misconfigurationDetail,
         definitionId: views.assetEvidence.definitionId,
         misconfigurationCounted: sql<boolean | null>`case when ${views.assetEvidence.misconfigurationKind} is null then null else exists (
@@ -2204,8 +2208,8 @@ export const findingScoreRepository = defineRepository({
   },
 
   /**
-   * The listed misconfigurations grouped by check, kind and wording, whatever the port, each asset read
-   * in its worst port as the unique finding reads it: on how many assets it is applicable, on how many
+   * The listed misconfigurations grouped by check, kind and wording, each asset read in its worst
+   * finding as the unique finding reads it: on how many assets it is applicable, on how many
    * it passed, the sources reporting it and its first sighting. A group is kept when one of its
    * findings stands in one of the filter's states.
    */
@@ -2739,7 +2743,7 @@ export const findingScoreRepository = defineRepository({
       ofDefinitions(views, await techniqueDefinitionIds({ db, views }, { externalId: technique.externalId, expectationType: params.expectationType })),
       uniqueFindingMemberWhere({ db, views }, params.mappedToOrganizationId),
     );
-    const [[figures], tactics, platforms, sources] = await Promise.all([
+    const [[figures], tactics, platforms, sources, tags] = await Promise.all([
       db
         .select({
           affectedAssetCount: countDistinct(views.assetEvidence.supportingAssetId),
@@ -2764,6 +2768,7 @@ export const findingScoreRepository = defineRepository({
         .where(and(memberWhere, isNotNull(views.supportingAssetMachineProperties.platform)))
         .orderBy(asc(views.supportingAssetMachineProperties.platform)),
       reportedSourcesWhere({ db, views }, memberWhere),
+      reportedTagsWhere({ db, views }, memberWhere),
     ]);
 
     return {
@@ -2775,6 +2780,7 @@ export const findingScoreRepository = defineRepository({
       affectedAssetCount: figures?.affectedAssetCount ?? 0,
       platforms: platforms.flatMap((row) => (row.platform === null ? [] : [row.platform])),
       sources,
+      tags,
       firstSeenAt: figures?.firstSeenAt ?? null,
       lastSeenAt: figures?.lastSeenAt ?? null,
     };
@@ -2798,7 +2804,7 @@ export const findingScoreRepository = defineRepository({
       .from(views.thirdPartyAssets)
       .where(eq(views.thirdPartyAssets.supportingAssetId, views.assetEvidence.supportingAssetId)));
     const perAsset = worstMisconfigurationPerAsset({ db, views }, { ...params, operatedBy: 'all' });
-    const [[figures], ports, sources, [passed], descriptions] = await Promise.all([
+    const [[figures], sources, [passed], descriptions, tags] = await Promise.all([
       db
         .select({
           affectedAssetCount: countDistinct(views.assetEvidence.supportingAssetId),
@@ -2811,30 +2817,25 @@ export const findingScoreRepository = defineRepository({
         .leftJoin(views.findingScores, eq(views.findingScores.assetEvidenceId, views.assetEvidence.id))
         .innerJoin(views.supportingAssets, eq(views.supportingAssets.id, views.assetEvidence.supportingAssetId))
         .where(memberWhere),
-      db
-        .selectDistinct({ port: sql<number>`coalesce(${views.assetEvidenceSources.locationPort}, ${views.assetEvidence.misconfigurationPort})` })
-        .from(views.assetEvidence)
-        .leftJoin(views.findingScores, eq(views.findingScores.assetEvidenceId, views.assetEvidence.id))
-        .innerJoin(views.supportingAssets, eq(views.supportingAssets.id, views.assetEvidence.supportingAssetId))
-        .leftJoin(views.assetEvidenceSources, eq(views.assetEvidenceSources.assetEvidenceId, views.assetEvidence.id))
-        .where(and(memberWhere, sql`coalesce(${views.assetEvidenceSources.locationPort}, ${views.assetEvidence.misconfigurationPort}) is not null`))
-        .orderBy(sql`1`),
       reportedSourcesWhere({ db, views }, and(memberWhere, exists(db.select({ one: sql`1` })
         .from(views.supportingAssets)
         .where(eq(views.supportingAssets.id, views.assetEvidence.supportingAssetId))))),
       db.select({ value: count() }).from(perAsset).where(eq(perAsset.passed, true)),
       definitionDescriptions({ db, views }, params.definitionId),
+      reportedTagsWhere({ db, views }, and(memberWhere, exists(db.select({ one: sql`1` })
+        .from(views.supportingAssets)
+        .where(eq(views.supportingAssets.id, views.assetEvidence.supportingAssetId))))),
     ]);
     return {
       check: params.check,
       kind: params.kind,
       detail: params.detail,
       affectedAssetCount: figures?.affectedAssetCount ?? 0,
-      /** The assets where every port the check covers passed. */
+      /** The assets where every finding of the check passed. */
       passedAssetCount: passed?.value ?? 0,
       thirdPartyAssetCount: figures?.thirdPartyAssetCount ?? 0,
-      ports: ports.flatMap((row) => (row.port === null ? [] : [row.port])),
       sources,
+      tags,
       descriptions,
       firstSeenAt: figures?.firstSeenAt ?? null,
       lastSeenAt: figures?.lastSeenAt ?? null,
@@ -2852,7 +2853,7 @@ export const findingScoreRepository = defineRepository({
     .where(uniqueMisconfigurationMemberWhere({ db, views }, await resolveMisconfiguration({ db, views }, ref))))
     .map((row) => row.id),
 
-  /** A page of the assets carrying the kind in the estate, each in the state of its worst port, by asset name. */
+  /** A page of the assets carrying the kind in the estate, each in the state of its worst finding, by asset name. */
   findUniqueMisconfigurationAssetsPage: async (
     { db, views },
     filter: UniqueMisconfigurationAssetsFilter & { limit: number, offset: number },
@@ -2982,6 +2983,12 @@ export const findingScoreRepository = defineRepository({
 
   findUniqueCveFindingSources: async ({ db, views }, params: { cveId: string, mappedToOrganizationId: string | null }): Promise<Array<string>> =>
     reportedSourcesWhere({ db, views }, and(
+      uniqueFindingMemberWhere({ db, views }, params.mappedToOrganizationId),
+      ofCve({ db, views }, params.cveId),
+    )),
+
+  findUniqueCveFindingTags: async ({ db, views }, params: { cveId: string, mappedToOrganizationId: string | null }): Promise<Array<string>> =>
+    reportedTagsWhere({ db, views }, and(
       uniqueFindingMemberWhere({ db, views }, params.mappedToOrganizationId),
       ofCve({ db, views }, params.cveId),
     )),

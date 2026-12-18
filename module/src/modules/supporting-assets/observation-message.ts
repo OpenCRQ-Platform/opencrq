@@ -8,17 +8,19 @@ import {
   MISCONFIGURATION_DETAIL_MAX_LENGTH,
   OBSERVATION_CVSS_MAX,
   OBSERVATION_KIND_VALUES,
+  OBSERVATION_METADATA_LABEL_MAX_LENGTH,
+  OBSERVATION_METADATA_MAX,
+  OBSERVATION_METADATA_TYPES,
   OBSERVATION_RESULT_VALUES,
   OBSERVATION_SEVERITY_LEVELS,
   OBSERVATION_SOURCE_ASSET_ID_MAX_BYTES,
   OBSERVATION_STATUS_VALUES,
   REPORTED_CWE_IDS_MAX,
+  TECHNIQUE_ROLE_VALUES,
 } from './constants';
+import { metadataIsValid } from './observation-metadata';
 
 export const OBSERVATION_MESSAGE_VERSION = '1.0';
-
-export const OBSERVATION_LOCATION_TEXT_MAX_LENGTH = 2048;
-export const OBSERVATION_PROTOCOL_MAX_LENGTH = 32;
 
 const CVE_CODE = /^CVE-\d{4}-\d+$/;
 
@@ -38,6 +40,7 @@ const LIST_MAX_LENGTH = 64;
 const textValue = () => z.string().refine((value) => !value.includes('\u0000'));
 const text = (max = OBSERVATION_TEXT_MAX_LENGTH) => textValue().max(max).nullable().optional();
 const techniqueId = z.string().regex(OBSERVATION_TECHNIQUE_ID);
+const controlId = textValue().min(1).max(64);
 const cweId = z.string().regex(OBSERVATION_CWE_ID);
 const softwareText = textValue().max(OBSERVATION_SOFTWARE_TEXT_MAX_LENGTH);
 
@@ -123,20 +126,28 @@ export const observationMessageSchema = z.strictObject({
     defenceFamily: text(OBSERVATION_DEFENCE_FAMILY_MAX_LENGTH),
   }).optional(),
   effects: z.strictObject({
+    degrades: z.array(z.strictObject({
+      control: controlId,
+      function: z.enum(CATALOGUE_EDGE_FUNCTIONS).nullable().optional(),
+      technique: techniqueId.nullable().optional(),
+    }).refine((cell) => (cell.technique ?? null) === null || (cell.function ?? null) !== null)).max(LIST_MAX_LENGTH).optional(),
+    techniques: z.array(z.strictObject({ id: techniqueId, role: z.enum(TECHNIQUE_ROLE_VALUES) })).max(LIST_MAX_LENGTH).optional(),
+    /**
+     * The reach of a test, and the shape `degrades` replaces: a control's `techniques` are read as the
+     * cells it lists, so a sender of that shape is not broken.
+     */
     controls: z.array(z.strictObject({
-      id: textValue().min(1).max(64),
+      id: controlId,
       techniques: z.array(z.strictObject({ id: techniqueId, function: z.enum(CATALOGUE_EDGE_FUNCTIONS) })).max(LIST_MAX_LENGTH).optional(),
       measures: z.strictObject({ reach: z.number().min(0).max(1) }).optional(),
     })).max(LIST_MAX_LENGTH).optional(),
-    techniques: z.array(z.strictObject({ id: techniqueId })).max(LIST_MAX_LENGTH).optional(),
   }).optional(),
   scope: scope.optional(),
-  location: z.strictObject({
-    port: z.number().nullable().optional(),
-    protocol: textValue().nullable().optional(),
-    path: textValue().nullable().optional(),
-    url: textValue().nullable().optional(),
-  }).optional(),
+  metadata: z.array(z.strictObject({
+    label: textValue().min(1).max(OBSERVATION_METADATA_LABEL_MAX_LENGTH),
+    value: z.union([textValue(), z.number(), z.boolean()]),
+    type: z.enum(OBSERVATION_METADATA_TYPES),
+  })).max(OBSERVATION_METADATA_MAX).nullable().optional(),
   provenance: z.strictObject({
     campaign: z.strictObject({
       id: textValue().min(1).max(OBSERVATION_CAMPAIGN_ID_MAX_LENGTH),
@@ -169,7 +180,7 @@ export type ObservationMessage = z.input<typeof observationMessageSchema>;
 
 export type ValidObservationMessage = z.output<typeof observationMessageSchema>;
 
-export type ObservationLocation = NonNullable<ValidObservationMessage['location']>;
+export type ObservationMetadataEntry = NonNullable<ValidObservationMessage['metadata']>[number];
 
 /**
  * The closing a source that does not send its own sends instead: this is everything it sees in this
@@ -203,7 +214,7 @@ export type ObservationRefusal =
   | 'status_not_allowed'
   | 'subject_missing'
   | 'subject_not_cve'
-  | 'location_invalid'
+  | 'metadata_invalid'
   | 'tests_contradict_kind'
   | 'moved_asset'
   | 'closing_not_allowed';
@@ -218,8 +229,7 @@ type ObservationAcceptedNote = 'tests_differ';
 
 /**
  * The ids of a message's `effects` written nowhere: a control or layer the catalogue does not hold,
- * with the techniques under it, a technique ATT&CK does not hold, and a technique with no control,
- * which a mapping has no place for.
+ * with the cells under it, and a technique ATT&CK does not hold.
  */
 export interface IgnoredEffects {
   controls: Array<string>,
@@ -233,21 +243,6 @@ export type ObservationAnswer =
   | { outcome: 'asset_unknown', detail?: AssetUnknownDetail };
 
 const isBlank = (value: string | null | undefined): boolean => !value?.trim();
-
-const tooLong = (value: string | null | undefined, max: number): boolean => (value ?? '').length > max;
-
-const locationIsValid = (location: ObservationLocation | undefined): boolean => {
-  if (location === undefined) {
-    return true;
-  }
-  const { port } = location;
-  if (port !== undefined && port !== null && (!Number.isInteger(port) || port < 1 || port > 65_535)) {
-    return false;
-  }
-  return !tooLong(location.protocol, OBSERVATION_PROTOCOL_MAX_LENGTH)
-    && !tooLong(location.path, OBSERVATION_LOCATION_TEXT_MAX_LENGTH)
-    && !tooLong(location.url, OBSERVATION_LOCATION_TEXT_MAX_LENGTH);
-};
 
 /** The rules between fields the schema does not say: why a well-formed message is refused, or null. */
 export const validateObservationMessage = (message: ValidObservationMessage): ObservationRefusal | null => {
@@ -271,8 +266,8 @@ export const validateObservationMessage = (message: ValidObservationMessage): Ob
   if (message.kind === 'vulnerability' && !CVE_CODE.test(message.subject.code?.trim().toUpperCase() ?? '')) {
     return 'subject_not_cve';
   }
-  if (!locationIsValid(message.location)) {
-    return 'location_invalid';
+  if (!metadataIsValid(message.metadata ?? [])) {
+    return 'metadata_invalid';
   }
   return null;
 };

@@ -79,7 +79,6 @@ const CHECK = {
   expectationType: null,
   misconfigurationCheck: 'tls-pqc',
   misconfigurationKind: 'no_hybrid_key_exchange',
-  misconfigurationPort: 443,
   misconfigurationCounted: true,
   misconfigurationLine: null,
   assetName: 'Customer API Gateway',

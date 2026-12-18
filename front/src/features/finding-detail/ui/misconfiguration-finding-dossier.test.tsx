@@ -28,7 +28,6 @@ const FINDING = {
   cveId: null,
   misconfigurationCheck: 'tls-pqc',
   misconfigurationKind: 'no_hybrid_key_exchange',
-  misconfigurationPort: 443,
   evaluatedAt: new Date('2026-12-06T10:00:00Z'),
   sourceScenarioId: null,
   assetName: 'Legacy Partner Portal',
@@ -85,7 +84,7 @@ describe('MisconfigurationFindingDossier', () => {
     renderDossier({});
 
     expect(await screen.findByText('Compliance check finding')).toBeTruthy();
-    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Hybrid key exchange (port 443) on Legacy Partner Portal');
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Hybrid key exchange on Legacy Partner Portal');
     expect(screen.queryByText(/finding score/i)).toBeNull();
     expect(screen.queryByText('No effect on the engine')).toBeNull();
   });
@@ -95,7 +94,6 @@ describe('MisconfigurationFindingDossier', () => {
       'supportingAssets.getEvidenceDetail': {
         ...FINDING,
         misconfigurationKind: 'unrecognised_line',
-        misconfigurationPort: null,
         sources: [{ ...FINDING.sources[0], sourceFindingId: 'oaev-portal:tls-pqc:unrecognised_line:', reason: 'portal.example:443: hybrid key agreement missing' }],
       },
       'measurementRules.getMisconfigurationTargets': [],

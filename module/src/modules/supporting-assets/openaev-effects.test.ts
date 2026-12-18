@@ -15,7 +15,7 @@ describe('tlsPqcCheckEffects', () => {
   });
 
   it('lowers what each defect breaks, and nothing for a curve or a key only a quantum computer breaks', () => {
-    const touched = Object.fromEntries(TLS_PQC_CHECK_KINDS.map((kind) => [kind, tlsPqcCheckEffects(kind).controls?.flatMap((control) => (control.techniques ?? []).map((technique) => `${control.id}:${technique.id}:${technique.function}`))]));
+    const touched = Object.fromEntries(TLS_PQC_CHECK_KINDS.map((kind) => [kind, (tlsPqcCheckEffects(kind).degrades ?? []).map((cell) => `${cell.control}:${cell.technique}:${cell.function}`)]));
 
     expect(touched).toEqual({
       no_hybrid_key_exchange: ['DIT-PQC:T1040:renders_unusable', 'DIT-PQC:T1557:renders_unusable', 'DIT-PQC:T1020.001:renders_unusable'],
@@ -30,10 +30,10 @@ describe('tlsPqcCheckEffects', () => {
 
 describe('defenceFamilyEffects', () => {
   it.each(Object.entries(SECURITY_PLATFORM_FAMILY_CONTROLS))('votes on the controls %s implements', (family, controls) => {
-    expect(defenceFamilyEffects(family)).toEqual({ controls: controls.map((id) => ({ id })) });
+    expect(defenceFamilyEffects(family)).toEqual({ degrades: controls.map((control) => ({ control })) });
   });
 
   it('votes on nothing for a family the catalogue does not name', () => {
-    expect(defenceFamilyEffects('toString')).toEqual({ controls: [] });
+    expect(defenceFamilyEffects('toString')).toEqual({ degrades: [] });
   });
 });

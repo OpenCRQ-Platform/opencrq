@@ -5,7 +5,6 @@ type RouterOutputs = inferRouterOutputs<TRPCRouter>;
 export type UniqueMisconfigurationFinding = NonNullable<RouterOutputs['findingScore']['getUniqueMisconfigurationFinding']>;
 export type MisconfigurationFixLeverRow = RouterOutputs['crqIndicators']['getMisconfigurationFixLevers'][number];
 export type UniqueMisconfigurationAsset = RouterOutputs['findingScore']['listUniqueMisconfigurationAssets']['items'][number];
-export type UniqueMisconfigurationEvent = RouterOutputs['findingScore']['listUniqueMisconfigurationEvents']['items'][number];
 export type MonthlyTests = RouterOutputs['findingScore']['getUniqueMisconfigurationMonthlyTests'][number];
 
 export interface CheckScenario {

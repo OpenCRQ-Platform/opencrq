@@ -4,21 +4,49 @@ import {
   matchesObservationChip,
   observationChipCount,
   observationChipsOf,
+  observationMetadataLine,
+  observationMetadataParts,
   observationSourceSlug,
   observationStackSources,
-  observationWhere,
   reportingSourceNamesOf,
 } from './observations-utils';
 
-const location = { locationUrl: null, locationPort: null, locationProtocol: null, locationPath: null };
+const formatters = { yes: 'Yes', no: 'No', formatDate: (date: string) => `on ${date.slice(0, 10)}` };
 
-describe('observationWhere', () => {
-  it('reads a URL first, then the port and protocol, then a path', () => {
-    expect(observationWhere({ ...location, locationUrl: 'https://partners.example.com/backup/', locationPort: 443, locationPath: '/backup' })).toBe('https://partners.example.com/backup/');
-    expect(observationWhere({ ...location, locationPort: 8443, locationProtocol: 'tcp', locationPath: '/old' })).toBe('8443/tcp');
-    expect(observationWhere({ ...location, locationPort: 22 })).toBe('22');
-    expect(observationWhere({ ...location, locationPath: 'package-lock.json' })).toBe('package-lock.json');
-    expect(observationWhere(location)).toBeNull();
+describe('observationMetadataParts', () => {
+  it('keeps the order the source sent and reads each value as its type says', () => {
+    const parts = observationMetadataParts([
+      { label: 'Port', value: '443', type: 'number' },
+      { label: 'Exposed', value: 'true', type: 'boolean' },
+      { label: 'Patched', value: 'false', type: 'boolean' },
+      { label: 'Seen', value: '2026-12-10T08:00:00Z', type: 'date' },
+      { label: 'Seen at', value: 'yesterday', type: 'date' },
+      { label: 'Host', value: 'db-1', type: 'text' },
+    ], formatters);
+
+    expect(parts.map(({ label, text }) => `${label}=${text}`)).toEqual([
+      'Port=443', 'Exposed=Yes', 'Patched=No', 'Seen=on 2026-12-10', 'Seen at=yesterday', 'Host=db-1',
+    ]);
+  });
+
+  it('links a url entry only when it is a web address', () => {
+    const parts = observationMetadataParts([
+      { label: 'Page', value: 'https://partners.example.com/backup/', type: 'url' },
+      { label: 'Plain', value: 'http://example.com', type: 'url' },
+      { label: 'Script', value: 'javascript:alert(1)', type: 'url' },
+      { label: 'Text', value: 'https://example.com', type: 'text' },
+    ], formatters);
+
+    expect(parts.map((part) => part.href)).toEqual(['https://partners.example.com/backup/', 'http://example.com', null, null]);
+  });
+});
+
+describe('observationMetadataLine', () => {
+  it('reads label: value, comma-separated, and nothing when there is no metadata', () => {
+    const parts = observationMetadataParts([{ label: 'Port', value: '22', type: 'number' }, { label: 'Host', value: 'db-1', type: 'text' }], formatters);
+
+    expect(observationMetadataLine(parts)).toBe('Port: 22, Host: db-1');
+    expect(observationMetadataLine([])).toBeNull();
   });
 });
 

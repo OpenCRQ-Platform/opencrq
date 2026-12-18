@@ -402,7 +402,7 @@ describe('Finding definitions', () => {
 
     await expect(db.transaction(async (tx) => {
       await tx.insert(assetEvidence).values((['handshake_failed', 'not_checked'] as const).map((kind, index) => ({
-        id: uuidv7(), supportingAssetId: unfiledAssetIds[index], tenantId, misconfigurationCheck: 'tls-pqc' as const, misconfigurationKind: kind, misconfigurationPort: 443, definitionId,
+        id: uuidv7(), supportingAssetId: unfiledAssetIds[index], tenantId, misconfigurationCheck: 'tls-pqc' as const, misconfigurationKind: kind, definitionId,
       })));
       await tx.execute(sql.raw(legacyTlsPqcDelete()));
       const kept = await tx.select({ kind: assetEvidence.misconfigurationKind }).from(assetEvidence).where(inArray(assetEvidence.supportingAssetId, [assetId, ...unfiledAssetIds]));

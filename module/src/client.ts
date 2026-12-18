@@ -279,9 +279,11 @@ export type {
   MisconfigurationCheck,
   MisconfigurationDefectKind,
   MisconfigurationKind,
+  ObservationMetadataType,
   ObservationResult,
   ObservationSource,
   ObservationStatus,
+  TechniqueRole,
   TestFindingKind,
   TlsPqcCheckKind,
 } from './modules/supporting-assets/constants';

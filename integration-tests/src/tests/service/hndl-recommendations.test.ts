@@ -62,16 +62,16 @@ describe('recommendations of a harvest now, decrypt later scenario', { timeout: 
   };
 
   // A run already holds the checks it failed: the finding is the same one.
-  const misconfiguration = async (supportingAssetId: string, kind: MisconfigurationKind, port: number | null = 443) => {
+  const misconfiguration = async (supportingAssetId: string, kind: MisconfigurationKind) => {
     await db.insert(assetEvidence).values(await withDefinition({
-      id: uuidv7(), tenantId, supportingAssetId, misconfigurationCheck: 'tls-pqc', misconfigurationKind: kind, misconfigurationPort: port,
+      id: uuidv7(), tenantId, supportingAssetId, misconfigurationCheck: 'tls-pqc', misconfigurationKind: kind,
     })).onConflictDoNothing();
     const [{ id }] = await db.select({ id: assetEvidence.id }).from(assetEvidence).where(and(
       eq(assetEvidence.supportingAssetId, supportingAssetId),
       eq(assetEvidence.misconfigurationKind, kind),
     ));
     await db.insert(assetEvidenceSources).values({
-      id: uuidv7(), tenantId, assetEvidenceId: id, source: 'openaev', sourceFindingId: `tls-pqc:${id}:${port}`, status: 'open', locationPort: port, observedAt: new Date(),
+      id: uuidv7(), tenantId, assetEvidenceId: id, source: 'openaev', sourceFindingId: `tls-pqc:${id}`, status: 'open', observedAt: new Date(),
     }).onConflictDoNothing();
     return id;
   };
@@ -271,14 +271,14 @@ describe('recommendations of a harvest now, decrypt later scenario', { timeout: 
     it('should list the tls-pqc expectations beside the vulnerabilities, unscored, with the third party operating the asset', async () => {
       const thirdPartyId = await payrollCloud();
       const own = await misconfiguration(crownJewel(1), 'no_hybrid_key_exchange');
-      const theirs = await misconfiguration(crownJewel(2), 'legacy_protocol', 8443);
+      const theirs = await misconfiguration(crownJewel(2), 'legacy_protocol');
       await recomputePrimaryAssetReach(services, tenantId);
 
       const all = await list();
       expect(all.reachesThirdPartyAsset).toBe(true);
       const rows = new Map(all.items.map((row) => [row.id, row]));
-      expect(rows.get(own)).toMatchObject({ findingType: 'compliance_check', cveId: null, misconfigurationKind: 'no_hybrid_key_exchange', misconfigurationPort: 443, thirdParties: [] });
-      expect(rows.get(theirs)).toMatchObject({ misconfigurationKind: 'legacy_protocol', misconfigurationPort: 8443, thirdParties: [{ id: thirdPartyId, name: 'Payroll Cloud' }] });
+      expect(rows.get(own)).toMatchObject({ findingType: 'compliance_check', cveId: null, misconfigurationKind: 'no_hybrid_key_exchange', thirdParties: [] });
+      expect(rows.get(theirs)).toMatchObject({ misconfigurationKind: 'legacy_protocol', thirdParties: [{ id: thirdPartyId, name: 'Payroll Cloud' }] });
       const vulnerabilities = all.items.filter((row) => row.findingType === 'vulnerability');
       expect(all.summary.unscored).toBeGreaterThanOrEqual(2);
 

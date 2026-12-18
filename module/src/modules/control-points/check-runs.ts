@@ -191,7 +191,7 @@ export const findMeasuredControls = async ({ db, views }: ReadContext): Promise<
 
 /**
  * The observations of one asset its result is read from: an expectation's while seen at or after
- * `freshSince`, so a port no run reaches any more never decides the asset, and a defect's always,
+ * `freshSince`, so an observation no run reaches any more never decides the asset, and a defect's always,
  * since it stands until its source says it is gone. All of them when none is, which their reader
  * then reads as expired.
  */
@@ -215,8 +215,6 @@ export interface CountedFinding {
   name: string,
   check: MisconfigurationCheck | null,
   kind: MisconfigurationKind | null,
-  /** Where the observation was made. */
-  port: number | null,
   failed: boolean,
   /** The observation's Last seen, which the tenant's validity of a test result applies to. */
   observedAt: Date,
@@ -230,7 +228,6 @@ export interface DecidingFinding {
   name: string,
   check: MisconfigurationCheck | null,
   kind: MisconfigurationKind | null,
-  port: number | null,
 }
 
 /** An asset's result for a control or layer, read from the observations of its counted findings. */
@@ -260,7 +257,7 @@ const findCountingObservations = async (
   const definitions = views.findingDefinitions;
   const observation = views.assetEvidenceSources;
   const isExpectation = isTestKind(definitions.kind);
-  // bounded-by: the open observations of the assets `assetFilter` keeps, of the findings of a definition the mapping decides a control by or of one check, a few per tested port
+  // bounded-by: the open observations of the assets `assetFilter` keeps, of the findings of a definition the mapping decides a control by or of one check, a few per tested port of an asset
   return db
     .select({
       evidenceId: evidence.id,
@@ -269,7 +266,6 @@ const findCountingObservations = async (
       name: definitions.name,
       check: evidence.misconfigurationCheck,
       kind: evidence.misconfigurationKind,
-      port: observation.locationPort,
       failed: sql<boolean>`case when ${isExpectation} then ${observation.result} = 'fail' else true end`,
       observedAt: sql<Date>`coalesce(${observation.lastSeenAt}, ${observation.observedAt})`.mapWith(observation.observedAt),
       ages: sql<boolean>`${isExpectation}`,
@@ -402,7 +398,7 @@ export const assetFindingVerdictsOf = (findings: ReadonlyArray<CountedFinding>, 
       verdict: failing.length > 0 ? 'failed' : 'passed',
       checkedAt: new Date(Math.max(...deciding.map((finding) => finding.observedAt.getTime()))),
       expired: allExpired(all, freshSince),
-      finding: { evidenceId: decider.evidenceId, name: decider.name, check: decider.check, kind: decider.kind, port: decider.port },
+      finding: { evidenceId: decider.evidenceId, name: decider.name, check: decider.check, kind: decider.kind },
     };
   });
 

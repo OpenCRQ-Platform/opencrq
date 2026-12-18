@@ -57,13 +57,13 @@ any field the schema does not know, is refused.
 | `severity.reported` | no | The severity in the source's own words. | On the observation. |
 | `severity.cvss` | no | A CVSS score, 0 to 10. | On the observation. |
 | `scope` | no | The part of the asset this observation belongs to, for a source that sends closing statements. | On the observation. |
-| `effects` | no | The controls and techniques the finding touches: see [Effects](#effects). | On the observation, which writes them on the definition's mapping. |
-| `location` | no | `port`, `protocol`, `path` and `url` where the source made the observation. | On the observation. |
+| `effects` | no | The cells a defect or a failure weakens, and the techniques it plays a role in: see [Effects](#effects). | On the observation, whose cells write the definition's mapping. |
+| `metadata` | no | Whatever else the source says about the observation, up to 64 entries, each `{ "label", "value", "type" }`: a port, a protocol, an agent, a plugin id. See [Metadata](#metadata). | On the observation, shown as sent. Nothing names, groups or counts a finding by it. |
 | `software` | no | The products, as `vendor`, `name` and `version`, that carry the finding. | On the observation. |
 | `versions` | no | `installed`, `fixed`, `fixAvailable`, and `read` when the source reads installed versions. | On the observation. |
 | `evidence` | no | Why the source reports it, naming no campaign: `provenance.campaign.name` names it. | On the observation, and in the history line the observation writes on its finding. |
 | `remediation` | no | How to fix it, in the source's words. | On the observation. |
-| `tags` | no | The source's own labels. | On the observation. |
+| `tags` | no | The source's own labels. | On the observation. Its finding carries the tags of its open observations, and its unique finding those of its findings. |
 | `tests` | for a test | `techniques`, `function` and `defenceFamily`: the defence tested. | On the definition, from the first message. |
 | `provenance.campaign.id` | with a campaign | The plan a test was played in, whatever the source calls it. One `id` sent in two campaigns is two observations of one finding. | On the observation, as part of its key, and on its verdicts. |
 | `provenance.campaign.name` | no | The campaign's name. | On the observation, and in the history line the observation writes on its finding: see below. |
@@ -71,21 +71,41 @@ any field the schema does not know, is refused.
 | `subSource` | no | The tool behind the source. | On the observation. |
 
 The observation keeps what the latest message sent for it says: a later message without a field
-clears it, `effects`, `location` and `software` included, so a message lists everything the source
+clears it, `effects`, `metadata` and `software` included, so a message lists everything the source
 knows of the observation each time. An empty list and a missing key both mean none. A
 message that closes the observation with a status other than `fixed` changes its status and dates
 alone. A message older than the one the observation holds is answered `ignored` and changes nothing it says:
 it only moves two dates, the source's last report and, when it is earlier, the first sighting. A
 definition keeps what its first message said: a later message naming it otherwise changes nothing on
 it. An empty `tags` list is kept as no tags, and read back as none rather than as an empty list.
-`severity.level`, `severity.cvss`, `remediation` and `tags` are kept and shown
-on no page yet.
+`severity.level`, `severity.cvss` and `remediation` are kept and shown
+on no page yet. The finding's **Observations** tab lists each observation's campaign and tags.
 
 When an observation changes the state of its finding, the line it adds to the finding's history reads
 its `evidence` followed by `in campaign` and its `provenance.campaign.name`, or its `evidence` alone when
 it gives no name or a blank one: the campaign identifier never enters the line. The line is worded when
 it is written: a later message naming the campaign otherwise changes the observation, never a line
 already written.
+
+### Metadata
+
+Each entry of `metadata` is a `label`, up to 128 characters, which is also the entry's id within the
+message, a `value` and the `type` the value reads as:
+
+| `type` | `value` |
+| --- | --- |
+| `text` | A string, not blank, up to 2048 characters. |
+| `number` | A JSON number. |
+| `boolean` | `true` or `false`. |
+| `date` | An ISO 8601 date (`2026-12-16`) or date and time with an offset. |
+| `url` | An `http` or `https` address, up to 2048 characters. |
+
+```json
+"metadata": [ { "label": "Port", "value": 445, "type": "number" }, { "label": "Protocol", "value": "smb", "type": "text" } ]
+```
+
+OpenCRQ knows no label: two checks of one asset on two ports are one finding with two
+observations, each showing its own port.
 
 ### Naming the asset
 
@@ -174,33 +194,42 @@ A source that sends its own closings gets it refused with `closing_not_allowed`.
 | `status_not_allowed` | A status the kind does not take. |
 | `subject_missing` | Neither a code nor a name. |
 | `subject_not_cve` | A vulnerability whose code is not a CVE id. |
-| `location_invalid` | A port outside 1 to 65535, or a location field too long. |
+| `metadata_invalid` | Two entries of `metadata` with the same label, whatever its case, a blank label, or a value that does not read as its type. |
 | `tests_contradict_kind` | An `attack_simulation` whose `tests` name nothing, or a `compliance_check` whose `tests` name a technique, a function or a defence family. |
 | `moved_asset` | The id was first sent on another asset, by a sender that is not a connector. Send a new id instead. |
 | `closing_not_allowed` | A closing statement from a source that sends its own closings. |
 
 ## Effects
 
-`effects` says which controls of the OpenCRQ catalogue a finding touches, and through which ATT&CK
-techniques. It is written on the mapping of the finding's definition, with the connector as origin:
-the unique finding's **Mapping** tab shows it, without any rule. A value stays while an open
-observation of the connector carries it, and falls when none does.
+`effects` says which cells of the OpenCRQ catalogue a defect or a failed test weakens, and which
+ATT&CK techniques it plays a role in. The cells are written on the mapping of the finding's
+definition, with the connector as origin: the unique finding's **Mapping** tab shows them, without
+any rule. A value stays while an open observation of the connector carries it, and falls when none
+does.
 
 ```json
 "effects": {
-  "controls": [
-    { "id": "OSH", "techniques": [ { "id": "T1021.002", "function": "prevent" } ] }
+  "degrades": [
+    { "control": "OSH", "function": "prevent", "technique": "T1557.001" }
+  ],
+  "techniques": [
+    { "id": "T1557.001", "role": "exploitation" },
+    { "id": "T1003", "role": "primary_impact" }
   ]
 }
 ```
 
-- `controls[].id`: a control's id in the catalogue.
-- `controls[].techniques`: the techniques the control acts on for this finding, each with its
-  `function`: `prevent`, `detect` or `renders_unusable`.
-- `controls[].measures`: `{ "reach": 0 to 1 }`, read on a test only.
-- `techniques[].id`: a technique the finding touches with no control named. A mapping links a
-  technique through a control, so such a technique is written nowhere and comes back in
-  `ignoredEffects`.
+- `degrades[].control`: a control's id in the catalogue.
+- `degrades[].function`: `prevent`, `detect` or `renders_unusable`, the function of the control the
+  defect weakens.
+- `degrades[].technique`: the technique the control acts on for this finding. It needs a `function`.
+  A cell naming no technique weakens its control whole, whatever its `function`.
+- `techniques[].id` and `techniques[].role`: a technique the finding plays a role in, `exploitation`,
+  `primary_impact` or `secondary_impact`. Kept on the observation and listed on its finding's
+  **Observations** tab; no risk figure reads it.
+- `controls[].id` and `controls[].measures`: `{ "reach": 0 to 1 }`, read on a test only, the share of
+  the control a pass speaks for. A control's `techniques`, `{ "id", "function" }`, are still read as
+  the cells it lists, as before `degrades`.
 
 An id OpenCRQ does not know is written nowhere and comes back in the answer:
 

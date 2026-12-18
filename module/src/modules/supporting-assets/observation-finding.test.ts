@@ -20,7 +20,6 @@ const none = {
   sourceScenarioId: null,
   misconfigurationCheck: null,
   misconfigurationKind: null,
-  misconfigurationPort: null,
   misconfigurationDetail: null,
 };
 
@@ -51,11 +50,11 @@ describe('findingColumnsOf', () => {
     expect(findingColumnsOf('openaev', valid({ ...message, tests: { techniques: ['T9999'], function: 'detect' } }), references)).toBeNull();
   });
 
-  it('files a tls-pqc check under its kind, read back from its code, on the port of its location', () => {
-    const check = valid({ kind: 'compliance_check', subSource: 'tls-pqc', subject: { code: 'tls13_supported' }, result: 'pass', location: { port: 443 } });
+  it('files a tls-pqc check under its kind, read back from its code, whatever port its metadata names', () => {
+    const check = valid({ kind: 'compliance_check', subSource: 'tls-pqc', subject: { code: 'tls13_supported' }, result: 'pass', metadata: [{ label: 'Port', value: 443, type: 'number' }] });
 
     expect(findingColumnsOf('openaev', check, references))
-      .toEqual({ ...none, misconfigurationCheck: 'tls-pqc', misconfigurationKind: 'no_tls13', misconfigurationPort: 443 });
+      .toEqual({ ...none, misconfigurationCheck: 'tls-pqc', misconfigurationKind: 'no_tls13' });
     expect(findingColumnsOf('openaev', valid({ kind: 'misconfiguration', subSource: 'tls-pqc', subject: { code: 'unrecognised_line' } }), references))
       .toEqual({ ...none, misconfigurationCheck: 'tls-pqc', misconfigurationKind: 'unrecognised_line' });
     expect(findingColumnsOf('openaev', valid({ ...check, subject: { code: 'no_such_check' } }), references)).toBeNull();

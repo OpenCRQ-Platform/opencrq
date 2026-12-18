@@ -2,7 +2,6 @@ import type { MisconfigurationCheck, MisconfigurationKind } from '@app/module/cl
 import { useQueries } from '@tanstack/react-query';
 import type { FunctionComponent } from 'react';
 import { useState } from 'react';
-import type { UniqueMisconfigurationEvent } from '../unique-misconfiguration-finding-utils';
 import { useTRPC } from '../../../lib';
 import { FindingMemberEvents, MEMBER_EVENTS_PAGE_SIZE } from '../../finding-detail/ui/finding-member-events';
 import { misconfigurationFlawKind } from '../../finding-detail/misconfiguration-vocabulary';
@@ -30,12 +29,11 @@ export const UniqueMisconfigurationEvents: FunctionComponent<UniqueMisconfigurat
     })),
   });
   return (
-    <FindingMemberEvents<UniqueMisconfigurationEvent>
+    <FindingMemberEvents
       pages={pages}
       onShowOlder={() => setPageCount((count) => count + 1)}
       kind={misconfigurationFlawKind(check, kind)}
       connectorName={connectorName}
-      memberDetail={(event) => (event.port === null ? null : <span className="font-mono">{`:${event.port}`}</span>)}
     />
   );
 };

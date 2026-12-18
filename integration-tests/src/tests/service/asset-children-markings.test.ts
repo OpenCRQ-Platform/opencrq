@@ -437,7 +437,7 @@ describe('Reads of the tables hanging off an asset or a finding follow its marki
         const [{ externalId }] = await db.select({ externalId: mitreTechniques.externalId }).from(mitreTechniques).where(eq(mitreTechniques.id, outside));
         const findingId = uuidv7();
         await db.insert(assetEvidence).values(await withDefinition({
-          id: findingId, supportingAssetId: open, tenantId, misconfigurationCheck: 'tls-pqc', misconfigurationKind: 'legacy_protocol', misconfigurationPort: 443,
+          id: findingId, supportingAssetId: open, tenantId, misconfigurationCheck: 'tls-pqc', misconfigurationKind: 'legacy_protocol',
         }));
         await legacyProtocolOpens(findingId, externalId);
 
@@ -451,7 +451,7 @@ describe('Reads of the tables hanging off an asset or a finding follow its marki
         const [{ externalId }] = await db.select({ externalId: mitreTechniques.externalId }).from(mitreTechniques).where(eq(mitreTechniques.id, outside));
         const hiddenMisconfiguration = uuidv7();
         await db.insert(assetEvidence).values(await withDefinition({
-          id: hiddenMisconfiguration, supportingAssetId: open, tenantId, misconfigurationCheck: 'tls-pqc', misconfigurationKind: 'legacy_protocol', misconfigurationPort: 443,
+          id: hiddenMisconfiguration, supportingAssetId: open, tenantId, misconfigurationCheck: 'tls-pqc', misconfigurationKind: 'legacy_protocol',
           markingRefs: [redMarking],
         }));
         await legacyProtocolOpens(hiddenMisconfiguration, externalId);
@@ -469,7 +469,7 @@ describe('Reads of the tables hanging off an asset or a finding follow its marki
     });
 
     it.each([
-      { finding: 'a tls-pqc check, which carries its misconfiguration kind', row: { misconfigurationCheck: 'tls-pqc', misconfigurationKind: 'legacy_protocol', misconfigurationPort: 443 } },
+      { finding: 'a tls-pqc check, which carries its misconfiguration kind', row: { misconfigurationCheck: 'tls-pqc', misconfigurationKind: 'legacy_protocol' } },
       { finding: 'a technique test of no defence family, which carries none', row: { mitreTechniqueId: 'T1003', expectationType: 'prevention', securityPlatformType: null } },
     ] as const)('should open the same techniques through $finding whether the reader sees it or its markings hide it', async ({ row }) => {
       const findingId = uuidv7();

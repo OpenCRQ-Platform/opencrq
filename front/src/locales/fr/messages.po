@@ -1057,9 +1057,6 @@ msgstr "{kept, plural, one {# menace n'a pas été supprimée : elle ne provient
 msgid "{kevCount} known exploited"
 msgstr "{kevCount} activement exploitées"
 
-msgid "{label} (port {port})"
-msgstr "{label} (port {port})"
-
 #. js-lingui-explicit-id
 msgid "{label} occupancy over the last 6 months"
 msgstr "Occupation sur les 6 derniers mois ({label})"
@@ -2179,9 +2176,6 @@ msgstr "Une ligne qui touche plusieurs fonctions compte dans chacune : les monta
 
 msgid "A link between two supporting assets carries no role: {assetName} takes on everything {dependent} inherits."
 msgstr "Un lien entre deux actifs supports ne porte pas de rôle : {assetName} reprend tout ce qu'hérite {dependent}."
-
-msgid "A location that is not valid"
-msgstr "Un emplacement qui n'est pas valide"
 
 msgid "A lower bound, knowingly: the discovery rate is fitted on breaches that were eventually discovered, and never-discovered breaches are absent from that data by construction. The real unnoticed share is at least this figure."
 msgstr "Une borne basse, en connaissance de cause : le taux de découverte est ajusté sur des brèches finalement découvertes, et les brèches jamais découvertes sont absentes de ces données par construction. La vraie part inaperçue est au moins ce chiffre."
@@ -6486,6 +6480,10 @@ msgstr "L'exploitabilité, {exploitability}, et l'impact, {impact}, donnent {sco
 msgid "Exploitability, <0/>, and impact, <1/>, give {score}."
 msgstr "L'exploitabilité, <0/>, et l'impact, <1/>, donnent {score}."
 
+msgctxt "technique role"
+msgid "exploitation"
+msgstr "exploitation"
+
 msgid "Exploitation"
 msgstr "Exploitation"
 
@@ -8899,6 +8897,12 @@ msgstr "ID du message"
 
 msgid "Messaging queue"
 msgstr "File de messagerie"
+
+msgid "Metadata"
+msgstr "Métadonnées"
+
+msgid "Metadata that is not valid"
+msgstr "Des métadonnées qui ne sont pas valides"
 
 msgid "Microservice"
 msgstr "Microservice"
@@ -11701,6 +11705,10 @@ msgstr "Actifs primaires affichés sur le graphe"
 msgid "Primary assets, in equal parts"
 msgstr "Actifs primaires, à parts égales"
 
+msgctxt "technique role"
+msgid "primary impact"
+msgstr "impact principal"
+
 msgid "Primary impact"
 msgstr "Impact principal"
 
@@ -13199,6 +13207,10 @@ msgstr "Recherche dans XTM One…"
 
 msgid "Seasonal peak uplift"
 msgstr "Majoration de pic saisonnier"
+
+msgctxt "technique role"
+msgid "secondary impact"
+msgstr "impact secondaire"
 
 msgid "Secondary impact"
 msgstr "Impact secondaire"
@@ -17249,9 +17261,6 @@ msgstr "Quand les tests réussissent moins souvent que le déclaré, l'efficacit
 
 msgid "When this driver applies"
 msgstr "Quand cet inducteur s'applique"
-
-msgid "Where"
-msgstr "Où"
 
 msgid "Where each annual loss dollar comes from, and what it ends up paying for."
 msgstr "D'où vient chaque dollar de perte annuelle, et ce qu'il finit par payer."

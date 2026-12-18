@@ -314,11 +314,10 @@ const RiskScenarioFindingSchema = createSelectSchema(assetEvidence).pick({
   supportingAssetName: z.string().nullable(),
   supportingAssetDerivedName: z.string().nullable(),
   findingType: z.enum(FINDING_DEFINITION_KIND_VALUES),
-  // Null on a misconfiguration, which names its defect and port instead.
+  // Null on a misconfiguration, which names its defect instead.
   cveId: z.string().nullable(),
   cveTitle: z.string().nullable(),
   misconfigurationKind: z.enum(MISCONFIGURATION_KIND_VALUES).nullable(),
-  misconfigurationPort: z.number().int().nullable(),
   // Empty for an asset of the tenant's own.
   thirdParties: z.array(z.object({ id: z.uuid(), name: z.string() })),
   cvss: z.number().nullable(),

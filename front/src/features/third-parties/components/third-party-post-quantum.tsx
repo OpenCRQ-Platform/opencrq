@@ -14,7 +14,7 @@ import { EmptyValue } from '../../../components/ui/empty-value';
 import { useCopyToClipboard } from '../../../hooks';
 import { formatDate, formatDollar } from '../../../utils';
 import { assetNameText } from '../../../utils/asset-name-utils';
-import { misconfigurationDefectLabel } from '../../finding-detail/misconfiguration-vocabulary';
+import { misconfigurationKindLabel } from '../../finding-detail/misconfiguration-vocabulary';
 import { AleReductionFigure } from '../../risk-scenarios/components/ale-reduction-figure';
 import { thirdPartyRequestText } from '../third-party-request-text';
 import { failingEndpoints, POST_QUANTUM_CHECK } from '../third-parties-utils';
@@ -75,11 +75,11 @@ export const EndpointMisconfigurationsCell: FunctionComponent<{ endpoint: PostQu
   if (endpoint === undefined || endpoint.misconfigurations.length === 0) {
     return <EmptyValue />;
   }
-  const labels = endpoint.misconfigurations.map((misconfiguration) => misconfigurationDefectLabel(misconfiguration.kind, misconfiguration.port));
+  const labels = endpoint.misconfigurations.map((misconfiguration) => misconfigurationKindLabel(misconfiguration.kind));
   return (
     <CutText value={labels.join(', ')}>
       {endpoint.misconfigurations.map((misconfiguration, index) => (
-        <Fragment key={`${misconfiguration.id}:${misconfiguration.port ?? ''}`}>
+        <Fragment key={misconfiguration.id}>
           {index > 0 && ', '}
           <Link
             to="/$tenantId/{-$organizationId}/findings/$evidenceId"

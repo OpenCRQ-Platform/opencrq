@@ -283,6 +283,14 @@ export type ObservationSeverityLevel = (typeof OBSERVATION_SEVERITY_LEVELS)[numb
 
 export const OBSERVATION_CVSS_MAX = 10;
 
+/** How an entry of an observation's metadata reads its value. No entry is known to OpenCRQ: each is shown as sent. */
+export const OBSERVATION_METADATA_TYPES = ['text', 'number', 'boolean', 'date', 'url'] as const;
+export type ObservationMetadataType = (typeof OBSERVATION_METADATA_TYPES)[number];
+
+export const OBSERVATION_METADATA_MAX = 64;
+export const OBSERVATION_METADATA_LABEL_MAX_LENGTH = 128;
+export const OBSERVATION_METADATA_VALUE_MAX_LENGTH = 2048;
+
 export const FINDING_DEFINITION_DESCRIPTION_MAX_LENGTH = 4096;
 
 /** The defects a check names: the kinds a measurement rule may count against a control, and a check verdict may carry. */

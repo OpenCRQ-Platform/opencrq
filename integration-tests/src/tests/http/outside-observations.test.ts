@@ -3,6 +3,8 @@ import {
   assetEvidence,
   assetEvidenceHistory,
   assetEvidenceSourceEffects,
+  assetEvidenceSourceEvents,
+  assetEvidenceSourceMetadata,
   assetEvidenceSources,
   assetEvidenceSourceSoftware,
   controlCapabilities,
@@ -11,6 +13,7 @@ import {
   findingSourceRegistrations,
   OBSERVATION_MESSAGE_VERSION,
   OutsideSourceTokenRefusedError,
+  portMetadata,
 } from '@app/module';
 import { asc, count, eq } from 'drizzle-orm';
 import { fastify } from 'fastify';
@@ -20,7 +23,7 @@ import { createObservationsRouteDeps } from '@app/back/src/features/observations
 import { OBSERVATIONS_PATH, registerObservationsRoutes } from '@app/back/src/features/observations-api/observations-routes';
 import { createTenantWithAdmin } from '../../helpers/factories';
 import { ruleInput } from '../../helpers/mapping-rules';
-import { cveMessage, techniqueMessage } from '../../helpers/finding-messages';
+import { cveMessage, techniqueMessage, weaknessMessage } from '../../helpers/finding-messages';
 import { expectMappingDerived } from '../../helpers/mapping-derivation';
 import { db } from '../../setup/db';
 import { createTestServices, truncateAllTables } from '../../setup/test-context';
@@ -201,7 +204,11 @@ describe('Observations posted by an outside source (HTTP)', () => {
       provenance: { link: 'https://scanner.example/findings/1' },
       versions: { installed: '2.4.1' },
       software: [{ vendor: 'acme', name: 'httpd', version: '2.4.1' }],
-      location: { port: 443, protocol: 'tcp', path: '/login', url: 'https://pay-gw-01.example/login' },
+      metadata: [
+        { label: 'Port', value: 443, type: 'number' },
+        { label: 'Protocol', value: 'tcp', type: 'text' },
+        { label: 'Login URL', value: 'https://pay-gw-01.example/login', type: 'url' },
+      ],
       effects: { controls: [{ id: 'PATCH', techniques: [{ id: 'T1190', function: 'prevent' }] }] },
     });
     const observation = async () => {
@@ -215,14 +222,12 @@ describe('Observations posted by an outside source (HTTP)', () => {
         scope: assetEvidenceSources.scope,
         subSource: assetEvidenceSources.subSource,
         readsVersion: assetEvidenceSources.readsVersion,
-        locationPort: assetEvidenceSources.locationPort,
-        locationProtocol: assetEvidenceSources.locationProtocol,
-        locationPath: assetEvidenceSources.locationPath,
-        locationUrl: assetEvidenceSources.locationUrl,
         firstSeenAt: assetEvidenceSources.firstSeenAt,
         lastReportedAt: assetEvidenceSources.lastReportedAt,
         updatedAt: assetEvidenceSources.updatedAt,
       }).from(assetEvidenceSources).where(eq(assetEvidenceSources.sourceFindingId, 'acme:m-1'));
+      const metadata = await db.select({ label: assetEvidenceSourceMetadata.label, value: assetEvidenceSourceMetadata.value, type: assetEvidenceSourceMetadata.type })
+        .from(assetEvidenceSourceMetadata).orderBy(asc(assetEvidenceSourceMetadata.position));
       const software = await db.select({ vendor: assetEvidenceSourceSoftware.vendor, name: assetEvidenceSourceSoftware.name, version: assetEvidenceSourceSoftware.version })
         .from(assetEvidenceSourceSoftware);
       const effects = (await db.select({ control: controlCapabilities.externalId, technique: assetEvidenceSourceEffects.techniqueExternalId })
@@ -233,7 +238,7 @@ describe('Observations posted by an outside source (HTTP)', () => {
         .from(findingDefinitionMappings)
         .innerJoin(controlCapabilities, eq(controlCapabilities.id, findingDefinitionMappings.capabilityId)))
         .map(({ source, control, technique }) => `${source}:${control}:${technique ?? ''}`).sort();
-      return { ...row, software, effects, mapping };
+      return { ...row, metadata, software, effects, mapping };
     };
     const mappingChanges = async () => (await db
       .select({ change: findingDefinitionMappingChanges.change, cause: findingDefinitionMappingChanges.cause, source: findingDefinitionMappingChanges.source, technique: findingDefinitionMappingChanges.techniqueExternalId })
@@ -254,10 +259,11 @@ describe('Observations posted by an outside source (HTTP)', () => {
       scope: 'web',
       subSource: 'acme-web',
       readsVersion: true,
-      locationPort: 443,
-      locationProtocol: 'tcp',
-      locationPath: '/login',
-      locationUrl: 'https://pay-gw-01.example/login',
+      metadata: [
+        { label: 'Port', value: '443', type: 'number' },
+        { label: 'Protocol', value: 'tcp', type: 'text' },
+        { label: 'Login URL', value: 'https://pay-gw-01.example/login', type: 'url' },
+      ],
       software: [{ vendor: 'acme', name: 'httpd', version: '2.4.1' }],
       effects: ['PATCH:', 'PATCH:T1190'],
       mapping: ['acme:PATCH:', 'acme:PATCH:T1190'],
@@ -273,7 +279,7 @@ describe('Observations posted by an outside source (HTTP)', () => {
       scope: 'db',
       subSource: 'other',
       software: [{ vendor: 'acme', name: 'nginx', version: '1.24.0' }],
-      location: { port: 8443, protocol: 'tcp', path: '/admin', url: 'https://pay-gw-01.example/admin' },
+      metadata: [{ label: 'Port', value: 8443, type: 'number' }],
       effects: { controls: [{ id: 'NDR', techniques: [{ id: 'T1021.002', function: 'detect' }] }] },
     })] });
     expect(older.json()).toEqual({ answers: [{ id: 'm-1', outcome: 'ignored', reason: 'older' }] });
@@ -296,10 +302,7 @@ describe('Observations posted by an outside source (HTTP)', () => {
       scope: '',
       subSource: null,
       readsVersion: false,
-      locationPort: null,
-      locationProtocol: null,
-      locationPath: null,
-      locationUrl: null,
+      metadata: [],
       software: [],
       effects: [],
       mapping: [],
@@ -434,5 +437,141 @@ describe('Observations posted by an outside source (HTTP)', () => {
     const page = await services.withOrigin(adminOrigin).findingScore.getUniqueTechniqueFinding({ externalId: TECHNIQUE, expectationType: 'prevention', mappedToOrganizationId: null });
 
     expect(page).toMatchObject({ affectedAssetCount: 1, sources: ['acme'] });
+  });
+
+  it('keeps the techniques an observation names with their role, apart from the mapping, and lists them with its tags', async () => {
+    const { plainToken } = await register('acme');
+    const message = {
+      ...cve('m-1'),
+      tags: ['dmz'],
+      effects: {
+        degrades: [{ control: 'PATCH', function: 'prevent' as const, technique: 'T1190' }],
+        techniques: [{ id: 'T1190', role: 'exploitation' as const }, { id: 'T1059', role: 'primary_impact' as const }],
+      },
+    };
+
+    expect((await post(plainToken, { messages: [message] })).json()).toEqual({ answers: [{ id: 'm-1', outcome: 'accepted' }] });
+    const [{ evidenceId }] = await db.select({ evidenceId: assetEvidence.id }).from(assetEvidence).where(eq(assetEvidence.supportingAssetId, assetId));
+    const listed = await services.withOrigin(adminOrigin).supportingAssets.listEvidenceObservations(evidenceId);
+
+    expect(listed?.observations.map(({ tags, techniques }) => ({ tags, techniques }))).toEqual([{
+      tags: ['dmz'],
+      techniques: [{ techniqueExternalId: 'T1059', role: 'primary_impact' }, { techniqueExternalId: 'T1190', role: 'exploitation' }],
+    }]);
+    expect((await db.select({ technique: findingDefinitionMappings.techniqueExternalId, role: findingDefinitionMappings.techniqueRole })
+      .from(findingDefinitionMappings)).sort((a, b) => (a.technique ?? '').localeCompare(b.technique ?? ''))).toEqual([
+      { technique: null, role: null },
+      { technique: 'T1190', role: null },
+    ]);
+  });
+
+  it('gives a finding the tags of its open observations, and its unique finding those of its findings', async () => {
+    const acme = await register('acme');
+    const beta = await register('beta');
+    const otherAssetId = uuidv7();
+    await services.withOrigin(adminOrigin).supportingAssets.createSupportingAsset({ id: otherAssetId, name: 'pay-gw-02', exposure: 'unknown', categoryId: 'host' });
+    await post(acme.plainToken, { messages: [{ ...cve('m-1'), tags: ['dmz', 'pci'] }, { ...cve('m-2', { assetId: otherAssetId }), tags: ['tier0'] }] });
+    await post(beta.plainToken, { messages: [{ ...cve('b-1'), tags: ['legacy'] }] });
+    await post(beta.plainToken, { messages: [{ ...cveMessage({ id: 'b-1', assetId, observedAt: new Date(), cve: CVE_ID, fixed: true }), tags: ['legacy'] }] });
+    const [{ evidenceId }] = await db.select({ evidenceId: assetEvidence.id }).from(assetEvidence).where(eq(assetEvidence.supportingAssetId, assetId));
+    await services.withOrigin(adminOrigin).findingScore.recomputeFindingScores();
+
+    expect((await services.withOrigin(adminOrigin).supportingAssets.getEvidenceDetail(evidenceId))?.tags).toEqual(['dmz', 'pci']);
+    expect((await services.withOrigin(adminOrigin).findingScore.getUniqueCveFinding({ cveId: CVE_ID, mappedToOrganizationId: null }))?.tags)
+      .toEqual(['dmz', 'pci', 'tier0']);
+  });
+
+  describe('the metadata of a message', () => {
+    const withMetadata = (id: string, observedAt: Date, metadata: unknown) => ({ ...cveMessage({ id, assetId, observedAt, cve: CVE_ID }), metadata });
+    const heldMetadata = () => db.select({ label: assetEvidenceSourceMetadata.label, value: assetEvidenceSourceMetadata.value, type: assetEvidenceSourceMetadata.type })
+      .from(assetEvidenceSourceMetadata).orderBy(asc(assetEvidenceSourceMetadata.position));
+
+    it('stores the entries of every type in the order sent and lists them with the observation', async () => {
+      const { plainToken } = await register('acme');
+      const metadata = [
+        { label: 'Hostname', value: 'pay-gw-01', type: 'text' },
+        { label: 'Port', value: 443, type: 'number' },
+        { label: 'Internet facing', value: true, type: 'boolean' },
+        { label: 'Last scan', value: '2026-11-02T10:00:00Z', type: 'date' },
+        { label: 'Console', value: 'https://pay-gw-01.example/admin', type: 'url' },
+      ];
+
+      const res = await post(plainToken, { messages: [withMetadata('m-1', new Date(), metadata)] });
+
+      expect(res.json()).toEqual({ answers: [{ id: 'm-1', outcome: 'accepted' }] });
+      expect(await heldMetadata()).toEqual([
+        { label: 'Hostname', value: 'pay-gw-01', type: 'text' },
+        { label: 'Port', value: '443', type: 'number' },
+        { label: 'Internet facing', value: 'true', type: 'boolean' },
+        { label: 'Last scan', value: '2026-11-02T10:00:00Z', type: 'date' },
+        { label: 'Console', value: 'https://pay-gw-01.example/admin', type: 'url' },
+      ]);
+      const [{ id: findingId }] = await db.select({ id: assetEvidence.id }).from(assetEvidence).where(eq(assetEvidence.supportingAssetId, assetId));
+      const listed = await services.withOrigin(adminOrigin).supportingAssets.listEvidenceObservations(findingId);
+      expect(listed?.observations.map((observation) => observation.metadata)).toEqual([[
+        { label: 'Hostname', value: 'pay-gw-01', type: 'text' },
+        { label: 'Port', value: '443', type: 'number' },
+        { label: 'Internet facing', value: 'true', type: 'boolean' },
+        { label: 'Last scan', value: '2026-11-02T10:00:00Z', type: 'date' },
+        { label: 'Console', value: 'https://pay-gw-01.example/admin', type: 'url' },
+      ]]);
+    });
+
+    it.each([
+      ['a duplicate label, whatever its case', [{ label: 'Port', value: 443, type: 'number' }, { label: ' port ', value: 8443, type: 'number' }]],
+      ['a value that is not its type', [{ label: 'Port', value: '443', type: 'number' }]],
+      ['a boolean sent as text', [{ label: 'Flag', value: 'true', type: 'boolean' }]],
+      ['a javascript url', [{ label: 'Console', value: 'javascript:alert(1)', type: 'url' }]],
+      ['an empty text', [{ label: 'Hostname', value: '  ', type: 'text' }]],
+    ])('refuses a message with %s as metadata_invalid and writes nothing', async (_name, metadata) => {
+      const { plainToken } = await register('acme');
+
+      const res = await post(plainToken, { messages: [withMetadata('m-1', new Date(), metadata)] });
+
+      expect(res.json()).toEqual({ answers: [{ id: 'm-1', outcome: 'refused', reason: 'metadata_invalid' }] });
+      expect(await observationsOfAsset()).toEqual([]);
+      expect(await heldMetadata()).toEqual([]);
+    });
+
+    it('refuses a message still sending a location as invalid_message', async () => {
+      const { plainToken } = await register('acme');
+
+      const res = await post(plainToken, { messages: [{ ...cve('m-1'), location: { port: 443 } }] });
+
+      expect(res.json()).toEqual({ answers: [{ id: 'm-1', outcome: 'refused', reason: 'invalid_message' }] });
+      expect(await observationsOfAsset()).toEqual([]);
+    });
+
+    it('replaces the metadata with a later message and journals the entries removed, then those added', async () => {
+      const { plainToken } = await register('acme');
+      const at = (minutes: number) => new Date(Date.UTC(2026, 11, 1, 12, minutes));
+      await post(plainToken, { messages: [withMetadata('m-1', at(1), [portMetadata(443), { label: 'Protocol', value: 'tcp', type: 'text' }])] });
+      const lines = async () => (await db.select({ field: assetEvidenceSourceEvents.field, oldValue: assetEvidenceSourceEvents.oldValue, newValue: assetEvidenceSourceEvents.newValue })
+        .from(assetEvidenceSourceEvents)
+        .orderBy(asc(assetEvidenceSourceEvents.createdAt), asc(assetEvidenceSourceEvents.id))).filter((line) => line.field === 'metadata');
+      expect(await lines()).toEqual([]);
+
+      await post(plainToken, { messages: [withMetadata('m-1', at(2), [portMetadata(8443), { label: 'Protocol', value: 'tcp', type: 'text' }])] });
+
+      expect(await heldMetadata()).toEqual([{ label: 'Port', value: '8443', type: 'number' }, { label: 'Protocol', value: 'tcp', type: 'text' }]);
+      expect(await lines()).toEqual([
+        { field: 'metadata', oldValue: '{"label":"Port","value":"443","type":"number"}', newValue: null },
+        { field: 'metadata', oldValue: null, newValue: '{"label":"Port","value":"8443","type":"number"}' },
+      ]);
+    });
+
+    it('files one finding with two observations for two messages of one source naming one misconfiguration on two ports', async () => {
+      const { plainToken } = await register('acme');
+      const onPort = (id: string, port: number) => ({ ...weaknessMessage({ id, assetId, observedAt: new Date(), name: 'Admin console exposed' }), metadata: [portMetadata(port)] });
+
+      const res = await post(plainToken, { messages: [onPort('w-1', 80), onPort('w-2', 8080)] });
+
+      expect(res.json()).toEqual({ answers: [{ id: 'w-1', outcome: 'accepted' }, { id: 'w-2', outcome: 'accepted' }] });
+      const findings = await db.select({ id: assetEvidence.id }).from(assetEvidence).where(eq(assetEvidence.supportingAssetId, assetId));
+      expect(findings).toHaveLength(1);
+      const listed = await services.withOrigin(adminOrigin).supportingAssets.listEvidenceObservations(findings[0].id);
+      expect(listed?.observations.map((observation) => observation.metadata).toSorted((a, b) => a[0].value.localeCompare(b[0].value)))
+        .toEqual([[{ label: 'Port', value: '80', type: 'number' }], [{ label: 'Port', value: '8080', type: 'number' }]]);
+    });
   });
 });

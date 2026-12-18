@@ -107,7 +107,7 @@ describe('OpenAEV tls-pqc misconfigurations', () => {
     });
   });
 
-  it('imports a finding on a known asset as a misconfiguration with its defect, port, check and date', async () => {
+  it('imports a finding on a known asset as a misconfiguration with its defect, check and date, the port as metadata of its observation', async () => {
     const finishedAt = new Date(Date.now() - 3_600_000);
     await sync(fakeOpenaev([check('inject-1', finishedAt, ['oaev-portal'], [finding(NO_TLS13, ['oaev-portal'])])]));
 
@@ -119,15 +119,16 @@ describe('OpenAEV tls-pqc misconfigurations', () => {
       mitreTechniqueExternalId: null,
       misconfigurationCheck: 'tls-pqc',
       misconfigurationKind: 'no_tls13',
-      misconfigurationPort: 443,
       score: null,
       sources: ['openaev'],
       lastEvaluatedAt: finishedAt,
     })]);
     const detail = await services.withOrigin(adminOrigin).supportingAssets.getEvidenceDetail(items[0].evidenceId);
-    expect(detail).toMatchObject({ misconfigurationKind: 'no_tls13', misconfigurationPort: 443, misconfigurationCheck: 'tls-pqc', assetCategoryId: 'host' });
+    expect(detail).toMatchObject({ misconfigurationKind: 'no_tls13', misconfigurationCheck: 'tls-pqc', assetCategoryId: 'host' });
     expect(detail!.sources[0].link).toContain('inject-1');
     expect(detail!.sources[0].reason).toBe('portal.example:443: TLS 1.3 not supported');
+    const observed = await services.withOrigin(adminOrigin).supportingAssets.listEvidenceObservations(items[0].evidenceId);
+    expect(observed?.observations.map(({ metadata }) => metadata)).toEqual([[{ label: 'Port', value: '443', type: 'number' }]]);
   });
 
   it('skips a finding on an asset OpenCRQ does not know and one on a target with no asset', async () => {
@@ -209,11 +210,11 @@ describe('OpenAEV tls-pqc misconfigurations', () => {
     await sync(fakeOpenaev([check('inject-1', new Date(Date.now() - 7_200_000), ['oaev-portal'], [finding(REWORDED, ['oaev-portal']), finding(NO_TLS13, ['oaev-portal'])])]));
 
     const items = await assetFindings();
-    expect(items.map(({ misconfigurationKind, misconfigurationPort, misconfigurationCounted, misconfigurationLine, currentState }) => ({
-      misconfigurationKind, misconfigurationPort, misconfigurationCounted, misconfigurationLine, currentState,
+    expect(items.map(({ misconfigurationKind, misconfigurationCounted, misconfigurationLine, currentState }) => ({
+      misconfigurationKind, misconfigurationCounted, misconfigurationLine, currentState,
     }))).toEqual(expect.arrayContaining([
-      { misconfigurationKind: 'unrecognised_line', misconfigurationPort: null, misconfigurationCounted: false, misconfigurationLine: REWORDED, currentState: 'applicable' },
-      { misconfigurationKind: 'no_tls13', misconfigurationPort: 443, misconfigurationCounted: true, misconfigurationLine: null, currentState: 'applicable' },
+      { misconfigurationKind: 'unrecognised_line', misconfigurationCounted: false, misconfigurationLine: REWORDED, currentState: 'applicable' },
+      { misconfigurationKind: 'no_tls13', misconfigurationCounted: true, misconfigurationLine: null, currentState: 'applicable' },
     ]));
     expect(items).toHaveLength(2);
 

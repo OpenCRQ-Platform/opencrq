@@ -85,7 +85,7 @@ describe('an observation keeps its own campaign', () => {
 
     expect(await stored()).toEqual([expect.objectContaining({ campaignId: CREDENTIAL_THEFT, campaignName: 'Credential theft', link: LINK_1 })]);
     const read = await services.withOrigin(adminOrigin).supportingAssets.listEvidenceObservations(await findingId());
-    expect(read?.observations.map(({ scope, link }) => ({ scope, link }))).toEqual([{ scope: 'Credential theft', link: LINK_1 }]);
+    expect(read?.observations.map(({ campaign, link }) => ({ campaign, link }))).toEqual([{ campaign: 'Credential theft', link: LINK_1 }]);
   });
 
   it('should clear them on a later message naming none, the campaign id staying its key', async () => {
@@ -94,7 +94,7 @@ describe('an observation keeps its own campaign', () => {
 
     expect(await stored()).toEqual([expect.objectContaining({ campaignId: CREDENTIAL_THEFT, campaignName: null, link: null })]);
     const read = await services.withOrigin(adminOrigin).supportingAssets.listEvidenceObservations(await findingId());
-    expect(read?.observations.map(({ scope }) => scope)).toEqual(['web-01']);
+    expect(read?.observations.map(({ scope, campaign }) => ({ scope, campaign }))).toEqual([{ scope: 'web-01', campaign: CREDENTIAL_THEFT }]);
   });
 
   it('should change none on an older message, and nothing at all on the same message again', async () => {
@@ -161,9 +161,9 @@ describe('an observation keeps its own campaign', () => {
     const evidenceId = await findingId();
 
     const read = await services.withOrigin(adminOrigin).supportingAssets.listEvidenceObservations(evidenceId);
-    expect(read?.observations.map(({ scope, link }) => ({ scope, link })).toSorted((a, b) => (a.scope ?? '').localeCompare(b.scope ?? ''))).toEqual([
-      { scope: 'Credential theft', link: LINK_1 },
-      { scope: 'Lateral movement', link: LINK_2 },
+    expect(read?.observations.map(({ campaign, link }) => ({ campaign, link })).toSorted((a, b) => (a.campaign ?? '').localeCompare(b.campaign ?? ''))).toEqual([
+      { campaign: 'Credential theft', link: LINK_1 },
+      { campaign: 'Lateral movement', link: LINK_2 },
     ]);
     const runs = await controlValidationRepository.findValidationEvidence(repositoryContextOf(db, adminOrigin), OPEN_ESTATE);
     expect(runs.map(({ sourceScenarioId }) => sourceScenarioId).toSorted()).toEqual([CREDENTIAL_THEFT, LATERAL_MOVEMENT]);

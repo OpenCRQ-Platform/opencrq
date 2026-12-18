@@ -44,17 +44,17 @@ const observation = (id: string, overrides: Partial<Observation> = {}): Observat
   source: 'openaev',
   subSource: null,
   scope: null,
+  metadata: [],
   status: 'open',
   result: null,
-  locationUrl: null,
-  locationPort: null,
-  locationProtocol: null,
-  locationPath: null,
   observedAt: '2026-12-10T00:00:00Z',
   evaluatedAt: '2026-12-10T00:00:00Z',
   staleTest: null,
   sourceFindingId: null,
   link: null,
+  campaign: null,
+  tags: [],
+  techniques: [],
   ...overrides,
 });
 
@@ -80,13 +80,13 @@ const linkOf = (id: string) => cell(id, 'link').querySelector('a')?.getAttribute
 describe('FindingObservationsTable', () => {
   it('lists one row per observation, a check seen on two ports giving two rows, ten to a page', () => {
     renderTable(data('attack_simulation', [
-      observation('port-443', { subSource: 'tls-pqc', locationPort: 443, locationProtocol: 'tcp', result: 'fail' }),
-      observation('port-8443', { subSource: 'tls-pqc', locationPort: 8443, locationProtocol: 'tcp', result: 'fail' }),
+      observation('port-443', { subSource: 'tls-pqc', metadata: [{ label: 'Port', value: '443', type: 'number' }], result: 'fail' }),
+      observation('port-8443', { subSource: 'tls-pqc', metadata: [{ label: 'Port', value: '8443', type: 'number' }], result: 'fail' }),
     ]));
 
     expect(rowIds()).toEqual(['port-443', 'port-8443']);
-    expect(cell('port-443', 'where').textContent).toBe('443/tcp');
-    expect(cell('port-8443', 'where').textContent).toBe('8443/tcp');
+    expect(cell('port-443', 'metadata').textContent).toBe('Port: 443');
+    expect(cell('port-8443', 'metadata').textContent).toBe('Port: 8443');
     expect(cell('port-443', 'subSource').textContent).toContain('tls-pqc');
     expect(layoutProps.current?.initialPageSize).toBe(10);
   });
@@ -103,7 +103,7 @@ describe('FindingObservationsTable', () => {
   });
 
   it('names an XTM One observation and the tool behind it, never an unknown source', () => {
-    renderTable(data('vulnerability', [observation('xtm', { origin: 'xtm_one', source: 'xtm_one', subSource: 'github', scope: 'github', locationPath: 'package-lock.json' })]));
+    renderTable(data('vulnerability', [observation('xtm', { origin: 'xtm_one', source: 'xtm_one', subSource: 'github', scope: 'github', metadata: [{ label: 'Path', value: 'package-lock.json', type: 'text' }] })]));
 
     expect(within(cell('xtm', 'source')).getByText('XTM One')).toBeTruthy();
     expect(cell('xtm', 'subSource').textContent).toContain('github');
@@ -138,10 +138,20 @@ describe('FindingObservationsTable', () => {
     expect(onChipChange).toHaveBeenCalledWith('open');
   });
 
-  it('searches on Where and Scope', () => {
-    renderTable(data('misconfiguration', [observation('url', { locationUrl: 'https://partners.example.com/backup/', scope: 'Partner portal sweep' })]));
+  it('searches on Metadata, Scope, Tags and Techniques', () => {
+    renderTable(data('misconfiguration', [observation('url', { metadata: [{ label: 'Page', value: 'https://partners.example.com/backup/', type: 'url' }], scope: 'Partner portal sweep' })]));
 
-    expect(layoutProps.current?.searchTexts).toEqual([['https://partners.example.com/backup/', 'Partner portal sweep']]);
+    expect(layoutProps.current?.searchTexts).toEqual([['Page: https://partners.example.com/backup/', 'Partner portal sweep', null, null]]);
+  });
+
+  it('lists the tags and the techniques with their role as text', () => {
+    renderTable(data('vulnerability', [observation('cve', {
+      tags: ['dmz', 'pci'],
+      techniques: [{ techniqueExternalId: 'T1059', role: 'primary_impact' }, { techniqueExternalId: 'T1190', role: 'exploitation' }],
+    })]));
+
+    expect(screen.getByText('dmz, pci')).toBeTruthy();
+    expect(screen.getByText('T1059 (primary impact), T1190 (exploitation)')).toBeTruthy();
   });
 
   it('reads an expectation never tested since the validity as first seen, in place of its date', () => {

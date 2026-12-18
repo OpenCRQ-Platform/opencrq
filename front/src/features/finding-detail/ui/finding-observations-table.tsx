@@ -1,17 +1,18 @@
 import { Chip, Icon } from '@filigran/design-system';
 import { t } from '@lingui/core/macro';
-import type { ObservationResult, ObservationSource, ObservationStatus } from '@app/module/client';
+import type { ObservationResult, ObservationSource, ObservationStatus, TechniqueRole } from '@app/module/client';
 import { isTestFindingKind } from '@app/module/client';
 import type { TRPCRouter } from '@app/back/src/types/trpc-router';
 import type { inferRouterOutputs } from '@trpc/server';
 import type { FunctionComponent, ReactElement, ReactNode } from 'react';
+import { Fragment } from 'react';
 import type { ColumnDefWithOptionsHeader } from '../../../components/ui/data-table-types';
-import type { ObservationChip } from '../observations-utils';
+import type { ObservationChip, ObservationMetadataPart } from '../observations-utils';
 import { CutText, TooltipHintProvider } from '../../../components/shared';
 import { DataPageLayout } from '../../../components/ui/data-page-layout';
 import { EmptyValue } from '../../../components/ui/empty-value';
 import { GapIcon } from '../../../components/ui/gap-icon';
-import { cn, sourceLinkOf } from '../../../utils';
+import { cn, formatDate, sourceLinkOf } from '../../../utils';
 import { LastSeenCell } from '../../findings-home/ui/last-seen-cell';
 import { ReportingSourceLabel } from '../../integrations/components/source-stack';
 import {
@@ -20,15 +21,22 @@ import {
   matchesObservationChip,
   observationChipCount,
   observationChipsOf,
+  observationMetadataLine,
+  observationMetadataParts,
   observationResultRank,
   observationSourceSlug,
   observationStatusRank,
-  observationWhere,
 } from '../observations-utils';
 
 type EvidenceObservations = NonNullable<inferRouterOutputs<TRPCRouter>['supportingAssets']['listEvidenceObservations']>;
 type Observation = EvidenceObservations['observations'][number];
-type ObservationRow = Observation & { where: string | null, link: string | null };
+type ObservationRow = Observation & {
+  parts: Array<ObservationMetadataPart>,
+  metadataLine: string | null,
+  tagsText: string | null,
+  techniquesText: string | null,
+  link: string | null,
+};
 
 const statusLabel = (status: ObservationStatus): string => {
   switch (status) {
@@ -39,6 +47,16 @@ const statusLabel = (status: ObservationStatus): string => {
     case 'retired': return t({ message: 'Retired', context: 'observation status' });
   }
 };
+
+const techniqueRoleLabel = (role: TechniqueRole): string => {
+  switch (role) {
+    case 'exploitation': return t({ message: 'exploitation', context: 'technique role' });
+    case 'primary_impact': return t({ message: 'primary impact', context: 'technique role' });
+    case 'secondary_impact': return t({ message: 'secondary impact', context: 'technique role' });
+  }
+};
+
+const listText = (values: ReadonlyArray<string>): string | null => (values.length === 0 ? null : values.join(', '));
 
 const resultLabel = (result: ObservationResult): string =>
   (result === 'fail' ? t({ message: 'Failed', context: 'observation result' }) : t({ message: 'Passed', context: 'observation result' }));
@@ -81,6 +99,25 @@ const valueCell = (value: string | null, closed: boolean): ReactElement => (
   <Muted closed={closed}>{value === null ? <EmptyValue /> : <CutText value={value} />}</Muted>
 );
 
+const MetadataCell: FunctionComponent<{ parts: ReadonlyArray<ObservationMetadataPart>, line: string | null }> = ({ parts, line }) => {
+  if (line === null) {
+    return <EmptyValue />;
+  }
+  return (
+    <span className="min-w-0 truncate" title={line}>
+      {parts.map(({ label, text, href }, index) => (
+        <Fragment key={`${label}:${index}`}>
+          {index > 0 && ', '}
+          {`${label}: `}
+          {href === null ? text : (
+            <a href={href} target="_blank" rel="noopener noreferrer" className="text-filigran-brand-primary hover:underline" onClick={(event) => event.stopPropagation()}>{text}</a>
+          )}
+        </Fragment>
+      ))}
+    </span>
+  );
+};
+
 const observationColumns = (): Array<ColumnDefWithOptionsHeader<ObservationRow, unknown>> => [
   {
     id: 'source',
@@ -102,12 +139,12 @@ const observationColumns = (): Array<ColumnDefWithOptionsHeader<ObservationRow, 
     ),
   },
   {
-    id: 'where',
-    accessorFn: (row) => row.where ?? undefined,
+    id: 'metadata',
+    accessorFn: (row) => row.metadataLine ?? undefined,
     sortUndefined: 'last',
-    header: t`Where`,
+    header: t`Metadata`,
     size: 260,
-    cell: ({ row }) => valueCell(row.original.where, isClosedObservation(row.original.status)),
+    cell: ({ row }) => <Muted closed={isClosedObservation(row.original.status)}><MetadataCell parts={row.original.parts} line={row.original.metadataLine} /></Muted>,
   },
   {
     id: 'scope',
@@ -116,6 +153,30 @@ const observationColumns = (): Array<ColumnDefWithOptionsHeader<ObservationRow, 
     header: t`Scope`,
     size: 220,
     cell: ({ row }) => valueCell(row.original.scope, isClosedObservation(row.original.status)),
+  },
+  {
+    id: 'campaign',
+    accessorFn: (row) => row.campaign ?? undefined,
+    sortUndefined: 'last',
+    header: t`Campaign`,
+    size: 200,
+    cell: ({ row }) => valueCell(row.original.campaign, isClosedObservation(row.original.status)),
+  },
+  {
+    id: 'tags',
+    accessorFn: (row) => row.tagsText ?? undefined,
+    sortUndefined: 'last',
+    header: t`Tags`,
+    size: 180,
+    cell: ({ row }) => valueCell(row.original.tagsText, isClosedObservation(row.original.status)),
+  },
+  {
+    id: 'techniques',
+    accessorFn: (row) => row.techniquesText ?? undefined,
+    sortUndefined: 'last',
+    header: t`Techniques`,
+    size: 240,
+    cell: ({ row }) => valueCell(row.original.techniquesText, isClosedObservation(row.original.status)),
   },
   {
     id: 'result',
@@ -181,11 +242,17 @@ interface FindingObservationsTableProps {
 /** One row per observation, one datum per cell, whatever the finding's type. */
 export const FindingObservationsTable: FunctionComponent<FindingObservationsTableProps> = ({ data, isLoading, chip, onChipChange }) => {
   const expectation = isTestFindingKind(data?.findingKind);
-  const rows: Array<ObservationRow> = (data?.observations ?? []).map((observation) => ({
-    ...observation,
-    where: observationWhere(observation),
-    link: sourceLinkOf(observation.link),
-  })).sort(byObservationReading);
+  const rows: Array<ObservationRow> = (data?.observations ?? []).map((observation) => {
+    const parts = observationMetadataParts(observation.metadata, { yes: t`Yes`, no: t`No`, formatDate });
+    return {
+      ...observation,
+      parts,
+      metadataLine: observationMetadataLine(parts),
+      tagsText: listText(observation.tags),
+      techniquesText: listText(observation.techniques.map(({ techniqueExternalId, role }) => `${techniqueExternalId} (${techniqueRoleLabel(role)})`)),
+      link: sourceLinkOf(observation.link),
+    };
+  }).sort(byObservationReading);
   const chips = observationChipsOf(expectation);
   // A link naming a chip this finding's type has not opens the whole list.
   const activeChip = chips.includes(chip) ? chip : 'all';
@@ -212,7 +279,7 @@ export const FindingObservationsTable: FunctionComponent<FindingObservationsTabl
           isLoading={isLoading}
           initialPageSize={10}
           fixedColumnWidths
-          search={{ placeholder: t`Search observations...`, texts: (row) => [row.where, row.scope] }}
+          search={{ placeholder: t`Search observations...`, texts: (row) => [row.metadataLine, row.scope, row.campaign, row.tagsText, row.techniquesText] }}
         />
       </div>
     </TooltipHintProvider>

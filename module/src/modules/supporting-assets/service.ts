@@ -34,7 +34,8 @@ import type { ObservationAnswer, ObservationMessage, SentAsset, ValidObservation
 import type { AssetHintMatch, NormalizedAssetHints } from './asset-hints';
 import type { FindingColumns } from './observation-finding';
 import type { ObservationActor } from './observation-journal';
-import type { ObservationEffectRow, ObservationRuleEffectRow } from './observation-effects';
+import type { StoredMetadataEntry } from './observation-metadata';
+import type { ObservationEffectRow, ObservationRuleEffectRow, ObservationTechniqueRow } from './observation-effects';
 import type { EventOrigin } from '../../security';
 import { isUniqueViolationOf } from '../../db/pg-errors';
 import { defineService } from '../../registry';
@@ -60,6 +61,7 @@ import { findingIsTest, observationResult, observationStatus } from './observati
 import { isClosingStatus, isObservationClosing, observationClosingSchema, parseObservationMessage } from './observation-message';
 import { latestObservation, observationEffect } from './observation-ordering';
 import { decodeObservationJournalValue, journalOfMessage, observationActorOf, personActor } from './observation-journal';
+import { storedMetadataOf } from './observation-metadata';
 import { loggedVerdicts, supersedes } from './verdict-history';
 import { effectIdsOf, hasIgnoredEffects, observationEffectsOf } from './observation-effects';
 import { fitObservationMessage } from './message-bounds';
@@ -142,7 +144,6 @@ const assertValidEvidenceFinding = (row: {
   expectationType: ExpectationType | null,
   misconfigurationCheck?: MisconfigurationCheck | null,
   misconfigurationKind?: MisconfigurationKind | null,
-  misconfigurationPort?: number | null,
   misconfigurationDetail?: string | null,
 }) => {
   const misconfigured = Boolean(row.misconfigurationKind);
@@ -156,8 +157,8 @@ const assertValidEvidenceFinding = (row: {
     throw newError('assetEvidence: expectationType must be set when mitreTechniqueId is set');
   }
   if (misconfigured !== Boolean(row.misconfigurationCheck)
-    || (!misconfigured && ((row.misconfigurationPort ?? null) !== null || (row.misconfigurationDetail ?? null) !== null))) {
-    throw newError('assetEvidence: a misconfiguration carries its check, and only a misconfiguration carries a check, a port or a detail');
+    || (!misconfigured && (row.misconfigurationDetail ?? null) !== null)) {
+    throw newError('assetEvidence: a misconfiguration carries its check, and only a misconfiguration carries a check or a detail');
   }
   if (row.misconfigurationCheck === 'tls-pqc' && !isTlsPqcCheckKind(row.misconfigurationKind ?? '') && row.misconfigurationKind !== UNRECOGNISED_LINE_KIND) {
     throw newError('assetEvidence: a tls-pqc finding is one of its checks or a line it does not recognise');
@@ -193,11 +194,13 @@ type BulkEvidenceRow = FindingColumns & {
   reason: string | null,
   message: ValidObservationMessage,
   /**
-   * What the message's `software` and `effects` write on its observation, a key it does not send
-   * read as an empty list. Absent for a message older than the one held, which leaves the held ones.
+   * What the message's `software`, `metadata` and `effects` write on its observation, a key it does
+   * not send read as an empty list. Absent for a message older than the one held, which leaves the held ones.
    */
   software?: ReadonlyArray<ReportedSoftware>,
+  metadata?: ReadonlyArray<StoredMetadataEntry>,
   effects?: ReadonlyArray<ObservationEffectRow>,
+  techniques?: ReadonlyArray<ObservationTechniqueRow>,
   /** Older than the message its observation holds: it dates the observation and changes nothing it carries. */
   older?: boolean,
 };
@@ -477,7 +480,6 @@ const upsertEvidenceBatch = async (
       securityPlatformType: e.securityPlatformType,
       misconfigurationCheck: e.misconfigurationCheck,
       misconfigurationKind: e.misconfigurationKind,
-      misconfigurationPort: e.misconfigurationPort,
       misconfigurationDetail: e.misconfigurationDetail,
       evaluatedAt: e.evaluatedAt,
       ...evidenceSourceRefsOf(e),
@@ -510,7 +512,7 @@ const upsertEvidenceBatch = async (
     }
     const { origin, message } = e;
     const expectation = findingIsTest(e);
-    return [{ software: e.software, effects: e.effects, ruleEffects: e.ruleEffects, older: e.older === true, definitionId: e.definitionId, row: {
+    return [{ software: e.software, metadata: e.metadata, effects: e.effects, techniques: e.techniques, ruleEffects: e.ruleEffects, older: e.older === true, definitionId: e.definitionId, row: {
       id: uuidv7(),
       tenantId: eventOrigin.tenantId,
       assetEvidenceId: upserted.id,
@@ -548,10 +550,6 @@ const upsertEvidenceBatch = async (
       // compares against the mark of the run that walked the asset.
       lastReportedAt: now,
       evaluatedAt: e.evaluatedAt,
-      locationPort: message.location?.port ?? null,
-      locationProtocol: message.location?.protocol ?? null,
-      locationPath: message.location?.path ?? null,
-      locationUrl: message.location?.url ?? null,
     } }];
   });
   const heldOf = ({ row }: (typeof sourceReports)[number]) => standings.get(sourceKey(row.assetEvidenceId, row.connectorId, row.sourceFindingId, row.campaignId));
@@ -565,7 +563,7 @@ const upsertEvidenceBatch = async (
   });
   const effectWrites = (reports: typeof sourceReports) => ({
     rules: reports.flatMap((report) => (report.older || report.ruleEffects === undefined ? [] : [{ ...observationOf(report), effects: report.ruleEffects }])),
-    sources: reports.flatMap((report) => (report.older || report.effects === undefined ? [] : [{ ...observationOf(report), effects: report.effects }])),
+    sources: reports.flatMap((report) => (report.older || report.effects === undefined ? [] : [{ ...observationOf(report), effects: report.effects, techniques: report.techniques }])),
   });
   // The rules' first: a `replace` rule then sets aside what the source declares before it is written.
   const writeEffects = async ({ rules, sources }: ReturnType<typeof effectWrites>) => {
@@ -622,6 +620,10 @@ const upsertEvidenceBatch = async (
   const softwareReports = sourceReports.flatMap((report) => (report.software === undefined || report.older ? [] : [{ ...observationOf(report), software: report.software }]));
   for (let i = 0; i < softwareReports.length; i += BATCH_CHUNK_SIZE) {
     await repo.writeEvidenceSourceSoftware(eventOrigin.tenantId, softwareReports.slice(i, i + BATCH_CHUNK_SIZE), actor);
+  }
+  const metadataReports = sourceReports.flatMap((report) => (report.metadata === undefined || report.older ? [] : [{ ...observationOf(report), metadata: report.metadata }]));
+  for (let i = 0; i < metadataReports.length; i += BATCH_CHUNK_SIZE) {
+    await repo.writeEvidenceSourceMetadata(eventOrigin.tenantId, metadataReports.slice(i, i + BATCH_CHUNK_SIZE), actor);
   }
   for (let i = 0; i < verdictRows.length; i += BATCH_CHUNK_SIZE) {
     await repo.insertEvidenceVerdictBatch(verdictRows.slice(i, i + BATCH_CHUNK_SIZE));
@@ -1662,7 +1664,6 @@ const rowOfMessage = (
   sourceScenarioId: target.sourceScenarioId ?? null,
   misconfigurationCheck: target.misconfigurationCheck ?? null,
   misconfigurationKind: target.misconfigurationKind ?? null,
-  misconfigurationPort: target.misconfigurationPort ?? null,
   misconfigurationDetail: target.misconfigurationDetail ?? null,
   isExposed: message.status === 'open' && message.result !== 'pass',
   evaluatedAt: observedAt,
@@ -1794,7 +1795,9 @@ const applyObservationBatch = async (
       row: {
         ...rowOfMessage(sender, entry, target, options),
         software: older ? undefined : entry.message.software ?? [],
+        metadata: older ? undefined : storedMetadataOf(entry.message.metadata ?? []),
         effects: effectsById.get(observationKeyOf(entry.message))?.rows,
+        techniques: effectsById.get(observationKeyOf(entry.message))?.techniques,
         older,
       },
     }));
@@ -2907,13 +2910,14 @@ export const supportingAssetsService = defineService(
     if (!evidence) {
       return null;
     }
-    const [history, sources, software, observationSources, held, descriptions] = await Promise.all([
+    const [history, sources, software, observationSources, held, descriptions, tags] = await Promise.all([
       repo.findEvidenceHistoryByEvidenceId(evidenceId),
       repo.findEvidenceSourcesByEvidenceIds([evidenceId]),
       repo.findEvidenceSoftwareByEvidenceIds([evidenceId]),
       repo.findEvidenceObservationSources(evidenceId),
       repo.findHandObservation(evidenceId),
       repo.findDefinitionDescriptions(evidence.definitionId),
+      repo.findOpenObservationTags(evidenceId),
     ]);
     const currentState = history.at(-1)?.state ?? null;
     return {
@@ -2925,21 +2929,22 @@ export const supportingAssetsService = defineService(
       hasOpenHandEntry: held?.status === 'open',
       observationSources:observationSources.map(({ source }) => source),
       software: software.map(({ vendor, name, version }) => ({ vendor, name, version })),
+      tags,
     };
   },
 
-  /**
-   * What each source says about the finding, one entry per observation. A location the observation
-   * does not carry falls back to the finding's port, where a check names it.
-   */
+  /** What each source says about the finding, one entry per observation. */
   listEvidenceObservations: async ({ repo }, evidenceId: string) => {
-    const [evidence, observations] = await Promise.all([
+    const [evidence, observations, techniques] = await Promise.all([
       repo.findEvidenceById(evidenceId),
       repo.findEvidenceObservations(evidenceId),
+      repo.findEvidenceObservationTechniques(evidenceId),
     ]);
     if (!evidence) {
       return null;
     }
+    const techniquesOf = Map.groupBy(techniques, (row) => row.assetEvidenceSourceId);
+    const metadataOf = Map.groupBy(await repo.findObservationMetadata(observations.map(({ id }) => id)), (entry) => entry.assetEvidenceSourceId);
     return {
       findingKind: evidence.definitionKind,
       observations: observations.map((observation) => ({
@@ -2950,15 +2955,15 @@ export const supportingAssetsService = defineService(
         scope: observationScope(observation),
         status: observation.status,
         result: observation.result,
-        locationUrl: observation.locationUrl,
-        locationPort: observation.locationPort ?? evidence.misconfigurationPort,
-        locationProtocol: observation.locationProtocol,
-        locationPath: observation.locationPath,
+        metadata: (metadataOf.get(observation.id) ?? []).map(({ label, value, type }) => ({ label, value, type })),
         observedAt: observation.observedAt,
         evaluatedAt: observation.evaluatedAt,
         firstSeenAt: observation.firstSeenAt ?? observation.observedAt,
         sourceFindingId: observation.sourceFindingId,
         link: observation.link,
+        campaign: observation.campaignName ?? observation.campaignId,
+        tags: observation.tags ?? [],
+        techniques: (techniquesOf.get(observation.id) ?? []).map(({ techniqueExternalId, role }) => ({ techniqueExternalId, role })),
       })),
     };
   },

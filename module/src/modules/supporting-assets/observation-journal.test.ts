@@ -19,10 +19,6 @@ const said: JournaledObservation = {
   remediation: 'Upgrade',
   tags: ['pci'],
   reportedCweIds: ['CWE-79'],
-  locationPort: 443,
-  locationProtocol: 'tcp',
-  locationPath: null,
-  locationUrl: null,
   campaignName: null,
 };
 
@@ -31,13 +27,13 @@ const sent = { ...said, createdBy: null };
 
 describe('journalChanges', () => {
   it('writes one line per field that changes, and gives back each value with its type', () => {
-    const now: JournaledObservation = { ...said, status: 'fixed', fixAvailable: true, cvssScore: 9.8, tags: ['pci', 'internet'], locationPort: 8443, severityLevel: 'critical', locationPath: '/login' };
+    const now: JournaledObservation = { ...said, status: 'fixed', fixAvailable: true, cvssScore: 9.8, tags: ['pci', 'internet'], severityLevel: 'critical', remediation: null };
 
     const lines = journalChanges(said, now);
 
-    expect(lines.map((line) => line.field)).toEqual(['status', 'fix_available', 'severity_level', 'cvss_score', 'tags', 'location_port', 'location_path']);
+    expect(lines.map((line) => line.field)).toEqual(['status', 'fix_available', 'severity_level', 'cvss_score', 'remediation', 'tags']);
     expect(lines.map((line) => [decodeJournalValue(line.oldValue), decodeJournalValue(line.newValue)])).toEqual([
-      ['open', 'fixed'], [false, true], ['high', 'critical'], [7.5, 9.8], [['pci'], ['pci', 'internet']], [443, 8443], [null, '/login'],
+      ['open', 'fixed'], [false, true], ['high', 'critical'], [7.5, 9.8], ['Upgrade', null], [['pci'], ['pci', 'internet']],
     ]);
   });
 

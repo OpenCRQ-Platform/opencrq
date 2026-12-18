@@ -31,7 +31,6 @@ const FINDING = {
   expectationType: 'prevention',
   misconfigurationCheck: null,
   misconfigurationKind: null,
-  misconfigurationPort: null,
   securityPlatformType: 'EDR',
   evaluatedAt: new Date('2026-12-06T10:00:00Z'),
   sourceScenarioId: 'scenario-1',

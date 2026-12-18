@@ -7,7 +7,6 @@ export type FindingStaleTest = Omit<StaleTest, 'since'> & { since: string | Date
 export interface FindingMisconfiguration {
   check: MisconfigurationCheck,
   kind: MisconfigurationKind,
-  port: number | null,
   /** The defect in the check's own words, where its kind alone does not name it (an OpenAEV weakness). */
   detail: string | null,
   /** Whether an enabled rule counts the kind against a control: otherwise the finding has no effect on the engine. */
@@ -55,7 +54,6 @@ export interface FindingTableSource {
   expectationType: ExpectationType | null,
   misconfigurationCheck: MisconfigurationCheck | null,
   misconfigurationKind: MisconfigurationKind | null,
-  misconfigurationPort: number | null,
   misconfigurationDetail?: string | null,
   misconfigurationCounted: boolean | null,
   misconfigurationLine: string | null,
@@ -118,7 +116,6 @@ const misconfigurationOf = (finding: FindingTableSource): FindingMisconfiguratio
     : {
       check: finding.misconfigurationCheck,
       kind: finding.misconfigurationKind,
-      port: finding.misconfigurationPort,
       detail: finding.misconfigurationDetail ?? null,
       counted: finding.misconfigurationCounted ?? false,
       line: finding.misconfigurationLine,

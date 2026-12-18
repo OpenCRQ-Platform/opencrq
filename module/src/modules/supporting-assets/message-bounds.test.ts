@@ -80,9 +80,13 @@ describe('fitObservationMessage', () => {
     expect(fitObservationMessage({ ...technique, tests: { ...technique.tests, techniques: [' t1059.001 '] } }).tests?.techniques).toEqual(['T1059.001']);
   });
 
-  it('keeps the id and the location, which say which observation it is', () => {
-    const message = fitObservationMessage({ ...technique, id: long(10), location: { port: 8443, protocol: 'tcp' } });
+  it('keeps the id, which says which observation it is', () => {
+    expect(fitObservationMessage({ ...technique, id: long(10) }).id).toBe(long(10));
+  });
 
-    expect(message).toMatchObject({ id: long(10), location: { port: 8443, protocol: 'tcp' } });
+  it('cuts a metadata text to its bound and leaves a number as sent', () => {
+    const message = fitObservationMessage({ ...technique, metadata: [{ label: 'Banner', value: long(300), type: 'text' }, { label: 'Port', value: 8443, type: 'number' }] });
+
+    expect(message.metadata).toEqual([{ label: 'Banner', value: long(300).slice(0, 2048), type: 'text' }, { label: 'Port', value: 8443, type: 'number' }]);
   });
 });

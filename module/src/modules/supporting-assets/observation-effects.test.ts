@@ -4,8 +4,8 @@ import { effectIdsOf, observationEffectsOf } from './observation-effects';
 import { observationMessageSchema } from './observation-message';
 
 const catalogue = {
-  capabilityIdByExternalId: new Map([['DIT', 'cap-dit'], ['DIT-PQC', 'cap-pqc']]),
-  knownTechniques: new Set(['T1040', 'T1557']),
+  capabilityIdByExternalId: new Map([['DIT', 'cap-dit'], ['DIT-PQC', 'cap-pqc'], ['PATCH', 'cap-patch']]),
+  knownTechniques: new Set(['T1040', 'T1557', 'T1190', 'T1059']),
 };
 
 const messageOf = (kind: 'compliance_check' | 'misconfiguration', effects: unknown): ValidObservationMessage => observationMessageSchema.parse({
@@ -19,9 +19,10 @@ const messageOf = (kind: 'compliance_check' | 'misconfiguration', effects: unkno
 });
 
 describe('observationEffectsOf', () => {
-  it('writes a row per control and per technique through it, a pass measuring on a test only', () => {
+  it('writes a row per degraded control and per technique through it, a reach measuring on a test only', () => {
     const effects = {
-      controls: [{ id: 'DIT-PQC', techniques: [{ id: 'T1040', function: 'renders_unusable' }], measures: { reach: 0.8 } }],
+      controls: [{ id: 'DIT-PQC', measures: { reach: 0.8 } }],
+      degrades: [{ control: 'DIT-PQC', function: 'renders_unusable', technique: 'T1040' }],
     };
 
     expect(observationEffectsOf(messageOf('compliance_check', effects), catalogue).rows).toEqual([
@@ -33,17 +34,49 @@ describe('observationEffectsOf', () => {
     );
   });
 
-  it('names what it writes nowhere: an unknown control with its techniques, an unknown technique, a technique with no control', () => {
-    const { rows, ignored } = observationEffectsOf(messageOf('misconfiguration', {
-      controls: [
-        { id: 'NOT-A-CONTROL', techniques: [{ id: 'T1040', function: 'prevent' }] },
-        { id: 'DIT', techniques: [{ id: 'T9999', function: 'prevent' }, { id: 'T1557', function: 'prevent' }] },
-      ],
-      techniques: [{ id: 'T1190' }],
+  it('writes the controls of the shape degrades replaces as the cells they list', () => {
+    const legacy = observationEffectsOf(messageOf('compliance_check', {
+      controls: [{ id: 'DIT-PQC', techniques: [{ id: 'T1040', function: 'renders_unusable' }], measures: { reach: 0.8 } }],
+    }), catalogue);
+    const degrades = observationEffectsOf(messageOf('compliance_check', {
+      controls: [{ id: 'DIT-PQC', measures: { reach: 0.8 } }],
+      degrades: [{ control: 'DIT-PQC', function: 'renders_unusable', technique: 'T1040' }],
     }), catalogue);
 
-    expect(ignored).toEqual({ controls: ['NOT-A-CONTROL'], techniques: ['T9999', 'T1190'] });
+    expect(legacy.rows).toEqual(degrades.rows);
+  });
+
+  it('weakens a control whole when its cell names a function and no technique', () => {
+    expect(observationEffectsOf(messageOf('misconfiguration', { degrades: [{ control: 'PATCH', function: 'prevent' }] }), catalogue).rows)
+      .toEqual([{ capabilityId: 'cap-patch', techniqueExternalId: null, function: null, measures: false, reach: null }]);
+  });
+
+  it('keeps each technique with its role, apart from the rows the engine reads', () => {
+    const { rows, techniques, ignored } = observationEffectsOf(messageOf('misconfiguration', {
+      techniques: [{ id: 'T1190', role: 'exploitation' }, { id: 'T1059', role: 'primary_impact' }, { id: 'T1190', role: 'exploitation' }],
+    }), catalogue);
+
+    expect(rows).toEqual([]);
+    expect(techniques).toEqual([
+      { techniqueExternalId: 'T1190', role: 'exploitation' },
+      { techniqueExternalId: 'T1059', role: 'primary_impact' },
+    ]);
+    expect(ignored).toEqual({ controls: [], techniques: [] });
+  });
+
+  it('names what it writes nowhere: an unknown control with its cells, an unknown technique', () => {
+    const { rows, techniques, ignored } = observationEffectsOf(messageOf('misconfiguration', {
+      degrades: [
+        { control: 'NOT-A-CONTROL', function: 'prevent', technique: 'T1040' },
+        { control: 'DIT', function: 'prevent', technique: 'T9999' },
+        { control: 'DIT', function: 'prevent', technique: 'T1557' },
+      ],
+      techniques: [{ id: 'T9998', role: 'secondary_impact' }],
+    }), catalogue);
+
+    expect(ignored).toEqual({ controls: ['NOT-A-CONTROL'], techniques: ['T9999', 'T9998'] });
     expect(rows.map((row) => `${row.capabilityId}:${row.techniqueExternalId ?? ''}`)).toEqual(['cap-dit:', 'cap-dit:T1557']);
+    expect(techniques).toEqual([]);
   });
 
   it('reads a control named twice as one row at the lowest reach', () => {
@@ -55,7 +88,18 @@ describe('observationEffectsOf', () => {
   });
 
   it('lists the catalogue ids a message names', () => {
-    expect(effectIdsOf(messageOf('misconfiguration', { controls: [{ id: 'DIT', techniques: [{ id: 'T1557', function: 'prevent' }] }] })))
-      .toEqual({ controls: ['DIT'], techniques: ['T1557'] });
+    expect(effectIdsOf(messageOf('misconfiguration', {
+      degrades: [{ control: 'DIT', function: 'prevent', technique: 'T1557' }],
+      techniques: [{ id: 'T1190', role: 'exploitation' }],
+    }))).toEqual({ controls: ['DIT'], techniques: ['T1557', 'T1190'] });
+  });
+});
+
+describe('observationMessageSchema effects', () => {
+  it('refuses a cell naming a technique without the function it plays on', () => {
+    expect(observationMessageSchema.safeParse({
+      version: '1.0', id: 'obs-1', asset: { sourceAssetId: 'a-1' }, kind: 'misconfiguration', subject: { code: 'x' },
+      effects: { degrades: [{ control: 'DIT', technique: 'T1557' }] },
+    }).success).toBe(false);
   });
 });

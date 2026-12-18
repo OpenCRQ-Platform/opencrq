@@ -612,8 +612,22 @@
     {
       "idx": 87,
       "version": "7",
-      "when": 1797582885423,
-      "tag": "0087_provenance_campaign_and_link",
+      "when": 1797582501502,
+      "tag": "0087_observation_metadata",
+      "breakpoints": true
+    },
+    {
+      "idx": 88,
+      "version": "7",
+      "when": 1797588934155,
+      "tag": "0088_observation_techniques_and_their_role",
+      "breakpoints": true
+    },
+    {
+      "idx": 89,
+      "version": "7",
+      "when": 1797590095460,
+      "tag": "0089_provenance_campaign_and_link",
       "breakpoints": true
     }
   ],

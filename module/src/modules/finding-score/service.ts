@@ -168,7 +168,6 @@ export interface ScoredFindingPage {
     expectationType: ExpectationType | null,
     misconfigurationCheck: MisconfigurationCheck | null,
     misconfigurationKind: MisconfigurationKind | null,
-    misconfigurationPort: number | null,
     misconfigurationDetail: string | null,
     definitionId: string,
     /** Whether the mapping of the misconfiguration's definition decides a control; null on any other finding. */
@@ -257,6 +256,7 @@ export interface UniqueCveFinding {
   nvdRecordMissing: boolean,
   affectedAssetCount: number,
   sources: Array<string>,
+  tags: Array<string>,
   descriptions: Array<DefinitionDescription>,
   firstSeenAt: Date | null,
   /** Read from the members as they stand, which the stored score catches up with at the next run. */
@@ -645,7 +645,7 @@ interface UniqueFindingGroupRefs {
   misconfigurationDetail: string | null,
 }
 
-/** The CVE's catalogue row, the technique's, or the misconfiguration's check, kind and wording, whatever its port. */
+/** The CVE's catalogue row, the technique's, or the misconfiguration's check, kind and wording. */
 const uniqueFindingKey = (group: UniqueFindingGroupRefs): string => {
   if (group.cveId !== null) {
     return `cve:${group.cveId}`;
@@ -2045,7 +2045,7 @@ export const findingScoreService = defineService(
 
   /**
    * The findings of `listMisconfigurationKindFindings` grouped: a misconfiguration by definition, check,
-   * kind and wording whatever the port, a vulnerability by its CVE, an expectation by its technique.
+   * kind and wording, a vulnerability by its CVE, an expectation by its technique.
    * `counting` says on which families each definition counts for the members, so that a group read
    * only on other families says it counts for nothing.
    */
@@ -2221,10 +2221,11 @@ export const findingScoreService = defineService(
     if (row === undefined) {
       return undefined;
     }
-    const [sources, levels, descriptions] = await Promise.all([
+    const [sources, levels, descriptions, tags] = await Promise.all([
       repo.findUniqueCveFindingSources(params),
       repo.findUniqueCveFindingLevels(params),
       repo.findUniqueCveFindingDescriptions(row.cveRef),
+      repo.findUniqueCveFindingTags(params),
     ]);
     const score = row.uniqueScore === null ? null : truncateScore(row.uniqueScore);
     const worstScore = row.worstScore === null ? null : truncateScore(row.worstScore);
@@ -2241,6 +2242,7 @@ export const findingScoreService = defineService(
       nvdRecordMissing: row.nvdRecordMissing,
       affectedAssetCount: row.affectedAssetCount ?? 0,
       sources,
+      tags,
       descriptions,
       firstSeenAt: row.firstSeenAt,
       composition: explainUniqueScore(levels),
