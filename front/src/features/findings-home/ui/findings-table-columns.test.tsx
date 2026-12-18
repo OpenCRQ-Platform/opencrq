@@ -119,3 +119,34 @@ describe('findingsTableColumns order', () => {
     expect(ids).toEqual(['name', 'assetName', 'kind', 'score', 'assetCategoryId', 'reappearanceCount', 'currentState', 'connectorSource', 'lastEvaluatedAt', 'ageDays']);
   });
 });
+
+describe('findingsTableColumns attack cell', () => {
+  it('should add a column per level of the cell after the asset, only when asked', () => {
+    expect(findingsTableColumns({ showState: false, showAsset: true }).map((column) => column.id)).not.toContain('attackControl');
+    const ids = findingsTableColumns({ showState: false, showAsset: true, showAttackCell: true }).map((column) => column.id);
+
+    expect(ids.slice(0, 6)).toEqual(['name', 'assetName', 'attackControl', 'attackFunction', 'attackTechnique', 'attackProcedure']);
+  });
+
+  it('should read each level of an attack\'s cell, a dash where one is missing', () => {
+    const columns = findingsTableColumns({ showState: false, showAsset: false, showAttackCell: true })
+      .filter((column) => (column.id ?? '').startsWith('attack'));
+    render(
+      <DataPageLayout
+        data={[
+          { ...MISCONFIGURATION_ROW, id: 'a', kind: 'attack_simulation', misconfiguration: null, attack: { control: 'EDR', function: 'prevent', technique: 'T1003.001', procedure: 'Mimikatz sekurlsa::logonpasswords' } },
+          { ...MISCONFIGURATION_ROW, id: 'b', kind: 'attack_simulation', misconfiguration: null, attack: { control: 'SIEM', function: 'detect', technique: 'T1003.001', procedure: null } },
+        ]}
+        columns={columns}
+        storageKey="findings-columns-test"
+        hideToolbar
+      />,
+    );
+
+    expect(screen.getByText('EDR')).toBeTruthy();
+    expect(screen.getByText('Prevention')).toBeTruthy();
+    expect(screen.getByText('Detection')).toBeTruthy();
+    expect(screen.getAllByText('T1003.001')).toHaveLength(2);
+    expect(screen.getByText('Mimikatz sekurlsa::logonpasswords')).toBeTruthy();
+  });
+});

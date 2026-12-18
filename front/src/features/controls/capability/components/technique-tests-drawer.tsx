@@ -34,7 +34,6 @@ const Section: FunctionComponent<{ title: string, children: ReactNode }> = ({ ti
   </section>
 );
 
-/** One technique of the drawer, as the matrix names it. */
 export interface DrawerTechnique {
   id: string,
   externalId: string,

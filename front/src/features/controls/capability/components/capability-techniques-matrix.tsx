@@ -59,7 +59,6 @@ interface CapabilityTechniquesMatrixProps {
   /** The control's layers' links only harvest now, decrypt later reads, listed in its Prevention, never unlinked. */
   layerLinks: Array<LayerLink>,
   hasLayers: boolean,
-  /** The external id of the technique whose drawer is open. */
   openTechnique: string | undefined,
   onOpenTechnique: (techniqueExternalId: string | undefined) => void,
 }

@@ -63,7 +63,6 @@ interface TestedAssetsTableProps {
   query: TestedAssetsQuery,
 }
 
-/** The function's tests asset by asset, the detail of the figures counted together above it. */
 export const TestedAssetsTable: FunctionComponent<TestedAssetsTableProps> = ({ capabilityFunction, query }) => {
   const navigate = useNavigate();
   return (

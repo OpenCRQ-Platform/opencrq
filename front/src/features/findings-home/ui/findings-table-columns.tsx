@@ -30,7 +30,6 @@ interface FindingsTableColumnsOptions {
   showAttackCell?: boolean,
 }
 
-/** An attack's cell, one column per level: control, function, technique, procedure. */
 const attackCellColumns = <T extends FindingTableRow>(): Array<ColumnDefWithOptionsHeader<T, unknown>> => [
   {
     id: 'attackControl',

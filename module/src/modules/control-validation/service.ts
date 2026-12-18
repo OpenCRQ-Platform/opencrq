@@ -239,7 +239,6 @@ export interface EvidenceLinesQuery extends Pick<EvidenceLinePageQuery, 'sortBy'
   result?: ProvenVerdict,
 }
 
-/** The function's tests read under the vocabulary of the simulation results. */
 const expectationTypeOf = (capabilityFunction: CapabilityFunction): ExpectationType =>
   EXPECTATION_TYPE_VALUES.find((type) => EXPECTATION_TYPE_TO_FUNCTION[type] === capabilityFunction)!;
 
@@ -250,7 +249,6 @@ export interface TestedAssetsQuery {
   sortDesc: boolean,
 }
 
-/** A host a control's tests of one function reached. */
 export interface TestedAsset {
   id: string,
   name: string | null,

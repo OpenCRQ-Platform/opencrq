@@ -364,7 +364,6 @@ const testedAssets = (
 
 type TestedAssets = ReturnType<typeof testedAssets>;
 
-/** How each sort key orders the tested hosts. */
 const TESTED_ASSET_ORDERS: Record<Exclude<TestedAssetSortKey, 'asset'>, (assets: TestedAssets) => SQL> = {
   tests: (assets) => sql`${assets.tests}`,
   techniques: (assets) => sql`${assets.techniques}`,
@@ -1448,7 +1447,6 @@ export const controlValidationRepository = defineRepository({
       .groupBy(tested.definitionId, views.findingDefinitions.attackProcedureId, views.findingDefinitions.attackProcedureName);
   },
 
-  /** How many distinct hosts {@link techniqueTestFindings} reached. */
   countTechniqueTestHosts: async (
     findings,
     estate: ResolvedEstate,
@@ -1495,7 +1493,6 @@ export const controlValidationRepository = defineRepository({
       .limit(limit);
   },
 
-  /** The sources reporting the estate's findings of each definition, by name. */
   findDefinitionSources: async ({ db, views }, estate: ResolvedEstate, definitionIds: Array<string>) => {
     if (definitionIds.length === 0) {
       return [];

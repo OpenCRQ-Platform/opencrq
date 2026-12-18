@@ -2,11 +2,9 @@ import { plural, t } from '@lingui/core/macro';
 import type { CapabilityFunction } from '@app/module/client';
 import { formatDate } from '../../../../utils';
 
-/** "Tests prevented", or "Tests detected" on detection: the header of a count of held tests. */
 export const testsHeldLabel = (capabilityFunction: CapabilityFunction): string =>
   (capabilityFunction === 'prevent' ? t`Tests prevented` : t`Tests detected`);
 
-/** "Not prevented", or "Not detected": the header of a count of tests that got through. */
 export const testsMissedLabel = (capabilityFunction: CapabilityFunction): string =>
   (capabilityFunction === 'prevent' ? t`Not prevented` : t`Not detected`);
 
