@@ -5,9 +5,9 @@ interface LocationParts {
 }
 
 /**
- * A technique test's unique finding was addressed under `technique` before it was an attack
- * simulation. The address under the new segment keeps the tab, the search and the hash.
- * Null when the address carries no such segment.
+ * A saved address may name an attack simulation's unique finding under the `technique` segment: it
+ * is sent under `attack_simulation`, keeping the tab, the search and the hash. Null when the address
+ * carries no such segment.
  */
 export const attackSimulationHref = (location: LocationParts): string | null => {
   const segments = location.pathname.split('/');

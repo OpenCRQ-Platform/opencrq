@@ -78,14 +78,23 @@ const observedAsset = z.union([
 
 const scope = textValue().max(OBSERVATION_TEXT_MAX_LENGTH);
 
+interface TestsSent {
+  techniques?: ReadonlyArray<string>,
+  function?: string | null,
+  defenceFamily?: string | null,
+}
+
+const namesWhatItTests = (tests: TestsSent | undefined): boolean =>
+  (tests?.techniques?.length ?? 0) > 0 || (tests?.function ?? null) !== null || (tests?.defenceFamily ?? null) !== null;
+
 const fileKind = (
   kind: (typeof OBSERVATION_KIND_VALUES)[number],
-  tests: { techniques?: ReadonlyArray<string>, function?: string | null } | undefined,
+  tests: TestsSent | undefined,
 ): FindingDefinitionKind => {
   if (kind !== 'expectation') {
     return kind;
   }
-  return (tests?.techniques?.length ?? 0) > 0 || (tests?.function ?? null) !== null ? 'attack_simulation' : 'compliance_check';
+  return namesWhatItTests(tests) ? 'attack_simulation' : 'compliance_check';
 };
 
 /**
@@ -196,6 +205,7 @@ export type ObservationRefusal =
   | 'subject_missing'
   | 'subject_not_cve'
   | 'location_invalid'
+  | 'tests_contradict_kind'
   | 'moved_asset'
   | 'closing_not_allowed';
 
@@ -252,6 +262,9 @@ export const validateObservationMessage = (message: ValidObservationMessage): Ob
   }
   if (!OBSERVATION_STATUSES_BY_KIND[message.kind].includes(message.status)) {
     return 'status_not_allowed';
+  }
+  if (test && namesWhatItTests(message.tests) !== (message.kind === 'attack_simulation')) {
+    return 'tests_contradict_kind';
   }
   if (isBlank(message.subject.code) && isBlank(message.subject.name)) {
     return 'subject_missing';

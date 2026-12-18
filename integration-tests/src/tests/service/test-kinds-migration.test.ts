@@ -148,7 +148,21 @@ describe('the migration to the two test kinds', () => {
       await finding(id, { misconfiguration_check: 'tls-pqc', misconfiguration_kind: kind, misconfiguration_port: 443 }, [{ control: 'DIT-PQC', measures: true }]);
     }
 
+    const familyOnly = uuidv7();
+    definitionIds.set('waf-block', familyOnly);
+    await query(
+      'INSERT INTO finding_definitions (id, tenant_id, kind, identifier, code, name, tests_family) VALUES ($1, $2, \'expectation\', \'waf-block\', \'waf-block\', \'WAF blocks\', \'WAF\')',
+      [familyOnly, TENANT_ID],
+    );
+    const outsideCheck = uuidv7();
+    definitionIds.set('disk-encrypted', outsideCheck);
+    await query(
+      'INSERT INTO finding_definitions (id, tenant_id, kind, identifier, code, name) VALUES ($1, $2, \'expectation\', \'disk-encrypted\', \'disk-encrypted\', \'Disk encrypted\')',
+      [outsideCheck, TENANT_ID],
+    );
+
     await rule({ name: 'EDR family', control: 'EDR', testsFamily: 'EDR' });
+    await rule({ name: 'Disk encryption by name', control: 'DIT', nameValue: 'Disk encrypted' });
     await rule({ name: 'Every tls-pqc check', control: 'DIT-PQC', subSource: 'tls-pqc' });
     await rule({ name: 'TLS 1.3', control: 'DIT', codeValue: ' TLS13_supported ' });
     await rule({ name: 'Credential dumping by name', control: 'OSH', nameValue: 'OS Credential Dumping' });
@@ -174,6 +188,8 @@ describe('the migration to the two test kinds', () => {
     expect((await definitionsNow()).toSorted()).toEqual([
       'attack_simulation T1003:detection:SIEM T1003:detection:SIEM OS Credential Dumping T1003 detect SIEM',
       'attack_simulation T1003:prevention:EDR T1003:prevention:EDR OS Credential Dumping T1003 prevent EDR',
+      'attack_simulation waf-block waf-block WAF blocks - - WAF',
+      'compliance_check disk-encrypted disk-encrypted Disk encrypted - - -',
       ...TLS_PQC_CHECK_KINDS.map((kind) => `compliance_check ${TLS_PQC_CHECK_CODES[kind]} ${TLS_PQC_CHECK_CODES[kind]} ${TLS_PQC_CHECK_NAMES[kind]} - - -`),
     ].toSorted());
     const ids = await query<{ identifier: string, id: string }>('SELECT identifier, id FROM finding_definitions');
@@ -186,9 +202,10 @@ describe('the migration to the two test kinds', () => {
     expect((await query<{ count: number }>('SELECT count(*)::int AS count FROM finding_definition_mapping_changes'))[0].count).toBe(changesBefore);
   });
 
-  it('should point each rule at the tests it targeted: a tested family or a name at the attacks, the tool or a code of the checks at the checks', async () => {
+  it('should point each rule at the tests it targeted: a tested family or an attack\'s name at the attacks, the tool, a code or a name of the checks at the checks', async () => {
     expect(await query('SELECT name, kind FROM measurement_rules ORDER BY name')).toEqual([
       { name: 'Credential dumping by name', kind: 'attack_simulation' },
+      { name: 'Disk encryption by name', kind: 'compliance_check' },
       { name: 'EDR family', kind: 'attack_simulation' },
       { name: 'Every tls-pqc check', kind: 'compliance_check' },
       { name: 'TLS 1.3', kind: 'compliance_check' },

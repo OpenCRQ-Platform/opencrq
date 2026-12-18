@@ -27,7 +27,7 @@ const everyField = {
   observedAt: '2026-12-10T21:44:00Z',
   status: 'open',
   asset: { sourceAssetId: 'oaev-asset-7', hints: { hostname: 'pay-gw-01', fqdn: 'pay-gw-01.acme.example', cloudId: null } },
-  kind: 'compliance_check',
+  kind: 'attack_simulation',
   subSource: 'tls-pqc',
   subject: { code: 'hybrid_key_exchange', name: 'Hybrid key exchange', description: 'The endpoint negotiates a hybrid post-quantum key exchange.', cwe: ['CWE-327'] },
   result: 'fail',
@@ -68,6 +68,7 @@ describe('parseObservationMessage', () => {
 
     expect(kindOf({ ...attack, kind: 'expectation' })).toBe('attack_simulation');
     expect(kindOf({ ...attack, kind: 'expectation', tests: { function: 'detect' } })).toBe('attack_simulation');
+    expect(kindOf({ ...attack, kind: 'expectation', tests: { defenceFamily: 'WAF' } })).toBe('attack_simulation');
     expect(kindOf({ ...attack, kind: 'expectation', tests: undefined, subject: { code: 'tls13_supported' } })).toBe('compliance_check');
     expect(kindOf({ ...attack, kind: 'expectation', result: null })).toBe('result_missing');
   });
@@ -125,10 +126,17 @@ describe('parseObservationMessage', () => {
     expect(refusal({ ...attack, kind: 'compliance_check', tests: undefined, result: null })).toBe('result_missing');
   });
 
+  it('refuses an attack simulation naming nothing it tests and a compliance check naming an attack', () => {
+    expect(refusal({ ...attack, tests: undefined })).toBe('tests_contradict_kind');
+    expect(refusal({ ...attack, subSource: 'tls-pqc', tests: {}, subject: { code: 'tls13_supported' } })).toBe('tests_contradict_kind');
+    expect(refusal({ ...attack, kind: 'compliance_check' })).toBe('tests_contradict_kind');
+    expect(refusal({ ...attack, kind: 'compliance_check', tests: { defenceFamily: 'WAF' } })).toBe('tests_contradict_kind');
+  });
+
   it('refuses a status its kind does not allow', () => {
     for (const status of ['fixed', 'withdrawn', 'not_reported'] as const) {
       expect(refusal({ ...attack, status })).toBe('status_not_allowed');
-      expect(refusal({ ...attack, kind: 'compliance_check', status })).toBe('status_not_allowed');
+      expect(refusal({ ...attack, kind: 'compliance_check', tests: undefined, status })).toBe('status_not_allowed');
     }
     expect(refusal({ ...vulnerability, status: 'retired' })).toBe('status_not_allowed');
   });

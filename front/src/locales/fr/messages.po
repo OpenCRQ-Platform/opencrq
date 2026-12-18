@@ -2958,6 +2958,9 @@ msgstr "Une évaluation note votre organisation sur un référentiel, exigence p
 msgid "An asset at the worst level counts for one. An asset below counts for less the further it is: 4 points under, it weighs about a fiftieth of an asset."
 msgstr "Un actif au niveau du pire compte pour un. Un actif plus bas compte d'autant moins qu'il en est loin : à 4 points sous le pire, il pèse environ un cinquantième d'actif."
 
+msgid "An attack simulation naming nothing it tests, or a compliance check naming an attack"
+msgstr "Une simulation d'attaque qui ne nomme rien de ce qu'elle teste, ou une vérification de conformité qui nomme une attaque"
+
 msgid "An attempt is an attack carried out, whether it succeeds or not."
 msgstr "Une tentative est un passage à l'acte, qu'il aboutisse ou non."
 

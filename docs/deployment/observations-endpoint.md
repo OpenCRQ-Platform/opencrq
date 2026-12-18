@@ -48,7 +48,7 @@ any field the schema does not know, is refused.
 | `observedAt` | no | When the source made the observation, ISO 8601 with an offset. The time of the call when absent. | On the observation. |
 | `status` | no | `open` (default), `fixed`, `withdrawn` or `not_reported` for a vulnerability or a misconfiguration, `open` or `retired` for an attack simulation or a compliance check. | On the observation. |
 | `asset` | yes | The asset the observation is on, named one of two ways: see [Naming the asset](#naming-the-asset). | To find the asset. A `sourceAssetId` is kept as the pairing it makes, the hints nowhere. |
-| `kind` | yes | `vulnerability`, `misconfiguration`, `attack_simulation` (an attack played against a defence) or `compliance_check` (a check that a control is in place). The last two are tests. `expectation` is still accepted for a while: it is filed as an attack simulation when it carries `tests.techniques` or `tests.function`, and as a compliance check otherwise. | On the definition, from the first message. |
+| `kind` | yes | `vulnerability`, `misconfiguration`, `attack_simulation` (an attack played against a defence) or `compliance_check` (a check that a control is in place). The last two are tests. `expectation` is still accepted for a while: it is filed as an attack simulation when it carries `tests.techniques`, `tests.function` or `tests.defenceFamily`, and as a compliance check otherwise. | On the definition, from the first message. |
 | `subject.code`, `subject.name` | at least one | A vulnerability's `code` is a CVE id. A misconfiguration is filed under its `code`, else its `name`: two external connectors sending the same code make one finding with two sources. | On the definition, from the first message. |
 | `subject.description` | no | What the finding is. | On the observation, and the latest of each source on the definition. |
 | `subject.cwe` | no | The CWE ids of the weakness, up to 10. | On the observation. |
@@ -181,6 +181,7 @@ A source that sends its own closings gets it refused with `closing_not_allowed`.
 | `subject_missing` | Neither a code nor a name. |
 | `subject_not_cve` | A vulnerability whose code is not a CVE id. |
 | `location_invalid` | A port outside 1 to 65535, or a location field too long. |
+| `tests_contradict_kind` | An `attack_simulation` whose `tests` name nothing, or a `compliance_check` whose `tests` name a technique, a function or a defence family. |
 | `moved_asset` | The id was first sent on another asset, by a sender that is not a connector. Send a new id instead. |
 | `closing_not_allowed` | A closing statement from a source that sends its own closings. |
 

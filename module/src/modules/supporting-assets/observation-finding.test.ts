@@ -58,6 +58,7 @@ describe('findingColumnsOf', () => {
     expect(findingColumnsOf('openaev', valid({ kind: 'misconfiguration', subSource: 'tls-pqc', subject: { code: 'unrecognised_line' } }), references))
       .toEqual({ ...none, misconfigurationCheck: 'tls-pqc', misconfigurationKind: 'unrecognised_line' });
     expect(findingColumnsOf('openaev', valid({ ...check, subject: { code: 'no_such_check' } }), references)).toBeNull();
+    expect(findingColumnsOf('openaev', valid({ ...check, kind: 'attack_simulation', tests: { defenceFamily: 'TLS' } }), references)).toBeNull();
   });
 
   it('files a weakness by its name under the check of the source that reports it, and nothing for a source that reports none', () => {

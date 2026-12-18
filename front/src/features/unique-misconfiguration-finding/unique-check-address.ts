@@ -8,9 +8,9 @@ interface LocationParts {
 }
 
 /**
- * A check's unique finding is addressed under the type its findings are filed under, so an address
- * naming the other type (one bookmarked before compliance checks had their own, or under their former name `expectation`) is sent to the right one,
- * keeping the tab, the search and the hash. Null when the address already names it.
+ * A check's unique finding is addressed under the type its findings are filed under. A saved address
+ * may name another one (`misconfiguration`, `compliance_check` or `expectation`): it is sent to the
+ * right one, keeping the tab, the search and the hash. Null when the address already names it.
  */
 export const canonicalCheckTypeHref = (
   location: LocationParts,

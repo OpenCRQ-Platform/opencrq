@@ -2958,6 +2958,9 @@ msgstr "An assessment rates your organization against a framework, requirement b
 msgid "An asset at the worst level counts for one. An asset below counts for less the further it is: 4 points under, it weighs about a fiftieth of an asset."
 msgstr "An asset at the worst level counts for one. An asset below counts for less the further it is: 4 points under, it weighs about a fiftieth of an asset."
 
+msgid "An attack simulation naming nothing it tests, or a compliance check naming an attack"
+msgstr "An attack simulation naming nothing it tests, or a compliance check naming an attack"
+
 msgid "An attempt is an attack carried out, whether it succeeds or not."
 msgstr "An attempt is an attack carried out, whether it succeeds or not."
 

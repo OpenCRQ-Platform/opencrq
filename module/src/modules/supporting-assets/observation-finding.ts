@@ -1,6 +1,6 @@
 import type { ExpectationType, MisconfigurationCheck, MisconfigurationKind, ObservationSource, TlsPqcCheckKind } from './constants';
 import type { ValidObservationMessage } from './observation-message';
-import { isTestFindingKind, RESERVED_FINDING_SOURCE_TYPES, TESTED_MISCONFIGURATION_CHECK, TLS_PQC_CHECK_CODES, TLS_PQC_CHECK_KINDS, UNRECOGNISED_LINE_KIND } from './constants';
+import { RESERVED_FINDING_SOURCE_TYPES, TESTED_MISCONFIGURATION_CHECK, TLS_PQC_CHECK_CODES, TLS_PQC_CHECK_KINDS, UNRECOGNISED_LINE_KIND } from './constants';
 
 /** The columns a finding is keyed by, read from the message that observes it. */
 export interface FindingColumns {
@@ -48,7 +48,7 @@ const tlsPqcKindOf = (message: ValidObservationMessage): MisconfigurationKind | 
   if (message.kind === 'misconfiguration') {
     return code === UNRECOGNISED_LINE_KIND ? UNRECOGNISED_LINE_KIND : undefined;
   }
-  return isTestFindingKind(message.kind) ? TLS_PQC_KIND_BY_CODE.get(code) : undefined;
+  return message.kind === 'compliance_check' ? TLS_PQC_KIND_BY_CODE.get(code) : undefined;
 };
 
 /**

@@ -39,20 +39,31 @@ ALTER TABLE "unique_finding_scores" ADD COLUMN "attack_procedure_id" text;--> st
 ALTER TABLE "unique_finding_scores" ADD COLUMN "check_name" text;--> statement-breakpoint
 -- A test takes its kind with the identity it has: one saying what it tests is an attack, any other a check.
 UPDATE "finding_definitions"
-SET "kind" = CASE WHEN "tests_techniques" IS NOT NULL OR "tests_function" IS NOT NULL THEN 'attack_simulation' ELSE 'compliance_check' END,
+SET "kind" = CASE WHEN "tests_techniques" IS NOT NULL OR "tests_function" IS NOT NULL OR "tests_family" IS NOT NULL THEN 'attack_simulation' ELSE 'compliance_check' END,
   "updated_at" = now()
 WHERE "kind" = 'expectation';--> statement-breakpoint
--- A rule targets the checks when it names their tool or one of their codes, and the attacks otherwise.
-UPDATE "measurement_rules"
+-- A rule targets the checks when it names their tool, one of their codes, or matches checks of its tenant and no attack, and the attacks otherwise.
+UPDATE "measurement_rules" r
 SET "kind" = CASE
-    WHEN "tests_family" IS NOT NULL OR "tests_function" IS NOT NULL THEN 'attack_simulation'
-    WHEN "sub_source" = 'tls-pqc'
-      OR lower(regexp_replace(coalesce("code_value", ''), '\s', '', 'g')) IN ('hybrid_key_exchange', 'legacy_protocol_refused', 'tls13_supported', 'ca_off_p256', 'key_above_transition_floor', 'certificate_not_weak')
+    WHEN r."tests_family" IS NOT NULL OR r."tests_function" IS NOT NULL THEN 'attack_simulation'
+    WHEN r."sub_source" = 'tls-pqc'
+      OR lower(regexp_replace(coalesce(r."code_value", ''), '\s', '', 'g')) IN ('hybrid_key_exchange', 'legacy_protocol_refused', 'tls13_supported', 'ca_off_p256', 'key_above_transition_floor', 'certificate_not_weak')
+      THEN 'compliance_check'
+    WHEN EXISTS (
+        SELECT 1 FROM "finding_definitions" d
+        WHERE d."tenant_id" = r."tenant_id" AND d."kind" = 'compliance_check'
+          AND public.mapping_rule_text_matches(d."identifier", r."code_match", r."code_value")
+          AND public.mapping_rule_text_matches(d."name", r."name_match", r."name_value"))
+      AND NOT EXISTS (
+        SELECT 1 FROM "finding_definitions" d
+        WHERE d."tenant_id" = r."tenant_id" AND d."kind" = 'attack_simulation'
+          AND public.mapping_rule_text_matches(d."identifier", r."code_match", r."code_value")
+          AND public.mapping_rule_text_matches(d."name", r."name_match", r."name_value"))
       THEN 'compliance_check'
     ELSE 'attack_simulation'
   END,
   "updated_at" = now()
-WHERE "kind" = 'expectation';--> statement-breakpoint
+WHERE r."kind" = 'expectation';--> statement-breakpoint
 ALTER TABLE "asset_evidence" ADD CONSTRAINT "asset_evidence_attack_capability_id_control_capabilities_id_fk" FOREIGN KEY ("attack_capability_id") REFERENCES "public"."control_capabilities"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "finding_definitions" ADD CONSTRAINT "finding_definitions_attack_capability_id_control_capabilities_id_fk" FOREIGN KEY ("attack_capability_id") REFERENCES "public"."control_capabilities"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "measurement_rules" ADD CONSTRAINT "measurement_rules_tests_capability_id_control_capabilities_id_fk" FOREIGN KEY ("tests_capability_id") REFERENCES "public"."control_capabilities"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
