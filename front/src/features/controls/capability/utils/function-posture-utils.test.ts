@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { CapabilityFunction, EffectiveEdgeState } from '@app/module/client';
 import type { CapabilityEdge } from '../types/capability';
 import type { ValidationCell } from '../types/validation';
-import { creditedExpectations, isSimulationReachable, posturePerFunction } from './function-posture-utils';
+import { creditedExpectations, posturePerFunction } from './function-posture-utils';
 
 const edge = (
   techniqueId: string,
@@ -33,16 +33,6 @@ const cell = (
   tests: 1,
   heldTests: met ? 1 : 0,
   latestProofAt,
-});
-
-describe('isSimulationReachable', () => {
-  it('reads a control the server says no simulation reaches as untestable, never as untested', () => {
-    expect(isSimulationReachable({ simulationReachable: false })).toBe(false);
-  });
-
-  it('reads a control the server says a simulation reaches as reachable, whatever any tenant has ingested', () => {
-    expect(isSimulationReachable({ simulationReachable: true })).toBe(true);
-  });
 });
 
 describe('creditedExpectations', () => {

@@ -15,7 +15,6 @@ import type {
 } from './constants';
 import type { CapabilityEdgeInput, CapabilityResistanceInputs, CapabilityStateInput, ScenarioNodeInput } from './susceptibility-engine';
 import { LATERAL_ON } from '../../../db/lateral';
-import { OPENAEV_PLATFORM_TYPE_CONTROLS } from '../../openaev-connector/platform-type-controls';
 import { defineRepository } from '../../../registry';
 import { orderByFolded } from '../../../db/fold-text';
 import { isScoredEdge, preferDirectEdges, resolveEffectiveEdges } from './effective-coverage';
@@ -346,7 +345,7 @@ export const controlCapabilityRepository = defineRepository({
       .limit(1)
       .then((rows) => toProvenance(rows.at(0)));
 
-    const [assessment, provenance, derivedProvenance, sources, rungs, catalogueEdges, overrides, crosswalk, simulationReachable, protectedFamilies, rendersUnusable] = await Promise.all([
+    const [assessment, provenance, derivedProvenance, sources, rungs, catalogueEdges, overrides, crosswalk, protectedFamilies, rendersUnusable] = await Promise.all([
       tenantId
         ? db
           .select({
@@ -422,7 +421,6 @@ export const controlCapabilityRepository = defineRepository({
         .from(views.controlCapabilityCrosswalk)
         .where(eq(views.controlCapabilityCrosswalk.capabilityId, id))
         .orderBy(asc(views.controlCapabilityCrosswalk.framework)),
-      Promise.resolve(Object.values(OPENAEV_PLATFORM_TYPE_CONTROLS).some((controls) => controls.includes(cap.externalId))),
       // Catalogue reference, the same for every tenant, so the read carries no tenant scoping.
       db
         .select({ categoryId: views.controlCapabilityProtectedFamilies.categoryId })
@@ -539,7 +537,6 @@ export const controlCapabilityRepository = defineRepository({
       rungs,
       edges,
       crosswalk,
-      simulationReachable,
       protectedFamilies: protectedFamilies.map((row) => row.categoryId),
       rendersUnusable,
       parent,

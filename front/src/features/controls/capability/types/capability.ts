@@ -149,7 +149,6 @@ export type CapabilityDetail = Capability & {
   rungs: Array<CapabilityRung>,
   edges: Array<CapabilityEdge>,
   crosswalk: Array<CapabilityCrosswalk>,
-  simulationReachable: boolean,
   protectedFamilies: Array<AssetCategory>,
   rendersUnusable: Array<RendersUnusableLink>,
   parent: ControlRef | null,

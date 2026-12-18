@@ -108,7 +108,6 @@ const renderMatrix = async (edges: Array<CapabilityEdge>, readings: Array<Contro
       controlExternalId="EDR"
       edges={edges}
       capabilityFunction="prevent"
-      isReachable
       layerLinks={layerLinks}
       hasLayers={hasLayers}
     />,

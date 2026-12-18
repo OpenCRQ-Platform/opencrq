@@ -1,8 +1,6 @@
 import type { CapabilityFunction, EventOrigin } from '@app/module';
 import {
   computeTechniqueResistance,
-  securityPlatformFamilies,
-  securityPlatformFamilyControls,
   seed,
   STRENGTH_BY_RUNG,
   TECHNIQUE_T1005,
@@ -10,7 +8,6 @@ import {
   TECHNIQUE_T1111,
   TECHNIQUE_T1530,
 } from '@app/module';
-import { uuidv7 } from 'uuidv7';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createTenant, createTenantWithAdmin } from '../../helpers/factories';
 import { db } from '../../setup/db';
@@ -210,21 +207,6 @@ describe('Control capability technique overrides', () => {
 
       expect(await edgeFor(adminOrigin, 'T1078', 'prevent')).toMatchObject({ state: 'removed' });
       expect(await edgeFor(adminOrigin, 'T1005', 'detect')).toMatchObject({ source: 'tenant', state: 'added' });
-    });
-  });
-
-  describe('simulation reach', () => {
-    it('is false for a control no catalogue family names, true once one does', async () => {
-      const capabilities = await services.withOrigin(adminOrigin).controlCapabilities.getControlCapabilities();
-      const edrControlId = capabilities.find((c) => c.externalId === 'EDR')!.id;
-      const read = async () => (await services.withOrigin(adminOrigin).controlCapabilities.getControlCapability(edrControlId))!.simulationReachable;
-      expect(await read()).toBe(false);
-
-      const familyId = uuidv7();
-      await db.insert(securityPlatformFamilies).values({ id: familyId, platformTypeKey: 'EDR', name: 'EDR' });
-      await db.insert(securityPlatformFamilyControls).values({ familyId, capabilityId: edrControlId });
-
-      expect(await read()).toBe(true);
     });
   });
 });

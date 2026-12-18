@@ -1,5 +1,5 @@
 import type { CapabilityFunction } from '@app/module/client';
-import type { CapabilityDetail, CapabilityEdge } from '../types/capability';
+import type { CapabilityEdge } from '../types/capability';
 import type { ValidationCell } from '../types/validation';
 import type { ProvenPosture } from './validation-summary-utils';
 import { coveredTechniquesForFunction } from './technique-matrix-utils';
@@ -14,17 +14,6 @@ export const creditedExpectations = (
   edges: Array<CapabilityEdge>,
   capabilityFunction: CapabilityFunction,
 ): number => coveredTechniquesForFunction(edges, capabilityFunction).length;
-
-/**
- * Whether a simulation can ever say anything about this control.
- *
- * The server answers it from the controls the OpenAEV adapter files its tests under: a control none
- * of them names never receives a result from it. It is not untested, it is untestable, and a proof
- * coverage of zero on it would read as a gap someone could go and close.
- */
-export const isSimulationReachable = (
-  capability: Pick<CapabilityDetail, 'simulationReachable'>,
-): boolean => capability.simulationReachable;
 
 /**
  * Proven posture is stated per function or not at all: the two questions a control answers, whether

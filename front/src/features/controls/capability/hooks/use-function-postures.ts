@@ -1,7 +1,7 @@
 import type { CapabilityFunction } from '@app/module/client';
 import type { CapabilityDetail } from '../types/capability';
 import type { ProvenPosture } from '../utils/validation-summary-utils';
-import { isSimulationReachable, posturePerFunction } from '../utils/function-posture-utils';
+import { posturePerFunction } from '../utils/function-posture-utils';
 import { isNotDeployedOnScope } from '../utils/scope-posture-utils';
 import { useCapabilityValidation } from './use-capability-validation';
 import { useCapabilityScopePosture } from './use-scope-posture';
@@ -13,7 +13,7 @@ interface FunctionPostures {
 }
 
 export const useFunctionPostures = (capability: CapabilityDetail): FunctionPostures => {
-  const validation = useCapabilityValidation(capability.id, isSimulationReachable(capability));
+  const validation = useCapabilityValidation(capability.id);
   const cells = [...validation.cellByTechnique.values()];
   const { posture: scopePosture, isAwaitingScope } = useCapabilityScopePosture(capability.id);
   return {

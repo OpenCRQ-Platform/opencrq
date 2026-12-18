@@ -114,7 +114,6 @@ const CapabilityDetailSchema = CapabilitySchema.extend({
   rungs: z.array(RungSchema),
   edges: z.array(EdgeSchema),
   crosswalk: z.array(CrosswalkSchema),
-  simulationReachable: z.boolean(),
   protectedFamilies: z.array(z.enum(ASSET_CATEGORY_VALUES)),
   rendersUnusable: z.array(RendersUnusableSchema),
   parent: ControlRefSchema.nullable(),

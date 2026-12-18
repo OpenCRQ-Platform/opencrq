@@ -7,7 +7,6 @@ import { ControlIdPill, DetailPageLayout, RouteTabs } from '../../../../../../co
 import { readByAddress, trpcClient } from '../../../../../../lib';
 import { CapabilityAssessmentEditDrawer } from '../../../../../../features/controls/capability/components/capability-assessment-edit-drawer';
 import { useCapabilityValidation } from '../../../../../../features/controls/capability/hooks/use-capability-validation';
-import { isSimulationReachable } from '../../../../../../features/controls/capability/utils/function-posture-utils';
 
 const ControlNotFound = () => (
   <EntityUnavailable
@@ -41,7 +40,7 @@ export const Route = createFileRoute('/_auth/$tenantId/{-$organizationId}/contro
     // The tab exists as soon as the tenant has a connector: waiting on the derivation would make it
     // appear a second after the page it belongs to.
     const { isAvailable: isValidationVisible } =
-      useCapabilityValidation(capability.id, isSimulationReachable(capability));
+      useCapabilityValidation(capability.id);
 
     const tabs = [
       {

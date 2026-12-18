@@ -3,7 +3,6 @@ import type { FunctionComponent } from 'react';
 import type { CapabilityDetail } from '../types/capability';
 import { useFunctionPostures } from '../hooks/use-function-postures';
 import { useLifelineGuide } from '../hooks/use-lifeline-guide';
-import { isSimulationReachable } from '../utils/function-posture-utils';
 import { CapabilityFunctionSection } from './capability-function-section';
 import { CapabilityTechniquesMatrix } from './capability-techniques-matrix';
 
@@ -30,7 +29,6 @@ export const CapabilityFunctionTab: FunctionComponent<CapabilityFunctionTabProps
         controlExternalId={capability.externalId}
         edges={capability.edges}
         capabilityFunction={capabilityFunction}
-        isReachable={isSimulationReachable(capability)}
         layerLinks={capability.layerLinks}
         hasLayers={capability.layers.length > 0}
       />
