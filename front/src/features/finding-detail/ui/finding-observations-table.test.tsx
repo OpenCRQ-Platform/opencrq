@@ -145,10 +145,20 @@ describe('FindingObservationsTable', () => {
     expect(onChipChange).toHaveBeenCalledWith('open');
   });
 
-  it('searches on Where and Scope', () => {
+  it('searches on Where, Scope, Tags and Techniques', () => {
     renderTable(data('misconfiguration', [observation('url', { locationUrl: 'https://partners.example.com/backup/', scope: 'Partner portal sweep' })]));
 
-    expect(layoutProps.current?.searchTexts).toEqual([['https://partners.example.com/backup/', 'Partner portal sweep']]);
+    expect(layoutProps.current?.searchTexts).toEqual([['https://partners.example.com/backup/', 'Partner portal sweep', null, null]]);
+  });
+
+  it('lists the tags and the techniques with their role as text', () => {
+    renderTable(data('vulnerability', [observation('cve', {
+      tags: ['dmz', 'pci'],
+      techniques: [{ techniqueExternalId: 'T1059', role: 'primary_impact' }, { techniqueExternalId: 'T1190', role: 'exploitation' }],
+    })]));
+
+    expect(screen.getByText('dmz, pci')).toBeTruthy();
+    expect(screen.getByText('T1059 (primary impact), T1190 (exploitation)')).toBeTruthy();
   });
 
   it('reads an expectation never tested since the validity as first seen, in place of its date', () => {
