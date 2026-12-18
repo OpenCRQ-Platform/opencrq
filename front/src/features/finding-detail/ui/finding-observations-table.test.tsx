@@ -138,10 +138,16 @@ describe('FindingObservationsTable', () => {
     expect(onChipChange).toHaveBeenCalledWith('open');
   });
 
-  it('searches on Metadata, Scope, Tags and Techniques', () => {
-    renderTable(data('misconfiguration', [observation('url', { metadata: [{ label: 'Page', value: 'https://partners.example.com/backup/', type: 'url' }], scope: 'Partner portal sweep' })]));
+  it('searches on Metadata, Scope, Campaign, Tags and Techniques', () => {
+    renderTable(data('misconfiguration', [observation('url', { metadata: [{ label: 'Page', value: 'https://partners.example.com/backup/', type: 'url' }], scope: 'Partner portal sweep', campaign: 'Weekly sweep' })]));
 
-    expect(layoutProps.current?.searchTexts).toEqual([['Page: https://partners.example.com/backup/', 'Partner portal sweep', null, null]]);
+    expect(layoutProps.current?.searchTexts).toEqual([['Page: https://partners.example.com/backup/', 'Partner portal sweep', 'Weekly sweep', null, null]]);
+  });
+
+  it('lists the campaign a test was played in as text', () => {
+    renderTable(data('attack_simulation', [observation('test', { campaign: 'Credential theft' })]));
+
+    expect(cell('test', 'campaign').textContent).toBe('Credential theft');
   });
 
   it('lists the tags and the techniques with their role as text', () => {
