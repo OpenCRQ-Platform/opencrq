@@ -55,7 +55,7 @@ describe('A control\'s verdict on an asset, read from the mapping and the observ
   /** The asset's result for the control, as every reader of the verdict takes it, with the observation behind it. */
   const verdictOf = async (assetId: string, capabilityExternalId: string, freshSince: Date | null = null) =>
     (await crqIndicatorsRepository.findLatestCheckVerdictsOfAssets(context(), [assetId], capabilityExternalId, freshSince))
-      .map(({ verdict, expired, finding }) => ({ verdict, expired, kind: finding.kind, port: finding.port }));
+      .map(({ verdict, expired, finding }) => ({ verdict, expired, kind: finding.kind }));
 
   /** The estate's failing assets per control, as `control:assets`. */
   const failingCounts = async (freshSince: Date | null = null) => {
@@ -95,7 +95,7 @@ describe('A control\'s verdict on an asset, read from the mapping and the observ
       tlsPqcMessage({ id: 'hybrid-443', assetId, observedAt: daysAgo(1), kind: 'no_hybrid_key_exchange', port: 443, failed: true }),
       { ...weaknessMessage({ id: 'smb', assetId, observedAt: daysAgo(1), name: 'SMB signing not required' }), effects: { controls: [{ id: 'OSH' }] } },
     ]);
-    expect(await verdictOf(assetId, 'DIT-PQC')).toEqual([{ verdict: 'failed', expired: false, kind: 'no_hybrid_key_exchange', port: 443 }]);
+    expect(await verdictOf(assetId, 'DIT-PQC')).toEqual([{ verdict: 'failed', expired: false, kind: 'no_hybrid_key_exchange' }]);
     expect(await failingCounts()).toEqual(['DIT-PQC:1', 'OSH:1']);
 
     await admin().supportingAssets.dismissEvidence({
@@ -121,7 +121,7 @@ describe('A control\'s verdict on an asset, read from the mapping and the observ
 
     await admin().crqIndicatorSettings.updateCrqIndicatorSettings({ measuredValidityDays: 30 });
     expect([await verdict(mixed), await verdict(stale)]).toEqual(['passed', 'expired']);
-    expect(await verdictOf(stale, 'OSH', daysAgo(30))).toEqual([{ verdict: 'failed', expired: false, kind: 'openaev_weakness', port: null }]);
+    expect(await verdictOf(stale, 'OSH', daysAgo(30))).toEqual([{ verdict: 'failed', expired: false, kind: 'openaev_weakness' }]);
 
     await admin().crqIndicatorSettings.updateCrqIndicatorSettings({ measuredValidityDays: null });
     expect([await verdict(mixed), await verdict(stale)]).toEqual(['failed', 'failed']);
@@ -143,20 +143,14 @@ describe('A control\'s verdict on an asset, read from the mapping and the observ
     expect([await protectedBy(stale, 'DIT-PQC'), (await protectionOf(stale, 'DIT-PQC'))?.compliance]).toEqual(['failed', { held: 0, total: 1 }]);
   });
 
-  it('should read the deciding port from the observation, the worst result winning across the asset\'s findings', async () => {
+  it('should let the worst result win across the asset\'s observations of a finding', async () => {
     const assetId = await asset();
     await openaev([
       tlsPqcMessage({ id: 'hybrid-443', assetId, observedAt: daysAgo(1), kind: 'no_hybrid_key_exchange', port: 443, failed: false }),
       tlsPqcMessage({ id: 'hybrid-8443', assetId, observedAt: daysAgo(2), kind: 'no_hybrid_key_exchange', port: 8443, failed: true }),
       tlsPqcMessage({ id: 'tls13-443', assetId, observedAt: new Date(), kind: 'no_tls13', port: 443, failed: false }),
     ]);
-    expect(await verdictOf(assetId, 'DIT-PQC')).toEqual([{ verdict: 'failed', expired: false, kind: 'no_hybrid_key_exchange', port: 8443 }]);
-
-    const failing = (await db.select({ id: assetEvidenceSources.id }).from(assetEvidenceSources)
-      .innerJoin(assetEvidence, eq(assetEvidence.id, assetEvidenceSources.assetEvidenceId))
-      .where(and(eq(assetEvidence.supportingAssetId, assetId), eq(assetEvidenceSources.locationPort, 8443))))[0].id;
-    await db.update(assetEvidenceSources).set({ locationPort: 9443 }).where(eq(assetEvidenceSources.id, failing));
-    expect(await verdictOf(assetId, 'DIT-PQC')).toEqual([{ verdict: 'failed', expired: false, kind: 'no_hybrid_key_exchange', port: 9443 }]);
+    expect(await verdictOf(assetId, 'DIT-PQC')).toEqual([{ verdict: 'failed', expired: false, kind: 'no_hybrid_key_exchange' }]);
 
     await openaev([tlsPqcMessage({ id: 'hybrid-8443', assetId, observedAt: new Date(), kind: 'no_hybrid_key_exchange', port: 8443, failed: false })]);
     expect((await verdictOf(assetId, 'DIT-PQC')).map((row) => row.verdict)).toEqual(['passed']);
@@ -175,7 +169,7 @@ describe('A control\'s verdict on an asset, read from the mapping and the observ
     })).json()).answers;
 
     expect(await post('open', daysAgo(1))).toEqual([expect.objectContaining({ id: 'w-1', outcome: 'accepted' })]);
-    expect(await verdictOf(assetId, 'OSH')).toEqual([{ verdict: 'failed', expired: false, kind: 'outside_weakness', port: null }]);
+    expect(await verdictOf(assetId, 'OSH')).toEqual([{ verdict: 'failed', expired: false, kind: 'outside_weakness' }]);
     expect(await failingCounts()).toEqual(['OSH:1']);
     expect(await protectedBy(assetId, 'OSH')).toBe('failed');
 
@@ -224,8 +218,8 @@ describe('A control\'s verdict on an asset, read from the mapping and the observ
     ]);
 
     expect(await failingCounts()).toEqual(['DIT-PQC:1', 'EDR:1', 'NDR:1', 'OSH:1', 'PATCH:1', 'SEG:3']);
-    expect(await verdictOf(named, 'OSH')).toEqual([{ verdict: 'failed', expired: false, kind: 'openaev_weakness', port: null }]);
-    expect(await verdictOf(checked, 'EDR')).toEqual([{ verdict: 'failed', expired: false, kind: 'no_hybrid_key_exchange', port: 443 }]);
+    expect(await verdictOf(named, 'OSH')).toEqual([{ verdict: 'failed', expired: false, kind: 'openaev_weakness' }]);
+    expect(await verdictOf(checked, 'EDR')).toEqual([{ verdict: 'failed', expired: false, kind: 'no_hybrid_key_exchange' }]);
     expect([await protectedBy(coded, 'NDR'), await protectedBy(nuclei, 'PATCH'), await protectedBy(nuclei, 'SEG')]).toEqual(['failed', 'failed', 'failed']);
   });
 

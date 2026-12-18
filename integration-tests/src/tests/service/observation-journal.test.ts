@@ -3,8 +3,8 @@ import { join } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import type { EventOrigin, ObservationMessage, PushedEvidenceInput } from '@app/module';
 import {
-  assetEvidence, assetEvidenceHistory, assetEvidenceSourceEffects, assetEvidenceSourceEvents, assetEvidenceSources, assetEvidenceSourceSoftware, controlCapabilities, cve,
-  decodeJournalValue, decodeObservationJournalValue, supportingAssetSources, users,
+  assetEvidence, assetEvidenceHistory, assetEvidenceSourceEffects, assetEvidenceSourceEvents, assetEvidenceSourceMetadata, assetEvidenceSources, assetEvidenceSourceSoftware, controlCapabilities, cve,
+  decodeJournalValue, decodeObservationJournalValue, portMetadata, supportingAssetSources, users,
 } from '@app/module';
 import { and, asc, count, eq, sql } from 'drizzle-orm';
 import { fastify } from 'fastify';
@@ -26,8 +26,7 @@ const JOURNALED = {
   status: 'status', result: 'result', reason: 'reason', scope: 'scope', subSource: 'sub_source', readsVersion: 'reads_version',
   installedVersion: 'installed_version', fixedVersion: 'fixed_version', fixAvailable: 'fix_available', reportedSeverity: 'reported_severity',
   severityLevel: 'severity_level', cvssScore: 'cvss_score', remediation: 'remediation', tags: 'tags', reportingProduct: 'reporting_product',
-  reportedCweIds: 'reported_cwe_ids', locationPort: 'location_port', locationProtocol: 'location_protocol', locationPath: 'location_path',
-  locationUrl: 'location_url', sourceInjectorContractId: 'source_injector_contract_id', scenarioName: 'scenario_name',
+  reportedCweIds: 'reported_cwe_ids', sourceInjectorContractId: 'source_injector_contract_id', scenarioName: 'scenario_name',
 } as const;
 
 const at = (minute: number) => new Date(Date.UTC(2026, 11, 1, 9, minute));
@@ -119,7 +118,7 @@ describe('The journal of what an observation said', () => {
         provenance: { product: 'Scanner', run: said.run ?? 'run-1', runName: `Run ${said.run ?? 'run-1'}`, inject: `inject-${said.run ?? 'run-1'}`, link: `https://scanner.example/${said.run ?? 'run-1'}` },
       }),
       tags: [...said.tags],
-      location: { port: said.port, protocol: 'tcp' },
+      metadata: [portMetadata(said.port), { label: 'Protocol', value: 'tcp', type: 'text' }],
       remediation: 'Upgrade the web server',
     });
 
@@ -142,7 +141,8 @@ describe('The journal of what an observation said', () => {
       expect((await journalOf(observation.id)).slice(1).toSorted(byField)).toEqual([
         { field: 'cvss_score', oldValue: '7.5', newValue: '9.8' },
         { field: 'fix_available', oldValue: 'false', newValue: 'true' },
-        { field: 'location_port', oldValue: '443', newValue: '8443' },
+        { field: 'metadata', oldValue: '{"label":"Port","value":"443","type":"number"}', newValue: null },
+        { field: 'metadata', oldValue: null, newValue: '{"label":"Port","value":"8443","type":"number"}' },
         { field: 'reported_severity', oldValue: '"HIGH"', newValue: '"CRITICAL"' },
         { field: 'severity_level', oldValue: '"high"', newValue: '"critical"' },
         { field: 'tags', oldValue: '["pci"]', newValue: '["pci","internet"]' },
@@ -164,7 +164,7 @@ describe('The journal of what an observation said', () => {
       for (const date of [...new Set(lines.map((line) => line.observedAt.getTime()))].toSorted((a, b) => b - a)) {
         const ofMessage = lines.filter((line) => line.observedAt.getTime() === date);
         rebuilt.unshift({ said: { ...current }, sentBy: ofMessage[0].serviceAccountId ?? ofMessage[0].userId });
-        for (const line of ofMessage.filter((one) => one.field !== null)) {
+        for (const line of ofMessage.filter((one) => one.field !== null && one.field !== 'metadata')) {
           const property = Object.entries(JOURNALED).find(([, field]) => field === line.field)![0];
           expect(decodeJournalValue(line.newValue)).toEqual(current[property]);
           current[property] = decodeJournalValue(line.oldValue);
@@ -173,7 +173,7 @@ describe('The journal of what an observation said', () => {
 
       expect(rebuilt).toEqual(versions.map((said) => ({ said, sentBy: serviceAccountId })));
       expect(lines[0].field).toBeNull();
-      expect(new Set(lines.flatMap((line) => (line.field === null ? [] : [line.field])))).toEqual(new Set(['status', 'severity_level', 'cvss_score', 'tags', 'location_port', 'reported_severity', 'fix_available', 'installed_version']));
+      expect(new Set(lines.flatMap((line) => (line.field === null ? [] : [line.field])))).toEqual(new Set(['status', 'severity_level', 'cvss_score', 'tags', 'metadata', 'reported_severity', 'fix_available', 'installed_version']));
     });
 
     it('should write no line for the same message sent again, nor for an older one, nor for a newer one that only moves the run and the dates', async () => {
@@ -480,6 +480,8 @@ describe('The journal of what an observation said', () => {
       values: Object.fromEntries(Object.entries(observation).filter(([property]) => Object.hasOwn(JOURNALED, property))) as Record<string, unknown>,
       software: (await db.select({ vendor: assetEvidenceSourceSoftware.vendor, name: assetEvidenceSourceSoftware.name, version: assetEvidenceSourceSoftware.version })
         .from(assetEvidenceSourceSoftware).where(eq(assetEvidenceSourceSoftware.assetEvidenceSourceId, observation.id))) as Array<unknown>,
+      metadata: (await db.select({ label: assetEvidenceSourceMetadata.label, value: assetEvidenceSourceMetadata.value, type: assetEvidenceSourceMetadata.type })
+        .from(assetEvidenceSourceMetadata).where(eq(assetEvidenceSourceMetadata.assetEvidenceSourceId, observation.id))) as Array<unknown>,
       effects: (await db.select({
         capabilityId: assetEvidenceSourceEffects.capabilityId,
         techniqueExternalId: assetEvidenceSourceEffects.techniqueExternalId,
@@ -492,7 +494,7 @@ describe('The journal of what an observation said', () => {
     /** Undoes `lines`, newest first, from `said`: each value a line says now must be what the line before it replaced. */
     const undo = (said: Awaited<ReturnType<typeof saidBy>>, lines: ReadonlyArray<{ field: string | null, oldValue: string | null, newValue: string | null }>) => {
       const values = { ...said.values };
-      const sets: Record<string, Array<unknown>> = { software: [...said.software], effects: [...said.effects] };
+      const sets: Record<string, Array<unknown>> = { software: [...said.software], effects: [...said.effects], metadata: [...said.metadata] };
       for (const line of lines.toReversed().filter((one) => one.field !== null)) {
         const before = decodeObservationJournalValue(line.oldValue);
         const now = decodeObservationJournalValue(line.newValue);
@@ -512,7 +514,7 @@ describe('The journal of what an observation said', () => {
           set.push(before);
         }
       }
-      return { values, software: sets.software, effects: sets.effects };
+      return { values, software: sets.software, effects: sets.effects, metadata: sets.metadata };
     };
 
     const canonical = (value: unknown) => JSON.stringify(value, Object.keys(Object(value)).toSorted());
@@ -520,6 +522,7 @@ describe('The journal of what an observation said', () => {
       values: said.values,
       software: said.software.map(canonical).toSorted(),
       effects: said.effects.map(canonical).toSorted(),
+      metadata: said.metadata.map(canonical).toSorted(),
     });
 
     /** Walks an observation's own lines back from what it holds now: each line's value now must be what the next one replaced. */
@@ -551,7 +554,7 @@ describe('The journal of what an observation said', () => {
       // One id of the connector on the duplicate, then on the survivor: two observations of one id, one closed.
       await send({
         ...cveMessage({ id: 'vuln-1', assetId: duplicateId, observedAt: at(1), cve: CVE_ID, software: [{ vendor: 'openssl', name: 'openssl', version: '3.0.1' }] }),
-        location: { port: 8443 },
+        metadata: [portMetadata(8443)],
         effects: { controls: [{ id: 'OSH' }] },
       });
       await send(cveMessage({ id: 'vuln-1', assetId: survivorId, observedAt: at(2), cve: CVE_ID, severity: { level: 'high' } }));
@@ -574,14 +577,15 @@ describe('The journal of what an observation said', () => {
       walkBack(kept, own);
       expect(() => walkBack(kept, after.toSorted(byDate))).toThrow();
 
-      // What the folded one said and the kept one does not: its closing, its port, its software and its control.
+      // What the folded one said and the kept one does not: its closing, its port metadata, its software and its control.
       const folding = handedOver.slice(handedLines.length);
-      expect(folding.map(({ field }) => field).toSorted()).toEqual(['cvss_score', 'effects', 'location_port', 'severity_level', 'software', 'status']);
+      expect(folding.map(({ field }) => field).toSorted()).toEqual(['cvss_score', 'effects', 'metadata', 'severity_level', 'software', 'status']);
       expect(folding.every((line) => line.handedOverFrom === foldedId && line.userId === callerActor().userId && line.serviceAccountId === callerActor().serviceAccountId)).toBe(true);
       const keptSaid = await saidBy(kept);
       expect(sameSaid(keptSaid)).toEqual(sameSaid(saidBefore.get(kept.id)!));
       expect(sameSaid(undo(keptSaid, folding))).toEqual(sameSaid(saidBefore.get(foldedId)!));
-      expect(undo(keptSaid, handedOver).values).toEqual(expect.objectContaining({ status: 'open', locationPort: 8443 }));
+      expect(undo(keptSaid, handedOver).values).toEqual(expect.objectContaining({ status: 'open' }));
+      expect(undo(keptSaid, handedOver).metadata).toEqual([{ label: 'Port', value: '8443', type: 'number' }]);
     });
   });
 

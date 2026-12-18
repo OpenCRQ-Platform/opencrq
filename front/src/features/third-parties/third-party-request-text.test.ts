@@ -8,18 +8,18 @@ beforeAll(() => {
 });
 
 describe('thirdPartyRequestText', () => {
-  it('should list each failing endpoint with its check date and its defects, port included', () => {
+  it('should list each failing endpoint with its check date and its defects', () => {
     const text = thirdPartyRequestText([
       {
         name: 'ingest.partner.example',
         derivedName: null,
         checkedAt: new Date('2026-11-02T10:00:00Z'),
-        misconfigurations: [{ kind: 'no_hybrid_key_exchange', port: 443 }, { kind: 'no_tls13', port: null }],
+        misconfigurations: [{ kind: 'no_hybrid_key_exchange' }, { kind: 'no_tls13' }],
       },
       { name: null, derivedName: 'sftp-01', checkedAt: new Date('2026-11-03T10:00:00Z'), misconfigurations: [] },
     ]);
 
-    expect(text).toContain('- ingest.partner.example (checked on Nov 2, 2026): No hybrid post-quantum key exchange (port 443); TLS 1.3 not supported');
+    expect(text).toContain('- ingest.partner.example (checked on Nov 2, 2026): No hybrid post-quantum key exchange; TLS 1.3 not supported');
     expect(text).toContain('- sftp-01 (checked on Nov 3, 2026): fails the post-quantum TLS check');
   });
 

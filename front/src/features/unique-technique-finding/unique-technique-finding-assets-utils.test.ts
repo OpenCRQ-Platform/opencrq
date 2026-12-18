@@ -18,7 +18,6 @@ const source = (overrides: Partial<UniqueTechniqueFindingAssetSource>): UniqueTe
   expectationType: 'detection',
   misconfigurationCheck: null,
   misconfigurationKind: null,
-  misconfigurationPort: null,
   misconfigurationCounted: null,
   misconfigurationLine: null,
   currentState: 'applicable',

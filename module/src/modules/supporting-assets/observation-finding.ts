@@ -11,7 +11,6 @@ export interface FindingColumns {
   sourceScenarioId: string | null,
   misconfigurationCheck: MisconfigurationCheck | null,
   misconfigurationKind: MisconfigurationKind | null,
-  misconfigurationPort: number | null,
   misconfigurationDetail: string | null,
 }
 
@@ -39,7 +38,6 @@ const none: FindingColumns = {
   sourceScenarioId: null,
   misconfigurationCheck: null,
   misconfigurationKind: null,
-  misconfigurationPort: null,
   misconfigurationDetail: null,
 };
 
@@ -53,7 +51,7 @@ const tlsPqcKindOf = (message: ValidObservationMessage): MisconfigurationKind | 
 
 /**
  * The finding a message observes, from its kind, its sub-source and its subject: a CVE by its id, an
- * OpenAEV `tls-pqc` check by its code on the port of its location, a weakness by its name under the
+ * OpenAEV `tls-pqc` check by its code, a weakness by its name under the
  * check of its source, an external connector's by its code else its name, a technique a defence was tested on by the technique, the function and the
  * defence family it tests, within the scope it was played in. Null when the message names nothing the
  * tenant holds or the source can file.
@@ -67,7 +65,7 @@ export const findingColumnsOf = (source: ObservationSource, message: ValidObserv
     const kind = tlsPqcKindOf(message);
     return kind === undefined
       ? null
-      : { ...none, misconfigurationCheck: TESTED_MISCONFIGURATION_CHECK, misconfigurationKind: kind, misconfigurationPort: message.location?.port ?? null };
+      : { ...none, misconfigurationCheck: TESTED_MISCONFIGURATION_CHECK, misconfigurationKind: kind };
   }
   if (message.kind === 'misconfiguration') {
     const weakness = WEAKNESS_CHECK_BY_SOURCE[source];

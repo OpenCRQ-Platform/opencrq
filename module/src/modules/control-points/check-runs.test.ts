@@ -4,13 +4,12 @@ import { allExpired, assetFindingVerdictsOf, decidingChecks, oneObservationPerFi
 
 const day = (date: number): Date => new Date(Date.UTC(2026, 11, date));
 
-const finding = (evidenceId: string, supportingAssetId: string, failed: boolean, observedAt: Date, port: number | null = 443): CountedFinding => ({
+const finding = (evidenceId: string, supportingAssetId: string, failed: boolean, observedAt: Date): CountedFinding => ({
   evidenceId,
   supportingAssetId,
   name: 'tls-pqc:no_hybrid_key_exchange',
   check: 'tls-pqc',
   kind: 'no_hybrid_key_exchange',
-  port,
   failed,
   observedAt,
   ages: true,
@@ -22,7 +21,6 @@ const defect = (evidenceId: string, supportingAssetId: string, observedAt: Date)
   name: 'Weak cipher suite',
   check: null,
   kind: null,
-  port: null,
   failed: true,
   observedAt,
   ages: false,
@@ -32,8 +30,8 @@ describe('assetFindingVerdictsOf', () => {
   it('fails an asset one applicable finding fails, on the latest one, and passes it when all passed', () => {
     const verdicts = assetFindingVerdictsOf([
       finding('a-443', 'a', false, day(3)),
-      finding('a-8443', 'a', true, day(1), 8443),
-      finding('a-9443', 'a', true, day(2), 9443),
+      finding('a-8443', 'a', true, day(1)),
+      finding('a-9443', 'a', true, day(2)),
       finding('b-443', 'b', false, day(2)),
     ], null);
 
@@ -43,14 +41,14 @@ describe('assetFindingVerdictsOf', () => {
         verdict: 'failed',
         checkedAt: day(3),
         expired: false,
-        finding: { evidenceId: 'a-9443', name: 'tls-pqc:no_hybrid_key_exchange', check: 'tls-pqc', kind: 'no_hybrid_key_exchange', port: 9443 },
+        finding: { evidenceId: 'a-9443', name: 'tls-pqc:no_hybrid_key_exchange', check: 'tls-pqc', kind: 'no_hybrid_key_exchange' },
       },
       {
         supportingAssetId: 'b',
         verdict: 'passed',
         checkedAt: day(2),
         expired: false,
-        finding: { evidenceId: 'b-443', name: 'tls-pqc:no_hybrid_key_exchange', check: 'tls-pqc', kind: 'no_hybrid_key_exchange', port: 443 },
+        finding: { evidenceId: 'b-443', name: 'tls-pqc:no_hybrid_key_exchange', check: 'tls-pqc', kind: 'no_hybrid_key_exchange' },
       },
     ]);
   });
@@ -58,7 +56,7 @@ describe('assetFindingVerdictsOf', () => {
   it('reads an asset from its findings seen within the validity alone, all of them and expired when none is', () => {
     const verdicts = assetFindingVerdictsOf([
       finding('a-old', 'a', true, day(1)),
-      finding('a-new', 'a', false, day(5), 8443),
+      finding('a-new', 'a', false, day(5)),
       finding('b-old', 'b', true, day(1)),
     ], day(4));
 
@@ -76,7 +74,7 @@ describe('assetFindingVerdictsOf', () => {
       verdict: 'failed',
       checkedAt: day(2),
       expired: false,
-      finding: { evidenceId: 'a-defect', name: 'Weak cipher suite', check: null, kind: null, port: null },
+      finding: { evidenceId: 'a-defect', name: 'Weak cipher suite', check: null, kind: null },
     });
   });
 });

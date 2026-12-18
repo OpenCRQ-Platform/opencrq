@@ -79,7 +79,7 @@ describe('the assets a control covers', () => {
   // A run already holds the checks it failed: the finding is the same one.
   const misconfiguration = async (supportingAssetId: string, kind: MisconfigurationKind) => {
     await db.insert(assetEvidence).values(await withDefinition({
-      id: uuidv7(), tenantId, supportingAssetId, misconfigurationCheck: 'tls-pqc', misconfigurationKind: kind, misconfigurationPort: kind === 'unrecognised_line' ? null : 443,
+      id: uuidv7(), tenantId, supportingAssetId, misconfigurationCheck: 'tls-pqc', misconfigurationKind: kind,
     })).onConflictDoNothing();
   };
 

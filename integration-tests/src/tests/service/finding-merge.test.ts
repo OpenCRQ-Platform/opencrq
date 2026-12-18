@@ -1,8 +1,6 @@
-import { readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
 import type { EventOrigin } from '@app/module';
 import {
-  assetEvidence, assetEvidenceHistory, assetEvidenceSourceEffects, assetEvidenceSourceEvents, assetEvidenceSources, assetEvidenceVerdicts, assetTechniqueScores,
+  assetEvidence, assetEvidenceHistory, assetEvidenceSourceEffects, assetEvidenceSourceEvents, assetEvidenceSourceMetadata, assetEvidenceSources, assetEvidenceVerdicts, assetTechniqueScores,
   controlCapabilities, cve, decodeObservationJournalValue, entryOpenings, findingDefinitionMappingChanges, findingDefinitionMappings, findingScoreHistory, mergeFindings,
   mitreTechniques, supportingAssetManualValues, supportingAssetSources,
 } from '@app/module';
@@ -11,40 +9,18 @@ import { uuidv7 } from 'uuidv7';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createTenantWithAdmin } from '../../helpers/factories';
 import { cveMessage, fileObservations, techniqueMessage, tlsPqcMessage } from '../../helpers/finding-messages';
-import { db, pool } from '../../setup/db';
+import { db } from '../../setup/db';
 import { createTestServices, truncateAllTables } from '../../setup/test-context';
 import { withDefinition } from '../../helpers/finding-definitions';
 import { expectMappingDerived } from '../../helpers/mapping-derivation';
 
 const services = createTestServices(db);
 
-const MIGRATION = fileURLToPath(new URL('../../../../module/src/db/migrations/0070_one_finding_per_asset_and_definition.sql', import.meta.url));
-/** The statement the upgrade merges every finding sharing an asset and a definition with. */
-const UPGRADE_STATEMENT = readFileSync(MIGRATION, 'utf8')
-  .split('--> statement-breakpoint')
-  .find((statement) => statement.includes('DO $merge$'))!;
-
 type FoldCount = Awaited<ReturnType<typeof mergeFindings>>;
 
 const MERGED_BY = { userId: uuidv7(), serviceAccountId: null };
 
-/** The upgrade, with the fold it reports. */
-const upgrade = async (): Promise<FoldCount> => {
-  const client = await pool.connect();
-  const notices: Array<string> = [];
-  const listen = (notice: { message?: string }) => notices.push(notice.message ?? '');
-  client.on('notice', listen);
-  try {
-    await client.query(UPGRADE_STATEMENT);
-  } finally {
-    client.off('notice', listen);
-    client.release();
-  }
-  const [, folded, differing] = notices.map((notice) => /(\d+) observations folded, (\d+) of them differing/.exec(notice)).find((match) => match !== null) ?? [];
-  return { folded: Number(folded), differing: Number(differing) };
-};
-
-/** What the product merges at run time, given the pairs the upgrade forms. */
+/** What the product merges at run time, given the findings sharing an asset and a definition. */
 const mergeAsTheProductDoes = async (): Promise<FoldCount> => {
   const { rows } = await db.execute<{ id: string, survivor_id: string }>(sql`
     select g.id, g.survivor_id
@@ -62,10 +38,9 @@ const at = (day: number, hour = 10) => new Date(Date.UTC(2026, 10, day, hour));
 
 afterEach(expectMappingDerived);
 
-describe.each([
-  ['the upgrade', upgrade],
-  ['a merge of findings', mergeAsTheProductDoes],
-])('one finding per asset and definition, merged by %s', (_name, merge) => {
+describe('one finding per asset and definition, merged at run time', () => {
+  const merge = mergeAsTheProductDoes;
+
   /**
    * Lets `write` lay findings down as the product stored them before one finding stood per asset and
    * definition, then merges them.
@@ -94,7 +69,7 @@ describe.each([
   };
 
   /** A failed TLS 1.3 check on a port, filed under the one definition every port of it shares. */
-  const checkFinding = async (port: number, createdAt: Date, options: { supportingAssetId?: string, tenantId?: string, markingRefs?: Array<string> } = {}) => {
+  const checkFinding = async (createdAt: Date, options: { supportingAssetId?: string, tenantId?: string, markingRefs?: Array<string> } = {}) => {
     const id = uuidv7();
     await db.insert(assetEvidence).values(await withDefinition({
       id,
@@ -102,7 +77,6 @@ describe.each([
       supportingAssetId: options.supportingAssetId ?? assetId,
       misconfigurationCheck: 'tls-pqc',
       misconfigurationKind: 'no_tls13',
-      misconfigurationPort: port,
       createdAt,
       markingRefs: options.markingRefs ?? [],
     }));
@@ -189,7 +163,7 @@ describe.each([
     let observationsBefore = 0;
     let runsBefore = 0;
     await upgradeFrom(async () => {
-      ids = [await checkFinding(8443, at(3)), await checkFinding(443, at(1)), await checkFinding(10443, at(2))];
+      ids = [await checkFinding(at(3)), await checkFinding(at(1)), await checkFinding(at(2))];
       for (const [index, id] of ids.entries()) {
         await observation(id, [8443, 443, 10443][index], at(5 + index));
         await verdict(id, true, at(5 + index));
@@ -208,43 +182,35 @@ describe.each([
   });
 
   it('refuses a second finding on an asset and a definition', async () => {
-    await checkFinding(443, at(1));
+    await checkFinding(at(1));
 
-    await expect(checkFinding(8443, at(2))).rejects.toThrow();
+    await expect(checkFinding(at(2))).rejects.toThrow();
   });
 
-  it('gives each port its own observation, the port its finding was found on when the observation named none', async () => {
+  it('keeps the metadata of each observation as it was, writing no line for a merge that moves none', async () => {
+    let kept = '';
     await upgradeFrom(async () => {
-      const first = await checkFinding(443, at(1));
-      const second = await checkFinding(8443, at(2));
-      await observation(first, 443, at(3));
-      await db.insert(assetEvidenceSources).values({
-        id: uuidv7(), tenantId, assetEvidenceId: second, sourceFindingId: 'oaev-asset:tls-pqc:no_tls13:8443', source: 'openaev', result: 'fail', observedAt: at(3),
-      });
+      const first = await checkFinding(at(1));
+      const second = await checkFinding(at(2));
+      kept = await observation(first, 443, at(3));
+      const moved = await observation(second, 8443, at(3));
+      await db.insert(assetEvidenceSourceMetadata).values([
+        { id: uuidv7(), tenantId, assetEvidenceSourceId: kept, position: 0, label: 'Port', value: '443', type: 'number' },
+        { id: uuidv7(), tenantId, assetEvidenceSourceId: moved, position: 0, label: 'Port', value: '8443', type: 'number' },
+      ]);
     });
 
-    // The surviving finding's own observation keeps reading its port from the finding.
-    const ports = await db.select({ id: assetEvidenceSources.id, port: assetEvidenceSources.locationPort }).from(assetEvidenceSources).orderBy(asc(assetEvidenceSources.locationPort));
-    expect(ports.map(({ port }) => port)).toEqual([8443, null]);
-    // The upgrade ran before observations kept a journal.
-    expect(await db.select({
-      observationId: assetEvidenceSourceEvents.assetEvidenceSourceId,
-      field: assetEvidenceSourceEvents.field,
-      oldValue: assetEvidenceSourceEvents.oldValue,
-      newValue: assetEvidenceSourceEvents.newValue,
-      userId: assetEvidenceSourceEvents.userId,
-      serviceAccountId: assetEvidenceSourceEvents.serviceAccountId,
-    }).from(assetEvidenceSourceEvents)).toEqual(merge === upgrade ? [] : [
-      { observationId: ports[0].id, field: 'location_port', oldValue: null, newValue: '8443', ...MERGED_BY },
-    ]);
+    const held = await db.select({ observationId: assetEvidenceSourceMetadata.assetEvidenceSourceId, value: assetEvidenceSourceMetadata.value }).from(assetEvidenceSourceMetadata);
+    expect(held.map(({ value }) => value).toSorted()).toEqual(['443', '8443']);
+    expect(await db.select({ id: assetEvidenceSourceEvents.id }).from(assetEvidenceSourceEvents)).toEqual([]);
   });
 
-  it('folds two observations of one source finding into the latest observed, widened to both, and counts the port it drops', async () => {
+  it('folds two observations of one source finding into the latest observed, widened to both, and counts the scope it drops', async () => {
     let latest = '';
     let dropped = '';
     const folded = await upgradeFrom(async () => {
-      const first = await checkFinding(443, at(1));
-      const second = await checkFinding(8443, at(2));
+      const first = await checkFinding(at(1));
+      const second = await checkFinding(at(2));
       dropped = await observation(first, 443, at(3), { sourceFindingId: 'legacy-id' });
       latest = await observation(second, 8443, at(9), { sourceFindingId: 'legacy-id' });
       await db.update(assetEvidenceSources).set({ firstSeenAt: at(2) }).where(eq(assetEvidenceSources.assetEvidenceId, first));
@@ -253,19 +219,16 @@ describe.each([
     const kept = await db.select({ id: assetEvidenceSources.id, firstSeenAt: assetEvidenceSources.firstSeenAt, lastSeenAt: assetEvidenceSources.lastSeenAt }).from(assetEvidenceSources);
     expect(kept).toEqual([{ id: latest, firstSeenAt: at(2), lastSeenAt: at(9) }]);
     expect(folded).toEqual({ folded: 1, differing: 1 });
-    // The port each observation was made on is its finding's: the one folded was made on 443.
-    expect(await linesOf(latest)).toEqual(merge === upgrade ? [] : [
-      { field: 'location_port', oldValue: '443', newValue: '8443', handedOverFrom: dropped },
+    expect(await linesOf(latest)).toEqual([
       { field: 'scope', oldValue: '"tls-pqc:oaev-asset:443"', newValue: '"tls-pqc:oaev-asset:8443"', handedOverFrom: dropped },
-      { field: 'location_port', oldValue: null, newValue: '8443', handedOverFrom: null },
     ]);
   });
 
   it('folds two closings of one source finding into the latest', async () => {
     let latest = '';
     await upgradeFrom(async () => {
-      const first = await checkFinding(443, at(1));
-      const second = await checkFinding(8443, at(2));
+      const first = await checkFinding(at(1));
+      const second = await checkFinding(at(2));
       await observation(first, 443, at(3), { sourceFindingId: 'legacy-id', status: 'not_reported' });
       latest = await observation(second, 8443, at(9), { sourceFindingId: 'legacy-id', status: 'not_reported' });
     });
@@ -275,11 +238,10 @@ describe.each([
 
   it('counts no loss when the observation it folds says what the one kept says', async () => {
     const folded = await upgradeFrom(async () => {
-      const first = await checkFinding(443, at(1));
-      const second = await checkFinding(8443, at(2));
+      const first = await checkFinding(at(1));
+      const second = await checkFinding(at(2));
       await observation(first, 443, at(3), { sourceFindingId: 'legacy-id' });
       await observation(second, 443, at(9), { sourceFindingId: 'legacy-id' });
-      await db.update(assetEvidenceSources).set({ locationPort: 443 });
     });
 
     expect(folded).toEqual({ folded: 1, differing: 0 });
@@ -295,11 +257,10 @@ describe.each([
       .where(and(eq(findingDefinitionMappings.definitionId, definitionId), eq(findingDefinitionMappings.origin, 'source'))))
       .map(({ capabilityId }) => capabilityId);
     const folded = await upgradeFrom(async () => {
-      const first = await checkFinding(443, at(1));
-      const second = await checkFinding(8443, at(2));
+      const first = await checkFinding(at(1));
+      const second = await checkFinding(at(2));
       const carrier = await observation(first, 443, at(3), { sourceFindingId: 'legacy-id' });
       await observation(second, 443, at(9), { sourceFindingId: 'legacy-id' });
-      await db.update(assetEvidenceSources).set({ locationPort: 443 });
       await db.insert(assetEvidenceSourceEffects).values({ id: uuidv7(), tenantId, assetEvidenceSourceId: carrier, capabilityId: osh.id });
       [{ definitionId }] = await db.select({ definitionId: assetEvidence.definitionId }).from(assetEvidence).where(eq(assetEvidence.id, first));
       expect(await sourceValues()).toEqual([osh.id]);
@@ -307,7 +268,7 @@ describe.each([
 
     expect(folded).toEqual({ folded: 1, differing: 1 });
     expect((await db.select({ field: assetEvidenceSourceEvents.field, oldValue: assetEvidenceSourceEvents.oldValue, newValue: assetEvidenceSourceEvents.newValue }).from(assetEvidenceSourceEvents))
-      .map(({ field, oldValue, newValue }) => ({ field, oldValue: decodeObservationJournalValue(oldValue), newValue }))).toEqual(merge === upgrade ? [] : [
+      .map(({ field, oldValue, newValue }) => ({ field, oldValue: decodeObservationJournalValue(oldValue), newValue }))).toEqual([
       { field: 'effects', oldValue: { capabilityId: osh.id, techniqueExternalId: null, function: null, measures: false, reach: null }, newValue: null },
     ]);
     expect(await sourceValues()).toEqual([]);
@@ -320,7 +281,7 @@ describe.each([
   it('keeps a decision every merged finding carried', async () => {
     await upgradeFrom(async () => {
       for (const [port, day] of [[443, 1], [8443, 2]] as const) {
-        const id = await checkFinding(port, at(day));
+        const id = await checkFinding(at(day));
         await observation(id, port, at(3));
         await history(id, 'applicable', 'exposed', at(3));
         await history(id, 'dismissed', 'user', at(4), { dismissalType: 'false_positive', dismissalReasonCode: 'detection_error' });
@@ -337,9 +298,9 @@ describe.each([
     let rowsBefore = 0;
     let observationIds: Array<string> = [];
     await upgradeFrom(async () => {
-      survivor = await checkFinding(443, at(1));
-      const passed = await checkFinding(8443, at(2));
-      const setAside = await checkFinding(10443, at(3));
+      survivor = await checkFinding(at(1));
+      const passed = await checkFinding(at(2));
+      const setAside = await checkFinding(at(3));
       observationIds = [
         await observation(survivor, 443, at(4)),
         await observation(passed, 8443, at(4), { exposed: false }),
@@ -366,8 +327,8 @@ describe.each([
   const handedBackReason = async (stored: { reason: string, runId?: string, runName?: string }) => {
     let survivor = '';
     await upgradeFrom(async () => {
-      survivor = await checkFinding(443, at(1));
-      const setAside = await checkFinding(8443, at(2));
+      survivor = await checkFinding(at(1));
+      const setAside = await checkFinding(at(2));
       await observation(survivor, 443, at(4), stored);
       await observation(setAside, 8443, at(4));
       await history(survivor, 'applicable', 'exposed', at(4));
@@ -380,8 +341,7 @@ describe.each([
     return handedBack.reason;
   };
 
-  // The upgrade ran before an observation named its run apart.
-  it.skipIf(merge === upgrade)('words the line it hands a finding back with the run its observation names', async () => {
+  it('words the line it hands a finding back with the run its observation names', async () => {
     expect(await handedBackReason({ reason: 'pay.example:443: TLS 1.3 not supported', runId: 'run-1', runName: 'Weekly TLS run' }))
       .toBe('pay.example:443: TLS 1.3 not supported in simulation Weekly TLS run');
   });
@@ -396,29 +356,27 @@ describe.each([
       id: uuidv7(), tenantId, assetEvidenceId: findingId, origin: 'manual', source: 'manual', sourceFindingId, result: 'fail', observedAt: at(3),
     });
     await upgradeFrom(async () => {
-      const added = await checkFinding(443, at(1));
-      const dismissed = await checkFinding(8443, at(2));
+      const added = await checkFinding(at(1));
+      const dismissed = await checkFinding(at(2));
       await manual(added, 'manual-1');
       await manual(dismissed, 'manual-2');
       await history(dismissed, 'dismissed', 'user', at(4), { dismissalType: 'risk_accepted' });
     });
 
     const [finding] = await findingsOn();
-    // The upgrade ran before an open entry by hand held a finding; a merge now writes the entry's line after the handover.
-    const entered = merge === upgrade ? [] : ['entered:applicable'];
-    expect([finding.currentState, finding.currentStateOrigin]).toEqual(['applicable', merge === upgrade ? 'reset' : 'entered']);
-    expect((await historyOf(finding.id)).map(({ origin: rowOrigin, state }) => `${rowOrigin}:${state}`)).toEqual(['user:dismissed', 'reset:applicable', ...entered]);
+    expect([finding.currentState, finding.currentStateOrigin]).toEqual(['applicable', 'entered']);
+    expect((await historyOf(finding.id)).map(({ origin: rowOrigin, state }) => `${rowOrigin}:${state}`)).toEqual(['user:dismissed', 'reset:applicable', 'entered:applicable']);
   });
 
   const handObservation = (findingId: string, status: 'open' | 'withdrawn', observedAt: Date) => db.insert(assetEvidenceSources).values({
     id: uuidv7(), tenantId, assetEvidenceId: findingId, origin: 'manual', source: 'manual', sourceFindingId: `manual-${findingId}`, status, observedAt, createdBy: userId,
   });
 
-  it.skipIf(merge === upgrade)('holds a finding applicable after the merge while a person still says it is there, though the finding it absorbed was fixed', async () => {
+  it('holds a finding applicable after the merge while a person still says it is there, though the finding it absorbed was fixed', async () => {
     let survivor = '';
     await upgradeFrom(async () => {
-      survivor = await checkFinding(443, at(1));
-      const fixed = await checkFinding(8443, at(2));
+      survivor = await checkFinding(at(1));
+      const fixed = await checkFinding(at(2));
       await handObservation(survivor, 'open', at(3));
       await db.insert(assetEvidenceHistory).values({ id: uuidv7(), tenantId, assetEvidenceId: survivor, state: 'applicable', origin: 'entered', stateChangedAt: at(3), observedAt: at(3), changedByUserId: userId });
       await observation(fixed, 8443, at(4), { status: 'fixed', exposed: false });
@@ -431,11 +389,11 @@ describe.each([
     expect((await historyOf(survivor)).slice(-2).map(({ origin: rowOrigin, state }) => `${rowOrigin}:${state}`)).toEqual(['reset:dismissed', 'entered:applicable']);
   });
 
-  it.skipIf(merge === upgrade)('retires a finding nothing observes once handed back, its entry by hand closed', async () => {
+  it('retires a finding nothing observes once handed back, its entry by hand closed', async () => {
     let survivor = '';
     await upgradeFrom(async () => {
-      survivor = await checkFinding(443, at(1));
-      const decided = await checkFinding(8443, at(2));
+      survivor = await checkFinding(at(1));
+      const decided = await checkFinding(at(2));
       await handObservation(survivor, 'withdrawn', at(4));
       await history(survivor, 'applicable', 'exposed', at(2));
       await history(survivor, 'dismissed', 'no_longer_reported', at(4));
@@ -450,8 +408,8 @@ describe.each([
 
   it('counts a reappearance on the finding it happened to, never on another merged finding exposed in between', async () => {
     await upgradeFrom(async () => {
-      const first = await checkFinding(443, at(1));
-      const second = await checkFinding(8443, at(2));
+      const first = await checkFinding(at(1));
+      const second = await checkFinding(at(2));
       await observation(first, 443, at(1));
       await observation(second, 8443, at(3));
       await history(first, 'applicable', 'exposed', at(1));
@@ -467,8 +425,8 @@ describe.each([
 
   it('marks the merged finding with the markings of every finding merged into it', async () => {
     await upgradeFrom(async () => {
-      await checkFinding(443, at(1), { markingRefs: ['tlp:amber'] });
-      await checkFinding(8443, at(2), { markingRefs: ['tlp:red', 'tlp:amber'] });
+      await checkFinding(at(1), { markingRefs: ['tlp:amber'] });
+      await checkFinding(at(2), { markingRefs: ['tlp:red', 'tlp:amber'] });
     });
 
     const [finding] = await findingsOn();
@@ -479,8 +437,8 @@ describe.each([
     const [technique] = await db.select({ id: mitreTechniques.id }).from(mitreTechniques).limit(2);
     let survivor = '';
     await upgradeFrom(async () => {
-      survivor = await checkFinding(443, at(1));
-      const merged = await checkFinding(8443, at(2));
+      survivor = await checkFinding(at(1));
+      const merged = await checkFinding(at(2));
       const cveId = uuidv7();
       await db.insert(cve).values({ id: cveId, tenantId, cveId: 'CVE-2026-0001' });
       await db.insert(findingScoreHistory).values([
@@ -502,17 +460,17 @@ describe.each([
     let ours: Array<string> = [];
     let theirs: Array<string> = [];
     await upgradeFrom(async () => {
-      ours = [await checkFinding(443, at(1)), await checkFinding(8443, at(2))];
+      ours = [await checkFinding(at(1)), await checkFinding(at(2))];
       theirs = [
-        await checkFinding(443, at(1), { supportingAssetId: otherAsset, tenantId: other.tenantId }),
-        await checkFinding(8443, at(2), { supportingAssetId: otherAsset, tenantId: other.tenantId }),
+        await checkFinding(at(1), { supportingAssetId: otherAsset, tenantId: other.tenantId }),
+        await checkFinding(at(2), { supportingAssetId: otherAsset, tenantId: other.tenantId }),
       ];
     });
 
     expect((await findingsOn()).map(({ id }) => id)).toEqual([ours[0]]);
     expect((await findingsOn(otherAsset)).map(({ id }) => id)).toEqual([theirs[0]]);
     const anotherOfOurs = await asset();
-    const lone = await checkFinding(443, at(3), { supportingAssetId: anotherOfOurs });
+    const lone = await checkFinding(at(3), { supportingAssetId: anotherOfOurs });
     await expect(mergeFindings(db, [lone], [theirs[0]], { actor: MERGED_BY })).rejects.toThrow();
     expect((await findingsOn(anotherOfOurs)).map(({ id }) => id)).toEqual([lone]);
   });
@@ -534,7 +492,7 @@ describe('a merge of findings filed under another definition', () => {
     const id = uuidv7();
     const findingTenantId = options.tenantId ?? tenantId;
     await db.insert(assetEvidence).values(await withDefinition({
-      id, tenantId: findingTenantId, supportingAssetId, misconfigurationCheck: 'tls-pqc', misconfigurationKind: kind, misconfigurationPort: 443, createdAt, markingRefs: options.markingRefs ?? [],
+      id, tenantId: findingTenantId, supportingAssetId, misconfigurationCheck: 'tls-pqc', misconfigurationKind: kind, createdAt, markingRefs: options.markingRefs ?? [],
     }));
     await db.insert(assetEvidenceSources).values({
       id: uuidv7(), tenantId: findingTenantId, assetEvidenceId: id, sourceFindingId: `oaev-asset:tls-pqc:${kind}:443`, source: 'openaev',
@@ -584,7 +542,7 @@ describe('a merge of findings filed under another definition', () => {
   });
 });
 
-describe('a port or a scenario reported after the upgrade', () => {
+describe('a port or a scenario reported on a finding', () => {
   let openaev: { origin: EventOrigin, id: string };
   let assetId: string;
 

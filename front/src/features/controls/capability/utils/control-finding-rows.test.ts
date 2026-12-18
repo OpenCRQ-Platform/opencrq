@@ -7,7 +7,7 @@ beforeAll(() => {
   i18n.activate('en');
 });
 
-const CHECK = { cveId: null, mitreTechniqueExternalId: null, misconfigurationKind: 'no_hybrid_key_exchange' as const, misconfigurationPort: 443, misconfigurationDetail: null, misconfigurationLine: null };
+const CHECK = { cveId: null, mitreTechniqueExternalId: null, misconfigurationKind: 'no_hybrid_key_exchange' as const, misconfigurationDetail: null, misconfigurationLine: null };
 
 describe('controlMembersOf', () => {
   it('lists the control first, then its layers', () => {
@@ -31,8 +31,8 @@ describe('controlUniqueFindingName', () => {
 });
 
 describe('controlFindingName', () => {
-  it('names a check with its port, and a CVE or a technique by its id', () => {
-    expect(controlFindingName(CHECK)).toMatch(/\(port 443\)$/);
+  it('names a check by its kind, and a CVE or a technique by its id', () => {
+    expect(controlFindingName(CHECK)).toMatch(/key exchange$/i);
     expect(controlFindingName({ ...CHECK, misconfigurationKind: null, cveId: 'CVE-2024-3400' })).toBe('CVE-2024-3400');
     expect(controlFindingName({ ...CHECK, misconfigurationKind: null, mitreTechniqueExternalId: 'T1040' })).toBe('T1040');
   });

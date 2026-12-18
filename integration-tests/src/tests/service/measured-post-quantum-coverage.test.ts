@@ -175,11 +175,11 @@ describe('the measured post-quantum coverage of a scenario', () => {
     it('should name the finding behind each verdict, the applicable one of a failing asset', async () => {
       const pqc = await pqcOf(scenarioId);
 
-      expect(pqc.carriers.map((carrier) => [carrier.name, carrier.verdict, carrier.finding?.kind ?? null, carrier.finding?.port ?? null])).toEqual([
-        ['storage', 'failed', 'no_hybrid_key_exchange', 443],
-        ['portal', 'passed', 'no_hybrid_key_exchange', 443],
-        ['archive', null, null, null],
-        ['gateway', null, null, null],
+      expect(pqc.carriers.map((carrier) => [carrier.name, carrier.verdict, carrier.finding?.kind ?? null])).toEqual([
+        ['storage', 'failed', 'no_hybrid_key_exchange'],
+        ['portal', 'passed', 'no_hybrid_key_exchange'],
+        ['archive', null, null],
+        ['gateway', null, null],
       ]);
       const [failing] = await db.select({ id: assetEvidence.id }).from(assetEvidence).where(and(
         eq(assetEvidence.supportingAssetId, storage),

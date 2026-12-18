@@ -85,7 +85,6 @@ const finding = (overrides: Record<string, unknown>) => ({
   cveId: 'CVE-2024-3400',
   cveTitle: 'PAN-OS command injection',
   misconfigurationKind: null,
-  misconfigurationPort: null,
   thirdParties: [],
   cvss: 9.8,
   epss: null,
@@ -115,7 +114,6 @@ const MISCONFIGURATION = finding({
   cveId: null,
   cveTitle: null,
   misconfigurationKind: 'no_hybrid_key_exchange',
-  misconfigurationPort: 443,
   thirdParties: [{ id: '00000000-0000-0000-0000-0000000000d1', name: 'Ledgerline Analytics' }],
   kev: false,
   cvss: null,
@@ -141,7 +139,7 @@ describe('RiskScenarioFindings, by finding', () => {
     renderTab({ 'riskScenarios.listFindingsForRiskScenario': page([finding({}), MISCONFIGURATION], true) });
 
     const misconfiguration = await screen.findByTestId('row-f-misc');
-    expect(within(misconfiguration).getByText('Hybrid key exchange (port 443)')).toBeTruthy();
+    expect(within(misconfiguration).getByText('Hybrid key exchange')).toBeTruthy();
     expect(within(misconfiguration).getByText('Ledgerline Analytics')).toBeTruthy();
     expect(within(misconfiguration).getByText('openaev')).toBeTruthy();
     expect(within(screen.getByTestId('row-f-cve')).getByText('You')).toBeTruthy();

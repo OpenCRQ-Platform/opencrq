@@ -21,7 +21,7 @@ const MISCONFIGURATION_ROW: FindingTableRow = {
   name: 'tls-pqc',
   detail: null,
   kind: 'misconfiguration',
-  misconfiguration: { check: 'tls-pqc', kind: 'weak_certificate', port: 443, detail: null, counted: true, line: null },
+  misconfiguration: { check: 'tls-pqc', kind: 'weak_certificate', detail: null, counted: true, line: null },
   currentState: 'applicable',
   listState: 'applicable',
   reappearanceCount: 0,
@@ -49,7 +49,7 @@ describe('findingsTableColumns finding cell', () => {
   it('should name a check a rule counts by its untranslated identifier and port, with no mention', () => {
     renderNameCell(MISCONFIGURATION_ROW);
 
-    expect(screen.getByText('Certificate not weak (port 443)')).toBeTruthy();
+    expect(screen.getByText('Certificate not weak')).toBeTruthy();
     expect(screen.queryByText('No effect on the engine')).toBeNull();
     expect(screen.queryByText('tls-pqc')).toBeNull();
   });
@@ -57,14 +57,14 @@ describe('findingsTableColumns finding cell', () => {
   it('should say a misconfiguration no rule counts has no effect on the engine', () => {
     renderNameCell({ ...MISCONFIGURATION_ROW, misconfiguration: { ...MISCONFIGURATION_ROW.misconfiguration!, counted: false } });
 
-    expect(screen.getByText('Certificate not weak (port 443)')).toBeTruthy();
+    expect(screen.getByText('Certificate not weak')).toBeTruthy();
     expect(screen.getByText('No effect on the engine')).toBeTruthy();
   });
 
   it('should show the text of a line the connector does not recognise, with the mention', () => {
     renderNameCell({
       ...MISCONFIGURATION_ROW,
-      misconfiguration: { check: 'tls-pqc', kind: 'unrecognised_line', port: null, detail: null, counted: false, line: 'portal.example:443: hybrid key agreement missing' },
+      misconfiguration: { check: 'tls-pqc', kind: 'unrecognised_line', detail: null, counted: false, line: 'portal.example:443: hybrid key agreement missing' },
     });
 
     expect(screen.getByText('portal.example:443: hybrid key agreement missing')).toBeTruthy();

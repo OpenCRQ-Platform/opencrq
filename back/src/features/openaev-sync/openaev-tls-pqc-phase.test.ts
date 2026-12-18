@@ -126,7 +126,7 @@ describe('syncTlsPqcChecks', () => {
 
     await sync();
 
-    expect(writtenRows()).toEqual([expect.objectContaining({ asset: { assetId: 'sa-a' }, id: 'asset-a:tls-pqc:no_tls13:443', location: { port: 443 }, provenance: expect.objectContaining({ inject: 'inject-1' }) })]);
+    expect(writtenRows()).toEqual([expect.objectContaining({ asset: { assetId: 'sa-a' }, id: 'asset-a:tls-pqc:no_tls13:443', metadata: [{ label: 'Port', value: 443, type: 'number' }], provenance: expect.objectContaining({ inject: 'inject-1' }) })]);
   });
 
   it('skips a finding on an asset OpenCRQ does not know, and one on a target with no asset', async () => {
@@ -452,7 +452,7 @@ describe('the checks of syncTlsPqcChecks', () => {
     asset_id: assetId, port, reachable: true, hybrid_pqc: true, negotiated_group: 'X25519MLKEM768', accepted_versions: ['TLSv1.3'], ...overrides,
   });
   const states = (): Array<string> => writtenRows()
-    .map((row) => `${row.provenance?.inject} ${'assetId' in row.asset ? row.asset.assetId : ''} ${row.id.split(':')[2]}:${row.location?.port ?? ''} ${row.result === 'pass' ? 'passed' : 'failed'}`);
+    .map((row) => `${row.provenance?.inject} ${'assetId' in row.asset ? row.asset.assetId : ''} ${row.id.split(':')[2]}:${row.metadata?.find((entry) => entry.label === 'Port')?.value ?? ''} ${row.result === 'pass' ? 'passed' : 'failed'}`);
 
   it('writes every check of every port the report proves tested, failed where the run reported its defect, with its run', async () => {
     mocks.searchFinishedSimulations.mockResolvedValue(page([{ exercise_id: 'simulation-1', exercise_name: 'Weekly TLS run', exercise_updated_at: '2026-12-04T00:00:00Z' }]));
