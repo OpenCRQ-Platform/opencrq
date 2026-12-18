@@ -16,8 +16,7 @@ const attack: ObservationMessage = {
   ...vulnerability,
   id: 'asset-1:T1059.001:prevention',
   kind: 'attack_simulation',
-  subject: { code: 'T1059.001:prevention:EDR', name: 'PowerShell' },
-  tests: { techniques: ['T1059.001'], function: 'prevent', defenceFamily: 'EDR' },
+  test: { control: 'EDR', function: 'prevent', technique: 'T1059.001' },
   result: 'fail',
 };
 
@@ -31,7 +30,7 @@ const everyField = {
   subSource: 'tls-pqc',
   subject: { code: 'hybrid_key_exchange', name: 'Hybrid key exchange', description: 'The endpoint negotiates a hybrid post-quantum key exchange.', cwe: ['CWE-327'] },
   result: 'fail',
-  tests: { techniques: ['T1059.001'], function: 'prevent', defenceFamily: 'EDR' },
+  test: { control: 'EDR', function: 'prevent', technique: 'T1059.001' },
   effects: {
     controls: [{ id: 'DIT-PQC', measures: { reach: 0.8 } }],
     degrades: [{ control: 'DIT-PQC', function: 'renders_unusable', technique: 'T1040' }],
@@ -58,7 +57,7 @@ describe('parseObservationMessage', () => {
     expect(refusal(vulnerability)).toBeNull();
     expect(refusal({ ...vulnerability, kind: 'misconfiguration', subject: { name: 'SMB signing not required' } })).toBeNull();
     expect(refusal(attack)).toBeNull();
-    expect(refusal({ ...attack, kind: 'compliance_check', tests: undefined, subject: { code: 'tls13_supported', name: 'TLS 1.3 supported' } })).toBeNull();
+    expect(refusal({ ...attack, kind: 'compliance_check', test: undefined, subject: { code: 'tls13_supported', name: 'TLS 1.3 supported' } })).toBeNull();
   });
 
   it('files an expectation as an attack simulation when it says what it tests, and as a compliance check otherwise', () => {
@@ -68,9 +67,9 @@ describe('parseObservationMessage', () => {
     };
 
     expect(kindOf({ ...attack, kind: 'expectation' })).toBe('attack_simulation');
-    expect(kindOf({ ...attack, kind: 'expectation', tests: { function: 'detect' } })).toBe('attack_simulation');
-    expect(kindOf({ ...attack, kind: 'expectation', tests: { defenceFamily: 'WAF' } })).toBe('attack_simulation');
-    expect(kindOf({ ...attack, kind: 'expectation', tests: undefined, subject: { code: 'tls13_supported' } })).toBe('compliance_check');
+    expect(kindOf({ ...attack, kind: 'expectation', test: { function: 'detect' } })).toBe('tests_contradict_kind');
+    expect(kindOf({ ...attack, kind: 'expectation', test: { control: 'WAF' } })).toBe('attack_simulation');
+    expect(kindOf({ ...attack, kind: 'expectation', test: undefined, subject: { code: 'tls13_supported' } })).toBe('compliance_check');
     expect(kindOf({ ...attack, kind: 'expectation', result: null })).toBe('result_missing');
   });
 
@@ -92,7 +91,7 @@ describe('parseObservationMessage', () => {
       expect(refusal({ ...vulnerability, [field]: 'x' }), field).toBe('invalid_message');
     }
     expect(refusal({ ...vulnerability, subject: { code: 'CVE-2024-38063', namespace: 'cve' } })).toBe('invalid_message');
-    expect(refusal({ ...attack, tests: { ...attack.tests, platform: 'EDR' } })).toBe('invalid_message');
+    expect(refusal({ ...attack, test: { ...attack.test, platform: 'EDR' } })).toBe('invalid_message');
     expect(refusal({ ...everyField, provenance: { ...everyField.provenance, simulation: 'sim-12' } })).toBe('invalid_message');
     for (const field of ['scenario', 'run', 'runName', 'inject', 'injectorContract', 'product']) {
       expect(refusal({ ...everyField, provenance: { ...everyField.provenance, [field]: 'x' } }), field).toBe('invalid_message');
@@ -108,7 +107,7 @@ describe('parseObservationMessage', () => {
     expect(refusal({ ...vulnerability, observedAt: 'yesterday' })).toBe('invalid_message');
     expect(refusal({ ...vulnerability, severity: { level: 'severe' } })).toBe('invalid_message');
     expect(refusal({ ...vulnerability, subject: { code: 'CVE-2024-38063', cwe: ['327'] } })).toBe('invalid_message');
-    expect(refusal({ ...attack, tests: { techniques: ['PowerShell'] } })).toBe('invalid_message');
+    expect(refusal({ ...attack, test: { function: 'prevent', technique: 'PowerShell' } })).toBe('invalid_message');
     expect(refusal({ ...everyField, effects: { controls: [{ id: 'DIT-PQC', measures: { reach: 1.5 } }] } })).toBe('invalid_message');
   });
 
@@ -129,22 +128,64 @@ describe('parseObservationMessage', () => {
   it('refuses a result on a defect and a test without one', () => {
     expect(refusal({ ...vulnerability, result: 'fail' })).toBe('result_not_allowed');
     expect(refusal({ ...attack, result: null })).toBe('result_missing');
-    expect(refusal({ ...attack, kind: 'compliance_check', tests: undefined, result: null })).toBe('result_missing');
+    expect(refusal({ ...attack, kind: 'compliance_check', test: undefined, result: null })).toBe('result_missing');
   });
 
   it('refuses an attack simulation naming nothing it tests and a compliance check naming an attack', () => {
-    expect(refusal({ ...attack, tests: undefined })).toBe('tests_contradict_kind');
-    expect(refusal({ ...attack, subSource: 'tls-pqc', tests: {}, subject: { code: 'tls13_supported' } })).toBe('tests_contradict_kind');
+    expect(refusal({ ...attack, test: undefined })).toBe('tests_contradict_kind');
+    expect(refusal({ ...attack, subSource: 'tls-pqc', test: {}, subject: { code: 'tls13_supported' } })).toBe('tests_contradict_kind');
     expect(refusal({ ...attack, kind: 'compliance_check' })).toBe('tests_contradict_kind');
-    expect(refusal({ ...attack, kind: 'compliance_check', tests: { defenceFamily: 'WAF' } })).toBe('tests_contradict_kind');
+    expect(refusal({ ...attack, kind: 'compliance_check', test: { control: 'EDR' } })).toBe('tests_contradict_kind');
+    expect(refusal({ ...attack, kind: 'compliance_check', test: undefined, tests: { function: 'detect' } })).toBe('tests_contradict_kind');
   });
 
   it('refuses a status its kind does not allow', () => {
     for (const status of ['fixed', 'withdrawn', 'not_reported'] as const) {
       expect(refusal({ ...attack, status })).toBe('status_not_allowed');
-      expect(refusal({ ...attack, kind: 'compliance_check', tests: undefined, status })).toBe('status_not_allowed');
+      expect(refusal({ ...attack, kind: 'compliance_check', test: undefined, status })).toBe('status_not_allowed');
     }
     expect(refusal({ ...vulnerability, status: 'retired' })).toBe('status_not_allowed');
+  });
+
+  it('reads a message sending the older `tests` as the cell it names: the first technique, the function and the first control of the family', () => {
+    const cellOf = (message: unknown) => {
+      const parsed = parseObservationMessage(message);
+      return 'message' in parsed ? parsed.message.test : parsed.refusal;
+    };
+    const { test: _test, ...withoutTest } = attack;
+
+    expect(cellOf({ ...withoutTest, tests: { techniques: ['T1059.001', 'T1078'], function: 'prevent', defenceFamily: 'XDR' } }))
+      .toEqual({ control: 'EDR', function: 'prevent', technique: 'T1059.001' });
+    expect(cellOf({ ...withoutTest, tests: { techniques: ['T1059.001'], function: 'detect', defenceFamily: 'SOAR' } }))
+      .toEqual({ control: 'SOC', function: 'detect', technique: 'T1059.001' });
+    expect(cellOf({ ...withoutTest, tests: { techniques: ['T1059.001'], defenceFamily: 'EDR' } }))
+      .toEqual({ control: 'EDR', function: null, technique: null });
+    expect(cellOf({ ...withoutTest, tests: { techniques: ['T1059.001'], function: 'detect', defenceFamily: 'NO_SUCH_FAMILY' } }))
+      .toEqual({ control: null, function: 'detect', technique: 'T1059.001' });
+  });
+
+  it('refuses a message that sends both `test` and `tests`, and a cell naming a technique without its function', () => {
+    expect(refusal({ ...attack, tests: { techniques: ['T1059.001'], function: 'prevent' } })).toBe('invalid_message');
+    expect(refusal({ ...attack, test: { control: 'EDR', technique: 'T1059.001' } })).toBe('invalid_message');
+  });
+
+  it('accepts a cell naming only a control, or only a function with a technique, and gives the message no cell when it names none', () => {
+    const cellOf = (message: unknown) => {
+      const parsed = parseObservationMessage(message);
+      return 'message' in parsed ? parsed.message.test : parsed.refusal;
+    };
+
+    expect(refusal({ ...attack, test: { control: 'SAT' } })).toBeNull();
+    expect(refusal({ ...attack, test: { function: 'detect', technique: 'T1003' } })).toBeNull();
+    expect(cellOf({ ...attack, test: { control: 'SAT' } })).toEqual({ control: 'SAT', function: null, technique: null });
+    expect(cellOf({ ...vulnerability })).toBeNull();
+  });
+
+  it('accepts an attack with no subject, and refuses a subject-less misconfiguration', () => {
+    const { subject: _subject, ...withoutSubject } = attack as ObservationMessage & { subject?: unknown };
+
+    expect(refusal(withoutSubject)).toBeNull();
+    expect(refusal({ ...withoutSubject, kind: 'misconfiguration', test: undefined, result: undefined })).toBe('subject_missing');
   });
 
   it('refuses a subject with neither a code nor a name, and a vulnerability that names no CVE', () => {

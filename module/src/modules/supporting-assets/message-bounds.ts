@@ -52,7 +52,7 @@ export const fitDefenceFamily = (family: string): string => {
  * would make another observation.
  */
 export const fitObservationMessage = (message: ObservationMessage): ObservationMessage => {
-  const { subject, tests, software } = message;
+  const { subject = {}, tests, software } = message;
   return {
     ...message,
     subject: {
@@ -61,6 +61,10 @@ export const fitObservationMessage = (message: ObservationMessage): ObservationM
       name: cut(subject.name, MISCONFIGURATION_DETAIL_MAX_LENGTH),
       description: cut(subject.description, FINDING_DEFINITION_DESCRIPTION_MAX_LENGTH),
       cwe: subject.cwe?.filter((id) => OBSERVATION_CWE_ID.test(id)).slice(0, REPORTED_CWE_IDS_MAX),
+    },
+    test: message.test === undefined || message.test === null ? message.test : {
+      ...message.test,
+      technique: typeof message.test.technique === 'string' ? message.test.technique.trim().toUpperCase() : message.test.technique,
     },
     tests: tests === undefined ? undefined : {
       ...tests,

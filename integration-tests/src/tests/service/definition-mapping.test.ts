@@ -12,8 +12,6 @@ import {
   measurementRules,
   measurementRuleTechniques,
   MISCONFIGURATION_DEFECT_KIND_VALUES,
-  securityPlatformFamilies,
-  securityPlatformFamilyControls,
   TLS_PQC_CHECK_KINDS,
   TLS_PQC_REACH,
 } from '@app/module';
@@ -69,12 +67,6 @@ describe('Definition mapping', () => {
     await fileObservations(services.withOrigin(connectorOrigin), connectorId, [misconfigurationMessage(supportingAssetId, check, kind, detail)]);
   };
 
-  /** The definition of a technique test OpenAEV reported for a family. */
-  const familyDefinition = async (testsFunction: 'prevent' | 'detect', family: string): Promise<string> =>
-    (await db.select({ id: findingDefinitions.id }).from(findingDefinitions).where(and(
-      eq(findingDefinitions.tenantId, tenantId), eq(findingDefinitions.testsFunction, testsFunction), eq(findingDefinitions.testsFamily, family),
-    )))[0].id;
-
   const definitionOf = async (identifier: string): Promise<string> =>
     (await db.select({ id: findingDefinitions.id }).from(findingDefinitions)
       .where(and(eq(findingDefinitions.tenantId, tenantId), eq(findingDefinitions.identifier, identifier))))[0].id;
@@ -118,24 +110,24 @@ describe('Definition mapping', () => {
     expect(mapping.changes.map((change) => change.cause)).toEqual(['source_asserted', 'source_asserted', 'source_asserted']);
   });
 
-  it('should map what a technique test votes on by the controls OpenAEV declares for its family, a rule adding its own', async () => {
+  it('should map what a technique test votes on by the control of its cell, a rule adding its own', async () => {
     const assetId = await asset();
-    await scoped().createMappingRule(ruleInput('Detecting EDR', await capabilityIdOf('SIEM'), { kind: 'attack_simulation', testsFamily: 'XDR', testsFunction: 'detect' }));
+    await scoped().createMappingRule(ruleInput('Detecting', await capabilityIdOf('SIEM'), { kind: 'attack_simulation', testsFunction: 'detect' }));
     await fileObservations(services.withOrigin(connectorOrigin), connectorId, [
       techniqueTested(assetId, 'prevent', 'EDR'), techniqueTested(assetId, 'detect', 'XDR'), techniqueTested(assetId, 'detect', 'SOAR'),
     ]);
-    const edrPrevent = await familyDefinition('prevent', 'EDR');
-    const xdrDetect = await familyDefinition('detect', 'XDR');
-    const soar = await familyDefinition('detect', 'SOAR');
+    const edrPrevent = await definitionOf('EDR:prevent:T1003');
+    const edrDetect = await definitionOf('EDR:detect:T1003');
+    const socDetect = await definitionOf('SOC:detect:T1003');
 
-    expect(await controlsOf(soar)).toEqual([]);
-    expect(await controlsOf(xdrDetect)).toEqual(['EDR', 'NDR', 'SEG', 'SIEM']);
-    expect(await controlsOf(edrPrevent)).toEqual(['EDR', 'OSH']);
+    expect(await controlsOf(edrPrevent)).toEqual(['EDR']);
+    expect(await controlsOf(edrDetect)).toEqual(['EDR', 'SIEM']);
+    expect(await controlsOf(socDetect)).toEqual(['SIEM', 'SOC']);
     const mapping = await scoped().getFindingMapping({ type: 'technique', externalId: 'T1003', expectationType: 'detection' });
-    expect(mapping.definitions.map((definition) => definition.testsFamily)).toEqual(['SOAR', 'XDR']);
-    const xdrControls = mapping.controls.filter((control) => control.definitionId === xdrDetect);
-    expect(xdrControls.every((control) => control.effect === 'votes')).toBe(true);
-    expect(xdrControls.filter((control) => control.externalId !== 'SIEM').every((control) => control.origins.every((origin) => origin.source === 'openaev'))).toBe(true);
+    expect(mapping.definitions.map((definition) => definition.identifier)).toEqual(['EDR:detect:T1003', 'SOC:detect:T1003']);
+    const detected = mapping.controls.filter((control) => control.definitionId === edrDetect);
+    expect(detected.every((control) => control.effect === 'votes')).toBe(true);
+    expect(detected.filter((control) => control.externalId !== 'SIEM').every((control) => control.origins.every((origin) => origin.source === 'openaev'))).toBe(true);
   });
 
   it('should count, for each definition, the assets it was found on', async () => {
@@ -146,17 +138,17 @@ describe('Definition mapping', () => {
 
     const mapping = await scoped().getFindingMapping({ type: 'technique', externalId: 'T1003', expectationType: 'detection' });
 
-    expect(mapping.definitions.map((definition) => [definition.testsFamily, definition.assets])).toEqual([['SOAR', 1], ['XDR', 2]]);
+    expect(mapping.definitions.map((definition) => [definition.identifier, definition.assets])).toEqual([['EDR:detect:T1003', 2], ['SOC:detect:T1003', 1]]);
   });
 
   it('should count no asset for a definition found on none', async () => {
     await fileObservations(services.withOrigin(connectorOrigin), connectorId, [techniqueTested(await asset(), 'detect', 'XDR')]);
     const [found] = await db.select().from(findingDefinitions).where(eq(findingDefinitions.tenantId, tenantId));
-    await db.insert(findingDefinitions).values({ ...found, id: uuidv7(), identifier: found.identifier.replace('XDR', 'NDR'), testsFamily: 'NDR', createdAt: undefined, updatedAt: undefined });
+    await db.insert(findingDefinitions).values({ ...found, id: uuidv7(), identifier: 'NDR:detect:T1003', attackCapabilityId: await capabilityIdOf('NDR'), createdAt: undefined, updatedAt: undefined });
 
     const mapping = await scoped().getFindingMapping({ type: 'technique', externalId: 'T1003', expectationType: 'detection' });
 
-    expect(mapping.definitions.map((definition) => [definition.testsFamily, definition.assets])).toEqual([['NDR', 0], ['XDR', 1]]);
+    expect(mapping.definitions.map((definition) => [definition.identifier, definition.assets])).toEqual([['EDR:detect:T1003', 1], ['NDR:detect:T1003', 0]]);
   });
 
   it('should leave the mapping as it stands through a rule\'s creation, edit, disabling, enabling and deletion, the next message of the observation applying it', async () => {
@@ -232,7 +224,7 @@ describe('Definition mapping', () => {
     ]);
   });
 
-  it('should map every definition to what the rules by check and kind, the connector\'s families and its checks give, a weakness rule taking every source', async () => {
+  it('should map every definition to what the rules by check and kind, the connector\'s cells and its checks give, a weakness rule taking every source', async () => {
     const assetId = await asset();
     const ndr = await capabilityIdOf('NDR');
     const pairs = [
@@ -259,10 +251,7 @@ describe('Definition mapping', () => {
     const rules = await db.select({ id: measurementRules.id, capabilityId: measurementRules.capabilityId, check: measurementRules.misconfigurationCheck, kind: measurementRules.misconfigurationKind })
       .from(measurementRules).where(and(eq(measurementRules.tenantId, tenantId), eq(measurementRules.type, 'misconfiguration'), eq(measurementRules.enabled, true)));
     const ruleTechniques = Map.groupBy(await db.select().from(measurementRuleTechniques).where(eq(measurementRuleTechniques.tenantId, tenantId)), (row) => row.ruleId);
-    const familyControls = Map.groupBy(await db
-      .select({ family: securityPlatformFamilies.platformTypeKey, capabilityId: securityPlatformFamilyControls.capabilityId })
-      .from(securityPlatformFamilyControls)
-      .innerJoin(securityPlatformFamilies, eq(securityPlatformFamilies.id, securityPlatformFamilyControls.familyId)), (row) => row.family);
+    const cellControls = new Map(await Promise.all(['EDR', 'NDR', 'SOC'].map(async (control) => [control, await capabilityIdOf(control)] as const)));
     const measured = await Promise.all(MEASURED_CONTROLS.map(async (control) => ({ ...control, capabilityId: await capabilityIdOf(control.capabilityExternalId) })));
     const [layer, inTransit] = [await capabilityIdOf('DIT-PQC'), await capabilityIdOf('DIT')];
     const defects: Partial<Record<MisconfigurationKind, Array<string>>> = {
@@ -285,9 +274,10 @@ describe('Definition mapping', () => {
         controls[rule.capabilityId] = { measures: false, reach: null };
         (ruleTechniques.get(rule.id) ?? []).forEach((row) => techniques.add(`${rule.capabilityId}:${row.techniqueExternalId}:${row.function}`));
       }
-      (familyControls.get(finding.platform ?? '') ?? []).forEach((row) => {
-        controls[row.capabilityId] = { measures: false, reach: null };
-      });
+      const cell = cellControls.get(finding.platform ?? '');
+      if (cell !== undefined) {
+        controls[cell] = { measures: false, reach: null };
+      }
       measured.filter((control) => control.checkName === finding.check && finding.kind !== null && isTlsPqcCheckKind(finding.kind)).forEach((control) => {
         controls[control.capabilityId] = { measures: true, reach: TLS_PQC_REACH };
       });
@@ -307,7 +297,7 @@ describe('Definition mapping', () => {
       return { controls, techniques: [...new Set(rows.filter((row) => row.techniqueExternalId !== null).map((row) => `${row.capabilityId}:${row.techniqueExternalId}:${row.function}`))].sort() };
     };
 
-    expect(findings).toHaveLength(17);
+    expect(findings).toHaveLength(15);
     for (const finding of findings) {
       expect({ finding, ...ofMapping(finding.definitionId) }).toEqual({ finding, ...today(finding) });
     }

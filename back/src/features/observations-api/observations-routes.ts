@@ -48,6 +48,8 @@ interface WireAnswer {
   reason?: string,
   /** Why the hints of a message whose asset is unknown named none: they named several. */
   detail?: string,
+  /** What an accepted message should know of how it was filed: `no_control`, an attack counting nowhere until a rule files it. */
+  notes?: Array<string>,
   /** The ids of an accepted message's `effects` written nowhere. */
   ignoredEffects?: IgnoredEffects,
 }
@@ -57,6 +59,7 @@ const toWire = ({ id, answer }: OutsideAnswer): WireAnswer => ({
   outcome: answer.outcome,
   ...('reason' in answer ? { reason: answer.reason } : {}),
   ...(answer.outcome === 'asset_unknown' && answer.detail !== undefined ? { detail: answer.detail } : {}),
+  ...(answer.outcome === 'accepted' && answer.note !== undefined ? { notes: [answer.note] } : {}),
   ...(answer.outcome === 'accepted' && answer.ignoredEffects !== undefined ? { ignoredEffects: answer.ignoredEffects } : {}),
 });
 

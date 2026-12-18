@@ -277,7 +277,7 @@ describe('buildExpectationMessages', () => {
     exerciseId: 'ex-1',
     exerciseUpdatedAt: null as string | null,
   };
-  const family = (rows: ReadonlyArray<ObservationMessage>, name: string) => rows.find((row) => row.tests?.defenceFamily === name);
+  const family = (rows: ReadonlyArray<ObservationMessage>, name: string) => rows.find((row) => row.test?.control === name);
 
   it('words the verdict by its family alone, the scenario being the campaign and the inject its link', () => {
     const [row] = buildExpectationMessages({ ...baseParams, relevant: [expectation()] });
@@ -319,8 +319,8 @@ describe('buildExpectationMessages', () => {
     });
     expect(rows).toHaveLength(4); // 2 techniques × 2 platform types
     expect(rows.every((row) => row.kind === 'attack_simulation' && 'assetId' in row.asset && row.asset.assetId === 'sa-1')).toBe(true);
-    expect(rows.find((row) => row.tests?.techniques?.[0] === 'T1110.001' && row.tests.defenceFamily === 'SIEM')).toMatchObject({ result: 'fail', tests: { function: 'detect' } });
-    expect(rows.find((row) => row.tests?.techniques?.[0] === 'T1110.001' && row.tests.defenceFamily === 'EDR')).toMatchObject({ result: 'pass' });
+    expect(rows.find((row) => row.test?.technique === 'T1110.001' && row.test.control === 'SIEM')).toMatchObject({ result: 'fail', test: { function: 'detect' } });
+    expect(rows.find((row) => row.test?.technique === 'T1110.001' && row.test.control === 'EDR')).toMatchObject({ result: 'pass' });
   });
 
   it('derives the result from the family score even when the global status disagrees', () => {
@@ -371,7 +371,7 @@ describe('buildExpectationMessages', () => {
       relevant: [expectation({ inject_expectation_status: 'SUCCESS', inject_expectation_results: [] })],
     });
     expect(rows).toHaveLength(1);
-    expect(rows[0]).toMatchObject({ tests: { defenceFamily: 'unknown' }, result: 'pass' });
+    expect(rows[0]).toMatchObject({ test: { control: null }, result: 'pass', evidence: 'Detected by unknown' });
   });
 
   it('matches a padded sourcePlatform to its aggregate instead of the status fallback', () => {
@@ -383,7 +383,7 @@ describe('buildExpectationMessages', () => {
       })],
     });
     expect(rows).toHaveLength(1);
-    expect(rows[0]).toMatchObject({ tests: { defenceFamily: 'SIEM' }, result: 'pass' });
+    expect(rows[0]).toMatchObject({ test: { control: 'SIEM' }, result: 'pass' });
   });
 
   it('skips pending expectations (not measured yet)', () => {
@@ -400,13 +400,34 @@ describe('buildExpectationMessages', () => {
       relevant: [expectation({ inject_expectation_status: 'FAILED', inject_expectation_results: [{ sourceId: 'x', sourcePlatform: null, score: 0 }] })],
     });
     expect(rows).toHaveLength(1);
-    expect(rows[0].tests?.defenceFamily).toBe('unknown');
+    expect(rows[0].test?.control).toBeNull();
+    expect(rows[0].evidence).toMatch(/by unknown/);
   });
 
   it('keys the message by the OpenAEV asset, the technique, the expectation type, the platform and the scenario, never the expectation id', () => {
     const rows = buildExpectationMessages({ ...baseParams, relevant: [expectation({ inject_expectation_id: 'exp-42' })] });
-    expect(rows[0].id).toBe('asset-1:T1110.001:detection:SIEM:scenario-1');
+    expect(rows[0].id).toBe('asset-1:T1110.001:detection:SIEM:scenario-1:SIEM');
     expect(rows[0].provenance?.campaign?.id).toBe('scenario-1');
+  });
+
+  it('sends one message per control an XDR verdict stands for, and one with no control for an unknown platform type', () => {
+    const xdr = buildExpectationMessages({
+      ...baseParams,
+      relevant: [expectation({ inject_expectation_status: 'FAILED', inject_expectation_results: [{ sourceId: 'x', sourcePlatform: 'XDR', score: 100 }] })],
+    });
+    const unknown = buildExpectationMessages({
+      ...baseParams,
+      relevant: [expectation({ inject_expectation_status: 'FAILED', inject_expectation_results: [{ sourceId: 'x', sourcePlatform: 'CASB', score: 0 }] })],
+    });
+
+    expect(xdr.map((row) => row.test?.control)).toEqual(['EDR', 'NDR', 'SEG']);
+    expect(xdr.map((row) => row.id)).toEqual([
+      'asset-1:T1110.001:detection:XDR:scenario-1:EDR',
+      'asset-1:T1110.001:detection:XDR:scenario-1:NDR',
+      'asset-1:T1110.001:detection:XDR:scenario-1:SEG',
+    ]);
+    expect(unknown.map((row) => row.test?.control)).toEqual([null]);
+    expect(unknown[0].id).toBe('asset-1:T1110.001:detection:CASB:scenario-1');
   });
 
   it('dates the message by exerciseUpdatedAt when provided', () => {

@@ -23,11 +23,10 @@ describe('the sources of findings', () => {
 });
 
 describe('the effects the platform seed declares', () => {
-  const effectsByCode = (name: keyof typeof FINDINGS_SOURCES) => new Map(sent(name).flatMap((message) => ((message.kind === 'attack_simulation' || message.kind === 'compliance_check') ? [[message.subject.code, message.effects]] : [])));
+  const effectsByCode = (name: keyof typeof FINDINGS_SOURCES) => new Map(sent(name).flatMap((message) => ((message.kind === 'attack_simulation' || message.kind === 'compliance_check') ? [[message.subject?.code, message.effects]] : [])));
 
   it.each([
     ['openaev-tls-pqc-checks', 'platform-seed-tls-pqc-checks'],
-    ['openaev-techniques', 'platform-seed-technique-tests'],
   ] as const)('are those %s declares for the same check or test', (connector, seed) => {
     const declared = effectsByCode(connector);
     const seeded = effectsByCode(seed);
@@ -36,6 +35,18 @@ describe('the effects the platform seed declares', () => {
     for (const [code, effects] of seeded) {
       expect((effects?.controls?.length ?? 0) + (effects?.degrades?.length ?? 0)).toBeGreaterThan(0);
       expect(declared.get(code)).toEqual(effects);
+    }
+  });
+
+  it('give the seeded technique tests the cells and the keys openaev-techniques sends', () => {
+    const cellsById = (name: keyof typeof FINDINGS_SOURCES) => new Map(sent(name).map((message) => [message.id, message.kind === 'attack_simulation' ? message.test : undefined]));
+    const declared = cellsById('openaev-techniques');
+    const seeded = cellsById('platform-seed-technique-tests');
+
+    expect(seeded.size).toBeGreaterThan(0);
+    for (const [id, cell] of seeded) {
+      expect(cell).toBeTruthy();
+      expect(declared.get(id)).toEqual(cell);
     }
   });
 });

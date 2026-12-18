@@ -81,8 +81,8 @@ describe('Finding definitions', () => {
     }
     if (finding.technique !== undefined) {
       const { expectationType, platform, scenario } = finding.technique;
-      const message = techniqueMessage({ ...fixture, technique: 'T1003', name: 'OS Credential Dumping', tested: expectationType === 'detection' ? 'detect' : 'prevent', family: platform ?? '', scenario });
-      return platform === null ? { ...message, tests: { ...message.tests, defenceFamily: null } } : message;
+      const message = techniqueMessage({ ...fixture, technique: 'T1003', tested: expectationType === 'detection' ? 'detect' : 'prevent', family: platform ?? undefined, scenario });
+      return message;
     }
     const { check, kind, port, detail } = finding.misconfiguration!;
     return check === 'tls-pqc' ? tlsPqcMessage({ ...fixture, kind, port: port ?? null, failed: true }) : weaknessMessage({ ...fixture, name: detail ?? '' });
@@ -160,7 +160,7 @@ describe('Finding definitions', () => {
     expect(await definitions()).toHaveLength(7);
   });
 
-  it('should file a technique under one expectation per technique, function and family, whatever the scenario', async () => {
+  it('should file a technique under one attack per control, function and technique, whatever the scenario and the family naming no control', async () => {
     const assetId = await asset();
     const [technique] = await db.select({ externalId: mitreTechniques.externalId, name: mitreTechniques.name }).from(mitreTechniques).where(eq(mitreTechniques.id, TECHNIQUE_T1003));
     const run = (expectationType: 'detection' | 'prevention', platform: string | null, scenario: string) =>
@@ -174,18 +174,17 @@ describe('Finding definitions', () => {
       run('detection', 'unknown', 'scenario-a'),
     ]);
 
-    const expectation = (code: string, testsFunction: string, testsFamily: string | null) => ({
-      kind: 'attack_simulation', identifier: code, code, name: technique.name, testsTechniques: [technique.externalId], testsFunction, testsFamily,
+    const attack = (control: string, testsFunction: 'detect' | 'prevent') => ({
+      kind: 'attack_simulation', identifier: `${control}:${testsFunction}:${technique.externalId}`, code: null, name: technique.name, testsTechniques: [technique.externalId], testsFunction, testsFamily: null,
     });
     expect((await definitions()).map(({ id: _id, ...definition }) => definition)).toEqual([
-      expectation(`${technique.externalId}:detection:`, 'detect', null),
-      expectation(`${technique.externalId}:detection:EDR`, 'detect', 'EDR'),
-      expectation(`${technique.externalId}:detection:unknown`, 'detect', 'unknown'),
-      expectation(`${technique.externalId}:prevention:EDR`, 'prevent', 'EDR'),
+      attack('', 'detect'),
+      attack('EDR', 'detect'),
+      attack('EDR', 'prevent'),
     ]);
     const findings = await definitionsOfFindings(assetId);
-    expect(findings).toHaveLength(4);
-    expect(new Set(findings.map((row) => row.definitionId)).size).toBe(4);
+    expect(findings).toHaveLength(3);
+    expect(new Set(findings.map((row) => row.definitionId)).size).toBe(3);
   });
 
   describe('a weakness no CVE names', () => {
@@ -254,28 +253,23 @@ describe('Finding definitions', () => {
   it.each([
     { expectationType: 'detection' as const, testsFunction: 'detect' as const },
     { expectationType: 'prevention' as const, testsFunction: 'prevent' as const },
-  ])('should file a technique test naming no defence family for $expectationType under its external id, its name and what it tests', async ({ expectationType, testsFunction }) => {
+  ])('should file a technique test naming no control for $expectationType under its cell, its technique\'s name and what it tests', async ({ testsFunction }) => {
     const assetId = await asset();
     const [technique] = await db.select({ name: mitreTechniques.name }).from(mitreTechniques).where(eq(mitreTechniques.id, TECHNIQUE_T1003));
 
     const findingId = await fileTechniqueTest(services, adminOrigin, {
-      assetId, technique: 'T1003', tested: testsFunction, name: technique.name,
+      assetId, technique: 'T1003', tested: testsFunction,
     });
 
-    const columns = ['id', 'kind', 'identifier', 'code', 'name', 'tests_techniques', 'tests_function', 'tests_family'];
-    const { rows: [filed] } = await db.execute<{ stored: Record<string, unknown>, rule: Record<string, unknown> }>(sql`
-      select json_build_object(${sql.raw(columns.map((column) => `'${column}', f.${column}`).join(', '))}) as stored,
-        json_build_object(${sql.raw(columns.map((column) => `'${column}', d.${column}`).join(', '))}) as rule
+    const columns = ['id', 'kind', 'identifier', 'code', 'name', 'tests_techniques', 'tests_function', 'tests_family', 'attack_capability_id', 'attack_function', 'attack_technique'];
+    const { rows: [filed] } = await db.execute<{ stored: Record<string, unknown> }>(sql`
+      select json_build_object(${sql.raw(columns.map((column) => `'${column}', f.${column}`).join(', '))}) as stored
       from asset_evidence e
       join finding_definitions f on f.id = e.definition_id
-      join mitre_techniques t on t.id = e.mitre_technique_id
-      cross join lateral finding_definition_of(e.id, e.cve_id, null, t.external_id, t.name, e.expectation_type, e.security_platform_type,
-        e.misconfiguration_check, e.misconfiguration_kind, e.misconfiguration_detail) d
       where e.id = ${findingId}`);
-    expect(filed.stored).toEqual(filed.rule);
     expect(filed.stored).toEqual({
-      id: findingId, kind: 'attack_simulation', identifier: `T1003:${expectationType}:`, code: `T1003:${expectationType}:`, name: technique.name,
-      tests_techniques: ['T1003'], tests_function: testsFunction, tests_family: null,
+      id: findingId, kind: 'attack_simulation', identifier: `:${testsFunction}:T1003`, code: null, name: technique.name,
+      tests_techniques: ['T1003'], tests_function: testsFunction, tests_family: null, attack_capability_id: null, attack_function: testsFunction, attack_technique: 'T1003',
     });
   });
 
@@ -301,9 +295,10 @@ describe('Finding definitions', () => {
         e.misconfiguration_check, e.misconfiguration_kind, e.misconfiguration_detail) d
       where e.supporting_asset_id = ${assetId}`);
     expect(filed.rows).toHaveLength(12);
-    for (const row of filed.rows) {
+    for (const row of filed.rows.filter((candidate) => candidate.kind !== 'attack_simulation')) {
       expect({ kind: row.ruleKind, identifier: row.ruleIdentifier }).toEqual({ kind: row.kind, identifier: row.identifier });
     }
+    expect(filed.rows.filter((row) => row.kind === 'attack_simulation').map((row) => row.ruleKind)).toEqual(['attack_simulation', 'attack_simulation', 'attack_simulation']);
   });
 
   it('should fold a name in the database as the service folds it', async () => {

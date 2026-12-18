@@ -67,7 +67,7 @@ import { effectIdsOf, hasIgnoredEffects, observationEffectsOf } from './observat
 import { fitObservationMessage } from './message-bounds';
 import { manualClosingMessages, manualEntryMessages } from './manual-entry';
 import { isPlatformSeedRunning } from './seed-replay';
-import { findingColumnsOf } from './observation-finding';
+import { attackReferenceIdsOf, findingColumnsOf } from './observation-finding';
 import { XTM_ONE_REGISTRATION } from './finding-source-registration';
 import { definitionTestsDiffer, findingDefinitionOfMessage, mappingSubjectOfMessage } from './finding-definition';
 import { XTM_ONE_SOURCE, xtmOneFindingId, xtmOnePushAnswers, xtmOnePushMessages, xtmOneReason, xtmOneWithdrawalAnswers, xtmOneWithdrawalMessages } from './xtm-one-adapter';
@@ -135,20 +135,23 @@ const refusingUnreadableEvidence = async (
 };
 
 // Enforces the mutual-exclusivity invariant backed by the `asset_evidence_fk_exclusive_chk`
-// DB constraint: exactly one of cveId, mitreTechniqueId or misconfigurationKind is set,
-// expectationType goes with a technique alone, and a misconfiguration names its check. A
-// misconfiguration is also one `finding_definition_of` can file, which the database refuses otherwise.
+// DB constraint: exactly one of cveId, a test (its technique or its cell's control) or
+// misconfigurationKind is set, expectationType goes with a technique alone, and a misconfiguration
+// names its check. A misconfiguration is also one `finding_definition_of` can file, which the
+// database refuses otherwise.
 const assertValidEvidenceFinding = (row: {
   cveId: string | null,
   mitreTechniqueId: string | null,
   expectationType: ExpectationType | null,
+  attackCapabilityId?: string | null,
   misconfigurationCheck?: MisconfigurationCheck | null,
   misconfigurationKind?: MisconfigurationKind | null,
   misconfigurationDetail?: string | null,
 }) => {
   const misconfigured = Boolean(row.misconfigurationKind);
-  if ([Boolean(row.cveId), Boolean(row.mitreTechniqueId), misconfigured].filter(Boolean).length !== 1) {
-    throw newError('assetEvidence: exactly one of cveId, mitreTechniqueId or misconfigurationKind must be set');
+  const tested = Boolean(row.mitreTechniqueId) || Boolean(row.attackCapabilityId);
+  if ([Boolean(row.cveId), tested, misconfigured].filter(Boolean).length !== 1) {
+    throw newError('assetEvidence: exactly one of cveId, a test or misconfigurationKind must be set');
   }
   if (!row.mitreTechniqueId && row.expectationType !== null) {
     throw newError('assetEvidence: expectationType must be null unless mitreTechniqueId is set');
@@ -445,8 +448,9 @@ const upsertEvidenceBatch = async (
     entering.map((e) => ({ ...mappingSubjectOfMessage(e.message), source: sourceOf(e) })),
   );
   const ruleEffectsOf = new Map(entering.map((e, index) => [e, ruleEffects.get(index) ?? []]));
+  const techniqueNames = await repo.findTechniqueNamesByExternalIds(attackReferenceIdsOf(evidences.map((e) => e.message)).techniques);
   const filings = evidences.flatMap((e) => {
-    const definition = findingDefinitionOfMessage(e.message, e);
+    const definition = findingDefinitionOfMessage(e.message, e, techniqueNames);
     return definition === null ? [] : [{ findingId: e.id, definition }];
   });
   const definitions = await repo.fileFindingDefinitions(eventOrigin.tenantId, filings);
@@ -481,6 +485,9 @@ const upsertEvidenceBatch = async (
       misconfigurationCheck: e.misconfigurationCheck,
       misconfigurationKind: e.misconfigurationKind,
       misconfigurationDetail: e.misconfigurationDetail,
+      attackCapabilityId: e.attackCapabilityId,
+      attackFunction: e.attackFunction,
+      attackTechnique: e.attackTechnique,
       evaluatedAt: e.evaluatedAt,
       ...evidenceSourceRefsOf(e),
       userId: e.createdBy ?? null,
@@ -1400,12 +1407,20 @@ const resolvePushedObservations = async (
         cveIds.set(code, cveId);
       }
     }
-    const finding = findingColumnsOf(XTM_ONE_SOURCE, message, { cveIds, techniqueIds: new Map() });
+    const finding = findingColumnsOf(XTM_ONE_SOURCE, message, { cveIds, techniqueIds: new Map(), capabilityIds: new Map() });
     if (finding !== null) {
       resolved.set(observationKeyOf(message), { supportingAssetId, ...finding });
     }
   }
   return resolved;
+};
+
+const attackReferencesOf = async (repo: SupportingAssetsRepo, messages: ReadonlyArray<ValidObservationMessage>) => {
+  const ids = attackReferenceIdsOf(messages);
+  return {
+    techniqueIds: await repo.findTechniqueIdsByExternalIds(ids.techniques),
+    capabilityIds: await repo.findCapabilityIdsByExternalIds(ids.controls),
+  };
 };
 
 /**
@@ -1425,7 +1440,7 @@ const resolveConnectorObservations = async (
   const heldIds = new Set(await repo.findHeldAssetIds([...new Set(messages.flatMap((m) => ('assetId' in m.asset ? [m.asset.assetId] : [])))]));
   const references = {
     cveIds: await repo.findCveIdsByCodes([...new Set(messages.flatMap((m) => (m.kind === 'vulnerability' ? [m.subject.code?.trim() ?? ''] : [])))]),
-    techniqueIds: await repo.findTechniqueIdsByExternalIds([...new Set(messages.flatMap((m) => m.tests?.techniques?.slice(0, 1) ?? []))]),
+    ...await attackReferencesOf(repo, messages),
   };
   const resolved = new Map<string, ResolvedObservation>();
   for (const message of messages) {
@@ -1540,7 +1555,7 @@ const resolveOutsideObservations = async (
   }
   const references = {
     cveIds,
-    techniqueIds: await repo.findTechniqueIdsByExternalIds([...new Set(messages.flatMap((m) => m.tests?.techniques?.slice(0, 1) ?? []))]),
+    ...await attackReferencesOf(repo, messages),
   };
   const filed = messages.flatMap((message) => {
     const finding = assetIdOf(message) === undefined ? null : findingColumnsOf(sender.source, message, references);
@@ -1665,6 +1680,9 @@ const rowOfMessage = (
   misconfigurationCheck: target.misconfigurationCheck ?? null,
   misconfigurationKind: target.misconfigurationKind ?? null,
   misconfigurationDetail: target.misconfigurationDetail ?? null,
+  attackCapabilityId: target.attackCapabilityId ?? null,
+  attackFunction: target.attackFunction ?? null,
+  attackTechnique: target.attackTechnique ?? null,
   isExposed: message.status === 'open' && message.result !== 'pass',
   evaluatedAt: observedAt,
   connectorId: sender.kind === 'connector' ? sender.connectorId : null,
@@ -1779,7 +1797,11 @@ const applyObservationBatch = async (
     const ignoredEffects = effectsById.get(observationKeyOf(message))?.ignored;
     answer(index, message, target.supportingAssetId, older
       ? { outcome: 'ignored', reason: 'older' }
-      : { outcome: 'accepted', ...(ignoredEffects !== undefined && hasIgnoredEffects(ignoredEffects) ? { ignoredEffects } : {}) });
+      : {
+        outcome: 'accepted',
+        ...(message.kind === 'attack_simulation' && (target.attackCapabilityId ?? null) === null ? { note: 'no_control' as const } : {}),
+        ...(ignoredEffects !== undefined && hasIgnoredEffects(ignoredEffects) ? { ignoredEffects } : {}),
+      });
     if (message.status === 'open' || message.status === 'fixed') {
       reReports.push({ entry, target, older });
     } else if (bound !== undefined && older) {

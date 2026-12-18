@@ -1,10 +1,9 @@
 import type { ExpectationType, TlsPqcCheckKind } from '../modules/supporting-assets/constants';
 import type { FindingsSource } from '../modules/supporting-assets/findings-source';
 import { TESTED_MISCONFIGURATION_CHECK, TLS_PQC_CHECK_CODES, TLS_PQC_CHECK_NAMES } from '../modules/supporting-assets/constants';
-import { fitDefenceFamily } from '../modules/supporting-assets/message-bounds';
 import { OBSERVATION_MESSAGE_VERSION } from '../modules/supporting-assets/observation-message';
 import { portMetadata } from '../modules/supporting-assets/observation-metadata';
-import { defenceFamilyEffects, tlsPqcCheckEffects } from '../modules/supporting-assets/openaev-effects';
+import { defenceFamilyControls, tlsPqcCheckEffects } from '../modules/supporting-assets/openaev-effects';
 
 /** One walk of the seeded Microsoft Defender over its devices: every CVE still open on each, observed when the device was last seen. */
 export const seededDefenderMessages: FindingsSource<{
@@ -28,7 +27,10 @@ const VERDICTS: Readonly<Record<ExpectationType, { failed: string, passed: strin
   detection: { failed: 'Not detected', passed: 'Detected' },
 };
 
-/** The defences the seeded OpenAEV tested on techniques, one message per verdict, keyed as its sync keys them. */
+/**
+ * The defences the seeded OpenAEV tested on techniques, one message per verdict and control its
+ * platform type stands for, keyed as its sync keys them.
+ */
 export const seededTechniqueTestMessages: FindingsSource<ReadonlyArray<{
   openaevAssetId: string,
   assetId: string,
@@ -38,23 +40,21 @@ export const seededTechniqueTestMessages: FindingsSource<ReadonlyArray<{
   securityPlatformType: string,
   failed: boolean,
   scenario: { id: string, name: string },
-}>> = (tests) => tests.map((test) => {
-  const defenceFamily = fitDefenceFamily(test.securityPlatformType);
+}>> = (tests) => tests.flatMap((test) => {
   const verdict = VERDICTS[test.expectationType][test.failed ? 'failed' : 'passed'];
-  return {
+  const controls = defenceFamilyControls(test.securityPlatformType);
+  return (controls.length === 0 ? [null] : controls).map((control) => ({
     version: OBSERVATION_MESSAGE_VERSION,
-    id: `${test.openaevAssetId}:${test.technique.externalId}:${test.expectationType}:${test.securityPlatformType}:${test.scenario.id}`,
+    id: `${test.openaevAssetId}:${test.technique.externalId}:${test.expectationType}:${test.securityPlatformType}:${test.scenario.id}${control === null ? '' : `:${control}`}`,
     observedAt: test.observedAt,
     asset: { assetId: test.assetId },
-    kind: 'attack_simulation',
-    subject: { code: `${test.technique.externalId}:${test.expectationType}:${defenceFamily}`, name: test.technique.name },
-    tests: { techniques: [test.technique.externalId], function: TESTED_FUNCTIONS[test.expectationType], defenceFamily },
-    result: test.failed ? 'fail' : 'pass',
-    status: 'open',
+    kind: 'attack_simulation' as const,
+    test: { control, function: TESTED_FUNCTIONS[test.expectationType], technique: test.technique.externalId },
+    result: test.failed ? 'fail' as const : 'pass' as const,
+    status: 'open' as const,
     provenance: { campaign: { id: test.scenario.id, name: test.scenario.name } },
     evidence: `${verdict} by ${test.securityPlatformType}`,
-    effects: defenceFamilyEffects(defenceFamily),
-  };
+  }));
 });
 
 /** One run of the seeded OpenAEV `tls-pqc` test: each check of each port it tested, failed by the line of the defect it reported there. */

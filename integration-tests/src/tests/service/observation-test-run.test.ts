@@ -231,7 +231,7 @@ describe('an observation keeps its own campaign', () => {
     ]);
   });
 
-  it('should cast one vote for a test naming no campaign that two assets reported', async () => {
+  it('should cast one vote per asset for a test naming no campaign that two assets reported', async () => {
     const [otherAssetId] = [...(await services.withOrigin(openaev.origin).supportingAssets.bulkUpsertAssets([{
       name: 'web-03', exposure: 'internet_facing', categoryId: 'host', connectorId: openaev.id, source: 'openaev',
       sourceAssetId: 'oaev-asset-9', criticality: 'high', firstSeenAt: new Date(), lastSeenAt: new Date(),
@@ -248,6 +248,6 @@ describe('an observation keeps its own campaign', () => {
 
     const detail = await services.withOrigin(adminOrigin).controlValidation.getControlValidation(edr);
 
-    expect(detail.cells).toEqual([expect.objectContaining({ techniqueExternalId: TECHNIQUE, function: 'prevent', totalVotes: 1 })]);
+    expect(detail.cells).toEqual([expect.objectContaining({ techniqueExternalId: TECHNIQUE, function: 'prevent', totalVotes: 2 })]);
   });
 });

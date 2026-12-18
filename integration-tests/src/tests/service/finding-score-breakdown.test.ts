@@ -147,7 +147,7 @@ describe('Finding Score Service', () => {
     it('should strike a control when a platform implementing it lets the technique through', async () => {
       const assetId = await exposedWebApplication('Struck web application');
       const evidenceId = await cveReachingT1190(assetId);
-      const run = await attachTechnique(assetId, daysAgo(2), undefined, { mitreTechniqueId: TECHNIQUE_T1190, securityPlatformType: 'EDR' });
+      const run = await attachTechnique(assetId, daysAgo(2), undefined, { mitreTechniqueId: TECHNIQUE_T1190, securityPlatformType: 'EDR', expectationType: 'detection' });
       await insertSyncedVerdict(run, 'applicable', daysAgo(2));
 
       expect((await breakdownOf(evidenceId)).columns.mitigations?.some((control) => control.knockedDownHere)).toBe(true);
@@ -156,7 +156,7 @@ describe('Finding Score Service', () => {
     it('should strike no control on a person decision written after the platform held', async () => {
       const assetId = await exposedWebApplication('Held web application');
       const evidenceId = await cveReachingT1190(assetId);
-      const run = await attachTechnique(assetId, daysAgo(2), undefined, { mitreTechniqueId: TECHNIQUE_T1190, securityPlatformType: 'EDR' });
+      const run = await attachTechnique(assetId, daysAgo(2), undefined, { mitreTechniqueId: TECHNIQUE_T1190, securityPlatformType: 'NDR' });
       await insertSyncedVerdict(run, 'dismissed', daysAgo(2));
       await db.insert(assetEvidenceHistory).values([{
         id: uuidv7(), assetEvidenceId: run, tenantId: adminTenantId, state: 'applicable', stateChangedAt: daysAgo(1), changedByUserId: adminUserId, origin: 'user',

@@ -92,11 +92,11 @@ const expectationColumns = (tenantId: string): Array<ColumnDefWithOptionsHeader<
   {
     id: 'platform',
     accessorFn: (row) => row.securityPlatformType,
-    header: t`Security platform`,
+    header: t`Control tested`,
     size: COLUMN_SIZES.platform,
-    cell: ({ row }): ReactElement => (row.original.securityPlatformType === null
-      ? <EmptyValue />
-      : <Chip label={row.original.securityPlatformType} />),
+    cell: ({ row }): ReactElement => (row.original.securityPlatformType
+      ? <Chip label={row.original.securityPlatformType} />
+      : <EmptyValue />),
   },
 ];
 
@@ -147,13 +147,13 @@ const CountsAgainstCard: FunctionComponent<{
   const label = t`What it counts against`;
   const counted = countedControlOf(controls);
   const shown = counted ?? controls.at(0);
-  if (securityPlatformType === null || shown === undefined) {
+  if (shown === undefined) {
     return (
       <DossierCard label={label} className="h-full">
         <Text variant="content-compact" className="text-default-secondary">
-          {securityPlatformType === null
-            ? <Trans>Nothing: the test named no security platform, so its result is read into no control and changes no risk figure.</Trans>
-            : <Trans>Nothing: the security platform {securityPlatformType} is read into no control, so this result changes no risk figure.</Trans>}
+          {securityPlatformType
+            ? <Trans>Nothing: the control {securityPlatformType} does not count this result, so it changes no risk figure.</Trans>
+            : <Trans>Nothing: the test named no control, so its result counts nowhere until a rule files it.</Trans>}
         </Text>
       </DossierCard>
     );
@@ -163,7 +163,7 @@ const CountsAgainstCard: FunctionComponent<{
     <DossierCard label={label} className="h-full">
       <div className="grid grid-cols-2 gap-x-6 gap-y-4">
         <DossierField label={t`Control`} className="col-span-2"><Chip label={controlChipLabel(shown)} /></DossierField>
-        <DossierField label={t`Through its platform`}><Chip label={securityPlatformType} /></DossierField>
+        {securityPlatformType && <DossierField label={t`Control tested`}><Chip label={securityPlatformType} /></DossierField>}
         <DossierField label={t`On this asset`}>
           <Chip severity={EFFECT_SEVERITY[shown.effect]} label={expectationEffectLabel(shown.effect)} />
         </DossierField>
@@ -175,7 +175,7 @@ const CountsAgainstCard: FunctionComponent<{
       </div>
       {counted === null && (
         <Text variant="content-compact" className="text-default-secondary">
-          <Trans>No control this platform is read into covers this technique for this expectation, so the result changes no risk figure.</Trans>
+          <Trans>No control this test counts for covers this technique for this expectation, so the result changes no risk figure.</Trans>
         </Text>
       )}
       <CardFooterLink>

@@ -13,7 +13,6 @@ import {
   controlCapabilities,
   controlCapabilityEdges,
   crqIndicatorRuns,
-  defenceFamilyEffects,
   deriveSeedId,
   findingDefinitionMappings,
   findingDefinitions,
@@ -328,7 +327,7 @@ describe('Platform Seed - harvest now, decrypt later profile', { timeout: 120_00
         id: findingDefinitions.id,
         tenantId: findingDefinitions.tenantId,
         kind: findingDefinitions.kind,
-        family: findingDefinitions.testsFamily,
+        attackCapabilityId: findingDefinitions.attackCapabilityId,
         check: assetEvidence.misconfigurationCheck,
         misconfigurationKind: assetEvidence.misconfigurationKind,
       })
@@ -339,12 +338,14 @@ describe('Platform Seed - harvest now, decrypt later profile', { timeout: 120_00
       .map((row) => [row.externalId, row.id]));
     const mapped = Map.groupBy(await db.select().from(findingDefinitionMappings), (row) => row.definitionId);
 
+    const externalIdOf = new Map([...capabilityIdOf].map(([externalId, id]) => [id, externalId]));
     const declaredOf = (definition: (typeof definitions)[number]) => {
       if (definition.kind !== 'attack_simulation' && definition.kind !== 'compliance_check') {
         return [];
       }
       const checkKind = TLS_PQC_CHECK_KINDS.find((kind) => kind === definition.misconfigurationKind);
-      const declared = definition.check === 'tls-pqc' && checkKind !== undefined ? tlsPqcCheckEffects(checkKind) : defenceFamilyEffects(definition.family ?? '');
+      const declared = definition.check === 'tls-pqc' && checkKind !== undefined ? tlsPqcCheckEffects(checkKind)
+        : { degrades: definition.attackCapabilityId === null ? [] : [{ control: externalIdOf.get(definition.attackCapabilityId)! }] };
       return declaredControls(declared);
     };
     const expectedOf = (definition: (typeof definitions)[number]) => {

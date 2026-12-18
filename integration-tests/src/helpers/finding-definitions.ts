@@ -1,4 +1,5 @@
 import type { assetEvidence, DrizzleDB } from '@app/module';
+import { defenceFamilyControls } from '@app/module';
 import { sql } from 'drizzle-orm';
 import { uuidv7 } from 'uuidv7';
 import { db as testDb } from '../setup/db';
@@ -11,11 +12,45 @@ type FindingRow = Omit<typeof assetEvidence.$inferInsert, 'definitionId' | 'id'>
  * files. The finding keeps its id or takes one: a definition other than a vulnerability's takes the
  * id of the finding that files it.
  */
+/**
+ * A technique test filed on its cell, as the sync files one: the first control its defence family
+ * stands for, else none, and the family's place taken by that control.
+ */
+const withAttackCell = async <T extends FindingRow>(
+  finding: T & { mitreTechniqueId: string, expectationType: 'prevention' | 'detection' },
+  id: string,
+  db: Pick<DrizzleDB, 'execute'>,
+): Promise<T & { id: string, definitionId: string }> => {
+  const [control = null] = finding.securityPlatformType ? defenceFamilyControls(finding.securityPlatformType) : [];
+  const fn = finding.expectationType === 'prevention' ? 'prevent' : 'detect';
+  const rows = await db.execute<{ id: string, capability_id: string | null, technique: string }>(sql`
+    insert into finding_definitions as f (id, tenant_id, kind, identifier, name, tests_techniques, tests_function, attack_capability_id, attack_function, attack_technique)
+    select ${id}::uuid, ${finding.tenantId}::uuid, 'attack_simulation', coalesce(c.external_id, '') || ':' || ${fn}::text || ':' || t.external_id, t.name,
+      array[t.external_id], ${fn}::text, c.id, ${fn}::text, t.external_id
+    from mitre_techniques t left join control_capabilities c on c.external_id = ${control}::text
+    where t.id = ${finding.mitreTechniqueId}::uuid
+    on conflict (tenant_id, kind, identifier) do update set kind = f.kind
+    returning f.id, f.attack_capability_id as capability_id, f.attack_technique as technique`);
+  const [filed] = rows.rows;
+  return {
+    ...finding,
+    id,
+    definitionId: filed.id,
+    securityPlatformType: filed.capability_id === null ? '' : control,
+    attackCapabilityId: filed.capability_id,
+    attackFunction: fn,
+    attackTechnique: filed.technique,
+  };
+};
+
 export const withDefinition = async <T extends FindingRow>(
   finding: T,
   db: Pick<DrizzleDB, 'execute'> = testDb,
 ): Promise<T & { id: string, definitionId: string }> => {
   const id = finding.id ?? uuidv7();
+  if (finding.mitreTechniqueId && (finding.expectationType === 'prevention' || finding.expectationType === 'detection')) {
+    return withAttackCell({ ...finding, mitreTechniqueId: finding.mitreTechniqueId, expectationType: finding.expectationType }, id, db);
+  }
   const rows = await db.execute<{ id: string }>(sql`
     insert into finding_definitions as f (id, tenant_id, kind, identifier, code, name, tests_techniques, tests_function, tests_family)
     select d.id, ${finding.tenantId}, d.kind, d.identifier, d.code, d.name, d.tests_techniques, d.tests_function, d.tests_family

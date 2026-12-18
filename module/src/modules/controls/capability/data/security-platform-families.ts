@@ -27,17 +27,18 @@ export const SECURITY_PLATFORM_FAMILIES: Array<typeof securityPlatformFamilies.$
 /**
  * Which controls each family implements, authored from catalogue judgment: this mapping has no
  * upstream source and is the one piece of this file that is a claim rather than a transcription.
+ * A test reported by a family of several controls is one test of each.
  *
- * A family with no control and a control with no family are both valid. SOAR and vulnerability
- * scanning block and detect nothing, so the catalogue makes no control of them, and a control left
- * out (awareness training, encryption, network segmentation) simply receives no evidence from an
- * ingested platform.
+ * A family with no control and a control with no family are both valid. Vulnerability scanning blocks
+ * and detects nothing, so the catalogue makes no control of it, and a control left out (awareness
+ * training, encryption, network segmentation) simply receives no evidence from an ingested platform.
+ * An EDR implements no operating system hardening: a detection it is tested on is not one of OSH.
  */
 export const SECURITY_PLATFORM_FAMILY_CONTROLS: Record<string, Array<string>> = {
-  EDR: ['EDR', 'OSH'],
+  EDR: ['EDR'],
   XDR: ['EDR', 'NDR', 'SEG'],
   SIEM: ['SIEM'],
-  SOAR: [],
+  SOAR: ['SOC'],
   NDR: ['NDR', 'IPS'],
   ISPM: ['IDP', 'IGA'],
   LLM_FIREWALL: ['AIGW'],

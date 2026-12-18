@@ -49,7 +49,7 @@ any field the schema does not know, is refused.
 | `status` | no | `open` (default), `fixed`, `withdrawn` or `not_reported` for a vulnerability or a misconfiguration, `open` or `retired` for an attack simulation or a compliance check. | On the observation. |
 | `asset` | yes | The asset the observation is on, named one of two ways: see [Naming the asset](#naming-the-asset). | To find the asset. A `sourceAssetId` is kept as the pairing it makes, the hints nowhere. |
 | `kind` | yes | `vulnerability`, `misconfiguration`, `attack_simulation` (an attack played against a defence) or `compliance_check` (a check that a control is in place). The last two are tests. `expectation` is still accepted for a while: it is filed as an attack simulation when it carries `tests.techniques`, `tests.function` or `tests.defenceFamily`, and as a compliance check otherwise. | On the definition, from the first message. |
-| `subject.code`, `subject.name` | at least one | A vulnerability's `code` is a CVE id. A misconfiguration is filed under its `code`, else its `name`: two external connectors sending the same code make one finding with two sources. | On the definition, from the first message. |
+| `subject.code`, `subject.name` | at least one, but on an attack simulation | A vulnerability's `code` is a CVE id. A misconfiguration is filed under its `code`, else its `name`: two external connectors sending the same code make one finding with two sources. An attack simulation is named after its `test`, and its subject is ignored. | On the definition, from the first message. |
 | `subject.description` | no | What the finding is. | On the observation, and the latest of each source on the definition. |
 | `subject.cwe` | no | The CWE ids of the weakness, up to 10. | On the observation. |
 | `result` | for a test | `pass` or `fail`; refused on any other kind. | On the observation. |
@@ -64,7 +64,8 @@ any field the schema does not know, is refused.
 | `evidence` | no | Why the source reports it, naming no campaign: `provenance.campaign.name` names it. | On the observation, and in the history line the observation writes on its finding. |
 | `remediation` | no | How to fix it, in the source's words. | On the observation. |
 | `tags` | no | The source's own labels. | On the observation. Its finding carries the tags of its open observations, and its unique finding those of its findings. |
-| `tests` | for a test | `techniques`, `function` and `defenceFamily`: the defence tested. | On the definition, from the first message. |
+| `test` | for an attack simulation | The cell the attack tests: `control`, the external id of a control of the catalogue, `function`, `prevent` or `detect`, and `technique`, an ATT&CK technique id, which needs its function. See [Attacks](#attacks). | On the definition, as its identity. |
+| `tests` | no | The shape `test` replaces, accepted for a while: `techniques`, `function` and `defenceFamily`. It is read as the cell of its first technique, its function and the first control its defence family stands for. Refused beside `test`. | As `test`. |
 | `provenance.campaign.id` | with a campaign | The plan a test was played in, whatever the source calls it. One `id` sent in two campaigns is two observations of one finding. | On the observation, as part of its key, and on its verdicts. |
 | `provenance.campaign.name` | no | The campaign's name. | On the observation, and in the history line the observation writes on its finding: see below. |
 | `provenance.link` | no | The web address of the result at the source. Every link to the source on OpenCRQ's pages is this one; a link that is no `http` or `https` address is kept and not shown as a link. | On the observation. |
@@ -86,6 +87,27 @@ its `evidence` followed by `in campaign` and its `provenance.campaign.name`, or 
 it gives no name or a blank one: the campaign identifier never enters the line. The line is worded when
 it is written: a later message naming the campaign otherwise changes the observation, never a line
 already written.
+
+### Attacks
+
+An `attack_simulation` is recognized by the cell it tests, never by its `id`, its campaign or its
+subject: two tools sending the same cell on the same asset make one finding with two observations, and
+one test played in two campaigns is two observations of that finding. Each open observation is one
+vote with its latest result, and the finding is in the worst state its open observations give.
+
+```json
+{ "version": "1.0", "id": "dc01:T1003.001:prevent:EDR", "kind": "attack_simulation", "status": "open",
+  "asset": { "assetId": "019edb28-0038-7000-8000-000000000000" },
+  "test": { "control": "EDR", "function": "prevent", "technique": "T1003.001" },
+  "result": "fail", "provenance": { "campaign": { "id": "S3", "name": "Credential theft" } } }
+```
+
+The control may be left out when the source does not know it, and the test then counts for no control
+until a mapping rule files it; it still names a technique. The technique may be left out too, for a
+test of a control and a function alone (a phishing exercise that only says the mail was blocked): it
+is kept and shown, and votes in no technique. A message carries one result: a source whose
+tool reports for several controls sends one message per control. The finding is named after its
+technique, else its control and its function.
 
 ### Metadata
 
@@ -181,7 +203,7 @@ A source that sends its own closings gets it refused with `closing_not_allowed`.
 
 | Outcome | Meaning |
 | --- | --- |
-| `accepted` | Applied. Carries `ignoredEffects` when `effects` named ids OpenCRQ does not know. |
+| `accepted` | Applied. Carries `ignoredEffects` when `effects` named ids OpenCRQ does not know, and `"notes": ["no_control"]` when an attack simulation names no control the catalogue holds: it counts for no control until a mapping rule files it. |
 | `ignored` | Changed nothing the observation says: a message older than what the observation already holds, which still dates its last report and an earlier first sighting, or than another copy in the call (`older`), a closing status for an id never sent open (`never_opened`), or one the observation already holds (`already_closed`). |
 | `asset_unknown` | The asset named is not one this tenant holds, or the hints match no asset, several (`"detail": "several_assets_match"`) or are too weak to name one (`"detail": "hints_too_weak"`). Nothing is written. |
 | `refused` | Not applied, with a `reason`. The other items of the call are applied. |
@@ -195,7 +217,7 @@ A source that sends its own closings gets it refused with `closing_not_allowed`.
 | `subject_missing` | Neither a code nor a name. |
 | `subject_not_cve` | A vulnerability whose code is not a CVE id. |
 | `metadata_invalid` | Two entries of `metadata` with the same label, whatever its case, a blank label, or a value that does not read as its type. |
-| `tests_contradict_kind` | An `attack_simulation` whose `tests` name nothing, or a `compliance_check` whose `tests` name a technique, a function or a defence family. |
+| `tests_contradict_kind` | An `attack_simulation` whose cell names neither a control nor a technique, or a `compliance_check` sent with a `test` or with `tests` naming a technique, a function or a defence family. |
 | `moved_asset` | The id was first sent on another asset, by a sender that is not a connector. Send a new id instead. |
 | `closing_not_allowed` | A closing statement from a source that sends its own closings. |
 

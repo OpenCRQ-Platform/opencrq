@@ -373,8 +373,8 @@ describe('syncObservationStreams', () => {
       const [evidence] = expectationWrites(svc);
       expect(evidence).toHaveLength(2);
       expect(evidence).toEqual(expect.arrayContaining([
-        expect.objectContaining({ asset: { assetId: 'sa-1' }, tests: { techniques: ['T1110.001'], function: 'detect', defenceFamily: 'SIEM' }, result: 'fail' }),
-        expect.objectContaining({ asset: { assetId: 'sa-1' }, tests: { techniques: ['T1110.001'], function: 'detect', defenceFamily: 'EDR' }, result: 'pass' }),
+        expect.objectContaining({ asset: { assetId: 'sa-1' }, test: { control: 'SIEM', function: 'detect', technique: 'T1110.001' }, result: 'fail' }),
+        expect.objectContaining({ asset: { assetId: 'sa-1' }, test: { control: 'EDR', function: 'detect', technique: 'T1110.001' }, result: 'pass' }),
       ]));
       expect(svc.openaevConnector.markEvidenceWritten).toHaveBeenCalledWith({
         connectorId: CONNECTOR_ID,
@@ -436,7 +436,7 @@ describe('syncObservationStreams', () => {
       expect(svc.openaevConnector.markEvidenceWritten).not.toHaveBeenCalled();
     });
 
-    it('stamps the platform types of each document, unknown included, and nothing for a document that wrote no row', async () => {
+    it('stamps the controls of each document, an empty one for a platform type standing for none, and nothing for a document that wrote no row', async () => {
       const { svc, client, deps } = makeHarness();
       client.searchAttackObservations.mockResolvedValueOnce(makePage([
         makeAttack({ id: 'obs-1', platform_types_reporting: ['SIEM', 'EDR'] }),
@@ -451,10 +451,23 @@ describe('syncObservationStreams', () => {
         connectorId: CONNECTOR_ID,
         entries: [
           { observationId: 'obs-1', platformTypes: ['SIEM', 'EDR'] },
-          { observationId: 'obs-2', platformTypes: ['unknown'] },
+          { observationId: 'obs-2', platformTypes: [''] },
         ],
         writtenAt: NOW,
       });
+    });
+
+    it('stamps every control a platform type stands for, once each', async () => {
+      const { svc, client, deps } = makeHarness();
+      client.searchAttackObservations.mockResolvedValueOnce(makePage([
+        makeAttack({ id: 'obs-xdr', platform_types_reporting: ['XDR', 'EDR'] }),
+      ], { next: 'a1' }));
+
+      await syncObservationStreams(deps);
+
+      expect(svc.openaevConnector.markEvidenceWritten).toHaveBeenCalledWith(expect.objectContaining({
+        entries: [{ observationId: 'obs-xdr', platformTypes: ['EDR', 'NDR', 'SEG'] }],
+      }));
     });
 
     it('asks which documents are current for the distinct (asset, scenario) pairs of the page, unknown assets included', async () => {
@@ -497,7 +510,7 @@ describe('syncObservationStreams', () => {
         observations: [expect.objectContaining({ observationId: 'obs-old' }), expect.objectContaining({ observationId: 'obs-current' })],
       }));
       const [evidence] = expectationWrites(svc);
-      expect(evidence.map((message) => message.tests?.techniques)).toEqual([['T1110.001']]);
+      expect(evidence.map((message) => message.test?.technique)).toEqual(['T1110.001']);
       expect(svc.openaevConnector.markEvidenceWritten).toHaveBeenCalledWith(expect.objectContaining({
         entries: [{ observationId: 'obs-current', platformTypes: ['SIEM'] }],
       }));
@@ -855,7 +868,7 @@ describe('syncObservationStreams', () => {
 
       const evidence = expectationWrites(svc).flat();
       expect(evidence).toHaveLength(1);
-      expect(evidence[0]).toEqual(expect.objectContaining({ tests: expect.objectContaining({ techniques: ['T1110.001'], function: 'detect' }) }));
+      expect(evidence[0]).toEqual(expect.objectContaining({ test: expect.objectContaining({ technique: 'T1110.001', function: 'detect' }) }));
       expect(svc.openaevConnector.upsertScanMeasurements.mock.calls.flatMap(([input]) => input.measurements.map((row) => row.observationId)))
         .toEqual(['scan-1']);
     });

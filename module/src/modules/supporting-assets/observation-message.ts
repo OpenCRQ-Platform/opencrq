@@ -1,6 +1,7 @@
 import { z } from 'zod';
-import type { FindingDefinitionKind, ObservationStatus } from './constants';
+import type { ExpectationFunction, FindingDefinitionKind, ObservationStatus } from './constants';
 import { CATALOGUE_EDGE_FUNCTIONS } from '../controls/capability/constants';
+import { SECURITY_PLATFORM_FAMILY_CONTROLS } from '../controls/capability/data/security-platform-families';
 import {
   EXPECTATION_FUNCTION_VALUES,
   FINDING_DEFINITION_DESCRIPTION_MAX_LENGTH,
@@ -84,21 +85,57 @@ const scope = textValue().max(OBSERVATION_TEXT_MAX_LENGTH);
 
 interface TestsSent {
   techniques?: ReadonlyArray<string>,
-  function?: string | null,
+  function?: ExpectationFunction | null,
   defenceFamily?: string | null,
+}
+
+/**
+ * The cell an attack tests: a control, then a function and a technique, a technique needing its
+ * function. The control may be missing, and the test then counts nowhere until a rule files it.
+ */
+export interface AttackCell {
+  control: string | null,
+  function: ExpectationFunction | null,
+  technique: string | null,
+}
+
+interface CellSent {
+  control?: string | null,
+  function?: ExpectationFunction | null,
+  technique?: string | null,
 }
 
 const namesWhatItTests = (tests: TestsSent | undefined): boolean =>
   (tests?.techniques?.length ?? 0) > 0 || (tests?.function ?? null) !== null || (tests?.defenceFamily ?? null) !== null;
 
+const namesACell = (test: CellSent | undefined): boolean =>
+  (test?.control ?? null) !== null || (test?.function ?? null) !== null || (test?.technique ?? null) !== null;
+
+/**
+ * The cell a message tests. `tests` is the shape `test` replaces: its first technique, its function,
+ * and the first control the family table gives its defence family.
+ */
+const cellOf = (test: CellSent | undefined, tests: TestsSent | undefined): AttackCell | null => {
+  if (namesACell(test)) {
+    return { control: test?.control ?? null, function: test?.function ?? null, technique: test?.technique ?? null };
+  }
+  if (!namesWhatItTests(tests)) {
+    return null;
+  }
+  const family = tests?.defenceFamily ?? null;
+  const [control] = family !== null && Object.hasOwn(SECURITY_PLATFORM_FAMILY_CONTROLS, family) ? SECURITY_PLATFORM_FAMILY_CONTROLS[family] ?? [] : [];
+  const fn = tests?.function ?? null;
+  return { control: control ?? null, function: fn, technique: fn === null ? null : tests?.techniques?.[0] ?? null };
+};
+
 const fileKind = (
   kind: (typeof OBSERVATION_KIND_VALUES)[number],
-  tests: TestsSent | undefined,
+  test: AttackCell | null,
 ): FindingDefinitionKind => {
   if (kind !== 'expectation') {
     return kind;
   }
-  return namesWhatItTests(tests) ? 'attack_simulation' : 'compliance_check';
+  return test !== null ? 'attack_simulation' : 'compliance_check';
 };
 
 /**
@@ -113,13 +150,19 @@ export const observationMessageSchema = z.strictObject({
   asset: observedAsset,
   kind: z.enum(OBSERVATION_KIND_VALUES),
   subSource: z.string().max(64).regex(/^[a-z0-9._-]+$/).nullable().optional(),
+  // An attack is named after its cell, so it may send none.
   subject: z.strictObject({
     code: text(MISCONFIGURATION_DETAIL_MAX_LENGTH),
     name: text(MISCONFIGURATION_DETAIL_MAX_LENGTH),
     description: text(FINDING_DEFINITION_DESCRIPTION_MAX_LENGTH),
     cwe: z.array(cweId).max(REPORTED_CWE_IDS_MAX).nullable().optional(),
-  }),
+  }).default({}),
   result: z.enum(OBSERVATION_RESULT_VALUES).nullable().optional(),
+  test: z.strictObject({
+    control: controlId.nullable().optional(),
+    function: z.enum(EXPECTATION_FUNCTION_VALUES).nullable().optional(),
+    technique: techniqueId.nullable().optional(),
+  }).refine((cell) => (cell.technique ?? null) === null || (cell.function ?? null) !== null).nullable().optional(),
   tests: z.strictObject({
     techniques: z.array(techniqueId).max(LIST_MAX_LENGTH).optional(),
     function: z.enum(EXPECTATION_FUNCTION_VALUES).nullable().optional(),
@@ -170,7 +213,12 @@ export const observationMessageSchema = z.strictObject({
   evidence: text(),
   remediation: text(),
   tags: z.array(textValue().min(1).max(LIST_MAX_LENGTH)).max(LIST_MAX_LENGTH).optional(),
-}).transform(({ kind, ...message }) => ({ ...message, kind: fileKind(kind, message.tests) }));
+})
+  .refine((message) => !(namesACell(message.test ?? undefined) && namesWhatItTests(message.tests)))
+  .transform(({ kind, test, tests, ...message }) => {
+    const cell = cellOf(test ?? undefined, tests);
+    return { ...message, test: cell, kind: fileKind(kind, cell) };
+  });
 
 /**
  * What one source says about one observation, as it sends it. The tenant, the source and its
@@ -224,8 +272,12 @@ export type AssetUnknownDetail = 'several_assets_match' | 'hints_too_weak';
 
 export type ObservationIgnoredReason = 'older' | 'never_opened' | 'already_closed';
 
-/** An accepted message whose `tests` differ from those its definition holds: the definition keeps its own. */
-type ObservationAcceptedNote = 'tests_differ';
+/**
+ * `tests_differ`: an accepted message whose `tests` differ from those its definition holds, the
+ * definition keeping its own. `no_control`: an attack naming no control the catalogue holds, which
+ * counts nowhere until a rule files it.
+ */
+type ObservationAcceptedNote = 'tests_differ' | 'no_control';
 
 /**
  * The ids of a message's `effects` written nowhere: a control or layer the catalogue does not hold,
@@ -244,6 +296,9 @@ export type ObservationAnswer =
 
 const isBlank = (value: string | null | undefined): boolean => !value?.trim();
 
+/** Whether a cell names something to recognize its test by: a control, or a technique. */
+const namesTestedCell = (cell: AttackCell | null): boolean => cell !== null && (cell.control !== null || cell.technique !== null);
+
 /** The rules between fields the schema does not say: why a well-formed message is refused, or null. */
 export const validateObservationMessage = (message: ValidObservationMessage): ObservationRefusal | null => {
   if (message.version !== OBSERVATION_MESSAGE_VERSION) {
@@ -257,10 +312,10 @@ export const validateObservationMessage = (message: ValidObservationMessage): Ob
   if (!OBSERVATION_STATUSES_BY_KIND[message.kind].includes(message.status)) {
     return 'status_not_allowed';
   }
-  if (test && namesWhatItTests(message.tests) !== (message.kind === 'attack_simulation')) {
+  if (test && (message.kind === 'attack_simulation' ? !namesTestedCell(message.test) : message.test !== null)) {
     return 'tests_contradict_kind';
   }
-  if (isBlank(message.subject.code) && isBlank(message.subject.name)) {
+  if (message.kind !== 'attack_simulation' && isBlank(message.subject.code) && isBlank(message.subject.name)) {
     return 'subject_missing';
   }
   if (message.kind === 'vulnerability' && !CVE_CODE.test(message.subject.code?.trim().toUpperCase() ?? '')) {

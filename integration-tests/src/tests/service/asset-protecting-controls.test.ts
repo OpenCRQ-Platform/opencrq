@@ -21,8 +21,8 @@ const daysAgo = (days: number): Date => new Date(Date.now() - days * DAY_MS);
 const TECHNIQUE_ID_BY_EXTERNAL_ID = new Map(mitreTechniquesData.map((technique) => [technique.externalId, technique.id]));
 const techniqueId = (externalId: string): string => TECHNIQUE_ID_BY_EXTERNAL_ID.get(externalId)!;
 
-// ISPM implements IDP, which protects a web application. The EDR family implements EDR and OSH,
-// neither of which protects a web application.
+// ISPM implements IDP, which protects a web application. The EDR family implements EDR,
+// which does not protect a web application.
 const ISPM = 'ISPM';
 const EDR_FAMILY = 'EDR';
 
@@ -355,7 +355,7 @@ describe('Asset protecting controls', () => {
     // holding only this asset, the two must agree on every technique of every control.
     it('should read in the fleet what it reads here when the estate is this asset alone', async () => {
       await services.withOrigin(adminOrigin).crqIndicatorSettings.updateCrqIndicatorSettings({ measuredValidityDays: 30 });
-      const grid = [ISPM, EDR_FAMILY, 'XDR', 'NDR', 'SIEM'].flatMap((securityPlatformType) =>
+      const grid = [ISPM, EDR_FAMILY, 'NDR', 'SIEM', 'LLM_FIREWALL'].flatMap((securityPlatformType) =>
         ['T1110', 'T1110.001', 'T1003', 'T1003.006', 'T1027', 'T1190'].flatMap((technique) =>
           (['prevention', 'detection'] as const).map((expectationType) => ({ securityPlatformType, technique, expectationType }))));
       // Each result tested twice, by scenarios measured on different days, some past the window.
@@ -371,7 +371,7 @@ describe('Asset protecting controls', () => {
         assetCount: entry.here.prevention === null && entry.here.detection === null ? 0 : 1,
       })));
       expect(new Set(controls.filter((entry) => entry.standsOn.some((technique) => technique.here.prevention !== null)).map((entry) => entry.externalId)).size)
-        .toBeGreaterThan(3);
+        .toBeGreaterThan(1);
     });
   });
 

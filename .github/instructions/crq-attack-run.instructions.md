@@ -831,13 +831,14 @@ observation when its message entered (`observation_rule_effects`, `matchMappingR
 rule's id and name. A rule reads the message and its sender, never another observation; an observation
 a `replace` rule entered on asserts its source's values for nothing. Creating, editing, disabling or
 deleting a rule writes no mapping: it applies to the messages entering after it, and an older message
-changes nothing. A row a removal drops counts for nothing. An attack simulation testing a technique for a defence family is a
-vote in tested efficacy and decides no asset alone. No tenant starts with a rule: the OpenAEV
+changes nothing. A row a removal drops counts for nothing. An attack simulation is recognized by the cell it tests
+(a control, a function, a technique), and the row naming its cell's control, or a rule's row, is a
+vote in tested efficacy that decides no asset alone; any other row of it decides as a defect's does. No tenant starts with a rule: the OpenAEV
 connector and the platform seed declare in each message's `effects` what it touches, through one
-function (`tlsPqcCheckEffects`, `defenceFamilyEffects`, `supporting-assets/openaev-effects.ts`): no
+function (`tlsPqcCheckEffects`, `supporting-assets/openaev-effects.ts`), and the platform writes an attack's cell control itself: no
 hybrid key exchange and no TLS 1.3 (which rules out a hybrid key exchange) against `DIT-PQC`, legacy
 protocol and weak certificate against `DIT`, every `tls-pqc` check measuring `DIT-PQC`, so the six
-checks all decide the layer, and a technique test the controls its defence family implements. Each kind
+checks all decide the layer, and a technique test the control of its cell, one message per control its defence family stands for (`defenceFamilyControls`). Each kind
 is a check of its own, one finding per asset with one observation per port, passed or failed
 (`buildTlsPqcMessages`); a failed handshake and a port not checked are no checks and leave the port's checks as they were, and a
 definition no row names moves no figure. The mapping is read at every reading
@@ -1000,18 +1001,18 @@ daily and after each sync, outside its write transaction. The counting happens i
 and grain), never on the tests loaded one by one, which on the large estate are some 400,000 rows.
 `N` is every `host` asset of the scope's estate, through `estateFilter`, whatever its `last_seen_at`
 and whichever sources report it, a lab VM only OpenAEV knows included. A test is one observation
-of a host of that population: the finding is the technique or sub-technique, expectation type and
-platform type, each scenario one of its observations (`viewsByTestRun`,
+of a host of that population: the finding is the cell (control, function, technique or sub-technique),
+each source's test in each scenario one of its observations (`viewsByTestRun`,
 `supporting-assets/test-runs.ts`), read at its latest result, so a replay of the scenario refreshes
-the test rather than adding one. Only an open observation carrying a result, of a finding still
+the test rather than adding one, and every open observation is one vote. Only an open observation carrying a result, of a finding still
 standing, votes (`standingVote`, `control-validation/repository.ts`): Applicable or Passed. A Resolved or Set aside finding and
 one whose observations are all retired, fixed or withdrawn cast none. Every vote counts in `T`, none
 deduplicated per host: a host tested on two sub-techniques, or by two scenarios, weighs two tests,
 and a failure on one is never hidden by a success on the other. `n` counts the distinct hosts among
 those tests. A test votes for the controls its definition's mapping names as voting
-(`votingDefinitionControls`, `control-points/check-runs.ts`: a row testing a defence family, measuring
-nothing, no removal dropping it), whatever the control covers and whatever source reported it: the
-connector declares the controls the platform family table names, and a rule the tenant adds, disables
+(`votingDefinitionControls`, `control-points/check-runs.ts`: an attack's row naming its cell's control
+or written by a rule, measuring nothing, no removal dropping it), whatever the control covers and
+whatever source reported it: the cell names the control, and a rule the tenant adds, disables
 or points at another control moves the vote once the observation's next message entered. It is filed under the
 parent technique, the only one the engine prices. With a validation validity window
 (`measuredValidityDays`), an observation last seen before it casts no vote; without one, a scenario no

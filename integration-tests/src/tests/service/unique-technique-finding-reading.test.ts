@@ -17,8 +17,9 @@ const daysAgo = (days: number): Date => new Date(Date.now() - days * DAY_MS);
 const TECHNIQUE_ID_BY_EXTERNAL_ID = new Map(mitreTechniquesData.map((technique) => [technique.externalId, technique.id]));
 const techniqueId = (externalId: string): string => TECHNIQUE_ID_BY_EXTERNAL_ID.get(externalId)!;
 
-// ISPM implements IDP, which covers T1110 for prevention, and IGA, which does not.
+// ISPM files its tests on IDP, which covers T1110 for prevention.
 const ISPM = 'ISPM';
+const IDP = 'IDP';
 
 describe('Unique technique finding reading', () => {
   let adminOrigin: EventOrigin;
@@ -98,7 +99,7 @@ describe('Unique technique finding reading', () => {
         current: false,
         estate: { held: 1, total: 3 },
         missingAssetCount: 2,
-        securityPlatformTypes: ['EDR', ISPM],
+        securityPlatformTypes: ['EDR', IDP],
         lastTestAt: expect.any(Date),
       },
       {
@@ -119,14 +120,13 @@ describe('Unique technique finding reading', () => {
     expect(detection).toMatchObject({ estate: null, missingAssetCount: 0, securityPlatformTypes: [], lastTestAt: null });
   });
 
-  it('should say the missing findings lower the control their platform implements on the technique, and not one off it', async () => {
+  it('should say the missing findings lower the control their cell tests', async () => {
     await insertResult(await createAsset('Payments portal'), 'applicable');
 
     const reading = await read();
 
     expect(reading?.controls.map(({ externalId, effect, securityPlatformTypes }) => ({ externalId, effect, securityPlatformTypes }))).toEqual([
-      { externalId: 'IDP', effect: 'lowers', securityPlatformTypes: [ISPM] },
-      { externalId: 'IGA', effect: 'not_covered', securityPlatformTypes: [ISPM] },
+      { externalId: 'IDP', effect: 'lowers', securityPlatformTypes: [IDP] },
     ]);
   });
 
@@ -198,8 +198,8 @@ describe('Unique technique finding reading', () => {
 
       expect(page.total).toBe(2);
       expect(page.items.map(({ evidenceId, state, securityPlatformType, previous }) => ({ evidenceId, state, securityPlatformType, previous: previous?.state ?? null }))).toEqual([
-        { evidenceId: finding, state: 'dismissed', securityPlatformType: ISPM, previous: 'applicable' },
-        { evidenceId: finding, state: 'applicable', securityPlatformType: ISPM, previous: null },
+        { evidenceId: finding, state: 'dismissed', securityPlatformType: IDP, previous: 'applicable' },
+        { evidenceId: finding, state: 'applicable', securityPlatformType: IDP, previous: null },
       ]);
     });
   });

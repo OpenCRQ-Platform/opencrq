@@ -231,7 +231,8 @@ export const syncObservationStreams = async (deps: ObservationPhaseDeps): Promis
       });
       if (messages.length > 0) {
         evidenceRows.push(...messages);
-        written.push({ observationId: observation.id, platformTypes: messages.flatMap((message) => message.tests?.defenceFamily ?? []) });
+        // The refresh matches these on the finding's `security_platform_type`, which holds its cell's control, empty for none.
+        written.push({ observationId: observation.id, platformTypes: [...new Set(messages.map((message) => message.test?.control ?? ''))] });
       }
     }
     if (evidenceRows.length > 0) {

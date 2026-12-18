@@ -3,11 +3,12 @@ import {
   assetEvidence,
   assetEvidenceHistory,
   assetEvidenceSources,
+  controlCapabilities,
   controlCapabilityEdges,
   controlCapabilityTechniqueOverrides,
   controlProvenPostureHistory,
+  findingDefinitions,
   mergeFindings,
-  securityPlatformFamilies,
   securityPlatformFamilyControls,
   TECHNIQUE_T1027,
 } from '@app/module';
@@ -92,21 +93,30 @@ describe('Proven posture history', () => {
   };
 
   /**
-   * On an asset of its own, one open observation per security platform family carrying no result:
-   * its family's controls become votable through it, and it casts no vote.
+   * On an asset of its own, one open observation per control a security platform family implements,
+   * carrying no result: the control becomes votable through it, and it casts no vote.
    */
   const observeEveryFamily = async (tenantId: string, origin: EventOrigin): Promise<void> => {
     const assetId = uuidv7();
     await services.withOrigin(origin).supportingAssets.createSupportingAsset({
       id: assetId, name: 'Every family', description: null, ownerId: null, exposure: 'unknown', categoryId: 'host', criticality: 'unknown',
     });
-    for (const { family } of await db.select({ family: securityPlatformFamilies.platformTypeKey }).from(securityPlatformFamilies)) {
-      const evidenceId = uuidv7();
-      await db.insert(assetEvidence).values(await withDefinitions([{
-        id: evidenceId, supportingAssetId: assetId, tenantId, mitreTechniqueId: TECHNIQUE_T1027, expectationType: 'prevention', securityPlatformType: family, sourceScenarioId: 'every-family',
-      }]));
+    const controls = await db
+      .selectDistinct({ id: controlCapabilities.id, externalId: controlCapabilities.externalId })
+      .from(securityPlatformFamilyControls)
+      .innerJoin(controlCapabilities, eq(controlCapabilities.id, securityPlatformFamilyControls.capabilityId));
+    for (const control of controls) {
+      const [definitionId, evidenceId] = [uuidv7(), uuidv7()];
+      await db.insert(findingDefinitions).values({
+        id: definitionId, tenantId, kind: 'attack_simulation', identifier: `${control.externalId}:prevent:T1027`, name: 'Obfuscated Files or Information',
+        testsTechniques: ['T1027'], testsFunction: 'prevent', attackCapabilityId: control.id, attackFunction: 'prevent', attackTechnique: 'T1027',
+      });
+      await db.insert(assetEvidence).values({
+        id: evidenceId, supportingAssetId: assetId, tenantId, definitionId, mitreTechniqueId: TECHNIQUE_T1027, expectationType: 'prevention',
+        attackCapabilityId: control.id, attackFunction: 'prevent', attackTechnique: 'T1027', securityPlatformType: control.externalId, sourceScenarioId: 'every-family',
+      });
       const [{ id: sourceId }] = await db.insert(assetEvidenceSources).values([{
-        id: uuidv7(), tenantId, assetEvidenceId: evidenceId, source: 'openaev', sourceFindingId: `every-family:${family}`, status: 'open', result: null,
+        id: uuidv7(), tenantId, assetEvidenceId: evidenceId, source: 'openaev', sourceFindingId: `every-family:${control.externalId}`, status: 'open', result: null,
       }]).returning({ id: assetEvidenceSources.id });
       await declareFamilyEffects(sourceId);
     }

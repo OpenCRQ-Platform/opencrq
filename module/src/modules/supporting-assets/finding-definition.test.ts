@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ValidObservationMessage } from './observation-message';
-import { definitionTestsDiffer, findingDefinitionIdentifier, findingDefinitionOfMessage } from './finding-definition';
+import { attackCellIdentifier, definitionTestsDiffer, findingDefinitionIdentifier, findingDefinitionOfMessage } from './finding-definition';
 import { observationMessageSchema } from './observation-message';
 
 const FINDING_ID = '0193f2a0-0000-7000-8000-000000000001';
@@ -50,22 +50,47 @@ describe('findingDefinitionOfMessage', () => {
         testsTechniques: null,
         testsFunction: null,
         testsFamily: null,
+        attackCapabilityId: null,
+        attackFunction: null,
+        attackTechnique: null,
       });
   });
 
-  it('keeps what an attack tests', () => {
-    const definition = findingDefinitionOfMessage(message({
-      kind: 'attack_simulation',
-      result: 'fail',
-      subject: { code: 'T1059.001:prevention:EDR', name: 'PowerShell' },
-      tests: { techniques: ['T1059.001'], function: 'prevent', defenceFamily: 'EDR' },
-    }), { id: FINDING_ID, cveId: null });
+  it('files an attack under its cell, named after its technique, with no code and the control row it tests', () => {
+    const attack = message({ kind: 'attack_simulation', result: 'fail', test: { control: 'EDR', function: 'prevent', technique: 'T1059.001' } });
 
-    expect(definition).toMatchObject({ identifier: 'T1059.001:prevention:EDR', testsTechniques: ['T1059.001'], testsFunction: 'prevent', testsFamily: 'EDR' });
+    expect(findingDefinitionOfMessage(attack, { id: FINDING_ID, cveId: null, attackCapabilityId: 'capability-1' }, new Map([['T1059.001', 'PowerShell']])))
+      .toMatchObject({
+        identifier: 'EDR:prevent:T1059.001',
+        code: null,
+        name: 'PowerShell',
+        testsTechniques: ['T1059.001'],
+        testsFunction: 'prevent',
+        testsFamily: null,
+        attackCapabilityId: 'capability-1',
+        attackFunction: 'prevent',
+        attackTechnique: 'T1059.001',
+      });
+  });
+
+  it('names an attack after its technique id when no name is known, and after its control and function when it names no technique', () => {
+    const named = (test: Record<string, unknown>) => findingDefinitionOfMessage(message({ kind: 'attack_simulation', result: 'fail', test }), { id: FINDING_ID, cveId: null })?.name;
+
+    expect(named({ control: 'EDR', function: 'prevent', technique: 'T1059.001' })).toBe('T1059.001');
+    expect(named({ control: 'SAT', function: 'prevent' })).toBe('SAT prevent');
+    expect(named({ function: 'detect', technique: 'T1003' })).toBe('T1003');
   });
 
   it('files no vulnerability without its CVE row', () => {
     expect(findingDefinitionOfMessage(message({ kind: 'vulnerability', subject: { code: 'CVE-2024-38063' } }), { id: FINDING_ID, cveId: null })).toBeNull();
+  });
+});
+
+describe('attackCellIdentifier', () => {
+  it('lists the levels of the cell down to the last it names, the control left empty when it names none', () => {
+    expect(attackCellIdentifier({ control: 'EDR', function: 'prevent', technique: 'T1003.001' })).toBe('EDR:prevent:T1003.001');
+    expect(attackCellIdentifier({ control: null, function: 'prevent', technique: 'T1003' })).toBe(':prevent:T1003');
+    expect(attackCellIdentifier({ control: 'SAT', function: 'prevent', technique: null })).toBe('SAT:prevent');
   });
 });
 

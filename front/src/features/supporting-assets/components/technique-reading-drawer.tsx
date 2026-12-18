@@ -271,7 +271,7 @@ const TestSection: FunctionComponent<{
           <>
             <div role="table" className="flex flex-col border-t border-elevation-subtle">
               <div role="row" className="grid grid-cols-[minmax(0,1fr)_150px_56px_96px] items-center gap-3 py-2 font-content-caption text-content-caption uppercase text-default-secondary">
-                <span role="columnheader"><Trans>Security platform</Trans></span>
+                <span role="columnheader"><Trans>Control tested</Trans></span>
                 <span role="columnheader"><Trans>Status</Trans></span>
                 <span role="columnheader" className="text-right"><Trans>Here</Trans></span>
                 <span role="columnheader" className="text-right"><Trans>Last test</Trans></span>
@@ -282,7 +282,7 @@ const TestSection: FunctionComponent<{
                   role="row"
                   className="grid min-h-11 grid-cols-[minmax(0,1fr)_150px_56px_96px] items-center gap-3 border-t border-elevation-subtle font-content-compact text-content-compact"
                 >
-                  <span role="cell" className="truncate font-medium">{platform.securityPlatformType ?? t`Unknown platform`}</span>
+                  <span role="cell" className="truncate font-medium">{platform.securityPlatformType || t`No control named`}</span>
                   <span role="cell"><Chip severity={heldSeverityBand(platform)} label={testStatusLabel(type, testStatus(platform))} /></span>
                   <span role="cell" className="text-right tabular-nums">{tallyFigure(platform)}</span>
                   <span role="cell" className="text-right text-default-secondary">

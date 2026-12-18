@@ -30,9 +30,14 @@ const standingMapping = (views: ReadContext['views']): SQL => {
   )`;
 };
 
-/** A test of a technique for a defence family votes in tested efficacy and decides no asset alone. */
-const decidesAlone = (views: ReadContext['views']): SQL =>
-  sql`(not ${isTestKind(views.findingDefinitions.kind)} or ${views.findingDefinitions.testsFamily} is null)`;
+/**
+ * An attack votes in tested efficacy on the control its cell tests and on those a rule files it under,
+ * and decides no asset alone there; what else its mapping names it decides like a defect.
+ */
+const decidesAlone = (views: ReadContext['views']): SQL => sql`not (
+  ${views.findingDefinitions.kind} = 'attack_simulation'
+  and (${views.findingDefinitionMappings.capabilityId} is not distinct from ${views.findingDefinitions.attackCapabilityId} or ${views.findingDefinitionMappings.origin} = 'rule')
+)`;
 
 /** A mapping row, with its definition joined, that decides the control it names. */
 export const decidingMappingRow = (views: ReadContext['views']): SQL => sql`(${decidesAlone(views)} and ${standingMapping(views)})`;
@@ -354,7 +359,7 @@ export const findAssetControlObservations = async (
         definitionId: mappings.definitionId,
         capabilityId: mappings.capabilityId,
         capabilityExternalId: views.controlCapabilities.externalId,
-        isCheck: sql<boolean>`${isTestKind(views.findingDefinitions.kind)} and ${views.findingDefinitions.testsFunction} is null`,
+        isCheck: sql<boolean>`${views.findingDefinitions.kind} = 'compliance_check'`,
       })
       .from(mappings)
       .innerJoin(views.findingDefinitions, eq(views.findingDefinitions.id, mappings.definitionId))

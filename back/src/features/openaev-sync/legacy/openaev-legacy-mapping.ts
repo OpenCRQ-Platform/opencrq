@@ -1,4 +1,5 @@
 import type { ObservationMessage } from '@app/module';
+import { defenceFamilyControls } from '@app/module';
 import type { InjectExpectationOutput, InjectExpectationResult, OpenaevCveRawRow, RelatedFindingOutput } from './openaev-legacy-types';
 import type { OpenaevLinker } from '../openaev-mapping-utils';
 import { expectationObservationId, findingLink, isAttackTechniqueId, mapExpectationType, openaevCveMessage, techniqueTestLink, techniqueTestMessage } from '../openaev-mapping-utils';
@@ -224,25 +225,29 @@ export const buildExpectationMessages = (params: {
         const verb = expectationType === 'prevention'
           ? (isExposed ? 'Not prevented' : 'Prevented')
           : (isExposed ? 'Not detected' : 'Detected');
-        messages.push(techniqueTestMessage({
-          id: expectationObservationId({
-            openaevAssetId: exp.inject_expectation_asset!,
-            techniqueExternalId: externalId,
+        const controls = defenceFamilyControls(securityPlatformType);
+        for (const control of controls.length === 0 ? [null] : controls) {
+          messages.push(techniqueTestMessage({
+            id: expectationObservationId({
+              openaevAssetId: exp.inject_expectation_asset!,
+              techniqueExternalId: externalId,
+              expectationType,
+              securityPlatformType,
+              scenarioId,
+              control,
+            }),
+            assetId: supportingAssetId,
+            observedAt: exerciseUpdatedAt ? new Date(exerciseUpdatedAt) : new Date(),
+            technique: { externalId, name: techniqueName },
             expectationType,
-            securityPlatformType,
+            control,
+            isExposed,
             scenarioId,
-          }),
-          assetId: supportingAssetId,
-          observedAt: exerciseUpdatedAt ? new Date(exerciseUpdatedAt) : new Date(),
-          technique: { externalId, name: techniqueName },
-          expectationType,
-          securityPlatformType,
-          isExposed,
-          scenarioId,
-          scenarioName,
-          link: techniqueTestLink(linkTo, { injectId: exp.inject_expectation_inject!, simulationId: exerciseId }),
-          reason: `${verb} by ${securityPlatformType}`,
-        }));
+            scenarioName,
+            link: techniqueTestLink(linkTo, { injectId: exp.inject_expectation_inject!, simulationId: exerciseId }),
+            reason: `${verb} by ${securityPlatformType}`,
+          }));
+        }
       }
     }
   }

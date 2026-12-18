@@ -33,7 +33,7 @@ export const UniqueTechniqueEvents: FunctionComponent<UniqueTechniqueEventsProps
       onShowOlder={() => setPageCount((count) => count + 1)}
       kind="technique"
       connectorName={connectorName}
-      memberDetail={(event) => (event.securityPlatformType === null ? null : <Chip label={event.securityPlatformType} />)}
+      memberDetail={(event) => (event.securityPlatformType ? <Chip label={event.securityPlatformType} /> : null)}
     />
   );
 };
