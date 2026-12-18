@@ -39,7 +39,7 @@ describe('the effects the platform seed declares', () => {
   });
 
   it('give the seeded technique tests the cells and the keys openaev-techniques sends', () => {
-    const cellsById = (name: keyof typeof FINDINGS_SOURCES) => new Map(sent(name).map((message) => [message.id, message.kind === 'attack_simulation' ? message.test : undefined]));
+    const cellsById = (name: keyof typeof FINDINGS_SOURCES) => new Map(sent(name).map((message) => [message.id, message.kind === 'attack_simulation' && message.test ? { ...message.test, procedure: message.test.procedure ?? null } : undefined]));
     const declared = cellsById('openaev-techniques');
     const seeded = cellsById('platform-seed-technique-tests');
 

@@ -27,6 +27,7 @@ import {
 } from '@app/module';
 import type { OpenaevObject } from '@app/utils';
 import { openaevLink } from '@app/utils';
+import type { Procedure } from './openaev-procedures';
 import type {
   AiTargetAsset,
   AssetInventoryRow,
@@ -448,9 +449,9 @@ export const mergeAiTargetDetail = (base: ConnectorAssetInput, detail: AiTargetA
 const CVE_IDENTIFIER_PATTERN = /^CVE-\d{4}-\d{4,}$/i;
 
 /**
- * One per OpenAEV asset, technique, expectation type, security platform type, scenario and control the
- * platform type stands for, the grain of the observation on that asset. A platform type standing for
- * no control adds none.
+ * One per OpenAEV asset, technique, expectation type, security platform type, scenario, control the
+ * platform type stands for and procedure, the grain of the observation on that asset. A platform type
+ * standing for no control adds none, and a test with no procedure adds none.
  */
 export const expectationObservationId = (key: {
   openaevAssetId: string,
@@ -459,7 +460,12 @@ export const expectationObservationId = (key: {
   securityPlatformType: string,
   scenarioId: string,
   control: string | null,
-}): string => `${key.openaevAssetId}:${key.techniqueExternalId}:${key.expectationType}:${key.securityPlatformType}:${key.scenarioId}${key.control === null ? '' : `:${key.control}`}`;
+  procedure?: Procedure | null,
+}): string => [
+  key.openaevAssetId, key.techniqueExternalId, key.expectationType, key.securityPlatformType, key.scenarioId,
+  ...(key.control === null ? [] : [key.control]),
+  ...(key.procedure ? [key.procedure.id] : []),
+].join(':');
 
 const TESTED_FUNCTIONS: Readonly<Record<ExpectationType, 'prevent' | 'detect'>> = { prevention: 'prevent', detection: 'detect' };
 
@@ -472,6 +478,7 @@ export interface TechniqueTest {
   expectationType: ExpectationType,
   /** The control the test ran against, null when its platform type stands for none. */
   control: string | null,
+  procedure: Procedure | null,
   isExposed: boolean,
   scenarioId: string,
   scenarioName: string | null,
@@ -511,7 +518,7 @@ export const techniqueTestMessage = (test: TechniqueTest): ObservationMessage =>
   observedAt: test.observedAt,
   asset: { assetId: test.assetId },
   kind: 'attack_simulation',
-  test: { control: test.control, function: TESTED_FUNCTIONS[test.expectationType], technique: test.technique.externalId },
+  test: { control: test.control, function: TESTED_FUNCTIONS[test.expectationType], technique: test.technique.externalId, procedure: test.procedure },
   result: test.isExposed ? 'fail' : 'pass',
   status: 'open',
   provenance: { campaign: { id: test.scenarioId, name: test.scenarioName }, link: test.link },
@@ -554,6 +561,8 @@ export const openaevCveMessage = (finding: {
  * per-type verdict to look up, follows `expectation_status` (anything but `SUCCESS`, `PARTIAL`
  * included, fails).
  *
+ * `procedureOf` names the procedure behind an observation's result, when one alone produced it.
+ *
  * The id is `expectationObservationId` and the campaign the scenario, so every replay of it lands on
  * the same finding. A simulation or inject OpenAEV pruned leaves a link to what remains of them.
  */
@@ -562,9 +571,10 @@ export const buildAttackMessages = (params: {
   linkTo: OpenaevLinker,
   assetIdMap: ReadonlyMap<string, string>,
   techniqueNames: ReadonlyMap<string, string>,
+  procedureOf?: (observation: AttackObservation) => Procedure | null,
   onSkippedTechnique?: (externalId: string) => void,
 }): Array<ObservationMessage> => {
-  const { observations, linkTo, assetIdMap, techniqueNames, onSkippedTechnique } = params;
+  const { observations, linkTo, assetIdMap, techniqueNames, procedureOf, onSkippedTechnique } = params;
   const messages: Array<ObservationMessage> = [];
 
   for (const observation of observations) {
@@ -592,6 +602,7 @@ export const buildAttackMessages = (params: {
     const verdicts = reportingTypes.length > 0
       ? reportingTypes.map((type) => ({ securityPlatformType: type, isExposed: !succeededTypes.has(type) }))
       : [{ securityPlatformType: 'unknown', isExposed: observation.expectation_status !== 'SUCCESS' }];
+    const procedure = procedureOf?.(observation) ?? null;
 
     for (const { securityPlatformType, isExposed } of verdicts) {
       const verb = expectationType === 'prevention'
@@ -607,12 +618,14 @@ export const buildAttackMessages = (params: {
             securityPlatformType,
             scenarioId: observation.scenario_id,
             control,
+            procedure,
           }),
           assetId: supportingAssetId,
           observedAt: new Date(observation.last_verified_at),
           technique: { externalId: observation.attack_pattern_external_id, name: techniqueName },
           expectationType,
           control,
+          procedure,
           isExposed,
           scenarioId: observation.scenario_id,
           scenarioName: observation.scenario_name,

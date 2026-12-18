@@ -519,6 +519,9 @@ export const openaevSyncHandler: JobHandler<OpenaevSyncPayload, OpenaevSyncState
         client: {
           searchAttackObservations: client.searchAttackObservations,
           searchVulnerabilityObservations: client.searchVulnerabilityObservations,
+          searchSimulationInjects: tlsPqcClient.searchSimulationInjects,
+          getInjectorContractAttackPatterns: client.getInjectorContractAttackPatterns,
+          getAttackPatternExternalId: client.getAttackPatternExternalId,
         },
         linkTo: linkerFor(openaevTenantId),
         svc,

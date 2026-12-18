@@ -64,7 +64,7 @@ any field the schema does not know, is refused.
 | `evidence` | no | Why the source reports it, naming no campaign: `provenance.campaign.name` names it. | On the observation, and in the history line the observation writes on its finding. |
 | `remediation` | no | How to fix it, in the source's words. | On the observation. |
 | `tags` | no | The source's own labels. | On the observation. Its finding carries the tags of its open observations, and its unique finding those of its findings. |
-| `test` | for an attack simulation | The cell the attack tests: `control`, the external id of a control of the catalogue, `function`, `prevent` or `detect`, and `technique`, an ATT&CK technique id, which needs its function. See [Attacks](#attacks). | On the definition, as its identity. |
+| `test` | for an attack simulation | The cell the attack tests: `control`, the external id of a control of the catalogue, `function`, `prevent` or `detect`, `technique`, an ATT&CK technique id, which needs its function, and `procedure`, which needs its technique: `id`, the tool's id prefixed by the tool (`openaev:7ae7102c`), and `name`. See [Attacks](#attacks). | On the definition, as its identity. |
 | `tests` | no | The shape `test` replaces, accepted for a while: `techniques`, `function` and `defenceFamily`. It is read as the cell of its first technique, its function and the first control its defence family stands for. Refused beside `test`. | As `test`. |
 | `provenance.campaign.id` | with a campaign | The plan a test was played in, whatever the source calls it. One `id` sent in two campaigns is two observations of one finding. | On the observation, as part of its key, and on its verdicts. |
 | `provenance.campaign.name` | no | The campaign's name. | On the observation, and in the history line the observation writes on its finding: see below. |
@@ -103,11 +103,12 @@ vote with its latest result, and the finding is in the worst state its open obse
 ```
 
 The control may be left out when the source does not know it, and the test then counts for no control
-until a mapping rule files it; it still names a technique. The technique may be left out too, for a
+until a mapping rule files it; it still names a technique. A procedure, the precise way the technique
+was played, belongs to the identity: two procedures are two findings, both counted in their technique's cell. The technique may be left out too, for a
 test of a control and a function alone (a phishing exercise that only says the mail was blocked): it
 is kept and shown, and votes in no technique. A message carries one result: a source whose
 tool reports for several controls sends one message per control. The finding is named after its
-technique, else its control and its function.
+procedure, else its technique, else its control and its function.
 
 ### Metadata
 

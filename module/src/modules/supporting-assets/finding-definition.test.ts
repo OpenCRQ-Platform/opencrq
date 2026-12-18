@@ -53,6 +53,8 @@ describe('findingDefinitionOfMessage', () => {
         attackCapabilityId: null,
         attackFunction: null,
         attackTechnique: null,
+        attackProcedureId: null,
+        attackProcedureName: null,
       });
   });
 
@@ -81,6 +83,23 @@ describe('findingDefinitionOfMessage', () => {
     expect(named({ function: 'detect', technique: 'T1003' })).toBe('T1003');
   });
 
+  it('names an attack after its procedure, and files the procedure with its definition', () => {
+    const attack = message({
+      kind: 'attack_simulation',
+      result: 'fail',
+      test: { control: 'EDR', function: 'prevent', technique: 'T1059.001', procedure: { id: 'openaev:7ae7102c', name: ' PowerShell download cradle ' } },
+    });
+
+    expect(findingDefinitionOfMessage(attack, { id: FINDING_ID, cveId: null }, new Map([['T1059.001', 'PowerShell']])))
+      .toMatchObject({
+        identifier: 'EDR:prevent:T1059.001:openaev:7ae7102c',
+        name: 'PowerShell download cradle',
+        attackTechnique: 'T1059.001',
+        attackProcedureId: 'openaev:7ae7102c',
+        attackProcedureName: 'PowerShell download cradle',
+      });
+  });
+
   it('files no vulnerability without its CVE row', () => {
     expect(findingDefinitionOfMessage(message({ kind: 'vulnerability', subject: { code: 'CVE-2024-38063' } }), { id: FINDING_ID, cveId: null })).toBeNull();
   });
@@ -88,9 +107,16 @@ describe('findingDefinitionOfMessage', () => {
 
 describe('attackCellIdentifier', () => {
   it('lists the levels of the cell down to the last it names, the control left empty when it names none', () => {
-    expect(attackCellIdentifier({ control: 'EDR', function: 'prevent', technique: 'T1003.001' })).toBe('EDR:prevent:T1003.001');
-    expect(attackCellIdentifier({ control: null, function: 'prevent', technique: 'T1003' })).toBe(':prevent:T1003');
-    expect(attackCellIdentifier({ control: 'SAT', function: 'prevent', technique: null })).toBe('SAT:prevent');
+    expect(attackCellIdentifier({ control: 'EDR', function: 'prevent', technique: 'T1003.001', procedure: null })).toBe('EDR:prevent:T1003.001');
+    expect(attackCellIdentifier({ control: null, function: 'prevent', technique: 'T1003', procedure: null })).toBe(':prevent:T1003');
+    expect(attackCellIdentifier({ control: 'SAT', function: 'prevent', technique: null, procedure: null })).toBe('SAT:prevent');
+  });
+
+  it('appends the procedure id to the technique, so two procedures of one technique are two identifiers', () => {
+    const cell = { control: 'EDR', function: 'prevent' as const, technique: 'T1003.001' };
+
+    expect(attackCellIdentifier({ ...cell, procedure: { id: 'openaev:7ae7102c', name: 'LSASS dump' } })).toBe('EDR:prevent:T1003.001:openaev:7ae7102c');
+    expect(attackCellIdentifier({ ...cell, procedure: { id: 'openaev:b2', name: 'LSASS dump' } })).not.toBe(attackCellIdentifier({ ...cell, procedure: { id: 'openaev:7ae7102c', name: 'LSASS dump' } }));
   });
 });
 

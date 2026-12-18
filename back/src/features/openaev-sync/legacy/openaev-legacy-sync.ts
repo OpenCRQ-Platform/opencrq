@@ -5,6 +5,8 @@ import type { OpenaevSyncPayload, OpenaevSyncState, TenantOutput } from '../open
 import type { OpenaevLegacyClient } from './openaev-legacy-client';
 import type { InjectResponse, LegacyExerciseEntry, OpenaevCveRawRow } from './openaev-legacy-types';
 import type { CveFindingsTransaction } from '../cve-findings-transaction';
+import type { Procedure } from '../openaev-procedures';
+import { procedureOfContract } from '../openaev-procedures';
 import { mapWithConcurrency, sleep } from '../../../utils';
 import { createLogger } from '../../../utils/logger';
 import { OpenaevNotFoundError } from '../openaev-api-client';
@@ -145,9 +147,14 @@ export const runLegacySync = async (deps: LegacySyncDeps): Promise<void> => {
     const injectIds = [...new Set(relevant.map((e) => e.inject_expectation_inject!))];
     logTrace('Injects', { exerciseId, total: injectIds.length });
     const exerciseInjectPatterns = new Map<string, Array<string>>();
+    const exerciseInjectProcedures = new Map<string, Procedure>();
     await mapWithConcurrency(injectIds, FETCH_CONCURRENCY, async (injectId) => {
       const inject = await getInjectData(openaevTenantId, injectId);
       exerciseInjectPatterns.set(injectId, inject.inject_attack_patterns.map((ap) => ap.attack_pattern_external_id));
+      const contractId = inject.inject_injector_contract?.injector_contract_id;
+      if (contractId) {
+        exerciseInjectProcedures.set(injectId, procedureOfContract(contractId, inject.inject_injector_contract?.injector_contract_labels));
+      }
     }, ctx.signal);
     if (ctx.signal.aborted) {
       return new Map();
@@ -169,6 +176,7 @@ export const runLegacySync = async (deps: LegacySyncDeps): Promise<void> => {
       linkTo: linkerFor(openaevTenantId),
       assetIdMap,
       exerciseInjectPatterns,
+      exerciseInjectProcedures,
       techniqueNames,
       scenarioId,
       scenarioName,

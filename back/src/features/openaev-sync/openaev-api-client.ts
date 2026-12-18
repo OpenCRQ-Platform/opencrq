@@ -10,7 +10,9 @@ import {
   attackObservationSchema,
   attackPathGraphSchema,
   attackPathSimulationSchema,
+  attackPatternExternalIdSchema,
   endpointEntitySchema,
+  injectorContractAttackPatternsSchema,
   openaevAssetGroupSchema,
   openaevMarkingDefinitionSchema,
   openaevPageSchema,
@@ -247,6 +249,17 @@ export const createOpenaevClient = (baseUrl: string, token: string, signal: Abor
     ): Promise<SnapshotPage<VulnerabilityObservation>> => {
       const raw = await post(tenantPath(tenantId, '/snapshot/vulnerability-observations/search'), snapshotRequestBody(cursor), SNAPSHOT_STATUS_MESSAGES);
       return snapshotSearchOutputSchema(vulnerabilityObservationSchema).parse(raw);
+    },
+
+    /** A contract's attack patterns, by OpenAEV's own ids: what tells which injects play a technique. */
+    getInjectorContractAttackPatterns: async (tenantId: string, contractId: string): Promise<Array<string>> => {
+      const raw = await get(tenantPath(tenantId, `/injector_contracts/${encodeURIComponent(contractId)}`));
+      return injectorContractAttackPatternsSchema.parse(raw).injector_contract_attack_patterns;
+    },
+
+    getAttackPatternExternalId: async (tenantId: string, attackPatternId: string): Promise<string> => {
+      const raw = await get(tenantPath(tenantId, `/attack_patterns/${encodeURIComponent(attackPatternId)}`));
+      return attackPatternExternalIdSchema.parse(raw).attack_pattern_external_id;
     },
 
     findUsers: async (tenantId: string, ids: Array<string>): Promise<Array<OpenaevUser>> => {

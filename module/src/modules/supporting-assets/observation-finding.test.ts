@@ -25,6 +25,7 @@ const none = {
   attackCapabilityId: null,
   attackFunction: null,
   attackTechnique: null,
+  attackProcedureId: null,
 };
 
 describe('findingColumnsOf', () => {
@@ -54,6 +55,11 @@ describe('findingColumnsOf', () => {
         attackFunction: 'detect',
         attackTechnique: 'T1059.001',
       });
+    });
+
+    it('carries the id of the procedure its cell names', () => {
+      expect(findingColumnsOf('openaev', attack({ control: 'EDR', function: 'detect', technique: 'T1059.001', procedure: { id: 'openaev:7ae7102c', name: 'PowerShell download cradle' } }), references))
+        .toMatchObject({ attackTechnique: 'T1059.001', attackProcedureId: 'openaev:7ae7102c' });
     });
 
     it('is filed with no control row and an empty platform type when its cell names no control', () => {

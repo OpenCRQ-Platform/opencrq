@@ -2,6 +2,7 @@ import type { ObservationMessage } from '@app/module';
 import { defenceFamilyControls } from '@app/module';
 import type { InjectExpectationOutput, InjectExpectationResult, OpenaevCveRawRow, RelatedFindingOutput } from './openaev-legacy-types';
 import type { OpenaevLinker } from '../openaev-mapping-utils';
+import type { Procedure } from '../openaev-procedures';
 import { expectationObservationId, findingLink, isAttackTechniqueId, mapExpectationType, openaevCveMessage, techniqueTestLink, techniqueTestMessage } from '../openaev-mapping-utils';
 
 const CVE_IDENTIFIER_PATTERN = /^CVE-\d{4}-\d{4,}$/i;
@@ -164,6 +165,8 @@ export const buildExpectationMessages = (params: {
   linkTo: OpenaevLinker,
   assetIdMap: Map<string, string>,
   exerciseInjectPatterns: Map<string, Array<string>>,
+  /** The procedure each inject played: its injector contract, true of each expectation the inject owns. */
+  exerciseInjectProcedures?: ReadonlyMap<string, Procedure>,
   techniqueNames: ReadonlyMap<string, string>,
   scenarioId: string,
   scenarioName: string | null,
@@ -176,6 +179,7 @@ export const buildExpectationMessages = (params: {
     linkTo,
     assetIdMap,
     exerciseInjectPatterns,
+    exerciseInjectProcedures,
     techniqueNames,
     scenarioId,
     scenarioName,
@@ -191,6 +195,7 @@ export const buildExpectationMessages = (params: {
       continue;
     }
     const externalIds = exerciseInjectPatterns.get(exp.inject_expectation_inject!) ?? [];
+    const procedure = exerciseInjectProcedures?.get(exp.inject_expectation_inject!) ?? null;
     if (externalIds.length === 0) {
       continue;
     }
@@ -235,12 +240,14 @@ export const buildExpectationMessages = (params: {
               securityPlatformType,
               scenarioId,
               control,
+              procedure,
             }),
             assetId: supportingAssetId,
             observedAt: exerciseUpdatedAt ? new Date(exerciseUpdatedAt) : new Date(),
             technique: { externalId, name: techniqueName },
             expectationType,
             control,
+            procedure,
             isExposed,
             scenarioId,
             scenarioName,

@@ -34,6 +34,10 @@ export const OBSERVATION_SOFTWARE_MAX = 256;
 export const OBSERVATION_SOFTWARE_TEXT_MAX_LENGTH = 512;
 export const OBSERVATION_CWE_ID = /^CWE-\d{1,12}$/;
 export const OBSERVATION_TECHNIQUE_ID = /^T\d{4}(\.\d{3})?$/;
+export const OBSERVATION_PROCEDURE_ID_MAX_LENGTH = 256;
+export const OBSERVATION_PROCEDURE_NAME_MAX_LENGTH = 512;
+/** A procedure's id names its tool first (`openaev:7ae7102c`), so two tools' ids never meet. */
+const PROCEDURE_ID = /^[a-z0-9._-]+:\S+$/;
 
 const LIST_MAX_LENGTH = 64;
 
@@ -97,12 +101,15 @@ export interface AttackCell {
   control: string | null,
   function: ExpectationFunction | null,
   technique: string | null,
+  /** The precise way the technique was played: the tool's id, prefixed by the tool, and its name. */
+  procedure: { id: string, name: string } | null,
 }
 
 interface CellSent {
   control?: string | null,
   function?: ExpectationFunction | null,
   technique?: string | null,
+  procedure?: { id: string, name: string } | null,
 }
 
 const namesWhatItTests = (tests: TestsSent | undefined): boolean =>
@@ -117,7 +124,7 @@ const namesACell = (test: CellSent | undefined): boolean =>
  */
 const cellOf = (test: CellSent | undefined, tests: TestsSent | undefined): AttackCell | null => {
   if (namesACell(test)) {
-    return { control: test?.control ?? null, function: test?.function ?? null, technique: test?.technique ?? null };
+    return { control: test?.control ?? null, function: test?.function ?? null, technique: test?.technique ?? null, procedure: test?.procedure ? { id: test.procedure.id, name: test.procedure.name.trim() } : null };
   }
   if (!namesWhatItTests(tests)) {
     return null;
@@ -125,7 +132,7 @@ const cellOf = (test: CellSent | undefined, tests: TestsSent | undefined): Attac
   const family = tests?.defenceFamily ?? null;
   const [control] = family !== null && Object.hasOwn(SECURITY_PLATFORM_FAMILY_CONTROLS, family) ? SECURITY_PLATFORM_FAMILY_CONTROLS[family] ?? [] : [];
   const fn = tests?.function ?? null;
-  return { control: control ?? null, function: fn, technique: fn === null ? null : tests?.techniques?.[0] ?? null };
+  return { control: control ?? null, function: fn, technique: fn === null ? null : tests?.techniques?.[0] ?? null, procedure: null };
 };
 
 const fileKind = (
@@ -162,7 +169,12 @@ export const observationMessageSchema = z.strictObject({
     control: controlId.nullable().optional(),
     function: z.enum(EXPECTATION_FUNCTION_VALUES).nullable().optional(),
     technique: techniqueId.nullable().optional(),
-  }).refine((cell) => (cell.technique ?? null) === null || (cell.function ?? null) !== null).nullable().optional(),
+    procedure: z.strictObject({
+      id: textValue().max(OBSERVATION_PROCEDURE_ID_MAX_LENGTH).regex(PROCEDURE_ID),
+      name: textValue().min(1).max(OBSERVATION_PROCEDURE_NAME_MAX_LENGTH).refine((name) => name.trim() !== ''),
+    }).nullable().optional(),
+  }).refine((cell) => ((cell.technique ?? null) === null || (cell.function ?? null) !== null)
+    && ((cell.procedure ?? null) === null || (cell.technique ?? null) !== null)).nullable().optional(),
   tests: z.strictObject({
     techniques: z.array(techniqueId).max(LIST_MAX_LENGTH).optional(),
     function: z.enum(EXPECTATION_FUNCTION_VALUES).nullable().optional(),

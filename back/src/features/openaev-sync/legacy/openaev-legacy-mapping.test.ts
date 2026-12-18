@@ -288,6 +288,28 @@ describe('buildExpectationMessages', () => {
     expect(row).not.toHaveProperty('scope');
   });
 
+  it('names the procedure of the inject an expectation belongs to, in its test and its id', () => {
+    const procedure = { id: 'openaev:contract-1', name: 'Brute force' };
+    const rows = buildExpectationMessages({
+      ...baseParams,
+      exerciseInjectProcedures: new Map([['inject-1', procedure]]),
+      relevant: [expectation()],
+    });
+    expect(rows).toHaveLength(1);
+    expect(rows[0].test?.procedure).toEqual(procedure);
+    expect(rows[0].id.endsWith(':openaev:contract-1')).toBe(true);
+  });
+
+  it('names no procedure for an inject the procedures do not hold', () => {
+    const rows = buildExpectationMessages({
+      ...baseParams,
+      exerciseInjectProcedures: new Map([['other-inject', { id: 'openaev:contract-1', name: 'Brute force' }]]),
+      relevant: [expectation()],
+    });
+    expect(rows[0].test?.procedure).toBeNull();
+    expect(rows[0].id).not.toContain('openaev:');
+  });
+
   it('skips expectations whose asset has no resolved supporting asset', () => {
     const rows = buildExpectationMessages({ ...baseParams, relevant: [expectation({ inject_expectation_asset: 'unknown-asset' })] });
     expect(rows).toHaveLength(0);
