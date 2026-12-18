@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { DEFAULT_FINDING_LIST_STATES, findingListStatesForType, findingListStatesParam, formatFindingListStates, parseFindingListStates, urlSearchText } from '../../utils';
 import { isVulnerabilityToken } from './vulnerability-filter-utils';
 
-// The applicable findings alone are the list's business default: `stripSearchParams` drops it from
+// The applicable and undetermined findings are the list's business default: `stripSearchParams` drops it from
 // the address, so the menu entry stays a bare link.
 export const FINDINGS_LIST_SEARCH_DEFAULTS = { search: '', state: DEFAULT_FINDING_LIST_STATES, source: 'all', type: 'all' } as const;
 

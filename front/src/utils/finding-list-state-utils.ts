@@ -2,7 +2,11 @@ import type { FindingDefinitionKind, FindingListState } from '@app/module/client
 import { FINDING_LIST_STATES, isTestFindingKind } from '@app/module/client';
 import { z } from 'zod';
 
-export const DEFAULT_FINDING_LIST_STATES = 'applicable';
+/** What a findings list opens on: what fails and what a test could not tell, both still to act on. */
+const DEFAULT_STATES: ReadonlyArray<FindingListState> = ['applicable', 'undetermined'];
+
+/** The default selection as the `state` param writes it. */
+export const DEFAULT_FINDING_LIST_STATES = DEFAULT_STATES.join(',');
 
 const isFindingListState = (value: string): value is FindingListState =>
   FINDING_LIST_STATES.some((state) => state === value);
@@ -20,7 +24,7 @@ export const parseFindingListStates = (value: string): Array<FindingListState> =
     return LEGACY_STATES[trimmed] ?? (isFindingListState(trimmed) ? [trimmed] : []);
   }));
   const states = FINDING_LIST_STATES.filter((state) => named.has(state));
-  return states.length === 0 ? [DEFAULT_FINDING_LIST_STATES] : states;
+  return states.length === 0 ? [...DEFAULT_STATES] : states;
 };
 
 export const formatFindingListStates = (states: ReadonlyArray<FindingListState>): string =>
@@ -47,5 +51,13 @@ export const findingListStatesParam = z.coerce.string()
 /** Only a test reads Passed or Undetermined. */
 export const typeCanPass = (type: FindingDefinitionKind | 'all'): boolean => type === 'all' || isTestFindingKind(type);
 
-export const findingListStatesForType = (states: ReadonlyArray<FindingListState>, type: FindingDefinitionKind | 'all'): Array<FindingListState> =>
-  (typeCanPass(type) ? [...states] : parseFindingListStates(states.filter((state) => state !== 'passed' && state !== 'undetermined').join(',')));
+export const findingListStatesForType = (states: ReadonlyArray<FindingListState>, type: FindingDefinitionKind | 'all'): Array<FindingListState> => {
+  if (typeCanPass(type)) {
+    return [...states];
+  }
+  const kept = states.filter((state) => state !== 'passed' && state !== 'undetermined');
+  return kept.length === 0 ? ['applicable'] : kept;
+};
+
+/** Whether a selection lists more than the applicable findings, which the State column then tells apart. */
+export const listsBeyondApplicable = (state: string): boolean => parseFindingListStates(state).some((listed) => listed !== 'applicable');

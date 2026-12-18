@@ -24,7 +24,7 @@ import {
 import { ManageScopeAssetsButton } from '../../../../../features/organizations';
 import { usePersistedPageSize, usePersistedSorting, useUrlListFilters } from '../../../../../hooks';
 import { useTRPC } from '../../../../../lib';
-import { DEFAULT_FINDING_LIST_STATES, findingListStatesForType, formatFindingListStates, parseFindingListStates, resolveOptionFilter } from '../../../../../utils';
+import { DEFAULT_FINDING_LIST_STATES, findingListStatesForType, formatFindingListStates, listsBeyondApplicable, parseFindingListStates, resolveOptionFilter } from '../../../../../utils';
 
 const TABLE_ID = 'findings';
 const PAGE_LIMIT = 50;
@@ -101,7 +101,7 @@ const FindingsPage = () => {
   ));
 
   const rows = (data?.items ?? []).map((finding) => toFindingTableRow(finding));
-  const columns = findingsTableColumns({ showState: filters.state !== DEFAULT_FINDING_LIST_STATES, showAsset: true, showReappearances: true });
+  const columns = findingsTableColumns({ showState: listsBeyondApplicable(filters.state), showAsset: true, showReappearances: true });
   const total = data?.total ?? 0;
   const unscored = data?.unscored ?? 0;
 

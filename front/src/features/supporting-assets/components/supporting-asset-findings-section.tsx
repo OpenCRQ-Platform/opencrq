@@ -15,7 +15,7 @@ import { DebouncedSearchField, SectionCard } from '../../../components/shared';
 import { DataPageLayout } from '../../../components/ui/data-page-layout';
 import { FindingListStateFilter, findingsTableColumns, toFindingSort, toFindingTableRow } from '../../findings-home';
 import { useTRPC } from '../../../lib';
-import { DEFAULT_FINDING_LIST_STATES, formatFindingListStates, parseFindingListStates } from '../../../utils';
+import { formatFindingListStates, listsBeyondApplicable, parseFindingListStates } from '../../../utils';
 import { controlFilterIds, supportingAssetFindingsListSearchSchema } from '../supporting-asset-findings-list-search';
 import { ApplicableFindingsLifelineCard } from './applicable-findings-lifeline-card';
 import { AttachCveDrawer } from './attach-cve-drawer';
@@ -95,7 +95,7 @@ export const SupportingAssetFindingsSection: FunctionComponent<SupportingAssetFi
   }));
 
   const columns: Array<ColumnDefWithOptionsHeader<AssetFindingRow, unknown>> = [
-    ...findingsTableColumns<AssetFindingRow>({ showState: filters.state !== DEFAULT_FINDING_LIST_STATES, showAsset: false, showReappearances: true }),
+    ...findingsTableColumns<AssetFindingRow>({ showState: listsBeyondApplicable(filters.state), showAsset: false, showReappearances: true }),
     {
       id: 'actions',
       enableHiding: false,
