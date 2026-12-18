@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { EventOrigin } from '@app/module';
-import { assetEvidence, assetEvidenceSourceEffects, assetEvidenceSources, assetEvidenceSourceSoftware, cve, findingDefinitions, findingSourceRegistrations, integrationSettings, users } from '@app/module';
+import { assetEvidence, assetEvidenceSourceEffects, assetEvidenceSourceMetadata, assetEvidenceSources, assetEvidenceSourceSoftware, cve, findingDefinitions, findingSourceRegistrations, integrationSettings, portMetadata, users } from '@app/module';
 import { and, asc, eq, sql } from 'drizzle-orm';
 import { uuidv7 } from 'uuidv7';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -14,14 +14,6 @@ import { createTestServices, truncateAllTables } from '../../setup/test-context'
 const services = createTestServices(db);
 
 const MIGRATION = join(import.meta.dirname, '../../../../module/src/db/migrations/0059_observation_with_a_status.sql');
-
-/** The statements of `0060` that store a check's port as its observation's location. */
-const locationBackfill = () => {
-  const text = readFileSync(join(import.meta.dirname, '../../../../module/src/db/migrations/0060_one_message_per_source.sql'), 'utf8');
-  const start = text.indexOf('ALTER TABLE "asset_evidence_sources" DISABLE TRIGGER');
-  const end = text.indexOf('ALTER TABLE "asset_evidence_sources" ENABLE TRIGGER');
-  return text.slice(start, end).split('--> statement-breakpoint').map((statement) => statement.trim()).filter((statement) => statement !== '');
-};
 
 /** The statements of `0059` that fill the source rows, from its first temporary table to its last drop, on the column `0064` renamed. */
 const backfillStatements = (): Array<string> => {
@@ -197,56 +189,46 @@ describe('evidence observations', () => {
     ]);
   });
 
-  it('stores the port of a check written before the location as its observation\'s location, moving no updated_at', async () => {
-    await tlsPqcReport(new Date());
-    await db.execute(sql`ALTER TABLE asset_evidence_sources DISABLE TRIGGER asset_evidence_sources_notify_data_changed`);
-    await db.update(assetEvidenceSources).set({ locationPort: null });
-    await db.execute(sql`ALTER TABLE asset_evidence_sources ENABLE TRIGGER asset_evidence_sources_notify_data_changed`);
-    const [{ updatedAt }] = await db.select({ updatedAt: assetEvidenceSources.updatedAt }).from(assetEvidenceSources);
-
-    for (const statement of locationBackfill()) {
-      await db.execute(sql.raw(statement));
-    }
-
-    expect(await db.select({ port: assetEvidenceSources.locationPort, updatedAt: assetEvidenceSources.updatedAt }).from(assetEvidenceSources))
-      .toEqual([{ port: 443, updatedAt }]);
-  });
-
-  it('keeps the location of the latest message, which an older message does not move and a newer one naming none clears', async () => {
-    const report = async (observedAt: Date, location?: { port: number, url: string }) => (await services.withOrigin(defender.origin).supportingAssets.applyObservations(defender.id, [{
+  it('keeps the metadata of the latest message, which an older message does not move and a newer one naming none clears', async () => {
+    const report = async (observedAt: Date, metadata?: Array<{ label: string, value: string | number | boolean, type: 'text' | 'number' | 'boolean' | 'date' | 'url' }>) => (await services.withOrigin(defender.origin).supportingAssets.applyObservations(defender.id, [{
       ...cveMessage({ id: `${DEVICE}:${CVE_ID}`, assetId, observedAt, cve: CVE_ID }),
-      ...(location === undefined ? {} : { location }),
+      ...(metadata === undefined ? {} : { metadata }),
     }]))[0].answer;
-    const held = async () => (await db.select({ port: assetEvidenceSources.locationPort, url: assetEvidenceSources.locationUrl, updatedAt: assetEvidenceSources.updatedAt })
-      .from(assetEvidenceSources))[0];
-    const portal = { port: 8443, url: 'https://portal.example/login' };
+    const held = async () => ({
+      metadata: await db.select({ label: assetEvidenceSourceMetadata.label, value: assetEvidenceSourceMetadata.value, type: assetEvidenceSourceMetadata.type })
+        .from(assetEvidenceSourceMetadata).orderBy(asc(assetEvidenceSourceMetadata.position)),
+      updatedAt: (await db.select({ updatedAt: assetEvidenceSources.updatedAt }).from(assetEvidenceSources))[0].updatedAt,
+    });
+    const portal = [{ label: 'Port', value: 8443, type: 'number' as const }, { label: 'Login URL', value: 'https://portal.example/login', type: 'url' as const }];
 
     await report(new Date('2026-11-02T00:00:00Z'), portal);
     const first = await held();
-    expect(first).toEqual({ ...portal, updatedAt: expect.any(Date) });
+    expect(first.metadata).toEqual([{ label: 'Port', value: '8443', type: 'number' }, { label: 'Login URL', value: 'https://portal.example/login', type: 'url' }]);
     await report(new Date('2026-11-02T00:00:00Z'), portal);
     expect(await held()).toEqual(first);
     expect(await report(new Date('2026-11-01T00:00:00Z'))).toEqual({ outcome: 'ignored', reason: 'older' });
     expect(await held()).toEqual(first);
     expect(await report(new Date('2026-11-03T00:00:00Z'))).toEqual({ outcome: 'accepted' });
 
-    expect(await held()).toEqual({ port: null, url: null, updatedAt: expect.any(Date) });
+    expect((await held()).metadata).toEqual([]);
   });
 
-  it('keeps the location, the software and the effects of an observation a statement of its source closes', async () => {
+  it('keeps the metadata, the software and the effects of an observation a statement of its source closes', async () => {
     await fileObservations(services.withOrigin(defender.origin), defender.id, [{
       ...cveMessage({ id: `${DEVICE}:${CVE_ID}`, assetId, observedAt: new Date(), cve: CVE_ID, software: [{ vendor: 'acme', name: 'httpd', version: '2.4.1' }] }),
-      location: { port: 8443 },
+      metadata: [portMetadata(8443)],
     }]);
     await tlsPqcReport(new Date());
     const said = async () => ({
-      observations: await db.select({ source: assetEvidenceSources.source, status: assetEvidenceSources.status, port: assetEvidenceSources.locationPort })
+      observations: await db.select({ source: assetEvidenceSources.source, status: assetEvidenceSources.status })
         .from(assetEvidenceSources).orderBy(asc(assetEvidenceSources.source)),
+      metadata: await db.select({ label: assetEvidenceSourceMetadata.label, value: assetEvidenceSourceMetadata.value }).from(assetEvidenceSourceMetadata).orderBy(asc(assetEvidenceSourceMetadata.value)),
       software: await db.select({ name: assetEvidenceSourceSoftware.name }).from(assetEvidenceSourceSoftware),
       effects: (await db.select({ id: assetEvidenceSourceEffects.id }).from(assetEvidenceSourceEffects)).length,
     });
     const before = await said();
     expect(before.software).toEqual([{ name: 'httpd' }]);
+    expect(before.metadata).toEqual([{ label: 'Port', value: '443' }, { label: 'Port', value: '8443' }]);
     expect(before.effects).toBeGreaterThan(0);
 
     await walk(defender, '');
@@ -255,8 +237,8 @@ describe('evidence observations', () => {
     expect(await said()).toEqual({
       ...before,
       observations: [
-        { source: 'microsoft_graph', status: 'not_reported', port: 8443 },
-        { source: 'openaev', status: 'retired', port: 443 },
+        { source: 'microsoft_graph', status: 'not_reported' },
+        { source: 'openaev', status: 'retired' },
       ],
     });
   });
@@ -321,14 +303,14 @@ describe('evidence observations', () => {
       expect(detail?.observationSources.toSorted()).toEqual(['manual', 'microsoft_graph', 'xtm_one']);
     });
 
-    it('reads a check as a compliance check behind tls-pqc, on the asset as OpenAEV names it and at its port', async () => {
+    it('reads a check as a compliance check behind tls-pqc, on the asset as OpenAEV names it and with its port as metadata', async () => {
       await tlsPqcReport(new Date('2026-11-02T10:00:00Z'));
       const [{ id }] = await db.select({ id: assetEvidence.id }).from(assetEvidence).where(eq(assetEvidence.tenantId, tenantId));
 
       const read = await services.withOrigin(adminOrigin).supportingAssets.listEvidenceObservations(id);
       expect(read).toMatchObject({
         findingKind: 'compliance_check',
-        observations: [{ source: 'openaev', subSource: 'tls-pqc', scope: 'web-01', locationPort: 443, result: 'fail', status: 'open' }],
+        observations: [{ source: 'openaev', subSource: 'tls-pqc', scope: 'web-01', metadata: [{ label: 'Port', value: '443', type: 'number' }], result: 'fail', status: 'open' }],
       });
     });
 

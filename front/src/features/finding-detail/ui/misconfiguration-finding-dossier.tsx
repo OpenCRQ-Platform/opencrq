@@ -49,7 +49,7 @@ export const MisconfigurationFindingDossier: FunctionComponent<MisconfigurationF
   }
   const latest = finding.history.at(-1);
   const state = finding.currentState ?? 'applicable';
-  const name = misconfigurationLabel(kind, finding.misconfigurationPort, finding.misconfigurationDetail);
+  const name = misconfigurationLabel(kind, finding.misconfigurationDetail);
   const categoryLabel = finding.assetCategoryId === null ? null : getAssetCategoryLabel(finding.assetCategoryId);
 
   const tabs = [

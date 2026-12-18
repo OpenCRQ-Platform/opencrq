@@ -294,7 +294,7 @@ describe('buildTlsPqcMessages', () => {
     supportingAssetId: 'sa-a',
   });
   const kindOf = (message: ObservationMessage) => message.id.split(':')[2];
-  const portOf = (message: ObservationMessage) => message.location?.port ?? null;
+  const portOf = (message: ObservationMessage) => message.metadata?.find((entry) => entry.label === 'Port')?.value ?? null;
   const failed = (message: ObservationMessage) => message.result === 'fail' || message.kind === 'misconfiguration';
   const endpoint = (port: number, overrides: Partial<TlsPqcEndpoint> = {}): TlsPqcEndpoint => ({
     openaevAssetId: 'asset-a', port, reachable: true, hybridKeyExchange: true, acceptedVersions: ['TLSv1.3'], ...overrides,
@@ -311,7 +311,7 @@ describe('buildTlsPqcMessages', () => {
       subSource: 'tls-pqc',
       status: 'open',
       scope: 'tls-pqc:asset-a:443',
-      location: { port: 443 },
+      metadata: [{ label: 'Port', value: 443, type: 'number' }],
       provenance: { run: 'simulation-9', runName: 'Weekly TLS run', inject: 'inject-9', link: 'finding-7' },
       evidence: 'example.com:443: TLS 1.3 not supported',
       kind: 'compliance_check',
@@ -364,7 +364,7 @@ describe('buildTlsPqcMessages', () => {
   it('words a check that names no port, on an OpenAEV that exposes no report, with no port and the injector\'s own line', () => {
     const rows = build([{ finding_id: 'e-1', finding_type: 'cve', finding_value: 'TLS-PQC-CLASSICAL-KEY-EXCHANGE', finding_asset: { asset_id: 'asset-a' } }]);
 
-    expect(rows.map((row) => [row.id, row.location ?? null, row.evidence])).toEqual([['asset-a:tls-pqc:no_hybrid_key_exchange:', null, 'TLS-PQC-CLASSICAL-KEY-EXCHANGE']]);
+    expect(rows.map((row) => [row.id, row.metadata ?? null, row.evidence])).toEqual([['asset-a:tls-pqc:no_hybrid_key_exchange:', null, 'TLS-PQC-CLASSICAL-KEY-EXCHANGE']]);
   });
 
   it('passes nothing on a port the run did not reach, nor on another asset port', () => {

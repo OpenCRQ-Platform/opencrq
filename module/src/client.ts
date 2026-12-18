@@ -279,6 +279,7 @@ export type {
   MisconfigurationCheck,
   MisconfigurationDefectKind,
   MisconfigurationKind,
+  ObservationMetadataType,
   ObservationResult,
   ObservationSource,
   ObservationStatus,

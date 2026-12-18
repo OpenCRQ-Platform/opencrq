@@ -1,15 +1,15 @@
 import { plural, t } from '@lingui/core/macro';
 import { isTestFindingKind } from '@app/module/client';
 import type { TechniqueMisconfiguration } from './technique-function-utils';
-import { configurationCheckName, misconfigurationDefectLabel, misconfigurationKindLabel } from '../../finding-detail/misconfiguration-vocabulary';
+import { configurationCheckName, misconfigurationKindLabel } from '../../finding-detail/misconfiguration-vocabulary';
 import { openingFindingCount } from './technique-function-utils';
 
 /** A finding opening a technique by its check or defect, by its definition's name when its source named neither. */
-export const openingFindingLabel = ({ findingKind, kind, port, findingName }: TechniqueMisconfiguration): string => {
+export const openingFindingLabel = ({ findingKind, kind, findingName }: TechniqueMisconfiguration): string => {
   if (kind === null) {
     return findingName;
   }
-  return isTestFindingKind(findingKind) ? configurationCheckName(kind) : misconfigurationDefectLabel(kind, port);
+  return isTestFindingKind(findingKind) ? configurationCheckName(kind) : misconfigurationKindLabel(kind);
 };
 
 /** The one misconfiguration opening the technique by its defect, or how many do. */

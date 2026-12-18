@@ -28,6 +28,7 @@ import {
   MISCONFIGURATION_DETAIL_MAX_LENGTH,
   NoOpenHandEntryError,
   OBSERVATION_JOURNAL_FIELD_VALUES,
+  OBSERVATION_METADATA_TYPES,
   OBSERVATION_RESULT_VALUES,
   OBSERVATION_STATUS_VALUES,
   observationJournalValueSchema,
@@ -720,10 +721,8 @@ export const supportingAssetsRouter = (procedure: TenantProcedure, securityProce
         scope: z.string().nullable(),
         status: z.enum(OBSERVATION_STATUS_VALUES),
         result: z.enum(OBSERVATION_RESULT_VALUES).nullable(),
-        locationUrl: z.string().nullable(),
-        locationPort: z.number().int().nullable(),
-        locationProtocol: z.string().nullable(),
-        locationPath: z.string().nullable(),
+        /** What the source says beyond the contract, each value as text, in the order it sent them. */
+        metadata: z.array(z.object({ label: z.string(), value: z.string(), type: z.enum(OBSERVATION_METADATA_TYPES) })),
         observedAt: z.date(),
         /** When the source last tested it, null for a test never run; an expectation's alone. */
         evaluatedAt: z.date().nullable(),

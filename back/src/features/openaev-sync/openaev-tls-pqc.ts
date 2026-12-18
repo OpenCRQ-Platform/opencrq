@@ -3,6 +3,7 @@ import type { MisconfigurationKind, ObservationMessage } from '@app/module';
 import {
   isTlsPqcCheckKind,
   OBSERVATION_MESSAGE_VERSION,
+  portMetadata,
   TESTED_MISCONFIGURATION_CHECK,
   TLS_PQC_CHECK_CODES,
   TLS_PQC_CHECK_KINDS,
@@ -498,7 +499,7 @@ const tlsPqcCheckMessage = (
     subSource: TESTED_MISCONFIGURATION_CHECK,
     status: 'open' as const,
     scope: tlsPqcScope(openaevAssetId, port),
-    ...(port === null ? {} : { location: { port } }),
+    ...(port === null ? {} : { metadata: [portMetadata(port)] }),
     provenance: { run: run.simulationId, runName: run.simulationName, inject: run.injectId, link: exposure?.findingId ?? null },
     evidence: exposure?.reason ?? null,
   };

@@ -3,6 +3,7 @@ import type { FindingsSource } from '../modules/supporting-assets/findings-sourc
 import { TESTED_MISCONFIGURATION_CHECK, TLS_PQC_CHECK_CODES, TLS_PQC_CHECK_NAMES } from '../modules/supporting-assets/constants';
 import { fitDefenceFamily } from '../modules/supporting-assets/message-bounds';
 import { OBSERVATION_MESSAGE_VERSION } from '../modules/supporting-assets/observation-message';
+import { portMetadata } from '../modules/supporting-assets/observation-metadata';
 import { defenceFamilyEffects, tlsPqcCheckEffects } from '../modules/supporting-assets/openaev-effects';
 
 /** One walk of the seeded Microsoft Defender over its devices: every CVE still open on each, observed when the device was last seen. */
@@ -74,7 +75,7 @@ export const seededTlsPqcCheckMessages: FindingsSource<{
   result: check.line === null ? 'pass' : 'fail',
   status: 'open',
   scope: `tls-pqc:${check.openaevAssetId}:${check.port}`,
-  location: { port: check.port },
+  metadata: [portMetadata(check.port)],
   provenance: { run: run.simulationId, runName: run.simulationName, inject: run.injectId, link: check.line === null ? null : `${run.injectId}:${check.kind}:${check.port}` },
   evidence: check.line,
   effects: tlsPqcCheckEffects(check.kind),

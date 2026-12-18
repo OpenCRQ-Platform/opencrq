@@ -1326,37 +1326,28 @@ export const crqIndicatorsRepository = defineRepository({
   },
 
   /**
-   * The misconfiguration findings not dismissed on the assets whose definition measures a control,
-   * one row per port an open observation finds the defect exposed on: a supplier endpoint is judged
-   * on what measures a control alone, never on a weakness another check reports.
+   * The misconfiguration findings not dismissed on the assets whose definition measures a control: a
+   * supplier endpoint is judged on what measures a control alone, never on a weakness another check reports.
    */
   findOpenMisconfigurationsOfAssets: async ({ db, views }, supportingAssetIds: ReadonlyArray<string>) => {
     if (supportingAssetIds.length === 0) {
       return [];
     }
     const evidence = views.assetEvidence;
-    const observations = views.assetEvidenceSources;
-    const port = sql<number | null>`coalesce(${observations.locationPort}, ${evidence.misconfigurationPort})`;
     const rows = await db
-      .selectDistinct({
+      .select({
         id: evidence.id,
         supportingAssetId: evidence.supportingAssetId,
         check: evidence.misconfigurationCheck,
         kind: evidence.misconfigurationKind,
-        port,
       })
       .from(evidence)
-      .leftJoin(observations, and(
-        eq(observations.assetEvidenceId, evidence.id),
-        eq(observations.status, 'open'),
-        eq(observations.isExposed, true),
-      ))
       .where(and(
         inUuids(evidence.supportingAssetId, [...supportingAssetIds]),
         inArray(evidence.definitionId, measuringDefinitions({ db, views })),
         ne(evidence.currentState, 'dismissed'),
       ))
-      .orderBy(evidence.supportingAssetId, evidence.misconfigurationKind, sql`${port} nulls last`, evidence.id);
+      .orderBy(evidence.supportingAssetId, evidence.misconfigurationKind, evidence.id);
     return rows.flatMap(({ check, kind, ...row }) => (check === null || kind === null ? [] : [{ ...row, check, kind }]));
   },
 

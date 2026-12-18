@@ -12,7 +12,6 @@ export interface TechniqueMisconfiguration {
   kind: MisconfigurationKind | null,
   findingName: string,
   findingKind: Exclude<FindingDefinitionKind, 'vulnerability'>,
-  port: number | null,
   function: CatalogueEdgeFunction,
   sources: ReadonlyArray<string>,
 }

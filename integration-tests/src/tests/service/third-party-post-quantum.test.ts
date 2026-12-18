@@ -114,7 +114,7 @@ describe('a third party\'s post-quantum readout', { timeout: 120_000 }, () => {
       openaevAssetIsEndpoint: false,
       injectGone: false,
     }]);
-    expect(endpointOf(1).misconfigurations).toEqual([{ id: open, check: 'tls-pqc', kind: 'no_hybrid_key_exchange', port: 443 }]);
+    expect(endpointOf(1).misconfigurations).toEqual([{ id: open, check: 'tls-pqc', kind: 'no_hybrid_key_exchange' }]);
     expect(endpointOf(2).checks).toMatchObject([{ verdict: 'passed', counted: { verdict: 'passed' } }]);
     expect(endpointOf(3).checks).toEqual([]);
   });

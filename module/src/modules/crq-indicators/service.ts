@@ -1442,7 +1442,7 @@ export interface ThirdPartyPostQuantumEndpoint {
   openaevAsset: ThirdPartyEndpointOpenaevAsset | null,
   /** One per measured control's check that reached the endpoint; none for an untested endpoint. */
   checks: Array<ThirdPartyEndpointCheck>,
-  misconfigurations: Array<{ id: string, check: MisconfigurationCheck, kind: MisconfigurationKind, port: number | null }>,
+  misconfigurations: Array<{ id: string, check: MisconfigurationCheck, kind: MisconfigurationKind }>,
 }
 
 export interface ThirdPartyScenarioLever {

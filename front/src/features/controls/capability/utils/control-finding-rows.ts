@@ -25,11 +25,11 @@ export const controlMembersOf = (control: ControlRef & { layers: ReadonlyArray<C
 
 /** Null on a finding that names nothing to show. */
 export const controlFindingName = (
-  finding: Pick<ControlFindingItem, 'cveId' | 'mitreTechniqueExternalId' | 'misconfigurationKind' | 'misconfigurationPort' | 'misconfigurationDetail' | 'misconfigurationLine'>,
+  finding: Pick<ControlFindingItem, 'cveId' | 'mitreTechniqueExternalId' | 'misconfigurationKind' | 'misconfigurationDetail' | 'misconfigurationLine'>,
 ): string | null => {
   if (finding.misconfigurationKind !== null) {
     return finding.misconfigurationLine === null
-      ? misconfigurationLabel(finding.misconfigurationKind, finding.misconfigurationPort, finding.misconfigurationDetail)
+      ? misconfigurationLabel(finding.misconfigurationKind, finding.misconfigurationDetail)
       : unrecognisedLinesText(finding.misconfigurationLine);
   }
   return finding.cveId ?? finding.mitreTechniqueExternalId;
