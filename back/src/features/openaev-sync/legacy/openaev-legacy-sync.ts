@@ -5,6 +5,8 @@ import type { OpenaevSyncPayload, OpenaevSyncState, TenantOutput } from '../open
 import type { OpenaevLegacyClient } from './openaev-legacy-client';
 import type { InjectResponse, LegacyExerciseEntry, OpenaevCveRawRow } from './openaev-legacy-types';
 import type { CveFindingsTransaction } from '../cve-findings-transaction';
+import type { InjectProcedure } from '../openaev-procedures';
+import { injectProcedureOf } from '../openaev-procedures';
 import { mapWithConcurrency, sleep } from '../../../utils';
 import { createLogger } from '../../../utils/logger';
 import { OpenaevNotFoundError } from '../openaev-api-client';
@@ -144,16 +146,15 @@ export const runLegacySync = async (deps: LegacySyncDeps): Promise<void> => {
 
     const injectIds = [...new Set(relevant.map((e) => e.inject_expectation_inject!))];
     logTrace('Injects', { exerciseId, total: injectIds.length });
-    const exerciseInjectPatterns = new Map<string, Array<string>>();
+    const exerciseInjects = new Map<string, InjectProcedure>();
     await mapWithConcurrency(injectIds, FETCH_CONCURRENCY, async (injectId) => {
-      const inject = await getInjectData(openaevTenantId, injectId);
-      exerciseInjectPatterns.set(injectId, inject.inject_attack_patterns.map((ap) => ap.attack_pattern_external_id));
+      exerciseInjects.set(injectId, injectProcedureOf(await getInjectData(openaevTenantId, injectId)));
     }, ctx.signal);
     if (ctx.signal.aborted) {
       return new Map();
     }
 
-    const allExternalIds = [...new Set([...exerciseInjectPatterns.values()].flat())];
+    const allExternalIds = [...new Set([...exerciseInjects.values()].flatMap((inject) => inject.techniques))];
     const techniqueNames: Map<string, string> = allExternalIds.length > 0
       ? await svc.mitreAttack.getTechniqueNamesByExternalIds(allExternalIds)
       : new Map();
@@ -168,7 +169,7 @@ export const runLegacySync = async (deps: LegacySyncDeps): Promise<void> => {
       relevant,
       linkTo: linkerFor(openaevTenantId),
       assetIdMap,
-      exerciseInjectPatterns,
+      exerciseInjects,
       techniqueNames,
       scenarioId,
       scenarioName,

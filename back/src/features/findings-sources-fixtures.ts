@@ -75,7 +75,7 @@ export const findingsSourceReads = ({ assetId }: { assetId: string }): FindingsS
       }],
       linkTo,
       assetIdMap,
-      exerciseInjectPatterns: new Map([['inject-1', ['T1059.001']]]),
+      exerciseInjects: new Map([['inject-1', { techniques: ['T1059.001'], procedure: { id: 'openaev:contract-1', name: 'PowerShell download cradle' } }]]),
       techniqueNames: new Map([['T1059.001', 'PowerShell']]),
       scenarioId: 'scenario-1',
       scenarioName: 'Ransomware',

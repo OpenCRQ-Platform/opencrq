@@ -19,6 +19,7 @@ export interface FindingColumns {
   attackCapabilityId: string | null,
   attackFunction: ExpectationFunction | null,
   attackTechnique: string | null,
+  attackProcedureId: string | null,
 }
 
 /**
@@ -53,6 +54,7 @@ const none: FindingColumns = {
   attackCapabilityId: null,
   attackFunction: null,
   attackTechnique: null,
+  attackProcedureId: null,
 };
 
 /** What an attack's cell keys its finding by: null when it names a technique ATT&CK does not hold, or neither a technique nor a known control. */
@@ -76,6 +78,7 @@ const attackColumnsOf = (message: ValidObservationMessage, references: MessageRe
     attackCapabilityId,
     attackFunction: cell.function,
     attackTechnique: cell.technique,
+    attackProcedureId: cell.procedure?.id ?? null,
   };
 };
 

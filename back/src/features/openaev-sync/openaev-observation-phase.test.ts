@@ -115,6 +115,8 @@ const makeClient = () => ({
   searchVulnerabilityObservations: vi.fn<Client['searchVulnerabilityObservations']>().mockImplementation(
     (_tenantId, { cursor }) => Promise.resolve(makePage<VulnerabilityObservation>([], { next: cursor })),
   ),
+  getSimulationExpectations: vi.fn<Client['getSimulationExpectations']>().mockResolvedValue([]),
+  getInject: vi.fn<Client['getInject']>().mockRejectedValue(new Error('no inject expected')),
 });
 
 const makeHarness = (
@@ -343,6 +345,34 @@ describe('syncObservationStreams', () => {
   });
 
   describe('attack stream', () => {
+    it('splits a finished observation by the procedure of each inject of its simulation', async () => {
+      const { svc, client, deps } = makeHarness();
+      client.searchAttackObservations.mockResolvedValueOnce(makePage([makeAttack({ id: 'obs-1' })], { next: 'a1' }));
+      client.getSimulationExpectations.mockResolvedValue([{
+        inject_expectation_id: 'exp-1',
+        inject_expectation_type: 'DETECTION',
+        inject_expectation_status: 'FAILED',
+        inject_expectation_inject: 'inject-1',
+        inject_expectation_asset: 'asset-1',
+        inject_expectation_expected_score: 100,
+        inject_expectation_results: [{ sourceId: 'x', sourcePlatform: 'SIEM', score: 0 }],
+      }]);
+      client.getInject.mockResolvedValue({
+        inject_id: 'inject-1',
+        inject_attack_patterns: [{ attack_pattern_id: 'ap-1', attack_pattern_external_id: 'T1110.001' }],
+        inject_injector_contract: { injector_contract_id: 'contract-1', injector_contract_labels: { en: 'Password spraying' } },
+      });
+
+      await syncObservationStreams(deps);
+
+      expect(client.getSimulationExpectations).toHaveBeenCalledWith(OA_TENANT, 'sim-1');
+      expect(client.getInject).toHaveBeenCalledWith(OA_TENANT, 'inject-1');
+      const [evidence] = expectationWrites(svc);
+      expect(evidence).toEqual([expect.objectContaining({
+        test: { control: 'SIEM', function: 'detect', technique: 'T1110.001', procedure: { id: 'openaev:contract-1', name: 'Password spraying' } },
+      })]);
+    });
+
     it('mirrors every document, writes evidence for the finished ones and stamps those, in that order, before the cursor', async () => {
       const { svc, client, deps } = makeHarness();
       client.searchAttackObservations.mockResolvedValueOnce(makePage([
@@ -373,8 +403,8 @@ describe('syncObservationStreams', () => {
       const [evidence] = expectationWrites(svc);
       expect(evidence).toHaveLength(2);
       expect(evidence).toEqual(expect.arrayContaining([
-        expect.objectContaining({ asset: { assetId: 'sa-1' }, test: { control: 'SIEM', function: 'detect', technique: 'T1110.001' }, result: 'fail' }),
-        expect.objectContaining({ asset: { assetId: 'sa-1' }, test: { control: 'EDR', function: 'detect', technique: 'T1110.001' }, result: 'pass' }),
+        expect.objectContaining({ asset: { assetId: 'sa-1' }, test: { control: 'SIEM', function: 'detect', technique: 'T1110.001', procedure: null }, result: 'fail' }),
+        expect.objectContaining({ asset: { assetId: 'sa-1' }, test: { control: 'EDR', function: 'detect', technique: 'T1110.001', procedure: null }, result: 'pass' }),
       ]));
       expect(svc.openaevConnector.markEvidenceWritten).toHaveBeenCalledWith({
         connectorId: CONNECTOR_ID,

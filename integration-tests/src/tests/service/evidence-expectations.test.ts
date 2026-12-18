@@ -97,7 +97,7 @@ describe('a test a connector sends as an expectation', () => {
     expect(await runsOf(techniqueId())).toEqual([{ isExposed: false, observedAt: day(2) }, { isExposed: false, observedAt: day(1) }]);
   });
 
-  it('files a legacy OpenAEV expectation as a technique test answering its run', async () => {
+  it('files a legacy OpenAEV expectation as a technique test answering its run, on the procedure of its inject', async () => {
     const messages = buildExpectationMessages({
       linkTo: () => null,
       relevant: [{
@@ -110,7 +110,7 @@ describe('a test a connector sends as an expectation', () => {
         inject_expectation_results: [{ sourcePlatform: 'EDR', score: 0 }],
       }],
       assetIdMap: new Map([[OPENAEV_ASSET, assetId]]),
-      exerciseInjectPatterns: new Map([['inject-1', [TECHNIQUE]]]),
+      exerciseInjects: new Map([['inject-1', { techniques: [TECHNIQUE], procedure: { id: 'openaev:contract-1', name: 'Mimikatz' } }]]),
       techniqueNames: new Map([[TECHNIQUE, 'OS Credential Dumping']]),
       scenarioId: SCENARIO,
       scenarioName: null,
@@ -120,8 +120,8 @@ describe('a test a connector sends as an expectation', () => {
 
     expect((await send(messages)).map(({ answer }) => answer.outcome)).toEqual(['accepted']);
     expect((await observations()).map(({ sourceFindingId, status, result }) => ({ sourceFindingId, status, result })))
-      .toEqual([{ sourceFindingId: `${techniqueId()}:EDR`, status: 'open', result: 'fail' }]);
-    expect(await runsOf(`${techniqueId()}:EDR`)).toEqual([{ isExposed: true, observedAt: day(1) }]);
+      .toEqual([{ sourceFindingId: `${techniqueId()}:EDR:openaev:contract-1`, status: 'open', result: 'fail' }]);
+    expect(await runsOf(`${techniqueId()}:EDR:openaev:contract-1`)).toEqual([{ isExposed: true, observedAt: day(1) }]);
   });
 
   it('follows an id that comes back on another subject: the old observation retires and the new subject opens', async () => {

@@ -472,11 +472,26 @@ describe('runLegacySync', () => {
       expect(evidenceWritten()).toEqual([expect.objectContaining({
         asset: { assetId: 'sa-uuid-1' },
         kind: 'attack_simulation',
-        test: { control: 'SIEM', function: 'detect', technique: 'T1110.001' },
+        test: { control: 'SIEM', function: 'detect', technique: 'T1110.001', procedure: null },
         result: 'fail',
         provenance: { campaign: { id: 'scenario-1', name: 'Credential Harvesting' }, link: 'https://openaev.example.com/oa-tenant-1/admin/simulations/ex-1/injects/inject-1/findings' },
         id: 'asset-openaev-1:T1110.001:detection:SIEM:scenario-1:SIEM',
         evidence: 'Not detected by SIEM',
+      })]);
+    });
+
+    it('files the evidence under the procedure of the inject injector contract', async () => {
+      mocks.getExerciseExpectations.mockResolvedValueOnce([makeExpectation({ inject_expectation_results: [{ sourcePlatform: 'SIEM', score: 0 }] })]);
+      mocks.getInject.mockResolvedValueOnce({
+        ...injectWith('T1110.001'),
+        inject_injector_contract: { injector_contract_id: 'contract-1', injector_contract_labels: { en: 'Password spraying' } },
+      });
+
+      await runLegacySync(makeDeps());
+
+      expect(evidenceWritten()).toEqual([expect.objectContaining({
+        test: { control: 'SIEM', function: 'detect', technique: 'T1110.001', procedure: { id: 'openaev:contract-1', name: 'Password spraying' } },
+        id: 'asset-openaev-1:T1110.001:detection:SIEM:scenario-1:SIEM:openaev:contract-1',
       })]);
     });
 

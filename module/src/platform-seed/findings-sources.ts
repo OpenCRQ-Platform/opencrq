@@ -49,7 +49,7 @@ export const seededTechniqueTestMessages: FindingsSource<ReadonlyArray<{
     observedAt: test.observedAt,
     asset: { assetId: test.assetId },
     kind: 'attack_simulation' as const,
-    test: { control, function: TESTED_FUNCTIONS[test.expectationType], technique: test.technique.externalId },
+    test: { control, function: TESTED_FUNCTIONS[test.expectationType], technique: test.technique.externalId, procedure: null },
     result: test.failed ? 'fail' as const : 'pass' as const,
     status: 'open' as const,
     provenance: { campaign: { id: test.scenario.id, name: test.scenario.name } },

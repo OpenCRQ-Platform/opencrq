@@ -13,6 +13,7 @@ import {
   cveIdentifierOfObservation,
   weaknessOfObservation,
 } from './openaev-mapping-utils';
+import { createProcedureReader } from './openaev-procedures';
 
 const { logTrace } = createLogger({ feature: 'openaev-sync' });
 
@@ -64,7 +65,7 @@ export interface ObservationPhaseProgress {
 }
 
 export interface ObservationPhaseDeps {
-  client: Pick<ReturnType<typeof createOpenaevClient>, 'searchAttackObservations' | 'searchVulnerabilityObservations'>,
+  client: Pick<ReturnType<typeof createOpenaevClient>, 'searchAttackObservations' | 'searchVulnerabilityObservations' | 'getSimulationExpectations' | 'getInject'>,
   /** Builds the links of the results read in this OpenAEV tenant. */
   linkTo: OpenaevLinker,
   svc: ObservationPhaseServices,
@@ -173,6 +174,7 @@ export const syncObservationStreams = async (deps: ObservationPhaseDeps): Promis
   const assets = { map: deps.assetIdMap, inventoryRan: false };
   const counts: ObservationPhaseCounts = { read: 0, written: 0, skipped: 0 };
   const unapplied = new Map<string, number>();
+  const readProcedures = createProcedureReader(client, openaevTenantId, signal);
 
   // The inventory can return a partial map when it aborts, and a page written against it would
   // skip assets and still advance the cursor: the caller must not write once `signal` is aborted.
@@ -216,6 +218,7 @@ export const syncObservationStreams = async (deps: ObservationPhaseDeps): Promis
     const skippedTechniques = new Set<string>();
     const evidenceRows: Array<ObservationMessage> = [];
     const written: Array<EvidenceWrittenEntry> = [];
+    const procedures = await readProcedures(observations.filter((observation) => currentIds.has(observation.id) && observation.last_simulation_status === 'FINISHED'));
     // One call per observation, so the observations that yield evidence are known without the
     // messages having to carry their origin.
     for (const observation of observations) {
@@ -227,6 +230,7 @@ export const syncObservationStreams = async (deps: ObservationPhaseDeps): Promis
         linkTo,
         assetIdMap,
         techniqueNames,
+        proceduresOf: (read) => procedures.get(read.id) ?? null,
         onSkippedTechnique: (externalId) => skippedTechniques.add(externalId),
       });
       if (messages.length > 0) {

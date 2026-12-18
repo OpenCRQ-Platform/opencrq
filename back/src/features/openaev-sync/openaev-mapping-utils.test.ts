@@ -535,7 +535,7 @@ describe('buildAttackMessages', () => {
       observedAt: new Date('2026-05-02T09:30:00Z'),
       asset: { assetId: 'sa-1' },
       kind: 'attack_simulation',
-      test: { control: 'SIEM', function: 'detect', technique: 'T1110.001' },
+      test: { control: 'SIEM', function: 'detect', technique: 'T1110.001', procedure: null },
       result: 'fail',
       status: 'open',
       provenance: { campaign: { id: 'scenario-1', name: 'Credential Harvesting' }, link: INJECT_LINK },
@@ -572,6 +572,53 @@ describe('buildAttackMessages', () => {
       { control: 'SEG', result: 'pass' },
     ]);
     expect(rows.map((row) => row.evidence)).toEqual(Array(3).fill('Detected by XDR'));
+  });
+
+  describe('with the procedures of the observation', () => {
+    const spraying = { id: 'openaev:contract-1', name: 'Password spraying' };
+    const stuffing = { id: 'openaev:contract-2', name: 'Credential stuffing' };
+
+    it('sends one message per procedure, platform and control, the procedure in the test and in the id', () => {
+      const rows = buildAttackMessages({
+        ...baseParams,
+        observations: [observation()],
+        proceduresOf: () => [
+          { procedure: spraying, verdicts: [{ securityPlatformType: 'SIEM', isExposed: true }, { securityPlatformType: 'XDR', isExposed: false }] },
+          { procedure: stuffing, verdicts: [{ securityPlatformType: 'SIEM', isExposed: false }] },
+        ],
+      });
+
+      expect(rows.map((row) => [row.test?.control, row.test?.procedure?.id, row.result])).toEqual([
+        ['SIEM', 'openaev:contract-1', 'fail'],
+        ['EDR', 'openaev:contract-1', 'pass'],
+        ['NDR', 'openaev:contract-1', 'pass'],
+        ['SEG', 'openaev:contract-1', 'pass'],
+        ['SIEM', 'openaev:contract-2', 'pass'],
+      ]);
+      expect(rows[0].test).toEqual({ control: 'SIEM', function: 'detect', technique: 'T1110.001', procedure: spraying });
+      expect(rows[0].id).toBe('asset-1:T1110.001:detection:SIEM:scenario-1:SIEM:openaev:contract-1');
+      expect(rows[4].id).toBe('asset-1:T1110.001:detection:SIEM:scenario-1:SIEM:openaev:contract-2');
+      expect(new Set(rows.map((row) => row.id)).size).toBe(rows.length);
+      for (const row of rows) {
+        expect(parsed(row)).toHaveProperty('message');
+      }
+    });
+
+    it('reads the observation whole, with no procedure, when none is given for it', () => {
+      const [row] = buildAttackMessages({ ...baseParams, observations: [observation()], proceduresOf: () => null });
+
+      expect(row.test?.procedure).toBeNull();
+      expect(row.id).toBe('asset-1:T1110.001:detection:SIEM:scenario-1:SIEM');
+    });
+
+    it('asks for the procedures of each observation', () => {
+      const proceduresOf = vi.fn().mockReturnValue(null);
+      const observed = observation({ id: 'obs-7' });
+
+      buildAttackMessages({ ...baseParams, observations: [observed], proceduresOf });
+
+      expect(proceduresOf).toHaveBeenCalledWith(observed);
+    });
   });
 
   it('sends a message with no subject, no tests and no effects', () => {
@@ -737,7 +784,7 @@ describe('buildAttackMessages', () => {
       });
 
       expect(row.id).toBe('asset-1:T1110.001:detection:unknown:scenario-1');
-      expect(row.test).toEqual({ control: null, function: 'detect', technique: 'T1110.001' });
+      expect(row.test).toEqual({ control: null, function: 'detect', technique: 'T1110.001', procedure: null });
     });
 
     it('treats a list of blanks as no platform type', () => {

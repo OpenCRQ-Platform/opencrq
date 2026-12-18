@@ -1,10 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { ObservationMessage } from '@app/module';
 import { parseObservationMessage } from '@app/module';
-import type { InjectExpectationOutput, InjectExpectationResult, OpenaevCveRawRow, RelatedFindingOutput } from './openaev-legacy-types';
+import type { InjectExpectationOutput, OpenaevCveRawRow, RelatedFindingOutput } from './openaev-legacy-types';
 import { openaevLinker } from '../openaev-mapping-utils';
 import {
-  aggregateByPlatformType,
   buildCveMessages,
   buildExpectationMessages,
   chunkCveRowsByAsset,
@@ -16,68 +15,6 @@ const linkTo = openaevLinker('https://openaev.example.com', 'tenant-1');
 
 // The fixtures name assets by short labels, where a message names an OpenCRQ asset by its UUID.
 const parsed = (message: ObservationMessage) => parseObservationMessage({ ...message, asset: { assetId: '0193f2a0-0000-7000-8000-000000000001' } });
-
-const r = (sourcePlatform: string | null, score: number | null): InjectExpectationResult =>
-  ({ sourceId: 'x', sourcePlatform, score });
-
-describe('aggregateByPlatformType', () => {
-  const expectedScore = 100;
-
-  it('returns empty map for empty results', () => {
-    expect(aggregateByPlatformType([], expectedScore).size).toBe(0);
-  });
-
-  it('skips results with no sourcePlatform', () => {
-    const results = [r(null, 100)];
-    expect(aggregateByPlatformType(results, expectedScore).size).toBe(0);
-  });
-
-  it('isExposed=false when score >= expectedScore (detected/prevented)', () => {
-    const results = [r('SIEM', 100)];
-    const map = aggregateByPlatformType(results, expectedScore);
-    expect(map.get('SIEM')).toEqual({ isExposed: false });
-  });
-
-  it('isExposed=true when score < expectedScore (missed)', () => {
-    const results = [r('SIEM', 0)];
-    const map = aggregateByPlatformType(results, expectedScore);
-    expect(map.get('SIEM')).toEqual({ isExposed: true });
-  });
-
-  it('takes max score when multiple results for same platform type (max wins)', () => {
-    const results = [r('SIEM', 0), r('SIEM', 100)];
-    const map = aggregateByPlatformType(results, expectedScore);
-    expect(map.get('SIEM')).toEqual({ isExposed: false });
-  });
-
-  it('preserves per-platform-type granularity', () => {
-    const results = [r('SIEM', 0), r('EDR', 100)];
-    const map = aggregateByPlatformType(results, expectedScore);
-    expect(map.get('SIEM')).toEqual({ isExposed: true });
-    expect(map.get('EDR')).toEqual({ isExposed: false });
-  });
-
-  it('handles partial score (non-zero but below expectedScore)', () => {
-    const results = [r('NDR', 50)];
-    const map = aggregateByPlatformType(results, expectedScore);
-    expect(map.get('NDR')).toEqual({ isExposed: true });
-  });
-
-  it('handles missing score as 0', () => {
-    const results = [r('SIEM', null)];
-    const map = aggregateByPlatformType(results, expectedScore);
-    expect(map.get('SIEM')).toEqual({ isExposed: true });
-  });
-
-  it('trims platform keys so padded values aggregate under their family', () => {
-    const map = aggregateByPlatformType([r(' SIEM ', 100)], expectedScore);
-    expect(map.get('SIEM')).toEqual({ isExposed: false });
-  });
-
-  it('skips whitespace-only platforms', () => {
-    expect(aggregateByPlatformType([r('   ', 100)], expectedScore).size).toBe(0);
-  });
-});
 
 describe('cveIdentifierOf', () => {
   const finding = (overrides: Partial<RelatedFindingOutput> = {}): RelatedFindingOutput => ({
@@ -270,7 +207,7 @@ describe('buildExpectationMessages', () => {
   const baseParams = {
     linkTo,
     assetIdMap: new Map([['asset-1', 'sa-1']]),
-    exerciseInjectPatterns: new Map([['inject-1', ['T1110.001']]]),
+    exerciseInjects: new Map([['inject-1', { techniques: ['T1110.001'], procedure: null }]]),
     techniqueNames: new Map([['T1110.001', 'Password Guessing']]),
     scenarioId: 'scenario-1',
     scenarioName: 'Credential Harvesting',
@@ -294,8 +231,29 @@ describe('buildExpectationMessages', () => {
   });
 
   it('skips expectations whose inject has no cached attack patterns', () => {
-    const rows = buildExpectationMessages({ ...baseParams, exerciseInjectPatterns: new Map(), relevant: [expectation()] });
+    const rows = buildExpectationMessages({ ...baseParams, exerciseInjects: new Map(), relevant: [expectation()] });
     expect(rows).toHaveLength(0);
+  });
+
+  it('files each verdict under the procedure of its inject, in the id and in the test', () => {
+    const procedure = { id: 'openaev:contract-1', name: 'Password spraying' };
+    const rows = buildExpectationMessages({
+      ...baseParams,
+      exerciseInjects: new Map([['inject-1', { techniques: ['T1110.001'], procedure }]]),
+      relevant: [expectation()],
+    });
+
+    expect(rows).toHaveLength(1);
+    expect(rows[0].test).toMatchObject({ control: 'SIEM', technique: 'T1110.001', procedure });
+    expect(rows[0].id).toBe('asset-1:T1110.001:detection:SIEM:scenario-1:SIEM:openaev:contract-1');
+    expect(parsed(rows[0])).toHaveProperty('message');
+  });
+
+  it('files a verdict with no procedure when its inject has no injector contract', () => {
+    const [row] = buildExpectationMessages({ ...baseParams, relevant: [expectation()] });
+
+    expect(row.test?.procedure).toBeNull();
+    expect(row.id).toBe('asset-1:T1110.001:detection:SIEM:scenario-1:SIEM');
   });
 
   it('skips expectations with an unrecognised expectation type', () => {
@@ -313,7 +271,7 @@ describe('buildExpectationMessages', () => {
   it('sends one message per (technique × security platform type)', () => {
     const rows = buildExpectationMessages({
       ...baseParams,
-      exerciseInjectPatterns: new Map([['inject-1', ['T1110.001', 'T1078']]]),
+      exerciseInjects: new Map([['inject-1', { techniques: ['T1110.001', 'T1078'], procedure: null }]]),
       techniqueNames: new Map([['T1110.001', 'Password Guessing'], ['T1078', 'Valid Accounts']]),
       relevant: [expectation({ inject_expectation_status: 'FAILED', inject_expectation_results: [{ sourceId: 'x', sourcePlatform: 'SIEM', score: 0 }, { sourceId: 'y', sourcePlatform: 'EDR', score: 100 }] })],
     });

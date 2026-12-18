@@ -1,7 +1,9 @@
 import { NonRetryableError, TimeoutError } from '@app/module';
+import type { InjectExpectationOutput, InjectResponse } from './legacy/openaev-legacy-types';
 import type { OpenaevMarkingFeature, OpenaevMarkingVocabulary } from './openaev-marking-phase';
 import type { AiTargetAsset, AssetInventoryRow, AssetOverview, AttackObservation, AttackPathGraph, AttackPathSimulation, EndpointEntity, OpenaevAssetGroup, OpenaevTag, OpenaevUser, SnapshotPage, TenantOutput, VulnerabilityObservation } from './openaev-types';
 import { fromError, newError, StructuredError } from '@app/utils';
+import { injectExpectationOutputSchema, injectSchema } from './legacy/openaev-legacy-types';
 import { openaevMarkingFeatureOf } from './openaev-marking-phase';
 import {
   aiTargetAssetSchema,
@@ -247,6 +249,21 @@ export const createOpenaevClient = (baseUrl: string, token: string, signal: Abor
     ): Promise<SnapshotPage<VulnerabilityObservation>> => {
       const raw = await post(tenantPath(tenantId, '/snapshot/vulnerability-observations/search'), snapshotRequestBody(cursor), SNAPSHOT_STATUS_MESSAGES);
       return snapshotSearchOutputSchema(vulnerabilityObservationSchema).parse(raw);
+    },
+
+    /**
+     * Every expectation of a simulation, each with its inject and its result per platform: what an
+     * attack observation folds, read again to tell its procedures apart.
+     */
+    getSimulationExpectations: async (tenantId: string, simulationId: string): Promise<Array<InjectExpectationOutput>> => {
+      const raw = await get(tenantPath(tenantId, `/exercises/${simulationId}/expectations`));
+      return injectExpectationOutputSchema.array().parse(raw);
+    },
+
+    /** An inject with its attack patterns and its injector contract, the procedure it plays. */
+    getInject: async (tenantId: string, injectId: string): Promise<InjectResponse> => {
+      const raw = await get(tenantPath(tenantId, `/injects/${injectId}`));
+      return injectSchema.parse(raw);
     },
 
     findUsers: async (tenantId: string, ids: Array<string>): Promise<Array<OpenaevUser>> => {

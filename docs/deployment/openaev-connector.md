@@ -160,9 +160,15 @@ Both streams are read page by page (1 000 documents per page). Each page is writ
 order — a local copy of the attack documents, the evidence, then the cursor — so that a crash
 between two writes redelivers the page rather than losing it.
 
-- **Attack observations** become one finding per asset, technique, expectation type (prevention or
-  detection) and security platform type, with one observation per scenario that tested it. A
-  platform type counts as exposed
+- **Attack observations** become one finding per asset, control, function (prevention or
+  detection), technique and procedure, with one observation per scenario that tested it. A security
+  platform type stands for the controls it implements, and gives one test of each: an XDR verdict is
+  a test of EDR, NDR and SEG. The procedure is the injector contract of the injects that played the
+  technique: OpenAEV's attack document folds every inject of a simulation for an asset, a technique
+  and an expectation type, so the connector reads that simulation's expectations and their injects
+  again, once per simulation and inject in a run, and gives each injector contract its own verdict.
+  This second call goes away once OpenAEV's document carries the contract. When it cannot be read,
+  the document is read whole, with no procedure. A platform type counts as exposed
   unless it is among those that succeeded; when OpenAEV names no reporting platform type, a
   `SUCCESS` verdict reads as not exposed and anything else, `PARTIAL` included, as exposed. The
   reason reads like `Not detected by EDR`, and the scenario's name goes with it as the campaign's, so

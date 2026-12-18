@@ -155,13 +155,13 @@ describe('parseObservationMessage', () => {
     const { test: _test, ...withoutTest } = attack;
 
     expect(cellOf({ ...withoutTest, tests: { techniques: ['T1059.001', 'T1078'], function: 'prevent', defenceFamily: 'XDR' } }))
-      .toEqual({ control: 'EDR', function: 'prevent', technique: 'T1059.001' });
+      .toEqual({ control: 'EDR', function: 'prevent', technique: 'T1059.001', procedure: null });
     expect(cellOf({ ...withoutTest, tests: { techniques: ['T1059.001'], function: 'detect', defenceFamily: 'SOAR' } }))
-      .toEqual({ control: 'SOC', function: 'detect', technique: 'T1059.001' });
+      .toEqual({ control: 'SOC', function: 'detect', technique: 'T1059.001', procedure: null });
     expect(cellOf({ ...withoutTest, tests: { techniques: ['T1059.001'], defenceFamily: 'EDR' } }))
-      .toEqual({ control: 'EDR', function: null, technique: null });
+      .toEqual({ control: 'EDR', function: null, technique: null, procedure: null });
     expect(cellOf({ ...withoutTest, tests: { techniques: ['T1059.001'], function: 'detect', defenceFamily: 'NO_SUCH_FAMILY' } }))
-      .toEqual({ control: null, function: 'detect', technique: 'T1059.001' });
+      .toEqual({ control: null, function: 'detect', technique: 'T1059.001', procedure: null });
   });
 
   it('refuses a message that sends both `test` and `tests`, and a cell naming a technique without its function', () => {
@@ -177,8 +177,42 @@ describe('parseObservationMessage', () => {
 
     expect(refusal({ ...attack, test: { control: 'SAT' } })).toBeNull();
     expect(refusal({ ...attack, test: { function: 'detect', technique: 'T1003' } })).toBeNull();
-    expect(cellOf({ ...attack, test: { control: 'SAT' } })).toEqual({ control: 'SAT', function: null, technique: null });
+    expect(cellOf({ ...attack, test: { control: 'SAT' } })).toEqual({ control: 'SAT', function: null, technique: null, procedure: null });
     expect(cellOf({ ...vulnerability })).toBeNull();
+  });
+
+  describe('the procedure of an attack cell', () => {
+    const withProcedure = (procedure: unknown) => ({ ...attack, test: { control: 'EDR', function: 'prevent', technique: 'T1059.001', procedure } });
+    const procedureOf = (message: unknown) => {
+      const parsed = parseObservationMessage(message);
+      return 'message' in parsed ? parsed.message.test?.procedure : parsed.refusal;
+    };
+
+    it('accepts an id prefixed by its tool and a name, and trims the name', () => {
+      expect(refusal(withProcedure({ id: 'openaev:7ae7102c', name: 'PowerShell download cradle' }))).toBeNull();
+      expect(procedureOf(withProcedure({ id: 'openaev:7ae7102c', name: '  PowerShell download cradle ' }))).toEqual({ id: 'openaev:7ae7102c', name: 'PowerShell download cradle' });
+    });
+
+    it('refuses an id that names no tool, or has nothing after it', () => {
+      expect(refusal(withProcedure({ id: '7ae7102c', name: 'PowerShell' }))).toBe('invalid_message');
+      expect(refusal(withProcedure({ id: 'openaev:', name: 'PowerShell' }))).toBe('invalid_message');
+      expect(refusal(withProcedure({ id: 'OpenAEV:7ae', name: 'PowerShell' }))).toBe('invalid_message');
+    });
+
+    it('refuses a blank name', () => {
+      expect(refusal(withProcedure({ id: 'openaev:7ae7102c', name: '' }))).toBe('invalid_message');
+      expect(refusal(withProcedure({ id: 'openaev:7ae7102c', name: '   ' }))).toBe('invalid_message');
+    });
+
+    it('refuses a procedure on a cell that names no technique', () => {
+      expect(refusal({ ...attack, test: { control: 'EDR', procedure: { id: 'openaev:7ae7102c', name: 'PowerShell' } } })).toBe('invalid_message');
+      expect(refusal({ ...attack, test: { control: 'EDR', function: 'prevent', procedure: { id: 'openaev:7ae7102c', name: 'PowerShell' } } })).toBe('invalid_message');
+    });
+
+    it('reads a cell with no procedure, or a null one, as having none', () => {
+      expect(procedureOf(attack)).toBeNull();
+      expect(procedureOf(withProcedure(null))).toBeNull();
+    });
   });
 
   it('accepts an attack with no subject, and refuses a subject-less misconfiguration', () => {

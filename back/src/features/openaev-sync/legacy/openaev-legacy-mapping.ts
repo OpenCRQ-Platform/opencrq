@@ -1,56 +1,14 @@
 import type { ObservationMessage } from '@app/module';
 import { defenceFamilyControls } from '@app/module';
-import type { InjectExpectationOutput, InjectExpectationResult, OpenaevCveRawRow, RelatedFindingOutput } from './openaev-legacy-types';
+import type { InjectExpectationOutput, OpenaevCveRawRow, RelatedFindingOutput } from './openaev-legacy-types';
 import type { OpenaevLinker } from '../openaev-mapping-utils';
+import type { InjectProcedure } from '../openaev-procedures';
+import { expectationVerdicts } from '../openaev-procedures';
 import { expectationObservationId, findingLink, isAttackTechniqueId, mapExpectationType, openaevCveMessage, techniqueTestLink, techniqueTestMessage } from '../openaev-mapping-utils';
 
 const CVE_IDENTIFIER_PATTERN = /^CVE-\d{4}-\d{4,}$/i;
 const CVE_IDENTIFIER_SEARCH_PATTERN = /\bCVE-\d{4}-\d{4,}\b/i;
 const NOT_VULNERABLE_STATUS_PATTERN = /\bnot[\s_-]*vulnerable\b/i;
-
-/**
- * Aggregate InjectExpectationResults by security platform type.
- * For each platform type, take the best result (max score = not exposed wins).
- * If at least one result for that platform type has score >= expectedScore → isExposed = false.
- * Otherwise → isExposed = true.
- * Keys are trimmed so they line up with the family keys evidence rows are built on.
- */
-export const aggregateByPlatformType = (
-  results: Array<InjectExpectationResult>,
-  expectedScore: number,
-): Map<string, { isExposed: boolean }> => {
-  const byPlatform = new Map<string, number>();
-
-  for (const r of results) {
-    const platform = r.sourcePlatform?.trim();
-    if (!platform) {
-      continue;
-    }
-    const score = r.score ?? 0;
-    const best = byPlatform.get(platform) ?? -Infinity;
-    if (score > best) {
-      byPlatform.set(platform, score);
-    }
-  }
-
-  const result = new Map<string, { isExposed: boolean }>();
-  for (const [platform, bestScore] of byPlatform) {
-    result.set(platform, { isExposed: bestScore < expectedScore });
-  }
-  return result;
-};
-
-const expectationExposureFromStatus = (status: string | null | undefined): boolean | null => {
-  const normalized = status?.toUpperCase();
-  if (normalized === 'SUCCESS') {
-    return false;
-  }
-  if (normalized === 'FAILED') {
-    return true;
-  }
-  // PENDING and unknown statuses are not actionable as exposed/non-exposed evidence.
-  return null;
-};
 
 /**
  * The CVE identifier a `cve` or `vulnerability` finding names, normalised to uppercase.
@@ -151,8 +109,8 @@ export const collectCveRawRows = (cveFindings: Array<RelatedFindingOutput>): Arr
 };
 
 /**
- * Builds one message per (expectation × technique OpenCRQ holds × security platform type).
- * Expectations with an unresolved asset, an inject with no cached attack patterns, or an
+ * Builds one message per (expectation × technique OpenCRQ holds × security platform type), on the
+ * procedure its inject's contract names. Expectations with an unresolved asset, an inject with no cached attack patterns, or an
  * unrecognised expectation type are skipped. Techniques OpenCRQ does not hold (`techniqueNames`), or
  * whose id is no ATT&CK id, are reported via `onSkippedTechnique` and skipped. Each family's verdict
  * compares that family's best score against the expected score. The global expectation status only
@@ -163,7 +121,7 @@ export const buildExpectationMessages = (params: {
   relevant: Array<InjectExpectationOutput>,
   linkTo: OpenaevLinker,
   assetIdMap: Map<string, string>,
-  exerciseInjectPatterns: Map<string, Array<string>>,
+  exerciseInjects: ReadonlyMap<string, InjectProcedure>,
   techniqueNames: ReadonlyMap<string, string>,
   scenarioId: string,
   scenarioName: string | null,
@@ -175,7 +133,7 @@ export const buildExpectationMessages = (params: {
     relevant,
     linkTo,
     assetIdMap,
-    exerciseInjectPatterns,
+    exerciseInjects,
     techniqueNames,
     scenarioId,
     scenarioName,
@@ -190,29 +148,19 @@ export const buildExpectationMessages = (params: {
     if (!supportingAssetId) {
       continue;
     }
-    const externalIds = exerciseInjectPatterns.get(exp.inject_expectation_inject!) ?? [];
-    if (externalIds.length === 0) {
+    const inject = exerciseInjects.get(exp.inject_expectation_inject!);
+    const externalIds = inject?.techniques ?? [];
+    if (inject === undefined || externalIds.length === 0) {
       continue;
     }
     const expectationType = mapExpectationType(exp.inject_expectation_type);
     if (!expectationType) {
       continue;
     }
-    const statusExposure = expectationExposureFromStatus(exp.inject_expectation_status);
-    if (statusExposure === null) {
+    const verdicts = expectationVerdicts(exp);
+    if (verdicts === null) {
       continue;
     }
-    const expectedScore = exp.inject_expectation_expected_score;
-    const familyVerdicts = expectedScore == null
-      ? new Map<string, { isExposed: boolean }>()
-      : aggregateByPlatformType(exp.inject_expectation_results, expectedScore);
-
-    const platformTypes = [...new Set(
-      exp.inject_expectation_results
-        .map((result) => result.sourcePlatform?.trim())
-        .filter((platform): platform is string => !!platform),
-    )];
-    const resolvedPlatformTypes = platformTypes.length > 0 ? platformTypes : ['unknown'];
 
     for (const externalId of externalIds) {
       const techniqueName = techniqueNames.get(externalId);
@@ -220,8 +168,7 @@ export const buildExpectationMessages = (params: {
         onSkippedTechnique?.(externalId);
         continue;
       }
-      for (const securityPlatformType of resolvedPlatformTypes) {
-        const isExposed = familyVerdicts.get(securityPlatformType)?.isExposed ?? statusExposure;
+      for (const { securityPlatformType, isExposed } of verdicts) {
         const verb = expectationType === 'prevention'
           ? (isExposed ? 'Not prevented' : 'Prevented')
           : (isExposed ? 'Not detected' : 'Detected');
@@ -235,12 +182,14 @@ export const buildExpectationMessages = (params: {
               securityPlatformType,
               scenarioId,
               control,
+              procedure: inject.procedure,
             }),
             assetId: supportingAssetId,
             observedAt: exerciseUpdatedAt ? new Date(exerciseUpdatedAt) : new Date(),
             technique: { externalId, name: techniqueName },
             expectationType,
             control,
+            procedure: inject.procedure,
             isExposed,
             scenarioId,
             scenarioName,
