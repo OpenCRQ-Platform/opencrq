@@ -29,9 +29,8 @@ variables.
   from the same call, and shown in their own *Cloud* card exactly as OpenAEV shows them.
 - **Attack observations** — for each asset, scenario and MITRE technique, the latest verified
   prevention or detection verdict, one per security platform type that reported on it (EDR, SIEM…).
-  Only simulations that are `FINISHED` count. The link to the simulation and to the inject behind
-  the verdict is kept, with the injector contract of that inject: what was tested, the same in every
-  scenario that runs the test.
+  Only simulations that are `FINISHED` count. The scenario is kept as the campaign the test was
+  played in, and the verdict keeps a link to the inject behind it, in its simulation.
 - **CVE observations** — the CVEs OpenAEV found on each asset.
 - **The description, URL and linked person of generic assets** (web applications, identities, SaaS
   applications, and any machine-family category stored as a generic asset). OpenAEV serves them for
@@ -64,9 +63,6 @@ Everything the connector reads about verdicts and CVEs comes from OpenAEV's bulk
 - The token also needs read access to the inventory routes: `/api/me/tenants`, `/assets/search`,
   `/endpoints/find`, `/ai_targets/search`, `/tags`, `/users/find`, `/assets/{id}`, and
   `/dashboards/adhoc/series` for the posture. It calls no scenario or expectation route.
-- **`/exercises/{id}/injects/search`** gives the injector contract behind each verdict. Without
-  access to it, or when it fails, the connector still syncs every verdict and leaves the contract
-  empty, then tries again at the next run.
 
 A sync against an OpenAEV whose account lacks the snapshot capability **fails and says so**,
 without retrying:
@@ -88,7 +84,7 @@ same phases, and each decides on its own whether it is due:
 | Phase | When it runs | OpenAEV calls |
 |---|---|---|
 | **Inventory** | On the first run, then when the last completed inventory is older than 24 hours, or at the next run after an administrator chose **Run inventory now**. Also once in a run where an observation, or a post-quantum TLS check result, names an asset the inventory does not know. | Tags, asset search, endpoint batches, AI target search, linked-person lookup |
-| **Attack observations** | Every run, from the cursor saved by the previous one: only what changed since. | Snapshot attack stream, then the inject search of each simulation the new verdicts name, once per run |
+| **Attack observations** | Every run, from the cursor saved by the previous one: only what changed since. | Snapshot attack stream |
 | **CVE observations** | Every run, from its own cursor. | Snapshot vulnerability stream |
 | **Full reconciliation** | Per stream and per OpenAEV tenant, on the first run and then when the last completed one is older than 7 days. It restarts the stream from the beginning. | The same two streams, without a cursor |
 | **Retirement** | After the observation phase of each OpenAEV tenant. | None |
@@ -169,16 +165,20 @@ between two writes redelivers the page rather than losing it.
   platform type counts as exposed
   unless it is among those that succeeded; when OpenAEV names no reporting platform type, a
   `SUCCESS` verdict reads as not exposed and anything else, `PARTIAL` included, as exposed. The
-  reason reads like `Not detected by EDR`, and the simulation's name goes with its identifier, so
-  the history line of the finding reads `Not detected by EDR in simulation <name>`. A technique
+  reason reads like `Not detected by EDR`, and the scenario's name goes with it as the campaign's, so
+  the history line of the finding reads `Not detected by EDR in campaign <name>`. A technique
   OpenCRQ's MITRE catalog does not hold is skipped.
 - **A document whose simulation is not `FINISHED`** (scheduled, running, paused, canceled) writes
   nothing: the previous verdict stays in place until the replay finishes, when OpenAEV delivers the
   document again.
 - **CVE observations** become one evidence per asset and CVE, with the reason
-  `Reported by OpenAEV`, its history line reading `Reported by OpenAEV in simulation <name>`. Only documents whose type is `CVE` and whose value is
+  `Reported by OpenAEV` and a link to the OpenAEV finding. Only documents whose type is `CVE` and whose value is
   a well-formed CVE identifier (trimmed and upper-cased) are kept. OpenAEV carries no CVSS score
   or exploit information, so the CVE is created without them.
+- **Links.** Every observation carries the web address of its result in OpenAEV, built from the
+  address a browser opens OpenAEV at: the inject in its simulation for a test, the OpenAEV finding
+  for a CVE or a weakness. An observation stored before observations carried links gets its link at
+  the next run.
 
 ### The descriptions
 
@@ -273,7 +273,7 @@ If you are upgrading, expect these differences:
   is carried by scenarios.
 - **Only `CVE` findings are read.** A `vulnerability`-typed finding whose value names a CVE is no
   longer picked up: the injectors that emit that type never name one.
-- **The evidence reason no longer names the inject.** The link to the inject is kept.
+- **The evidence reason no longer names the inject.** The link to the inject is kept on the verdict.
 - **The history keeps one transition per run.** When a scenario is replayed several times between
   two runs, the evidence history only shows the latest state.
 - **The posture is read live** when an asset's page opens, instead of being synced and stored.
@@ -336,8 +336,7 @@ reconciliation:
   AI targets.
 - **The weekly full reconciliation** re-reads every observation OpenAEV holds, per stream and per
   OpenAEV tenant: its cost follows the number of documents (assets × techniques for the attack
-  stream), not the number of simulations ever run. The injector contracts add one call per page of
-  100 injects of each simulation the verdicts name, about one per scenario.
+  stream), not the number of simulations ever run.
 - **The first run** does all of it: the inventory and both full reconciliations, and may need
   several runs to complete on a large estate (a run is stopped after 30 minutes and resumes where
   it stopped).
@@ -416,7 +415,7 @@ completes, but `last_reported_at` stays where it was, so the next run reads the 
   names a CVE (a name that does not is ignored, as is one whose status says `not vulnerable`).
 - The finished exercises changed since the last completed run, **never more than 7 days back**, the
   oldest first. An exercise finished more than 7 days before the first run is not read. An attack
-  evidence names the simulation as the snapshot mode does, and never the inject title.
+  evidence names its scenario as its campaign, as the snapshot mode does, and never the inject title.
 - For each exercise, the techniques its scenario no longer reports on an asset it visited are
   retired (`No longer reported by OpenAEV`), under that scenario.
 - The descriptions of generic assets, within the same budget as the snapshot mode, at the end of the

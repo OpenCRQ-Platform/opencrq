@@ -402,8 +402,8 @@ export const openaevSyncHandler: JobHandler<OpenaevSyncPayload, OpenaevSyncState
     }),
   });
 
-  // `resolve` never rejects: a product it cannot ask answers with the connection URL.
-  const browserUrl = await publicProductUrls.resolve('openaev', openaevConfig);
+  // Resolved once the run knows it may read, so an account that may not reads nothing.
+  let browserUrl: string | null = null;
   const linkerFor = (openaevTenantId: string) => openaevLinker(browserUrl, openaevTenantId);
 
   // A tenant whose checks cannot be read keeps its checks and reading state as they
@@ -422,13 +422,17 @@ export const openaevSyncHandler: JobHandler<OpenaevSyncPayload, OpenaevSyncState
   };
 
   try {
-    const drained = await drainPendingLinks(svc, connectorId, browserUrl);
-    if (drained > 0) {
-      logTrace('OpenAEV links written for observations held before they carried one', { observations: drained });
-    }
-
     const openaevTenants = await client.listTenants();
     logTrace(`OpenAEV tenants: ${openaevTenants.length}`);
+
+    const resolveLinks = async (): Promise<void> => {
+      // `resolve` never rejects: a product it cannot ask answers with the connection URL.
+      browserUrl = await publicProductUrls.resolve('openaev', openaevConfig);
+      const drained = await drainPendingLinks(svc, connectorId, browserUrl);
+      if (drained > 0) {
+        logTrace('OpenAEV links written for observations held before they carried one', { observations: drained });
+      }
+    };
 
     // Fallback for an OpenAEV whose `BULK_SNAPSHOT_EXPORT` preview flag is off, to delete with
     // `legacy/` once none is. The flag is instance-wide, so one tenant's answer stands for
@@ -436,6 +440,7 @@ export const openaevSyncHandler: JobHandler<OpenaevSyncPayload, OpenaevSyncState
     if (openaevTenants.length > 0) {
       const probedTenantId = openaevTenants[0].tenant_id;
       if (await legacyClient.probeSnapshotExport(probedTenantId) === 'unavailable') {
+        await resolveLinks();
         logWarn('OpenAEV answers 404 on the snapshot routes, its BULK_SNAPSHOT_EXPORT preview feature is off: reading exercises and findings instead', { openaevTenantId: probedTenantId });
         // The legacy path runs the inventory of every tenant before its checks, so none is left to ask for.
         const syncLegacyTlsPqcChecks = (openaevTenantId: string, assetIdMap: ReadonlyMap<string, string>) => syncTenantTlsPqcChecks(openaevTenantId, assetIdMap, () => Promise.resolve(null));
@@ -443,6 +448,8 @@ export const openaevSyncHandler: JobHandler<OpenaevSyncPayload, OpenaevSyncState
         return;
       }
     }
+
+    await resolveLinks();
 
     // 1. Inventory, when due. `last_reported_at` is the end of the last inventory, so a connector
     // that never completed one, whose last is older than a day, or whose administrator asked for one

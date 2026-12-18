@@ -20,7 +20,7 @@ import { runAttackRun, seedAttackRunScenario } from '../../helpers/attack-run-sc
 import { createTenantWithAdmin } from '../../helpers/factories';
 import { db } from '../../setup/db';
 import { createTestServices, truncateAllTables } from '../../setup/test-context';
-import { recordCheckRuns } from '../../helpers/check-runs';
+import { checkRunLink, recordCheckRuns } from '../../helpers/check-runs';
 
 const services = createTestServices(db);
 
@@ -107,8 +107,7 @@ describe('a third party\'s post-quantum readout', { timeout: 120_000 }, () => {
       verdict: 'failed',
       checkedAt: new Date('2026-11-01T00:00:00Z'),
       counted: { verdict: 'failed', checkedAt: new Date('2026-11-01T00:00:00Z') },
-      injectId: expect.any(String),
-      simulationId: null,
+      link: expect.any(String),
       openaevAssetId: `oaev-${crownJewel(1)}`,
       openaevTenantId: null,
       openaevAssetIsEndpoint: false,
@@ -130,15 +129,14 @@ describe('a third party\'s post-quantum readout', { timeout: 120_000 }, () => {
 
     expect(endpointOf(1).openaevAsset).toEqual({ assetId: `oaev-${crownJewel(1)}`, openaevTenantId: 'oaev-tenant', isEndpoint: true });
     expect(endpointOf(1).checks).toMatchObject([{
-      injectId: 'inject-1',
-      simulationId: 'simulation-1',
+      link: checkRunLink('inject-1'),
       openaevAssetId: `oaev-${crownJewel(1)}`,
       openaevTenantId: 'oaev-tenant',
       openaevAssetIsEndpoint: true,
       injectGone: false,
     }]);
     expect(endpointOf(2).openaevAsset).toBeNull();
-    expect(endpointOf(2).checks).toMatchObject([{ injectId: 'inject-2', simulationId: null }]);
+    expect(endpointOf(2).checks).toMatchObject([{ link: checkRunLink('inject-2') }]);
     expect(endpointOf(3)).toMatchObject({ openaevAsset: null, checks: [] });
   });
 

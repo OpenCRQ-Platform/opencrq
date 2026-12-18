@@ -376,7 +376,7 @@ describe('OpenAEV tls-pqc checks', () => {
     const [misconfiguration] = await db.select({ id: assetEvidence.id }).from(assetEvidence)
       .where(and(eq(assetEvidence.supportingAssetId, portalId), isNotNull(assetEvidence.misconfigurationKind)));
     const detail = await services.withOrigin(adminOrigin).supportingAssets.getEvidenceDetail(misconfiguration.id);
-    expect(detail?.sources).toEqual([expect.objectContaining({ connectorId, openaevTenantId: 'oaev-tenant' })]);
+    expect(detail?.sources).toEqual([expect.objectContaining({ connectorId, link: expect.stringContaining('/oaev-tenant/admin/') })]);
   });
 
   it('shows the result of a control on an asset to its own tenant only', async () => {

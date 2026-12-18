@@ -94,7 +94,7 @@ describe('an observation keeps its own campaign', () => {
 
     expect(await stored()).toEqual([expect.objectContaining({ campaignId: CREDENTIAL_THEFT, campaignName: null, link: null })]);
     const read = await services.withOrigin(adminOrigin).supportingAssets.listEvidenceObservations(await findingId());
-    expect(read?.observations.map(({ scope }) => scope)).toEqual([null]);
+    expect(read?.observations.map(({ scope }) => scope)).toEqual(['web-01']);
   });
 
   it('should change none on an older message, and nothing at all on the same message again', async () => {
