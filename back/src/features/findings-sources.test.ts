@@ -23,7 +23,7 @@ describe('the sources of findings', () => {
 });
 
 describe('the effects the platform seed declares', () => {
-  const effectsByCode = (name: keyof typeof FINDINGS_SOURCES) => new Map(sent(name).flatMap((message) => ((message.kind === 'attack_simulation' || message.kind === 'compliance_check') ? [[message.subject?.code, message.effects]] : [])));
+  const effectsByCode = (name: keyof typeof FINDINGS_SOURCES) => new Map(sent(name).flatMap((message) => ((message.kind === 'attack_simulation' || message.kind === 'compliance_check') ? [[message.subject?.code, { effects: message.effects, compliance: message.compliance }]] : [])));
 
   it.each([
     ['openaev-tls-pqc-checks', 'platform-seed-tls-pqc-checks'],
@@ -32,9 +32,9 @@ describe('the effects the platform seed declares', () => {
     const seeded = effectsByCode(seed);
 
     expect(seeded.size).toBeGreaterThan(0);
-    for (const [code, effects] of seeded) {
-      expect((effects?.controls?.length ?? 0) + (effects?.degrades?.length ?? 0)).toBeGreaterThan(0);
-      expect(declared.get(code)).toEqual(effects);
+    for (const [code, declaration] of seeded) {
+      expect((declaration.compliance?.controls?.length ?? 0) + (declaration.effects?.degrades?.length ?? 0)).toBeGreaterThan(0);
+      expect(declared.get(code)).toEqual(declaration);
     }
   });
 

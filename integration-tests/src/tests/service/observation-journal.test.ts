@@ -13,7 +13,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createObservationsRouteDeps } from '@app/back/src/features/observations-api/observations-deps';
 import { OBSERVATIONS_PATH, registerObservationsRoutes } from '@app/back/src/features/observations-api/observations-routes';
 import { createTenantUser, createTenantWithAdmin } from '../../helpers/factories';
-import { cveMessage, fileObservations, techniqueMessage } from '../../helpers/finding-messages';
+import { cveMessage, fileObservations, techniqueMessage, tlsPqcMessage } from '../../helpers/finding-messages';
 import { expectMappingDerived } from '../../helpers/mapping-derivation';
 import { db, pool } from '../../setup/db';
 import { createTestServices, truncateAllTables } from '../../setup/test-context';
@@ -300,10 +300,10 @@ describe('The journal of what an observation said', () => {
       const capabilityOf = async (externalId: string) => (await db.select({ id: controlCapabilities.id }).from(controlCapabilities).where(eq(controlCapabilities.externalId, externalId)))[0].id;
       const [osh, ndr] = [await capabilityOf('OSH'), await capabilityOf('NDR')];
       const effect = (capabilityId: string, reach: number | null) => ({ capabilityId, techniqueExternalId: null, function: null, measures: reach !== null, reach });
-      const test = (observedAt: Date, effects: ObservationMessage['effects']): ObservationMessage =>
-        ({ ...techniqueMessage({ id: 'test-1', assetId, observedAt, technique: 'T1003', tested: 'detect', scenario: 'scn-1' }), effects });
-      const widened = { controls: [{ id: 'OSH', measures: { reach: 0.8 } }, { id: 'NDR' }] };
-      await send(test(at(1), { controls: [{ id: 'OSH', measures: { reach: 0.5 } }] }));
+      const test = (observedAt: Date, declaration: Pick<ObservationMessage, 'effects' | 'compliance'>): ObservationMessage =>
+        ({ ...tlsPqcMessage({ id: 'test-1', assetId, observedAt, kind: 'no_tls13', port: null, failed: true }), ...declaration });
+      const widened = { compliance: { controls: [{ control: 'OSH', reach: 0.8 }] }, effects: { degrades: [{ control: 'NDR' }] } };
+      await send(test(at(1), { compliance: { controls: [{ control: 'OSH', reach: 0.5 }] } }));
       const observation = await observationOf('test-1');
 
       await send(test(at(2), widened));
@@ -555,7 +555,7 @@ describe('The journal of what an observation said', () => {
       await send({
         ...cveMessage({ id: 'vuln-1', assetId: duplicateId, observedAt: at(1), cve: CVE_ID, software: [{ vendor: 'openssl', name: 'openssl', version: '3.0.1' }] }),
         metadata: [portMetadata(8443)],
-        effects: { controls: [{ id: 'OSH' }] },
+        effects: { degrades: [{ control: 'OSH' }] },
       });
       await send(cveMessage({ id: 'vuln-1', assetId: survivorId, observedAt: at(2), cve: CVE_ID, severity: { level: 'high' } }));
       await send(cveMessage({ id: 'vuln-1', assetId: survivorId, observedAt: at(3), cve: CVE_ID, severity: { level: 'high', cvss: 9.8 } }));

@@ -10,7 +10,6 @@ export { isMdeExecutor } from './matchers/machine';
 export { normalizeMacs } from './normalization';
 export type { FindingsSource } from './findings-source';
 export { manualEntryMessages } from './manual-entry';
-export { fitDefenceFamily } from './message-bounds';
 export { defenceFamilyControls, tlsPqcCheckDeclaration } from './openaev-effects';
 export { OBSERVATION_MESSAGE_VERSION, OBSERVATION_TECHNIQUE_ID, observationMessageSchema, parseObservationMessage, tallyUnapplied } from './observation-message';
 export type { IgnoredEffects, ObservationAnswer, ObservationMessage, ObservationMetadataEntry, ObservationRefusal, ValidObservationMessage } from './observation-message';

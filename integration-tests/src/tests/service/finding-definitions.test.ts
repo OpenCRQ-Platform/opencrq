@@ -9,7 +9,6 @@ import {
   findingDefinitionMappingChanges,
   findingDefinitionMappingRemovals,
   findingDefinitions,
-  fitDefenceFamily,
   isTlsPqcCheckKind,
   mitreTechniques,
   supportingAssetsRepository,
@@ -318,17 +317,6 @@ describe('Finding definitions', () => {
       order by p.n`);
 
     expect(folded.rows.map((row) => row.identifier)).toEqual(pairs.map(({ code, name }) => findingDefinitionIdentifier(code, name)));
-  });
-
-  it('should cut a long defence family in the database as the service cuts it', async () => {
-    const families = ['EDR', 'x'.repeat(256), 'x'.repeat(257), LONG_FAMILY, `${'y'.repeat(246)}🛡🛡${'z'.repeat(20)}`, `${'é'.repeat(200)}${'🛡'.repeat(60)}`];
-
-    const fitted = await db.execute<{ family: string }>(sql`
-      select fit_defence_family(p.family) as family
-      from jsonb_to_recordset(${JSON.stringify(families.map((family, n) => ({ family, n })))}::jsonb) as p(family text, n int)
-      order by p.n`);
-
-    expect(fitted.rows.map((row) => row.family)).toEqual(families.map(fitDefenceFamily));
   });
 
   it('should merge, as the migration that dropped the namespace did, three definitions folding to one key and the values a person removed from them', async () => {

@@ -375,12 +375,6 @@ export type FindingDefinitionKind = (typeof FINDING_DEFINITION_KIND_VALUES)[numb
 export const isTestFindingKind = (kind: string | null | undefined): kind is TestFindingKind =>
   (TEST_FINDING_KIND_VALUES as ReadonlyArray<string | null | undefined>).includes(kind);
 
-/**
- * The kinds a message may name. A sender still naming `expectation` has its message filed as an
- * attack when it says what it tests, else as a check.
- */
-export const OBSERVATION_KIND_VALUES = [...FINDING_DEFINITION_KIND_VALUES, 'expectation'] as const;
-
 /** The roles a technique takes in what a weakness or a failed test touches. */
 export const TECHNIQUE_ROLE_VALUES = ['exploitation', 'primary_impact', 'secondary_impact'] as const;
 export type TechniqueRole = (typeof TECHNIQUE_ROLE_VALUES)[number];

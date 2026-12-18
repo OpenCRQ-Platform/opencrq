@@ -1,5 +1,5 @@
 import type { CheckRef, EventOrigin, MisconfigurationKind, ObservationMessage, TlsPqcCheckKind } from '@app/module';
-import { assetEvidenceSources, defenceFamilyControls, findingDefinitionIdentifier, fitDefenceFamily, isTlsPqcCheckKind, OBSERVATION_MESSAGE_VERSION, portMetadata, TLS_PQC_CHECK_CODES, TLS_PQC_CHECK_KINDS, TLS_PQC_CHECK_NAMES, tlsPqcCheckDeclaration, UNRECOGNISED_LINE_KIND, UNRECOGNISED_LINE_NAME } from '@app/module';
+import { assetEvidenceSources, defenceFamilyControls, findingDefinitionIdentifier, isTlsPqcCheckKind, OBSERVATION_MESSAGE_VERSION, portMetadata, TLS_PQC_CHECK_CODES, TLS_PQC_CHECK_KINDS, TLS_PQC_CHECK_NAMES, tlsPqcCheckDeclaration, UNRECOGNISED_LINE_KIND, UNRECOGNISED_LINE_NAME } from '@app/module';
 import { and, eq } from 'drizzle-orm';
 import { uuidv7 } from 'uuidv7';
 import type { TestServices } from '../setup/test-context';
@@ -11,20 +11,18 @@ interface DeclaredControl {
   techniques: Array<{ id: string, function: string }>,
 }
 
-/** Each control `effects` names, once, the cells of `degrades` read as the techniques under their control. */
-export const declaredControls = (effects: NonNullable<ObservationMessage['effects']>): Array<DeclaredControl> => {
+/** Each control a declaration names, once: the cells of `degrades` as the techniques under their control, the compliance controls as measured. */
+export const declaredControls = (declaration: Pick<ObservationMessage, 'effects' | 'compliance'>): Array<DeclaredControl> => {
   const byId = new Map<string, DeclaredControl>();
   const held = (id: string): DeclaredControl => {
     const control = byId.get(id) ?? { id, techniques: [] };
     byId.set(id, control);
     return control;
   };
-  for (const control of effects.controls ?? []) {
-    const entry = held(control.id);
-    entry.measures = control.measures ?? entry.measures;
-    entry.techniques.push(...(control.techniques ?? []));
+  for (const control of declaration.compliance?.controls ?? []) {
+    held(control.control).measures = { reach: control.reach ?? 1 };
   }
-  for (const cell of effects.degrades ?? []) {
+  for (const cell of declaration.effects?.degrades ?? []) {
     const entry = held(cell.control);
     if (cell.technique && cell.function) {
       entry.techniques.push({ id: cell.technique, function: cell.function });
@@ -86,7 +84,7 @@ export const techniqueMessage = (fixture: Observed & {
   link?: string,
   passed?: boolean,
 }): ObservationMessage => {
-  const [familyControl = null] = fixture.family === undefined ? [] : defenceFamilyControls(fitDefenceFamily(fixture.family));
+  const [familyControl = null] = fixture.family === undefined ? [] : defenceFamilyControls(fixture.family);
   return {
     ...observed({
       ...fixture,
@@ -101,15 +99,6 @@ export const techniqueMessage = (fixture: Observed & {
     result: fixture.passed ? 'pass' : 'fail',
     status: 'open',
   };
-};
-
-/**
- * What a `tls-pqc` check declares, in the shape of `effects` it replaces: the controls it checks as
- * measured controls, beside what its failure degrades. The rows an observation stores are the same.
- */
-export const tlsPqcCheckEffects = (kind: TlsPqcCheckKind): NonNullable<ObservationMessage['effects']> => {
-  const { compliance, effects } = tlsPqcCheckDeclaration(kind);
-  return { ...effects, controls: (compliance.controls ?? []).map(({ control, reach }) => ({ id: control, measures: { reach: reach ?? 1 } })) };
 };
 
 /** The folded name that identifies a `tls-pqc` check. */

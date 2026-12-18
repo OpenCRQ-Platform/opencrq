@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ObservationMessage } from './observation-message';
-import { fitDefenceFamily, fitObservationMessage } from './message-bounds';
+import { fitObservationMessage } from './message-bounds';
 import { parseObservationMessage } from './observation-message';
 
 const ASSET_ID = '0193f2a0-0000-7000-8000-000000000001';
@@ -12,8 +12,7 @@ const technique: ObservationMessage = {
   observedAt: new Date('2026-12-01T10:00:00Z'),
   asset: { assetId: ASSET_ID },
   kind: 'attack_simulation',
-  subject: { code: 'T1059.001:prevention:EDR', name: 'PowerShell' },
-  tests: { techniques: ['T1059.001'], function: 'prevent', defenceFamily: 'EDR' },
+  test: { control: 'EDR', function: 'prevent', technique: 'T1059.001' },
   result: 'fail',
   status: 'open',
   scope: 'scenario-1',
@@ -48,7 +47,6 @@ describe('fitObservationMessage', () => {
     const message = fitObservationMessage({
       ...technique,
       subject: { code: long(600), name: long(600), description: long(5000), cwe: ['CWE-79', 'not a CWE', 'CWE-1234567890123456'] },
-      tests: { techniques: ['T1059.001', 'TA0001'], function: 'prevent', defenceFamily: long(100) },
       scope: long(3000),
       provenance: { campaign: { id: 'c-12', name: long(3000) }, link: long(3000) },
       severity: { reported: long(100) },
@@ -59,25 +57,11 @@ describe('fitObservationMessage', () => {
     });
 
     expect(parseObservationMessage(message)).toHaveProperty('message');
-    expect(message).toMatchObject({ subject: { cwe: ['CWE-79'] }, tests: { techniques: ['T1059.001'] }, provenance: { campaign: { id: 'c-12' } } });
-  });
-
-  it('cuts two long defence families that share their start into two families, never one', () => {
-    const edr = fitDefenceFamily(`${long(300)}-edr`);
-    const ndr = fitDefenceFamily(`${long(300)}-ndr`);
-
-    expect(edr).toHaveLength(256);
-    expect(edr).not.toBe(ndr);
-    expect(fitDefenceFamily(edr)).toBe(edr);
-    expect(fitObservationMessage({ ...technique, tests: { ...technique.tests, defenceFamily: `${long(300)}-edr` } }).tests?.defenceFamily).toBe(edr);
-  });
-
-  it('cuts a defence family between two characters, never inside one', () => {
-    expect(fitDefenceFamily(`${'y'.repeat(246)}🛡🛡${long(20)}`).startsWith(`${'y'.repeat(246)}~`)).toBe(true);
+    expect(message).toMatchObject({ subject: { cwe: ['CWE-79'] }, provenance: { campaign: { id: 'c-12' } } });
   });
 
   it('reads a technique id in lower case or padded as the id it spells', () => {
-    expect(fitObservationMessage({ ...technique, tests: { ...technique.tests, techniques: [' t1059.001 '] } }).tests?.techniques).toEqual(['T1059.001']);
+    expect(fitObservationMessage({ ...technique, test: { control: 'EDR', function: 'prevent', technique: ' t1059.001 ' } }).test?.technique).toBe('T1059.001');
   });
 
   it('keeps the id, which says which observation it is', () => {

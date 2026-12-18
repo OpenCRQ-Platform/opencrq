@@ -32,7 +32,6 @@ const everyField = {
   result: 'fail',
   test: { control: 'EDR', function: 'prevent', technique: 'T1059.001' },
   effects: {
-    controls: [{ id: 'DIT-PQC', measures: { reach: 0.8 } }],
     degrades: [{ control: 'DIT-PQC', function: 'renders_unusable', technique: 'T1040' }],
     techniques: [{ id: 'T1190', role: 'exploitation' }],
   },
@@ -78,23 +77,19 @@ describe('parseObservationMessage', () => {
     expect(refusal({ ...check, subject: { name: 'TLS 1.3 supported' } })).toBeNull();
   });
 
-  it('files an expectation as an attack simulation when it says what it tests, and as a compliance check otherwise', () => {
-    const kindOf = (message: unknown) => {
-      const parsed = parseObservationMessage(message);
-      return 'message' in parsed ? parsed.message.kind : parsed.refusal;
-    };
+  it('refuses the kind `expectation`, the `tests` it carried and the controls `effects` named, which the four kinds replace', () => {
+    const { test: _test, ...withoutTest } = attack;
 
-    expect(kindOf({ ...attack, kind: 'expectation' })).toBe('attack_simulation');
-    expect(kindOf({ ...attack, kind: 'expectation', test: { function: 'detect' } })).toBe('tests_contradict_kind');
-    expect(kindOf({ ...attack, kind: 'expectation', test: { control: 'WAF' } })).toBe('attack_simulation');
-    expect(kindOf({ ...attack, kind: 'expectation', test: undefined, subject: { code: 'tls13_supported', name: 'TLS 1.3 supported' } })).toBe('compliance_check');
-    expect(kindOf({ ...attack, kind: 'expectation', result: null })).toBe('result_missing');
+    expect(refusal({ ...attack, kind: 'expectation' })).toBe('invalid_message');
+    expect(refusal({ ...withoutTest, tests: { techniques: ['T1059.001'], function: 'prevent', defenceFamily: 'EDR' } })).toBe('invalid_message');
+    expect(refusal({ ...attack, effects: { controls: [{ id: 'EDR', techniques: [{ id: 'T1059.001', function: 'prevent' }] }] } })).toBe('invalid_message');
+    expect(refusal({ ...attack, kind: 'compliance_check', test: undefined, subject: { name: 'TLS 1.3 supported' }, effects: { controls: [{ id: 'DIT-PQC', measures: { reach: 1 } }] } })).toBe('invalid_message');
   });
 
   it('accepts a message carrying every field of the contract, its date read from its text', () => {
     const parsed = parseObservationMessage(everyField);
 
-    expect(parsed).toMatchObject({ message: { observedAt: new Date('2026-12-10T21:44:00Z'), effects: { controls: [{ id: 'DIT-PQC' }] } } });
+    expect(parsed).toMatchObject({ message: { observedAt: new Date('2026-12-10T21:44:00Z'), effects: { degrades: [{ control: 'DIT-PQC' }] } } });
   });
 
   it('opens a message that sends no status, and gives a software no vendor when it names none', () => {
@@ -126,7 +121,7 @@ describe('parseObservationMessage', () => {
     expect(refusal({ ...vulnerability, severity: { level: 'severe' } })).toBe('invalid_message');
     expect(refusal({ ...vulnerability, subject: { code: 'CVE-2024-38063', cwe: ['327'] } })).toBe('invalid_message');
     expect(refusal({ ...attack, test: { function: 'prevent', technique: 'PowerShell' } })).toBe('invalid_message');
-    expect(refusal({ ...everyField, effects: { controls: [{ id: 'DIT-PQC', measures: { reach: 1.5 } }] } })).toBe('invalid_message');
+    expect(refusal({ ...everyField, effects: { degrades: [{ control: 'DIT-PQC', function: 'mitigate' }] } })).toBe('invalid_message');
   });
 
   it('accepts every hint the identity matcher reads, and refuses one it does not know or a list beyond its bound', () => {
@@ -154,7 +149,6 @@ describe('parseObservationMessage', () => {
     expect(refusal({ ...attack, subSource: 'tls-pqc', test: {}, subject: { code: 'tls13_supported' } })).toBe('tests_contradict_kind');
     expect(refusal({ ...attack, kind: 'compliance_check' })).toBe('tests_contradict_kind');
     expect(refusal({ ...attack, kind: 'compliance_check', test: { control: 'EDR' } })).toBe('tests_contradict_kind');
-    expect(refusal({ ...attack, kind: 'compliance_check', test: undefined, tests: { function: 'detect' } })).toBe('tests_contradict_kind');
   });
 
   it('refuses a status its kind does not allow', () => {
@@ -165,25 +159,7 @@ describe('parseObservationMessage', () => {
     expect(refusal({ ...vulnerability, status: 'retired' })).toBe('status_not_allowed');
   });
 
-  it('reads a message sending the older `tests` as the cell it names: the first technique, the function and the first control of the family', () => {
-    const cellOf = (message: unknown) => {
-      const parsed = parseObservationMessage(message);
-      return 'message' in parsed ? parsed.message.test : parsed.refusal;
-    };
-    const { test: _test, ...withoutTest } = attack;
-
-    expect(cellOf({ ...withoutTest, tests: { techniques: ['T1059.001', 'T1078'], function: 'prevent', defenceFamily: 'XDR' } }))
-      .toEqual({ control: 'EDR', function: 'prevent', technique: 'T1059.001', procedure: null });
-    expect(cellOf({ ...withoutTest, tests: { techniques: ['T1059.001'], function: 'detect', defenceFamily: 'SOAR' } }))
-      .toEqual({ control: 'SOC', function: 'detect', technique: 'T1059.001', procedure: null });
-    expect(cellOf({ ...withoutTest, tests: { techniques: ['T1059.001'], defenceFamily: 'EDR' } }))
-      .toEqual({ control: 'EDR', function: null, technique: null, procedure: null });
-    expect(cellOf({ ...withoutTest, tests: { techniques: ['T1059.001'], function: 'detect', defenceFamily: 'NO_SUCH_FAMILY' } }))
-      .toEqual({ control: null, function: 'detect', technique: 'T1059.001', procedure: null });
-  });
-
-  it('refuses a message that sends both `test` and `tests`, and a cell naming a technique without its function', () => {
-    expect(refusal({ ...attack, tests: { techniques: ['T1059.001'], function: 'prevent' } })).toBe('invalid_message');
+  it('refuses a cell naming a technique without its function', () => {
     expect(refusal({ ...attack, test: { control: 'EDR', technique: 'T1059.001' } })).toBe('invalid_message');
   });
 

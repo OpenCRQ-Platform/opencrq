@@ -200,7 +200,7 @@ describe('An external connector naming an asset by what it knows (HTTP)', () => 
     const { id, plainToken } = await register('acme');
 
     const answers = await post(plainToken, { messages: [message('m-1', { sourceAssetId: 'scan-1', hints: { fqdn: 'web.corp.example' } }, {
-      kind: 'expectation', result: 'fail', subject: { code: 'T9999' }, tests: { techniques: ['T9999'], function: 'prevent' },
+      kind: 'attack_simulation', result: 'fail', subject: { code: 'T9999' }, test: { function: 'prevent', technique: 'T9999' },
     })] });
 
     expect(answers).toEqual([{ id: 'm-1', outcome: 'asset_unknown' }]);
@@ -388,7 +388,7 @@ describe('An external connector naming an asset by what it knows (HTTP)', () => 
     const answers = await post(plainToken, { messages: [message('m-1', { assetId: ids.get('oaev-1')! }, {
       kind: 'misconfiguration',
       subject: { code: 'SMB-SIGNING-OFF' },
-      effects: { controls: [{ id: 'OSH', techniques: [{ id: 'T1021.002', function: 'prevent' }, { id: 'T9999', function: 'prevent' }] }, { id: 'NOT-A-CONTROL' }] },
+      effects: { degrades: [{ control: 'OSH', function: 'prevent', technique: 'T1021.002' }, { control: 'OSH', function: 'prevent', technique: 'T9999' }, { control: 'NOT-A-CONTROL' }] },
     })] });
 
     expect(answers).toEqual([{ id: 'm-1', outcome: 'accepted', ignoredEffects: { controls: ['NOT-A-CONTROL'], techniques: ['T9999'] } }]);

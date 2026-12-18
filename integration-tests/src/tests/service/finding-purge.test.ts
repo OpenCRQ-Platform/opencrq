@@ -533,7 +533,7 @@ describe('the walk of the purge', () => {
       properties: { family: 'machine', hostname: 'app-02.corp.example' },
     }])).get('app-02')!;
     await fileObservations(services.withOrigin(tenant.openaev.origin), tenant.openaev.id, [tenant.assetId, second].map((assetId) => ({
-      ...weaknessMessage({ id: `${assetId}:smb`, assetId, observedAt: new Date(), name: 'SMB signing not required' }), effects: { controls: [{ id: 'OSH' }] },
+      ...weaknessMessage({ id: `${assetId}:smb`, assetId, observedAt: new Date(), name: 'SMB signing not required' }), effects: { degrades: [{ control: 'OSH' }] },
     })));
     await tenant.walk(tenant.openaev);
     await db.update(assetEvidenceSources).set({ lastReportedAt: daysAgo(500), observedAt: daysAgo(500) })
@@ -608,7 +608,7 @@ describe('what goes with a purged finding', () => {
       cveMessage({ id: 'app-01:CVE-2026-94002', assetId: tenant.assetId, observedAt: new Date(), cve: 'CVE-2026-94002' }),
     ]);
     await fileObservations(services.withOrigin(tenant.openaev.origin), tenant.openaev.id, [
-      { ...weaknessMessage({ id: 'app-01:smb', assetId: tenant.assetId, observedAt: new Date(), name: 'SMB signing not required' }), effects: { controls: [{ id: 'OSH' }] } },
+      { ...weaknessMessage({ id: 'app-01:smb', assetId: tenant.assetId, observedAt: new Date(), name: 'SMB signing not required' }), effects: { degrades: [{ control: 'OSH' }] } },
     ]);
     const idOf = async (code: string) => (await db.select({ id: assetEvidence.id }).from(assetEvidence)
       .innerJoin(findingDefinitions, eq(findingDefinitions.id, assetEvidence.definitionId))

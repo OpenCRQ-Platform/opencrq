@@ -97,17 +97,17 @@ describe('Observations posted by an outside source (HTTP)', () => {
 
     const res = await post(plainToken, { messages: [{
       ...cve('m-1'),
-      effects: { controls: [{ id: 'PATCH', techniques: [{ id: 'T1190', function: 'prevent' }] }, { id: 'NOT-A-CONTROL' }] },
+      effects: { degrades: [{ control: 'PATCH', function: 'prevent', technique: 'T1190' }, { control: 'NOT-A-CONTROL' }] },
     }] });
 
     expect(res.json()).toEqual({ answers: [{ id: 'm-1', outcome: 'accepted', ignoredEffects: { controls: ['NOT-A-CONTROL'], techniques: [] } }] });
     expect(await mapping()).toEqual(['source:acme:PATCH:', 'source:acme:PATCH:T1190']);
 
-    const older = await post(plainToken, { messages: [{ ...cveMessage({ id: 'm-1', assetId, observedAt: new Date(0), cve: CVE_ID }), effects: { controls: [] } }] });
+    const older = await post(plainToken, { messages: [{ ...cveMessage({ id: 'm-1', assetId, observedAt: new Date(0), cve: CVE_ID }), effects: { degrades: [] } }] });
     expect(older.json()).toEqual({ answers: [{ id: 'm-1', outcome: 'ignored', reason: 'older' }] });
     expect(await mapping()).toEqual(['source:acme:PATCH:', 'source:acme:PATCH:T1190']);
 
-    await post(plainToken, { messages: [{ ...cve('m-1'), effects: { controls: [] } }] });
+    await post(plainToken, { messages: [{ ...cve('m-1'), effects: { degrades: [] } }] });
     expect(await mapping()).toEqual([]);
   });
 
@@ -212,7 +212,7 @@ describe('Observations posted by an outside source (HTTP)', () => {
         { label: 'Protocol', value: 'tcp', type: 'text' },
         { label: 'Login URL', value: 'https://pay-gw-01.example/login', type: 'url' },
       ],
-      effects: { controls: [{ id: 'PATCH', techniques: [{ id: 'T1190', function: 'prevent' }] }] },
+      effects: { degrades: [{ control: 'PATCH', function: 'prevent', technique: 'T1190' }] },
     });
     const observation = async () => {
       const [row] = await db.select({
@@ -283,7 +283,7 @@ describe('Observations posted by an outside source (HTTP)', () => {
       subSource: 'other',
       software: [{ vendor: 'acme', name: 'nginx', version: '1.24.0' }],
       metadata: [{ label: 'Port', value: 8443, type: 'number' }],
-      effects: { controls: [{ id: 'NDR', techniques: [{ id: 'T1021.002', function: 'detect' }] }] },
+      effects: { degrades: [{ control: 'NDR', function: 'detect', technique: 'T1021.002' }] },
     })] });
     expect(older.json()).toEqual({ answers: [{ id: 'm-1', outcome: 'ignored', reason: 'older' }] });
     const afterOlder = await observation();
