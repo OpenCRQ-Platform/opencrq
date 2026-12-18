@@ -41,6 +41,7 @@ import { uuidv7 } from 'uuidv7';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { db } from '../../setup/db';
 import { createTestServices, truncateAllTables } from '../../setup/test-context';
+import { declaredControls } from '../../helpers/finding-messages';
 import { expectMappingDerived } from '../../helpers/mapping-derivation';
 
 const TEST_ADMIN_EMAIL = 'admin@test.com';
@@ -370,13 +371,13 @@ describe('Platform Seed - harvest now, decrypt later profile', { timeout: 120_00
       }
       const checkKind = TLS_PQC_CHECK_KINDS.find((kind) => kind === definition.misconfigurationKind);
       const declared = definition.check === 'tls-pqc' && checkKind !== undefined ? tlsPqcCheckEffects(checkKind) : defenceFamilyEffects(definition.family ?? '');
-      return declared.controls ?? [];
+      return declaredControls(declared);
     };
     const expectedOf = (definition: (typeof definitions)[number]) => {
       const controls = declaredOf(definition);
       return {
         controls: Object.fromEntries(controls.map((control) => [capabilityIdOf.get(control.id)!, { measures: control.measures !== undefined, reach: control.measures?.reach ?? null }])),
-        techniques: controls.flatMap((control) => (control.techniques ?? []).map((technique) => `${capabilityIdOf.get(control.id)!}:${technique.id}:${technique.function}`)).sort(),
+        techniques: controls.flatMap((control) => control.techniques.map((technique) => `${capabilityIdOf.get(control.id)!}:${technique.id}:${technique.function}`)).sort(),
       };
     };
     const actualOf = (definitionId: string) => {

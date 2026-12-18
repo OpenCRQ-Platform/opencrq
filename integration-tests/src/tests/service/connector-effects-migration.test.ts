@@ -6,6 +6,7 @@ import pg from 'pg';
 import { uuidv7 } from 'uuidv7';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { z } from 'zod';
+import { declaredControls } from '../../helpers/finding-messages';
 import { getWorkerDbName, pgConfig } from '../../setup/pg-config';
 import { pool as workerPool } from '../../setup/db';
 
@@ -20,9 +21,9 @@ const TENANTS = { withRules: uuidv7(), noRules: uuidv7() };
 const TENANT_KEYS = ['withRules', 'noRules'] as const;
 
 /** The rows an expectation declaring `effects` writes on its observation, as `control technique function measures reach`. */
-const declared = (effects: NonNullable<ObservationMessage['effects']>): Array<string> => (effects.controls ?? []).flatMap((control) => [
+const declared = (effects: NonNullable<ObservationMessage['effects']>): Array<string> => declaredControls(effects).flatMap((control) => [
   [control.id, '', '', control.measures !== undefined, control.measures?.reach ?? ''].join(' '),
-  ...(control.techniques ?? []).map((technique) => [control.id, technique.id, technique.function, false, ''].join(' ')),
+  ...control.techniques.map((technique) => [control.id, technique.id, technique.function, false, ''].join(' ')),
 ]).sort();
 
 /**
@@ -104,7 +105,7 @@ describe('the migration to the effects the connectors declare', () => {
     noRules: { checks: new Map(), families: new Map(), closed: '', outside: '', unknownFamily: '' },
   };
   const UNKNOWN_FAMILY = 'MAINFRAME_MONITOR';
-  const FAMILIES_MAPPING_NOTHING = [...DEFENCE_FAMILY_VALUES.filter((family) => defenceFamilyEffects(family).controls?.length === 0), UNKNOWN_FAMILY];
+  const FAMILIES_MAPPING_NOTHING = [...DEFENCE_FAMILY_VALUES.filter((family) => declaredControls(defenceFamilyEffects(family)).length === 0), UNKNOWN_FAMILY];
   let effects: Map<string, Array<string>>;
   let mappingBefore: Array<string>;
   let changesBefore: Array<string>;

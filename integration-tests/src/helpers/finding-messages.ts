@@ -5,6 +5,34 @@ import { uuidv7 } from 'uuidv7';
 import type { TestServices } from '../setup/test-context';
 import { db } from '../setup/db';
 
+interface DeclaredControl {
+  id: string,
+  measures?: { reach: number },
+  techniques: Array<{ id: string, function: string }>,
+}
+
+/** Each control `effects` names, once, the cells of `degrades` read as the techniques under their control. */
+export const declaredControls = (effects: NonNullable<ObservationMessage['effects']>): Array<DeclaredControl> => {
+  const byId = new Map<string, DeclaredControl>();
+  const held = (id: string): DeclaredControl => {
+    const control = byId.get(id) ?? { id, techniques: [] };
+    byId.set(id, control);
+    return control;
+  };
+  for (const control of effects.controls ?? []) {
+    const entry = held(control.id);
+    entry.measures = control.measures ?? entry.measures;
+    entry.techniques.push(...(control.techniques ?? []));
+  }
+  for (const cell of effects.degrades ?? []) {
+    const entry = held(cell.control);
+    if (cell.technique && cell.function) {
+      entry.techniques.push({ id: cell.technique, function: cell.function });
+    }
+  }
+  return [...byId.values()];
+};
+
 /** What every fixture message names: its id at the source, the OpenCRQ asset it is on and when the source saw it. */
 interface Observed {
   id: string,
