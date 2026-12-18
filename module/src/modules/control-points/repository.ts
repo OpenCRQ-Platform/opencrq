@@ -1,8 +1,8 @@
 import { alias } from 'drizzle-orm/pg-core';
 import { and, asc, count, countDistinct, desc, eq, exists, inArray, isNotNull, isNull, max, min, or, sql } from 'drizzle-orm';
 import type { SQL, SQLWrapper } from 'drizzle-orm';
-import type { MappingRuleMode, MappingRuleTextMatch, MeasurementRuleTechnique, MeasurementRuleType } from './constants';
-import type { ExpectationFunction, FindingDefinitionKind, MisconfigurationCheck, MisconfigurationDefectKind, MisconfigurationKind, ObservationSource } from '../supporting-assets/constants';
+import type { MappingRuleMode, MappingRuleTextMatch, MeasurementRuleTechnique } from './constants';
+import type { ExpectationFunction, FindingDefinitionKind, MisconfigurationCheck, MisconfigurationKind, ObservationSource } from '../supporting-assets/constants';
 import type { MappingRuleCondition } from './mapping-rules';
 import type { CatalogueEdgeFunction } from '../controls/capability/constants';
 import type { CheckRef } from './check-ref';
@@ -27,13 +27,9 @@ export interface MeasurementRuleRow {
   id: string,
   ruleGroupId: string,
   name: string,
-  type: MeasurementRuleType,
   capabilityId: string,
   capabilityExternalId: string,
   enabled: boolean,
-  /** Set on a `misconfiguration` rule only, both or neither. */
-  misconfigurationCheck: MisconfigurationCheck | null,
-  misconfigurationKind: MisconfigurationDefectKind | null,
   source: ObservationSource | null,
   subSource: string | null,
   definitionKind: FindingDefinitionKind | null,
@@ -110,12 +106,9 @@ export const controlPointsRepository = defineRepository({
       id: views.measurementRules.id,
       ruleGroupId: views.measurementRules.ruleGroupId,
       name: views.measurementRules.name,
-      type: views.measurementRules.type,
       capabilityId: views.measurementRules.capabilityId,
       capabilityExternalId: views.controlCapabilities.externalId,
       enabled: views.measurementRules.enabled,
-      misconfigurationCheck: views.measurementRules.misconfigurationCheck,
-      misconfigurationKind: views.measurementRules.misconfigurationKind,
       source: views.measurementRules.source,
       subSource: views.measurementRules.subSource,
       definitionKind: views.measurementRules.definitionKind,
@@ -136,7 +129,6 @@ export const controlPointsRepository = defineRepository({
   findMeasurementRuleGroup: async ({ db, views }, ruleGroupId: string) => db
     .select({
       id: views.measurementRules.id,
-      type: views.measurementRules.type,
       enabled: views.measurementRules.enabled,
       capabilityId: views.measurementRules.capabilityId,
     })
@@ -148,6 +140,21 @@ export const controlPointsRepository = defineRepository({
   isRuleNameTaken: async ({ db, views }, name: string, ruleGroupId: string): Promise<boolean> => {
     const [row] = await db.select({ id: views.measurementRules.id }).from(views.measurementRules)
       .where(and(eq(views.measurementRules.name, name), sql`${views.measurementRules.ruleGroupId} <> ${ruleGroupId}`))
+      .limit(1);
+    return row !== undefined;
+  },
+
+  /** Whether another rule than `ruleGroupId` already holds the condition on one of `capabilityIds`. */
+  isRuleConditionTaken: async ({ db, views }, condition: MappingRuleCondition, capabilityIds: ReadonlyArray<string>, ruleGroupId: string): Promise<boolean> => {
+    const rules = views.measurementRules;
+    const operands = conditionOperands(condition);
+    const [row] = await db.select({ id: rules.id }).from(rules)
+      .where(and(
+        inArray(rules.capabilityId, [...capabilityIds]),
+        sql`${rules.ruleGroupId} <> ${ruleGroupId}`,
+        sql`(${rules.source}, ${rules.subSource}, ${rules.definitionKind}, ${rules.codeMatch}, ${rules.codeValue}, ${rules.nameMatch}, ${rules.nameValue}, ${rules.testsFunction})
+          IS NOT DISTINCT FROM (${operands.source}::text, ${operands.subSource}::text, ${operands.kind}::text, ${operands.codeMatch}::text, ${operands.codeValue}::text, ${operands.nameMatch}::text, ${operands.nameValue}::text, ${operands.testsFunction}::text)`,
+      ))
       .limit(1);
     return row !== undefined;
   },

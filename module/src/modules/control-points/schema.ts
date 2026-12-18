@@ -1,14 +1,12 @@
 import { sql } from 'drizzle-orm';
-import { boolean, check, doublePrecision, foreignKey, index, integer, pgTable, primaryKey, text, timestamp, unique, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
+import { boolean, check, doublePrecision, foreignKey, index, integer, pgTable, primaryKey, text, timestamp, unique, uuid } from 'drizzle-orm/pg-core';
 import type { CatalogueEdgeFunction } from '../controls/capability/constants';
-import type { MappingChange, MappingChangeCause, MappingOrigin, MappingRuleMode, MappingRuleTextMatch, MeasurementRuleType } from './constants';
-import type { ExpectationFunction, FindingDefinitionKind, MisconfigurationCheck, MisconfigurationDefectKind, ObservationSource, TechniqueRole } from '../supporting-assets/constants';
+import type { MappingChange, MappingChangeCause, MappingOrigin, MappingRuleMode, MappingRuleTextMatch } from './constants';
+import type { ExpectationFunction, FindingDefinitionKind, ObservationSource, TechniqueRole } from '../supporting-assets/constants';
 import { defineSecurityPolicies, tenantIsolationPolicy } from '../../security';
 import {
   EXPECTATION_FUNCTION_VALUES,
   FINDING_DEFINITION_KIND_VALUES,
-  MISCONFIGURATION_CHECK_VALUES,
-  MISCONFIGURATION_DEFECT_KIND_VALUES,
   TECHNIQUE_ROLE_VALUES,
   TEST_FINDING_KIND_VALUES,
 } from '../supporting-assets/constants';
@@ -25,7 +23,6 @@ import {
   MAPPING_RULE_SOURCE_MAX_LENGTH,
   MAPPING_RULE_TEXT_MATCHES,
   MAPPING_RULE_TEXT_MAX_LENGTH,
-  MEASUREMENT_RULE_TYPES,
 } from './constants';
 
 const literals = (values: ReadonlyArray<string>) => sql.raw(values.map((value) => `'${value}'`).join(', '));
@@ -33,19 +30,15 @@ const literals = (values: ReadonlyArray<string>) => sql.raw(values.map((value) =
 /**
  * A mapping rule on one control or layer: the finding definitions its condition targets touch it. A
  * rule naming several controls is one row per control, sharing `ruleGroupId`, name, condition and
- * mode. A `misconfiguration` rule also holds the check and kind the engine still reads it by.
+ * mode.
  */
 export const measurementRules = pgTable('measurement_rules', {
   id: uuid('id').primaryKey(),
   tenantId: uuid('tenant_id').notNull().references(() => tenants.id, { onDelete: 'cascade' }),
   ruleGroupId: uuid('rule_group_id').notNull(),
   name: text('name').notNull(),
-  type: text('type').notNull().$type<MeasurementRuleType>(),
   capabilityId: uuid('capability_id').notNull().references(() => controlCapabilities.id, { onDelete: 'cascade' }),
   enabled: boolean('enabled').notNull().default(true),
-  /** The source reporting the misconfiguration, a check today. */
-  misconfigurationCheck: text('misconfiguration_check').$type<MisconfigurationCheck>(),
-  misconfigurationKind: text('misconfiguration_kind').$type<MisconfigurationDefectKind>(),
   /** The condition on the definitions, every part optional and at least one set. */
   source: text('source').$type<ObservationSource>(),
   subSource: text('sub_source'),
@@ -54,12 +47,7 @@ export const measurementRules = pgTable('measurement_rules', {
   codeValue: text('code_value'),
   nameMatch: text('name_match').$type<MappingRuleTextMatch>(),
   nameValue: text('name_value'),
-  testsFamily: text('tests_family'),
   testsFunction: text('tests_function').$type<ExpectationFunction>(),
-  /** The cell an attack is recognized by, each level matched alone. */
-  testsCapabilityId: uuid('tests_capability_id').references(() => controlCapabilities.id, { onDelete: 'cascade' }),
-  testsTechnique: text('tests_technique'),
-  testsProcedureId: text('tests_procedure_id'),
   mode: text('mode').notNull().default('add').$type<MappingRuleMode>(),
   /** The definitions' passes speak for `reach` of their asset on the control or layer. */
   measures: boolean('measures').notNull().default(false),
@@ -69,16 +57,9 @@ export const measurementRules = pgTable('measurement_rules', {
 }, (table) => [
   unique('measurement_rules_id_tenant_id_uq').on(table.id, table.tenantId),
   unique('measurement_rules_tenant_name_uq').on(table.tenantId, table.name, table.capabilityId),
-  uniqueIndex('measurement_rules_misconfiguration_idx')
-    .on(table.tenantId, table.misconfigurationCheck, table.misconfigurationKind, table.capabilityId)
-    .where(sql`${table.type} = 'misconfiguration'`),
   index('measurement_rules_capability_idx').on(table.capabilityId),
   index('measurement_rules_group_idx').on(table.ruleGroupId),
   index('measurement_rules_definition_idx').on(table.tenantId, table.definitionKind),
-  index('measurement_rules_tests_capability_idx').on(table.testsCapabilityId).where(sql`${table.testsCapabilityId} IS NOT NULL`),
-  check('measurement_rules_type_ck', sql`${table.type} IN (${literals(MEASUREMENT_RULE_TYPES)})`),
-  check('measurement_rules_misconfiguration_check_ck', sql`${table.misconfigurationCheck} IN (${literals(MISCONFIGURATION_CHECK_VALUES)})`),
-  check('measurement_rules_misconfiguration_kind_ck', sql`${table.misconfigurationKind} IN (${literals(MISCONFIGURATION_DEFECT_KIND_VALUES)})`),
   check('measurement_rules_kind_ck', sql`${table.definitionKind} IN (${literals(FINDING_DEFINITION_KIND_VALUES)})`),
   check('measurement_rules_tests_function_ck', sql`${table.testsFunction} IN (${literals(EXPECTATION_FUNCTION_VALUES)})`),
   check('measurement_rules_source_ck', sql`char_length(${table.source}) BETWEEN 1 AND ${sql.raw(String(MAPPING_RULE_SOURCE_MAX_LENGTH))}`),
@@ -90,11 +71,9 @@ export const measurementRules = pgTable('measurement_rules', {
     AND ${table.nameMatch} IN (${literals(MAPPING_RULE_TEXT_MATCHES)})
     AND char_length(${table.nameValue}) BETWEEN 1 AND ${sql.raw(String(MAPPING_RULE_TEXT_MAX_LENGTH))}`),
   check('measurement_rules_mode_ck', sql`${table.mode} IN (${literals(MAPPING_RULE_MODES)})`),
-  check('measurement_rules_tests_ck', sql`${table.definitionKind} IN (${literals(TEST_FINDING_KIND_VALUES)}) OR (${table.testsFamily} IS NULL AND ${table.testsFunction} IS NULL)`),
-  check('measurement_rules_attack_ck', sql`coalesce(${table.definitionKind} = 'attack_simulation', false) OR num_nonnulls(${table.testsCapabilityId}, ${table.testsTechnique}, ${table.testsProcedureId}) = 0`),
+  check('measurement_rules_tests_ck', sql`${table.definitionKind} IN (${literals(TEST_FINDING_KIND_VALUES)}) OR ${table.testsFunction} IS NULL`),
   check('measurement_rules_reach_ck', sql`CASE WHEN ${table.measures} THEN coalesce(${table.reach} BETWEEN 0 AND 1, false) ELSE ${table.reach} IS NULL END`),
-  check('measurement_rules_condition_ck', sql`num_nonnulls(${table.source}, ${table.subSource}, ${table.definitionKind}, ${table.codeValue}, ${table.nameValue}, ${table.testsFamily}, ${table.testsFunction}, ${table.testsCapabilityId}, ${table.testsTechnique}, ${table.testsProcedureId}) > 0
-    AND num_nonnulls(${table.misconfigurationCheck}, ${table.misconfigurationKind}) = CASE ${table.type} WHEN 'misconfiguration' THEN 2 ELSE 0 END`),
+  check('measurement_rules_condition_ck', sql`num_nonnulls(${table.source}, ${table.subSource}, ${table.definitionKind}, ${table.codeValue}, ${table.nameValue}, ${table.testsFunction}) > 0`),
 ]);
 
 defineSecurityPolicies(measurementRules, tenantIsolationPolicy);

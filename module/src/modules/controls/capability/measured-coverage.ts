@@ -1,4 +1,3 @@
-import type { OpenaevCheckName } from '../../openaev-connector/schema';
 import type { CoverageBucket, StrengthRung } from './constants';
 import { coverageCoefficient } from './constants';
 
@@ -10,14 +9,6 @@ export const TLS_PQC_INJECTOR_TYPE = 'openaev_tls_pqc';
  * services and never sees its SSH or IKE flows, which may still be harvested.
  */
 export const TLS_PQC_REACH = 0.8;
-
-/** The controls an OpenAEV check reads asset by asset: those whose control page carries an Assets tab. */
-export const MEASURED_CONTROLS: ReadonlyArray<{ readonly capabilityExternalId: string, readonly checkName: OpenaevCheckName }> = [
-  { capabilityExternalId: 'DIT-PQC', checkName: 'tls-pqc' },
-];
-
-export const measuredCheckOf = (capabilityExternalId: string): OpenaevCheckName | null =>
-  MEASURED_CONTROLS.find((control) => control.capabilityExternalId === capabilityExternalId)?.checkName ?? null;
 
 /** A data carrier's latest verdict a check reached it with, null while none did. */
 export type MeasuredAssetVerdict = 'passed' | 'failed' | null;
@@ -41,7 +32,7 @@ export interface MeasuredCarrierReading {
 export const countedCarriers = (carriers: ReadonlyArray<MeasuredCarrierReading>): Array<MeasuredAsset & { readonly supportingAssetId: string }> =>
   carriers.map(({ supportingAssetId, verdict, expired, thirdPartyIds }) => ({ supportingAssetId, thirdPartyIds, verdict: expired ? null : verdict }));
 
-export interface ThirdPartyFailures {
+interface ThirdPartyFailures {
   readonly thirdPartyId: string,
   readonly failed: number,
 }

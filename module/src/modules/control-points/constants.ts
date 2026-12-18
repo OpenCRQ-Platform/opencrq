@@ -1,14 +1,6 @@
 import type { CatalogueEdgeFunction } from '../controls/capability/constants';
 
 /**
- * Who reads a rule. A `misconfiguration` rule is also read by the engine through its check and kind,
- * which it holds beside its condition on the finding definitions; a `mapping` rule has no such pair
- * and only fills the definitions' mappings.
- */
-export const MEASUREMENT_RULE_TYPES = ['misconfiguration', 'mapping'] as const;
-export type MeasurementRuleType = (typeof MEASUREMENT_RULE_TYPES)[number];
-
-/**
  * How a rule's code or name condition reads: `exact` ignores case and whitespace, `regex` is a POSIX
  * expression PostgreSQL evaluates case-insensitively, unanchored.
  */

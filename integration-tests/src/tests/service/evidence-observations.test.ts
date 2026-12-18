@@ -15,12 +15,19 @@ const services = createTestServices(db);
 
 const MIGRATION = join(import.meta.dirname, '../../../../module/src/db/migrations/0059_observation_with_a_status.sql');
 
-/** The statements of `0059` that fill the source rows, from its first temporary table to its last drop, on the columns later migrations renamed. */
+/**
+ * The statements of `0059` that fill the source rows, from its first temporary table to its last drop, on the columns later
+ * migrations renamed. The full-read marks it joins are gone from the schema: an empty stand-in reads as their table did, since
+ * nothing wrote it once the closing statement replaced them.
+ */
 const backfillStatements = (): Array<string> => {
   const text = readFileSync(MIGRATION, 'utf8').replaceAll('"pushed_source"', '"sub_source"').replaceAll('"external_reference"', '"link"').replaceAll("= 'expectation'", "IN ('attack_simulation', 'compliance_check')");
   const start = text.indexOf('CREATE TEMPORARY TABLE "observation_asset_sources"');
   const end = text.indexOf('DROP TABLE "observation_asset_sources";') + 'DROP TABLE "observation_asset_sources";'.length;
-  return text.slice(start, end).split('--> statement-breakpoint').map((statement) => statement.trim()).filter((statement) => statement !== '');
+  return [
+    'CREATE TEMPORARY TABLE "asset_enumerations" ("connector_id" uuid, "supporting_asset_id" uuid, "scope" text, "last_reported_at" timestamptz) ON COMMIT DROP',
+    ...text.slice(start, end).split('--> statement-breakpoint').map((statement) => statement.trim()).filter((statement) => statement !== ''),
+  ];
 };
 
 const DEVICE = 'b1c2d3e4f5a6b7c8d9e0f1a2b3c4d5e6f7a8b9c0';

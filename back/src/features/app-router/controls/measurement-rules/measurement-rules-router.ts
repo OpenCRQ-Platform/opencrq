@@ -19,11 +19,9 @@ import {
   MEASUREMENT_RULE_NAME_MAX_LENGTH,
   MEASUREMENT_RULE_PREVIEW_LIMIT,
   MEASUREMENT_RULE_TECHNIQUE_LIMIT,
-  MEASUREMENT_RULE_TYPES,
   MeasurementRuleNotFoundError,
   MeasurementRuleRefusedError,
   MISCONFIGURATION_CHECK_VALUES,
-  MISCONFIGURATION_DEFECT_KIND_VALUES,
   MISCONFIGURATION_DETAIL_MAX_LENGTH,
   MISCONFIGURATION_KIND_VALUES,
 } from '@app/module';
@@ -100,9 +98,6 @@ const RULE_ROW_SCHEMA = z.object({
     capabilityId: z.uuid(),
     capabilityExternalId: z.string(),
     enabled: z.boolean(),
-    type: z.enum(MEASUREMENT_RULE_TYPES),
-    misconfigurationCheck: z.enum(MISCONFIGURATION_CHECK_VALUES).nullable(),
-    misconfigurationKind: z.enum(MISCONFIGURATION_DEFECT_KIND_VALUES).nullable(),
     measures: z.boolean(),
     reach: z.number().nullable(),
     /** The techniques the rule says its defect opens through this control. */
