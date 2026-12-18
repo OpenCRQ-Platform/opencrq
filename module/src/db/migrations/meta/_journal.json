@@ -643,6 +643,13 @@
       "when": 1797609894576,
       "tag": "0091_checks_by_name",
       "breakpoints": true
+    },
+    {
+      "idx": 92,
+      "version": "7",
+      "when": 1797611008869,
+      "tag": "0092_one_label_for_a_reported_defect",
+      "breakpoints": true
     }
   ],
   "version": "7",

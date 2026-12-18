@@ -258,14 +258,13 @@ export type ExpectationType = (typeof EXPECTATION_TYPE_VALUES)[number];
 /** The checks a misconfiguration finding comes from. */
 export const MISCONFIGURATION_CHECK_VALUES = [
   'tls-pqc',
-  /** A weakness any OpenAEV injector but tls-pqc reported, read from OpenAEV's vulnerability stream. */
-  'openaev-weakness',
-  /** A finding without a CVE XTM One pushed (a code scanner alert, a scanner misconfiguration), read from its push. */
-  'xtm-one-weakness',
-  /** A misconfiguration an external connector posted, named by its code, else by its name. */
-  'outside-weakness',
+  /** A misconfiguration a source reports, whatever the source: named by its code, else by its name. */
+  'reported-weakness',
 ] as const;
 export type MisconfigurationCheck = (typeof MISCONFIGURATION_CHECK_VALUES)[number];
+
+/** Where every misconfiguration a source reports is filed, told apart from a check by its kind, never by its sender. */
+export const REPORTED_WEAKNESS = { check: 'reported-weakness', kind: 'reported_weakness' } as const satisfies { check: MisconfigurationCheck, kind: string };
 
 /** The one check that tests a port and reports what held, where the others report defects only. */
 export const TESTED_MISCONFIGURATION_CHECK = 'tls-pqc' satisfies MisconfigurationCheck;
@@ -304,12 +303,8 @@ export const MISCONFIGURATION_DEFECT_KIND_VALUES = [
   /** A certificate weak today (expired, SHA-1 or MD5 signature, RSA or DSA under 2048 bits, a curve under 256 bits): an OpenAEV weakness. */
   'weak_certificate',
   'not_checked',
-  /** A weakness of an `openaev-weakness` finding, named by its `misconfigurationDetail`: the injector's own words. */
-  'openaev_weakness',
-  /** A weakness of an `xtm-one-weakness` finding, named by its `misconfigurationDetail`: the scanner's own words. */
-  'xtm_one_weakness',
-  /** A weakness of an `outside-weakness` finding, named by its `misconfigurationDetail`: the connector's code, else its name. */
-  'outside_weakness',
+  /** A weakness a source reports, named by its `misconfigurationDetail`: the source's code, else its name. */
+  'reported_weakness',
 ] as const;
 export type MisconfigurationDefectKind = (typeof MISCONFIGURATION_DEFECT_KIND_VALUES)[number];
 

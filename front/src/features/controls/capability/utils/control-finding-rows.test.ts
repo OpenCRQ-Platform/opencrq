@@ -20,7 +20,7 @@ const NONE = { cveId: null, mitreTechniqueExternalId: null, mitreTechniqueName: 
 
 describe('controlUniqueFindingName', () => {
   it('names a weakness by its own words, and a check by its name', () => {
-    expect(controlUniqueFindingName({ ...NONE, kind: 'openaev_weakness', detail: 'TLS 1.0 enabled' })).toBe('TLS 1.0 enabled');
+    expect(controlUniqueFindingName({ ...NONE, kind: 'reported_weakness', detail: 'TLS 1.0 enabled' })).toBe('TLS 1.0 enabled');
     expect(controlUniqueFindingName({ ...NONE, kind: null, detail: null, checkTitle: 'Hybrid key exchange' })).toBe('Hybrid key exchange');
   });
 

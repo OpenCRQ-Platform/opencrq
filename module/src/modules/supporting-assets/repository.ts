@@ -35,7 +35,7 @@ import { pushedSubSourceName, reportedObservation, reportedSourceName } from './
 import { definitionDescriptions } from './definition-descriptions';
 import { compareFindingDefinitionKeys, findingLockOrder } from './finding-lock-order';
 import { historyRowEnteredAt, latestEvidenceState } from './latest-evidence-state';
-import { ASSET_CRITICALITY_SEVERITY, DEFAULT_EVIDENCE_STATE, FINDING_SOURCE_PUSH_IDENTITY_VALUES, NO_SOURCE_NAMES } from './constants';
+import { ASSET_CRITICALITY_SEVERITY, DEFAULT_EVIDENCE_STATE, FINDING_SOURCE_PUSH_IDENTITY_VALUES, NO_SOURCE_NAMES, REPORTED_WEAKNESS } from './constants';
 import { effectJournalValue, journalChanges, journalSetChanges, OBSERVATION_JOURNAL_FIELDS, OBSERVATION_JOURNAL_SET_FIELDS, softwareJournalValue, standardJournalValue, statusLine, techniqueJournalValue } from './observation-journal';
 import { metadataJournalValue } from './observation-metadata';
 import { isReportSql, reopensSilenceSql, standingOrderSql, supersedesObservationSql } from './observation-ordering';
@@ -3370,7 +3370,7 @@ export const supportingAssetsRepository = defineRepository({
       .innerJoin(views.assetEvidence, eq(views.assetEvidence.id, views.assetEvidenceSources.assetEvidenceId))
       .where(and(
         eq(views.assetEvidenceSources.connectorId, connectorId),
-        or(isNotNull(views.assetEvidence.cveId), eq(views.assetEvidence.misconfigurationCheck, 'openaev-weakness')),
+        or(isNotNull(views.assetEvidence.cveId), eq(views.assetEvidence.misconfigurationCheck, REPORTED_WEAKNESS.check)),
         gte(views.assetEvidenceSources.lastReportedAt, since),
         scopes === undefined ? undefined : sql`${views.assetEvidenceSources.scope} = any(${sql.param([...scopes])}::text[])`,
       )),
@@ -4021,7 +4021,7 @@ export const supportingAssetsRepository = defineRepository({
       .from(views.assetEvidence)
       .where(and(
         inUuids(views.assetEvidence.supportingAssetId, [...new Set(pairs.map((p) => p.supportingAssetId))]),
-        eq(views.assetEvidence.misconfigurationCheck, 'xtm-one-weakness'),
+        eq(views.assetEvidence.misconfigurationCheck, REPORTED_WEAKNESS.check),
         inArray(views.assetEvidence.misconfigurationDetail, [...new Set(pairs.map((p) => p.weakness))]),
       ));
     return rows.map((row) => `${row.supportingAssetId}:${row.weakness}`).filter((key) => wanted.has(key));

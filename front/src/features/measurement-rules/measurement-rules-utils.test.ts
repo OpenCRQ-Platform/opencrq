@@ -251,8 +251,8 @@ describe('uniqueFindingAddressOf', () => {
 
   it('opens a compliance check by its name, and a misconfiguration by its check and kind', () => {
     expect(uniqueFindingAddressOf({ ...row, kind: 'compliance_check', checkName: 'tls 1.3 supported' })).toEqual({ type: 'check', checkRef: { checkName: 'tls 1.3 supported' } });
-    expect(uniqueFindingAddressOf({ ...row, kind: 'misconfiguration', check: 'openaev-weakness', misconfigurationKind: 'openaev_weakness', detail: 'TLS 1.0 enabled' }))
-      .toEqual({ type: 'check', checkRef: { check: 'openaev-weakness', kind: 'openaev_weakness', detail: 'TLS 1.0 enabled' } });
+    expect(uniqueFindingAddressOf({ ...row, kind: 'misconfiguration', check: 'reported-weakness', misconfigurationKind: 'reported_weakness', detail: 'TLS 1.0 enabled' }))
+      .toEqual({ type: 'check', checkRef: { check: 'reported-weakness', kind: 'reported_weakness', detail: 'TLS 1.0 enabled' } });
   });
 
   it('opens an attack simulation by the technique and the function it tests', () => {

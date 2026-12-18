@@ -16971,15 +16971,6 @@ msgstr "Chemin le plus faible"
 msgid "Weakness classes (CWE)"
 msgstr "Classes de faiblesse (CWE)"
 
-msgid "Weakness reported by an external connector"
-msgstr "Faiblesse signalée par un connecteur externe"
-
-msgid "Weakness reported by OpenAEV"
-msgstr "Faiblesse signalée par OpenAEV"
-
-msgid "Weakness reported through XTM One"
-msgstr "Faiblesse signalée via XTM One"
-
 msgid "Weakness reset to the shipped techniques successfully."
 msgstr "CWE réinitialisé sur les techniques livrées."
 

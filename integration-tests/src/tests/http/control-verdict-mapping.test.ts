@@ -121,7 +121,7 @@ describe('A control\'s verdict on an asset, read from the mapping and the observ
 
     await admin().crqIndicatorSettings.updateCrqIndicatorSettings({ measuredValidityDays: 30 });
     expect([await verdict(mixed), await verdict(stale)]).toEqual(['passed', 'expired']);
-    expect(await verdictOf(stale, 'OSH', daysAgo(30))).toEqual([{ verdict: 'failed', expired: false, kind: 'openaev_weakness' }]);
+    expect(await verdictOf(stale, 'OSH', daysAgo(30))).toEqual([{ verdict: 'failed', expired: false, kind: 'reported_weakness' }]);
 
     await admin().crqIndicatorSettings.updateCrqIndicatorSettings({ measuredValidityDays: null });
     expect([await verdict(mixed), await verdict(stale)]).toEqual(['failed', 'failed']);
@@ -169,7 +169,7 @@ describe('A control\'s verdict on an asset, read from the mapping and the observ
     })).json()).answers;
 
     expect(await post('open', daysAgo(1))).toEqual([expect.objectContaining({ id: 'w-1', outcome: 'accepted' })]);
-    expect(await verdictOf(assetId, 'OSH')).toEqual([{ verdict: 'failed', expired: false, kind: 'outside_weakness' }]);
+    expect(await verdictOf(assetId, 'OSH')).toEqual([{ verdict: 'failed', expired: false, kind: 'reported_weakness' }]);
     expect(await failingCounts()).toEqual(['OSH:1']);
     expect(await protectedBy(assetId, 'OSH')).toBe('failed');
 
@@ -218,7 +218,7 @@ describe('A control\'s verdict on an asset, read from the mapping and the observ
     ]);
 
     expect(await failingCounts()).toEqual(['DIT-PQC:1', 'EDR:1', 'NDR:1', 'OSH:1', 'PATCH:1', 'SEG:3']);
-    expect(await verdictOf(named, 'OSH')).toEqual([{ verdict: 'failed', expired: false, kind: 'openaev_weakness' }]);
+    expect(await verdictOf(named, 'OSH')).toEqual([{ verdict: 'failed', expired: false, kind: 'reported_weakness' }]);
     expect(await verdictOf(checked, 'EDR')).toEqual([{ verdict: 'failed', expired: false, kind: 'no_hybrid_key_exchange' }]);
     expect([await protectedBy(coded, 'NDR'), await protectedBy(nuclei, 'PATCH'), await protectedBy(nuclei, 'SEG')]).toEqual(['failed', 'failed', 'failed']);
   });
@@ -245,11 +245,11 @@ describe('A control\'s verdict on an asset, read from the mapping and the observ
     const targetsOf = async (ref: CheckRef) =>
       (await admin().controlPoints.getMisconfigurationTargets(ref))
         .map((target) => ({ control: target.capability.externalId, measured: target.measured, origins: target.origins.map((origin) => origin.ruleName ?? origin.source) }));
-    const smb = () => targetsOf({ check: 'openaev-weakness', kind: 'openaev_weakness', detail: 'SMB signing not required' });
+    const smb = () => targetsOf({ check: 'reported-weakness', kind: 'reported_weakness', detail: 'SMB signing not required' });
 
     expect(await smb()).toEqual([{ control: 'OSH', measured: false, origins: ['openaev'] }]);
     expect((await targetsOf(tlsPqcCheckRef('no_hybrid_key_exchange'))).find((target) => target.control === 'DIT-PQC')?.measured).toBe(true);
-    expect(await targetsOf({ check: 'openaev-weakness', kind: 'openaev_weakness', detail: null })).toEqual([]);
+    expect(await targetsOf({ check: 'reported-weakness', kind: 'reported_weakness', detail: null })).toEqual([]);
 
     const { id } = await admin().controlPoints.createMappingRule(ruleInput(
       'SMB is a network matter', await capabilityIdOf('NDR'), { source: 'openaev', name: { match: 'exact', value: 'SMB signing not required' } }, { mode: 'replace' },

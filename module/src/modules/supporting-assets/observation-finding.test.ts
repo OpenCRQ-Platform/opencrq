@@ -31,9 +31,9 @@ const none = {
 
 describe('findingColumnsOf', () => {
   it('files a vulnerability under the CVE row its code names, and nothing for a CVE the tenant does not hold', () => {
-    expect(findingColumnsOf('microsoft_graph', valid({ kind: 'vulnerability', subject: { code: 'CVE-2024-1234' } }), references))
+    expect(findingColumnsOf(valid({ kind: 'vulnerability', subject: { code: 'CVE-2024-1234' } }), references))
       .toEqual({ ...none, cveId: 'cve-row-1' });
-    expect(findingColumnsOf('microsoft_graph', valid({ kind: 'vulnerability', subject: { code: 'CVE-2024-9999' } }), references)).toBeNull();
+    expect(findingColumnsOf(valid({ kind: 'vulnerability', subject: { code: 'CVE-2024-9999' } }), references)).toBeNull();
   });
 
   describe('an attack', () => {
@@ -46,7 +46,7 @@ describe('findingColumnsOf', () => {
     });
 
     it('is filed under its whole cell and the campaign it was played in, never its scope', () => {
-      expect(findingColumnsOf('openaev', attack({ control: 'EDR', function: 'detect', technique: 'T1059.001' }), references)).toEqual({
+      expect(findingColumnsOf(attack({ control: 'EDR', function: 'detect', technique: 'T1059.001' }), references)).toEqual({
         ...none,
         mitreTechniqueId: 'technique-row-1',
         expectationType: 'detection',
@@ -59,12 +59,12 @@ describe('findingColumnsOf', () => {
     });
 
     it('carries the id of the procedure its cell names', () => {
-      expect(findingColumnsOf('openaev', attack({ control: 'EDR', function: 'detect', technique: 'T1059.001', procedure: { id: 'openaev:7ae7102c', name: 'PowerShell download cradle' } }), references))
+      expect(findingColumnsOf(attack({ control: 'EDR', function: 'detect', technique: 'T1059.001', procedure: { id: 'openaev:7ae7102c', name: 'PowerShell download cradle' } }), references))
         .toMatchObject({ attackTechnique: 'T1059.001', attackProcedureId: 'openaev:7ae7102c' });
     });
 
     it('is filed with no control row and an empty platform type when its cell names no control', () => {
-      expect(findingColumnsOf('openaev', attack({ function: 'prevent', technique: 'T1059.001' }), references)).toEqual({
+      expect(findingColumnsOf(attack({ function: 'prevent', technique: 'T1059.001' }), references)).toEqual({
         ...none,
         mitreTechniqueId: 'technique-row-1',
         expectationType: 'prevention',
@@ -76,7 +76,7 @@ describe('findingColumnsOf', () => {
     });
 
     it('is filed with an empty platform type when its control is not in the catalogue, keeping its technique', () => {
-      expect(findingColumnsOf('openaev', attack({ control: 'NOPE', function: 'detect', technique: 'T1059.001' }), references)).toMatchObject({
+      expect(findingColumnsOf(attack({ control: 'NOPE', function: 'detect', technique: 'T1059.001' }), references)).toMatchObject({
         mitreTechniqueId: 'technique-row-1',
         securityPlatformType: '',
         attackCapabilityId: null,
@@ -86,7 +86,7 @@ describe('findingColumnsOf', () => {
     });
 
     it('is filed under its control alone, with no expectation type, when its cell names no technique', () => {
-      expect(findingColumnsOf('openaev', attack({ control: 'EDR', function: 'prevent' }), references)).toEqual({
+      expect(findingColumnsOf(attack({ control: 'EDR', function: 'prevent' }), references)).toEqual({
         ...none,
         securityPlatformType: 'EDR',
         sourceScenarioId: 'scenario-1',
@@ -96,40 +96,30 @@ describe('findingColumnsOf', () => {
     });
 
     it('is filed nowhere when it names a technique ATT&CK does not hold, or only a control the catalogue does not hold', () => {
-      expect(findingColumnsOf('openaev', attack({ control: 'EDR', function: 'detect', technique: 'T9999' }), references)).toBeNull();
-      expect(findingColumnsOf('openaev', attack({ control: 'NOPE', function: 'detect' }), references)).toBeNull();
+      expect(findingColumnsOf(attack({ control: 'EDR', function: 'detect', technique: 'T9999' }), references)).toBeNull();
+      expect(findingColumnsOf(attack({ control: 'NOPE', function: 'detect' }), references)).toBeNull();
     });
   });
 
   it('files a compliance check under its folded name whatever its source, its code and the port its metadata names', () => {
     const check = valid({ kind: 'compliance_check', subSource: 'tls-pqc', subject: { code: 'tls13_supported', name: ' TLS  1.3 Supported ' }, result: 'pass', metadata: [{ label: 'Port', value: 443, type: 'number' }] });
 
-    expect(findingColumnsOf('openaev', check, references)).toEqual({ ...none, checkName: 'tls 1.3 supported' });
-    expect(findingColumnsOf('acme_scanner', valid({ ...check, subSource: 'cis', subject: { code: 'other', name: 'TLS 1.3 supported' } }), references))
+    expect(findingColumnsOf(check, references)).toEqual({ ...none, checkName: 'tls 1.3 supported' });
+    expect(findingColumnsOf(valid({ ...check, subSource: 'cis', subject: { code: 'other', name: 'TLS 1.3 supported' } }), references))
       .toEqual({ ...none, checkName: 'tls 1.3 supported' });
-    expect(findingColumnsOf('openaev', valid({ kind: 'misconfiguration', subSource: 'tls-pqc', subject: { code: 'unrecognised_line' } }), references))
+    expect(findingColumnsOf(valid({ kind: 'misconfiguration', subSource: 'tls-pqc', subject: { code: 'unrecognised_line' } }), references))
       .toEqual({ ...none, misconfigurationCheck: 'tls-pqc', misconfigurationKind: 'unrecognised_line' });
-    expect(findingColumnsOf('openaev', valid({ kind: 'misconfiguration', subSource: 'tls-pqc', subject: { code: 'no_such_line' } }), references)).toBeNull();
-    expect(findingColumnsOf('openaev', valid({ ...check, kind: 'attack_simulation', test: { control: 'NOPE' } }), references)).toBeNull();
+    expect(findingColumnsOf(valid({ ...check, kind: 'attack_simulation', test: { control: 'NOPE' } }), references)).toBeNull();
   });
 
-  it('files a weakness by its name under the check of the source that reports it, and nothing for a source that reports none', () => {
-    const weakness = valid({ kind: 'misconfiguration', subject: { name: ' SMB signing not required ' } });
-
-    expect(findingColumnsOf('openaev', weakness, references))
-      .toEqual({ ...none, misconfigurationCheck: 'openaev-weakness', misconfigurationKind: 'openaev_weakness', misconfigurationDetail: 'SMB signing not required' });
-    expect(findingColumnsOf('xtm_one', weakness, references))
-      .toEqual({ ...none, misconfigurationCheck: 'xtm-one-weakness', misconfigurationKind: 'xtm_one_weakness', misconfigurationDetail: 'SMB signing not required' });
-    expect(findingColumnsOf('microsoft_graph', weakness, references)).toBeNull();
-  });
-
-  it('files an external connector\'s misconfiguration by its code, else its name, whatever the connector', () => {
+  it('files a misconfiguration under one label by its code, else its name, whatever the source that reports it', () => {
     const coded = valid({ kind: 'misconfiguration', subject: { code: ' SMB-SIGNING-OFF ', name: 'SMB signing not required' } });
     const named = valid({ kind: 'misconfiguration', subject: { name: ' SMB signing not required ' } });
-    const outside = { ...none, misconfigurationCheck: 'outside-weakness', misconfigurationKind: 'outside_weakness' };
+    const reported = { ...none, misconfigurationCheck: 'reported-weakness', misconfigurationKind: 'reported_weakness' };
 
-    expect(findingColumnsOf('acme_scanner', coded, references)).toEqual({ ...outside, misconfigurationDetail: 'SMB-SIGNING-OFF' });
-    expect(findingColumnsOf('other_scanner', coded, references)).toEqual({ ...outside, misconfigurationDetail: 'SMB-SIGNING-OFF' });
-    expect(findingColumnsOf('acme_scanner', named, references)).toEqual({ ...outside, misconfigurationDetail: 'SMB signing not required' });
+    expect(findingColumnsOf(coded, references)).toEqual({ ...reported, misconfigurationDetail: 'SMB-SIGNING-OFF' });
+    expect(findingColumnsOf(named, references)).toEqual({ ...reported, misconfigurationDetail: 'SMB signing not required' });
+    expect(findingColumnsOf(valid({ kind: 'misconfiguration', subSource: 'tls-pqc', subject: { code: 'other_line', name: 'Other line' } }), references))
+      .toEqual({ ...reported, misconfigurationDetail: 'other_line' });
   });
 });

@@ -345,11 +345,11 @@ describe('An external connector naming an asset by what it knows (HTTP)', () => 
     const findings = await db.select({ check: assetEvidence.misconfigurationCheck, kind: assetEvidence.misconfigurationKind, detail: assetEvidence.misconfigurationDetail })
       .from(assetEvidence).where(eq(assetEvidence.supportingAssetId, assetId)).orderBy(asc(assetEvidence.misconfigurationDetail));
     expect(findings).toEqual([
-      { check: 'outside-weakness', kind: 'outside_weakness', detail: 'Guest account enabled' },
-      { check: 'outside-weakness', kind: 'outside_weakness', detail: 'SMB-SIGNING-OFF' },
+      { check: 'reported-weakness', kind: 'reported_weakness', detail: 'Guest account enabled' },
+      { check: 'reported-weakness', kind: 'reported_weakness', detail: 'SMB-SIGNING-OFF' },
     ]);
     expect((await findingsOn(assetId)).map((row) => row.sourceFindingId)).toEqual(['acme:m-1', 'acme:m-2', 'beta:m-1']);
-    const unique = await admin().findingScore.getUniqueMisconfigurationFinding({ check: 'outside-weakness', kind: 'outside_weakness', detail: 'SMB-SIGNING-OFF', mappedToOrganizationId: null });
+    const unique = await admin().findingScore.getUniqueMisconfigurationFinding({ check: 'reported-weakness', kind: 'reported_weakness', detail: 'SMB-SIGNING-OFF', mappedToOrganizationId: null });
     expect(unique?.sources).toEqual(['acme', 'beta']);
   });
 
@@ -392,7 +392,7 @@ describe('An external connector naming an asset by what it knows (HTTP)', () => 
     })] });
 
     expect(answers).toEqual([{ id: 'm-1', outcome: 'accepted', ignoredEffects: { controls: ['NOT-A-CONTROL'], techniques: ['T9999'] } }]);
-    const mapping = await admin().controlPoints.getFindingMapping({ type: 'misconfiguration', check: 'outside-weakness', kind: 'outside_weakness', detail: 'SMB-SIGNING-OFF' });
+    const mapping = await admin().controlPoints.getFindingMapping({ type: 'misconfiguration', check: 'reported-weakness', kind: 'reported_weakness', detail: 'SMB-SIGNING-OFF' });
     expect(mapping.controls.map((control) => [control.externalId, control.origins])).toEqual([
       ['OSH', [{ kind: 'source', ruleId: null, ruleName: null, ruleMode: null, source: 'acme' }]],
     ]);

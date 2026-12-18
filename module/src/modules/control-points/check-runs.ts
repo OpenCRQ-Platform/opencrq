@@ -4,6 +4,7 @@ import { and, desc, eq, inArray, is, isNotNull, max, ne, notInArray, SQL, sql } 
 import type { RepositoryContext } from '../../registry';
 import type { CheckVerdict, OpenaevCheckName } from '../openaev-connector/schema';
 import type { MisconfigurationCheck, MisconfigurationKind } from '../supporting-assets/constants';
+import { REPORTED_WEAKNESS } from '../supporting-assets/constants';
 import { LATERAL_ON } from '../../db/lateral';
 import { inUuids } from '../../db/uuid-array';
 import { protectedFamilies } from '../crq-indicators/misconfigured-controls';
@@ -103,11 +104,15 @@ export const findVotableControlIds = async ({ db, views }: ReadContext): Promise
   return rows.map((row) => row.capabilityId);
 };
 
-/** The definition a misconfiguration of this check, kind and detail is filed under, null while none was filed. */
+/**
+ * The definition a misconfiguration of this check, kind and detail is filed under, null while none was
+ * filed. A reported weakness's detail is its code, else its name, and the definition files a code as
+ * sent and a name folded, so its detail is read as a code when no name folded from it was filed.
+ */
 export const misconfigurationDefinitionId = (
   views: ReadContext['views'],
   ref: { check: SQLWrapper | string, kind: SQLWrapper | string, detail: SQLWrapper | string | null },
-) => sql<string | null>`(
+) => sql<string | null>`coalesce((
   select ${views.findingDefinitions.id}
   from ${views.findingDefinitions}, (
     select filing.kind as filed_kind, filing.identifier as filed_identifier
@@ -116,7 +121,13 @@ export const misconfigurationDefinitionId = (
     ) filing
   ) filed
   where ${views.findingDefinitions.kind} = filed.filed_kind and ${views.findingDefinitions.identifier} = filed.filed_identifier
-)`;
+), (
+  select ${views.findingDefinitions.id}
+  from ${views.findingDefinitions}
+  where ${ref.check}::text = ${sql.raw(`'${REPORTED_WEAKNESS.check}'`)}
+    and ${views.findingDefinitions.kind} = 'misconfiguration'
+    and ${views.findingDefinitions.identifier} = public.finding_definition_identifier(${ref.detail}::text, null)
+))`;
 
 /**
  * The definitions whose mapping names one of `capabilityIds`, any control when omitted, through any

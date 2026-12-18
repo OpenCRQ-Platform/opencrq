@@ -91,7 +91,7 @@ describe('uniqueFindingsTableColumns row marks', () => {
   });
 
   it('should name a weakness by its own words, which tell it apart from another of its kind', () => {
-    renderNameCell({ ...MISCONFIGURATION_ROW, misconfigurationCheck: 'openaev-weakness', misconfigurationKind: 'openaev_weakness', misconfigurationDetail: 'TLS 1.0 enabled' });
+    renderNameCell({ ...MISCONFIGURATION_ROW, misconfigurationCheck: 'reported-weakness', misconfigurationKind: 'reported_weakness', misconfigurationDetail: 'TLS 1.0 enabled' });
 
     expect(screen.getByText('TLS 1.0 enabled')).toBeTruthy();
   });

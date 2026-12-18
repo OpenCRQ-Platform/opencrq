@@ -15,9 +15,7 @@ export const misconfigurationKindLabel = (kind: MisconfigurationKind): string =>
     case 'key_below_transition_floor': return t`Key below the transition floor`;
     case 'weak_certificate': return t`Weak certificate`;
     case 'not_checked': return t`Not checked`;
-    case 'openaev_weakness': return t`Weakness reported by OpenAEV`;
-    case 'xtm_one_weakness': return t`Weakness reported through XTM One`;
-    case 'outside_weakness': return t`Weakness reported by an external connector`;
+    case 'reported_weakness': return t`Reported weakness`;
     case 'unrecognised_line': return t`Unrecognised line`;
     default: return kind satisfies never;
   }
@@ -27,8 +25,8 @@ export const misconfigurationKindLabel = (kind: MisconfigurationKind): string =>
 export const configurationCheckName = (kind: MisconfigurationKind): string =>
   (isTlsPqcCheckKind(kind) ? TLS_PQC_CHECK_NAMES[kind] : misconfigurationKindLabel(kind));
 
-/** A weakness an external connector posted, which no test OpenCRQ or OpenAEV runs stands behind. */
-export const isPostedWeakness = (check: MisconfigurationCheck): boolean => check === 'outside-weakness';
+/** A weakness a source reported, which no test stands behind, whichever source reported it. */
+export const isPostedWeakness = (check: MisconfigurationCheck): boolean => check === 'reported-weakness';
 
 export const isPostedCheckRef = (ref: CheckRef): boolean => !isCheckNameRef(ref) && isPostedWeakness(ref.check);
 
@@ -42,7 +40,7 @@ export const checkRefFindingType = (ref: CheckRef): Extract<FindingDefinitionKin
 /** Only a check that tests can pass: one that reports defects alone reads as a CVE does. */
 export const checkRefFlawKind = (ref: CheckRef): FlawKind => (isCheckNameRef(ref) ? 'technique' : 'cve');
 
-/** A defect its kind alone does not name (an OpenAEV or XTM One weakness) is named by its detail, the injector's own words. */
+/** A defect its kind alone does not name (a reported weakness) is named by its detail, the source's own words. */
 export const misconfigurationLabel = (kind: MisconfigurationKind, detail: string | null = null): string =>
   detail ?? configurationCheckName(kind);
 

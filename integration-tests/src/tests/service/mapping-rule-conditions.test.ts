@@ -170,7 +170,7 @@ describe('Mapping rules on what a source says', () => {
     const definitionId = await definitionOf('smb signing not required');
     const ndr = await capabilityIdOf('NDR');
     const input = ruleInput('SMB is a network matter', ndr, { source: 'openaev', name: { match: 'exact', value: SMB } }, { mode: 'replace' });
-    const address = { type: 'misconfiguration' as const, check: 'openaev-weakness' as const, kind: 'openaev_weakness' as const, detail: SMB };
+    const address = { type: 'misconfiguration' as const, check: 'reported-weakness' as const, kind: 'reported_weakness' as const, detail: SMB };
     const shown = async () => (await scoped().getFindingMapping(address)).controls
       .map((control) => `${control.externalId}:${control.replaced}:${control.origins.map((origin) => origin.ruleMode ?? origin.ruleName ?? origin.source).join()}`).sort();
 
@@ -232,7 +232,7 @@ describe('Mapping rules on what a source says', () => {
     };
     const { id } = await scoped().createMappingRule(input);
     await openaev('obs-1', assetId, SMB, effects('OSH'));
-    const address = { type: 'misconfiguration' as const, check: 'openaev-weakness' as const, kind: 'openaev_weakness' as const, detail: SMB };
+    const address = { type: 'misconfiguration' as const, check: 'reported-weakness' as const, kind: 'reported_weakness' as const, detail: SMB };
     const ruleOrigins = async () => (await scoped().getFindingMapping(address)).controls
       .map((control) => `${control.externalId}:${control.origins.filter((origin) => origin.kind === 'rule').map((origin) => origin.ruleName).join()}`).sort();
 
@@ -254,7 +254,7 @@ describe('Mapping rules on what a source says', () => {
     const { id } = await scoped().createMappingRule(input);
     await openaev('obs-1', assetId, SMB, effects('OSH'));
     const definitionId = await definitionOf('smb signing not required');
-    const address = { type: 'misconfiguration' as const, check: 'openaev-weakness' as const, kind: 'openaev_weakness' as const, detail: SMB };
+    const address = { type: 'misconfiguration' as const, check: 'reported-weakness' as const, kind: 'reported_weakness' as const, detail: SMB };
     const shown = async () => {
       const mapping = await scoped().getFindingMapping(address);
       return {

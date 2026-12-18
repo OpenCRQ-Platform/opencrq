@@ -666,7 +666,7 @@ export const assetEvidence = pgTable('asset_evidence', {
   checkName: text('check_name'),
   /**
    * What the check named the defect in its own words, when its kind alone does not tell two defects
-   * apart: the weakness value of an `openaev-weakness` finding. Null on every other finding.
+   * apart: the code, else the name, a source gave a `reported-weakness` finding. Null on every other finding.
    */
   misconfigurationDetail: text('misconfiguration_detail'),
   definitionId: uuid('definition_id').notNull(),

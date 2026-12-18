@@ -47,7 +47,7 @@ import { techniqueMappingService } from '../technique-mapping/service';
 import { identityFamilyOf } from './identity-families';
 import { planAssetDedupe } from './dedupe-plan';
 import { normalizeApplicationName, normalizeApplicationUrl } from './matchers/application';
-import { DISMISSAL_REASON_CODES_BY_TYPE, EVIDENCE_ACTIVITY_DAYS, NO_SOURCE_NAMES, SUBCATEGORY_TO_CATEGORY, UNPUSHED_SOURCE_TYPES, UNRECOGNISED_LINE_KIND } from './constants';
+import { DISMISSAL_REASON_CODES_BY_TYPE, EVIDENCE_ACTIVITY_DAYS, NO_SOURCE_NAMES, REPORTED_WEAKNESS, SUBCATEGORY_TO_CATEGORY, UNPUSHED_SOURCE_TYPES, UNRECOGNISED_LINE_KIND } from './constants';
 import { calendarDayIn, countSpansByDay, daysEndingOn } from './evidence-activity';
 import { supportingAssetsRepository } from './repository';
 import { ASSET_EVIDENCE_KEY, ASSET_EVIDENCE_UNIQUE, MANUAL_OBSERVATION_UNIQUE, TAG_NAME_UNIQUE } from './schema';
@@ -167,7 +167,7 @@ const assertValidEvidenceFinding = (row: {
   if (row.misconfigurationCheck === 'tls-pqc' && row.misconfigurationKind !== UNRECOGNISED_LINE_KIND) {
     throw newError('assetEvidence: a tls-pqc misconfiguration is a line its check does not recognise');
   }
-  if ((row.misconfigurationCheck === 'openaev-weakness' || row.misconfigurationCheck === 'xtm-one-weakness' || row.misconfigurationCheck === 'outside-weakness') && !row.misconfigurationDetail?.trim()) {
+  if (row.misconfigurationCheck === REPORTED_WEAKNESS.check && !row.misconfigurationDetail?.trim()) {
     throw newError('assetEvidence: a weakness finding names its weakness in its detail');
   }
 };
@@ -1415,7 +1415,7 @@ const resolvePushedObservations = async (
         cveIds.set(code, cveId);
       }
     }
-    const finding = findingColumnsOf(XTM_ONE_SOURCE, message, { cveIds, techniqueIds: new Map(), capabilityIds: new Map() });
+    const finding = findingColumnsOf(message, { cveIds, techniqueIds: new Map(), capabilityIds: new Map() });
     if (finding !== null) {
       resolved.set(observationKeyOf(message), { supportingAssetId, ...finding });
     }
@@ -1455,7 +1455,7 @@ const resolveConnectorObservations = async (
     const supportingAssetId = 'sourceAssetId' in message.asset
       ? bySourceAssetId.get(message.asset.sourceAssetId)
       : (heldIds.has(message.asset.assetId) ? message.asset.assetId : undefined);
-    const finding = supportingAssetId === undefined ? null : findingColumnsOf(connector.source, message, references);
+    const finding = supportingAssetId === undefined ? null : findingColumnsOf(message, references);
     if (supportingAssetId !== undefined && finding !== null) {
       resolved.set(observationKeyOf(message), { supportingAssetId, ...finding });
     }
@@ -1566,7 +1566,7 @@ const resolveOutsideObservations = async (
     ...await attackReferencesOf(repo, messages),
   };
   const filed = messages.flatMap((message) => {
-    const finding = assetIdOf(message) === undefined ? null : findingColumnsOf(sender.source, message, references);
+    const finding = assetIdOf(message) === undefined ? null : findingColumnsOf(message, references);
     return finding === null ? [] : [{ message, finding }];
   });
   await pair(filed.flatMap(({ message }) => ('sourceAssetId' in message.asset ? [message.asset.sourceAssetId] : [])));

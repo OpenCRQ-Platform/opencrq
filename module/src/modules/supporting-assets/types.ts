@@ -205,8 +205,8 @@ export interface PushedEvidenceInput {
   /** The published CVE id, e.g. `CVE-2026-1234`. */
   cveId?: string,
   /**
-   * The scanner's name of a defect no CVE names (`codeql: js/sql-injection`), filed as an
-   * `xtm-one-weakness` misconfiguration finding on its asset, one per asset and name.
+   * The scanner's name of a defect no CVE names (`codeql: js/sql-injection`), filed as a
+   * `reported-weakness` misconfiguration finding on its asset, one per asset and name.
    */
   weakness?: string,
   /** The readable name of a weakness, which names and keys its finding in place of `weakness`. */

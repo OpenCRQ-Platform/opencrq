@@ -16971,15 +16971,6 @@ msgstr "Weakest path"
 msgid "Weakness classes (CWE)"
 msgstr "Weakness classes (CWE)"
 
-msgid "Weakness reported by an external connector"
-msgstr "Weakness reported by an external connector"
-
-msgid "Weakness reported by OpenAEV"
-msgstr "Weakness reported by OpenAEV"
-
-msgid "Weakness reported through XTM One"
-msgstr "Weakness reported through XTM One"
-
 msgid "Weakness reset to the shipped techniques successfully."
 msgstr "Weakness reset to the shipped techniques successfully."
 
