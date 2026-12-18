@@ -301,7 +301,7 @@ describe('The journal of what an observation said', () => {
       const [osh, ndr] = [await capabilityOf('OSH'), await capabilityOf('NDR')];
       const effect = (capabilityId: string, reach: number | null) => ({ capabilityId, techniqueExternalId: null, function: null, measures: reach !== null, reach });
       const test = (observedAt: Date, declaration: Pick<ObservationMessage, 'effects' | 'compliance'>): ObservationMessage =>
-        ({ ...tlsPqcMessage({ id: 'test-1', assetId, observedAt, kind: 'no_tls13', port: null, failed: true }), ...declaration });
+        ({ ...tlsPqcMessage({ id: 'test-1', assetId, observedAt, kind: 'no_tls13', port: null, failed: true }), effects: declaration.effects, compliance: declaration.compliance });
       const widened = { compliance: { controls: [{ control: 'OSH', reach: 0.8 }] }, effects: { degrades: [{ control: 'NDR' }] } };
       await send(test(at(1), { compliance: { controls: [{ control: 'OSH', reach: 0.5 }] } }));
       const observation = await observationOf('test-1');
