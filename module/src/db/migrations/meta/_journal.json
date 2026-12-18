@@ -657,6 +657,13 @@
       "when": 1797613550434,
       "tag": "0093_a_test_without_a_result",
       "breakpoints": true
+    },
+    {
+      "idx": 94,
+      "version": "7",
+      "when": 1797625200259,
+      "tag": "0094_rules_on_a_family_retired",
+      "breakpoints": true
     }
   ],
   "version": "7",

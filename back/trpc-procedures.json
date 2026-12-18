@@ -3232,11 +3232,6 @@
               "validated",
               "contradicted"
             ]
-          },
-          "securityPlatformType": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 256
           }
         },
         "required": [
@@ -8305,18 +8300,6 @@
                   }
                 ]
               },
-              "testsFamily": {
-                "anyOf": [
-                  {
-                    "type": "string",
-                    "minLength": 1,
-                    "maxLength": 64
-                  },
-                  {
-                    "type": "null"
-                  }
-                ]
-              },
               "testsFunction": {
                 "anyOf": [
                   {
@@ -8338,7 +8321,6 @@
               "kind",
               "code",
               "name",
-              "testsFamily",
               "testsFunction"
             ]
           },
@@ -8782,18 +8764,6 @@
                   }
                 ]
               },
-              "testsFamily": {
-                "anyOf": [
-                  {
-                    "type": "string",
-                    "minLength": 1,
-                    "maxLength": 64
-                  },
-                  {
-                    "type": "null"
-                  }
-                ]
-              },
               "testsFunction": {
                 "anyOf": [
                   {
@@ -8815,7 +8785,6 @@
               "kind",
               "code",
               "name",
-              "testsFamily",
               "testsFunction"
             ]
           },
@@ -9041,18 +9010,6 @@
                   }
                 ]
               },
-              "testsFamily": {
-                "anyOf": [
-                  {
-                    "type": "string",
-                    "minLength": 1,
-                    "maxLength": 64
-                  },
-                  {
-                    "type": "null"
-                  }
-                ]
-              },
               "testsFunction": {
                 "anyOf": [
                   {
@@ -9074,7 +9031,6 @@
               "kind",
               "code",
               "name",
-              "testsFamily",
               "testsFunction"
             ]
           },

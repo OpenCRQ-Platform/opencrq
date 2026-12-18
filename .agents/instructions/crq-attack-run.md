@@ -836,7 +836,7 @@ connector and the platform seed declare in each message what it touches, through
 function (`tlsPqcCheckDeclaration`, `supporting-assets/openaev-effects.ts`), and the platform writes an attack's cell control itself: no
 hybrid key exchange and no TLS 1.3 (which rules out a hybrid key exchange) against `DIT-PQC`, legacy
 protocol and weak certificate against `DIT`, every `tls-pqc` check checking `DIT-PQC` in its
-`compliance.controls`, so the six checks all decide the layer, and a technique test the control of its cell, one message per control its defence family stands for (`defenceFamilyControls`).
+`compliance.controls`, so the six checks all decide the layer, and a technique test the control of its cell, one message per control its OpenAEV platform type stands for (`openaevPlatformTypeControls`).
 A compliance check is filed under its name whatever its source, one finding
 per asset with one observation per port, passed or failed (`buildTlsPqcMessages`); a failed handshake
 and a port not checked are no checks and leave the port's checks as they were, and a

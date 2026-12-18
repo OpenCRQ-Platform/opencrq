@@ -9,7 +9,7 @@ import {
   controlProvenPostureHistory,
   findingDefinitions,
   mergeFindings,
-  securityPlatformFamilyControls,
+  OPENAEV_PLATFORM_TYPE_CONTROLS,
   TECHNIQUE_T1027,
 } from '@app/module';
 import { and, asc, eq, inArray, sql } from 'drizzle-orm';
@@ -22,6 +22,8 @@ import { createTestServices, truncateAllTables } from '../../setup/test-context'
 import { withDefinitions } from '../../helpers/finding-definitions';
 
 const services = createTestServices(db);
+
+const IMPLEMENTED_CONTROLS = [...new Set(Object.values(OPENAEV_PLATFORM_TYPE_CONTROLS).flat())];
 
 const HOUR_MS = 60 * 60 * 1000;
 const DAY_MS = 24 * HOUR_MS;
@@ -93,7 +95,7 @@ describe('Proven posture history', () => {
   };
 
   /**
-   * On an asset of its own, one open observation per control a security platform family implements,
+   * On an asset of its own, one open observation per control an OpenAEV platform type maps to,
    * carrying no result: the control becomes votable through it, and it casts no vote.
    */
   const observeEveryFamily = async (tenantId: string, origin: EventOrigin): Promise<void> => {
@@ -102,9 +104,9 @@ describe('Proven posture history', () => {
       id: assetId, name: 'Every family', description: null, ownerId: null, exposure: 'unknown', categoryId: 'host', criticality: 'unknown',
     });
     const controls = await db
-      .selectDistinct({ id: controlCapabilities.id, externalId: controlCapabilities.externalId })
-      .from(securityPlatformFamilyControls)
-      .innerJoin(controlCapabilities, eq(controlCapabilities.id, securityPlatformFamilyControls.capabilityId));
+      .select({ id: controlCapabilities.id, externalId: controlCapabilities.externalId })
+      .from(controlCapabilities)
+      .where(inArray(controlCapabilities.externalId, IMPLEMENTED_CONTROLS));
     for (const control of controls) {
       const [definitionId, evidenceId] = [uuidv7(), uuidv7()];
       await db.insert(findingDefinitions).values({
@@ -123,8 +125,9 @@ describe('Proven posture history', () => {
   };
 
   const reachableCapabilityIds = async (): Promise<Set<string>> => new Set((await db
-    .selectDistinct({ capabilityId: securityPlatformFamilyControls.capabilityId })
-    .from(securityPlatformFamilyControls)).map((row) => row.capabilityId));
+    .select({ id: controlCapabilities.id })
+    .from(controlCapabilities)
+    .where(inArray(controlCapabilities.externalId, IMPLEMENTED_CONTROLS))).map((row) => row.id));
 
   beforeEach(async () => {
     await truncateAllTables(db);

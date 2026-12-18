@@ -20,8 +20,6 @@ import { withNotFoundOn } from '../structured-error-conflict';
 // to `string`.
 const PROVEN_VERDICTS = ['validated', 'contradicted'] as const;
 
-const SECURITY_PLATFORM_TYPE_MAX_LENGTH = 256;
-
 const ValidationCellSchema = z.object({
   techniqueId: z.uuid(),
   techniqueExternalId: z.string(),
@@ -247,7 +245,6 @@ export const controlValidationRouter = (procedure: TenantProcedure) => router({
       technique: z.string().regex(TECHNIQUE_EXTERNAL_ID_PATTERN).optional(),
       function: z.enum(CAPABILITY_FUNCTIONS).optional(),
       result: z.enum(PROVEN_VERDICTS).optional(),
-      securityPlatformType: z.string().min(1).max(SECURITY_PLATFORM_TYPE_MAX_LENGTH).optional(),
     }))
     .output(pagedOutput(ValidationEvidenceLineSummarySchema).extend({ unfilteredTotal: z.number().int() }))
     .query(({ input: { capabilityId, organizationId, ...query }, ctx: { services, origin } }) => withNotFoundOn(RiskScopeNotFoundError, async () => ({

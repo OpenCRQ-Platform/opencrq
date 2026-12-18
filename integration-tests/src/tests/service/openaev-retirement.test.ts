@@ -34,7 +34,7 @@ describe('OpenAEV evidence retirement', () => {
     observedAt: new Date(),
     technique: options.technique ?? 'T1003',
     tested: 'detect',
-    family: platformType,
+    platformType: platformType,
     scenario: options.campaign ?? SCENARIO,
     ...(options.scope === undefined ? {} : { scope: options.scope }),
   })]);

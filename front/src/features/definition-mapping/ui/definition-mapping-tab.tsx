@@ -157,16 +157,6 @@ const expectationColumns = <Row extends { definitionId: string }>(definitions: R
     size: 180,
     cell: ({ row }): ReactElement => <CutText value={definitions.get(row.original.definitionId)?.name ?? ''} />,
   },
-  {
-    id: 'family',
-    accessorFn: (row) => definitions.get(row.definitionId)?.testsFamily ?? '',
-    header: t`Defence family`,
-    size: 130,
-    cell: ({ row }): ReactElement => {
-      const family = definitions.get(row.original.definitionId)?.testsFamily ?? null;
-      return family === null ? <EmptyValue /> : <span>{family}</span>;
-    },
-  },
 ];
 
 const lastAssertedColumn = <Row extends { lastAssertedAt: Date | string, replaced: boolean }>(): ColumnDefWithOptionsHeader<Row, unknown> => ({
@@ -179,7 +169,7 @@ const lastAssertedColumn = <Row extends { lastAssertedAt: Date | string, replace
 
 interface DefinitionMappingTabProps {
   address: FindingMappingAddress,
-  /** A unique technique finding groups one expectation per defence family, listed first and named on each control. */
+  /** A unique technique finding groups one attack per control it tests, listed first and named on each control. */
   groupsExpectations: boolean,
 }
 
@@ -439,13 +429,6 @@ export const DefinitionMappingTab: FunctionComponent<DefinitionMappingTabProps> 
                   header: t`Function`,
                   size: 110,
                   cell: ({ row }): ReactElement => (row.original.testsFunction === null ? <EmptyValue /> : <span>{testsFunctionLabel(row.original.testsFunction)}</span>),
-                },
-                {
-                  id: 'family',
-                  accessorFn: (row) => row.testsFamily ?? '',
-                  header: t`Defence family`,
-                  size: 140,
-                  cell: ({ row }): ReactElement => (row.original.testsFamily === null ? <EmptyValue /> : <span>{row.original.testsFamily}</span>),
                 },
                 { id: 'assets', accessorKey: 'assets', header: t`Assets`, size: 90, cell: ({ row }): ReactElement => <span>{row.original.assets}</span> },
               ]}

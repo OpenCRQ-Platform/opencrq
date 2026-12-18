@@ -27,7 +27,7 @@ afterEach(() => {
   localStorage.clear();
 });
 
-const NO_CONDITION: MeasurementRule['condition'] = { source: null, subSource: null, kind: null, code: null, name: null, testsFamily: null, testsFunction: null };
+const NO_CONDITION: MeasurementRule['condition'] = { source: null, subSource: null, kind: null, code: null, name: null, testsFunction: null };
 
 const rule = (id: string, overrides: Partial<MeasurementRule>): MeasurementRule => ({
   id,

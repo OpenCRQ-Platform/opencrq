@@ -221,7 +221,7 @@ describe('The stored current state of a finding', () => {
       await services.withOrigin(adminOrigin).integrationSettings.configureIntegration('openaev', serviceAccountId);
       const connectorId = (await services.withOrigin(adminOrigin).integrationSettings.getConnectorId('openaev'))!;
       const observation = (isExposed: boolean, observedAt: string, id = 'scenario-scenario-1') => techniqueMessage({
-        id, assetId, observedAt: new Date(observedAt), technique: 'T1003', tested: 'detect', family: 'SIEM', scenario: 'scenario-1', passed: !isExposed,
+        id, assetId, observedAt: new Date(observedAt), technique: 'T1003', tested: 'detect', platformType: 'SIEM', scenario: 'scenario-1', passed: !isExposed,
       });
       const sync = (message: ReturnType<typeof observation>) => fileObservations(services.withOrigin(adminOrigin), connectorId, [message]);
 

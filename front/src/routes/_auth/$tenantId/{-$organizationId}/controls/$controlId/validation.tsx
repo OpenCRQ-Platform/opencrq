@@ -24,10 +24,7 @@ const CapabilityValidationPage = () => {
   }
 
   return (
-    <CapabilityValidationEvidence
-      capabilityId={capability.id}
-      securityPlatformFamilies={capability.securityPlatformFamilies}
-    />
+    <CapabilityValidationEvidence capabilityId={capability.id} />
   );
 };
 

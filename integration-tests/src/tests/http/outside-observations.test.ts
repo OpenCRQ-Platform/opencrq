@@ -113,7 +113,7 @@ describe('Observations posted by an outside source (HTTP)', () => {
 
   it('maps the control a technique test names for its cell, none for a test naming no known control, and the controls a rule of the tenant gives its next message', async () => {
     const { plainToken } = await register('acme');
-    const sent = (id: string, family: string) => ({ ...techniqueMessage({ id, assetId, observedAt: new Date(Date.now() - 60_000), technique: TECHNIQUE, tested: 'prevent', family }), effects: undefined });
+    const sent = (id: string, family: string) => ({ ...techniqueMessage({ id, assetId, observedAt: new Date(Date.now() - 60_000), technique: TECHNIQUE, tested: 'prevent', platformType: family }), effects: undefined });
     const controls = async () => (await db
       .select({ origin: findingDefinitionMappings.origin, control: controlCapabilities.externalId })
       .from(findingDefinitionMappings)
@@ -434,7 +434,7 @@ describe('Observations posted by an outside source (HTTP)', () => {
 
   it('names an outside source on the page of a unique expectation finding only it reports', async () => {
     const { plainToken } = await register('acme');
-    const message = techniqueMessage({ id: 'm-1', assetId, observedAt: new Date(), technique: TECHNIQUE, tested: 'prevent', family: 'EDR' });
+    const message = techniqueMessage({ id: 'm-1', assetId, observedAt: new Date(), technique: TECHNIQUE, tested: 'prevent', platformType: 'EDR' });
     expect((await post(plainToken, { messages: [message] })).json()).toEqual({ answers: [{ id: 'm-1', outcome: 'accepted' }] });
 
     const page = await services.withOrigin(adminOrigin).findingScore.getUniqueTechniqueFinding({ externalId: TECHNIQUE, expectationType: 'prevention', mappedToOrganizationId: null });

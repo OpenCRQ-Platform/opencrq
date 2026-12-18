@@ -79,7 +79,7 @@ describe('The stored latest verdict of a finding', () => {
 
   /** One source's report of a finding; a source is a connector's own id for it, and a scenario is a finding of its own. */
   const observation = (isExposed: boolean, observedAt: string, options: { scenario?: string, source?: string } = {}) => techniqueMessage({
-    id: options.source ?? 'source-1', assetId, observedAt: new Date(observedAt), technique: 'T1003', tested: 'detect', family: 'SIEM',
+    id: options.source ?? 'source-1', assetId, observedAt: new Date(observedAt), technique: 'T1003', tested: 'detect', platformType: 'SIEM',
     scenario: options.scenario ?? 'scenario-1', passed: !isExposed,
   });
   const sync = (...messages: Array<ReturnType<typeof observation>>) => fileObservations(services.withOrigin(adminOrigin), connectorId, messages);

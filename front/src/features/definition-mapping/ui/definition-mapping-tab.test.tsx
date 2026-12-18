@@ -32,7 +32,6 @@ const UNMAPPED = {
     name: SMB,
     testsTechniques: null,
     testsFunction: null,
-    testsFamily: null,
     assets: 1,
   }],
   replacedBy: [],

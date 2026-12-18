@@ -31,7 +31,7 @@ export const toggleRuleTechnique = (selected: ReadonlyArray<RuleTechnique>, tech
 export const targetLabel = (target: { name: string, parentName: string | null }): string =>
   (target.parentName === null ? target.name : `${target.parentName} · ${target.name}`);
 
-/** The conditions a rule's When section adds one row at a time, `tests` holding the family and the function tested. */
+/** The conditions a rule's When section adds one row at a time, `tests` holding the function tested. */
 export const RULE_CONDITION_KEYS = ['source', 'subSource', 'kind', 'code', 'name', 'tests'] as const;
 export type RuleConditionKey = (typeof RULE_CONDITION_KEYS)[number];
 
@@ -55,7 +55,6 @@ export interface MeasurementRuleDraft {
   code: string,
   nameMatch: MappingRuleTextMatch,
   nameValue: string,
-  testsFamily: string | null,
   testsFunction: ExpectationFunction | null,
   mode: MappingRuleMode,
   controls: Array<MeasurementRuleControlDraft>,
@@ -79,7 +78,7 @@ export const emptyControlDraft = (): MeasurementRuleControlDraft => ({ capabilit
 
 /** The condition rows a rule holds, in the order the When section offers them. */
 export const conditionKeysOf = (condition: MeasurementRule['condition']): Array<RuleConditionKey> => RULE_CONDITION_KEYS.filter((key) => (key === 'tests'
-  ? condition.testsFamily !== null || condition.testsFunction !== null
+  ? condition.testsFunction !== null
   : condition[key] !== null));
 
 const prefillDraft = (prefill: MeasurementRulePrefill): Partial<MeasurementRuleDraft> => {
@@ -103,7 +102,6 @@ export const draftOf = (rule: MeasurementRule | null, prefill?: MeasurementRuleP
   code: rule?.condition.code?.value ?? '',
   nameMatch: rule?.condition.name?.match ?? 'exact',
   nameValue: rule?.condition.name?.value ?? '',
-  testsFamily: rule?.condition.testsFamily ?? null,
   testsFunction: rule?.condition.testsFunction ?? null,
   mode: rule?.mode ?? 'add',
   controls: rule === null
@@ -119,25 +117,23 @@ export const draftOf = (rule: MeasurementRule | null, prefill?: MeasurementRuleP
 
 const textOrNull = (value: string | null): string | null => (value === null || value.trim() === '' ? null : value.trim());
 
-export type ConditionDraft = Pick<MeasurementRuleDraft, 'conditions' | 'source' | 'subSource' | 'kind' | 'codeMatch' | 'code' | 'nameMatch' | 'nameValue' | 'testsFamily' | 'testsFunction'>;
+export type ConditionDraft = Pick<MeasurementRuleDraft, 'conditions' | 'source' | 'subSource' | 'kind' | 'codeMatch' | 'code' | 'nameMatch' | 'nameValue' | 'testsFunction'>;
 
 /** The condition a draft sends: a row not shown or left blank holds no condition. */
 export const conditionOfDraft = (draft: ConditionDraft) => {
   const shown = new Set(draft.conditions);
   const code = shown.has('code') ? textOrNull(draft.code) : null;
   const name = shown.has('name') ? textOrNull(draft.nameValue) : null;
-  const testsFamily = shown.has('tests') ? draft.testsFamily : null;
   const testsFunction = shown.has('tests') ? draft.testsFunction : null;
   return {
     source: shown.has('source') ? textOrNull(draft.source) : null,
     subSource: shown.has('subSource') ? textOrNull(draft.subSource) : null,
     // Only a test tests a defence, so naming what it tests sets the type, an attack simulation unless the draft already names another test.
-    kind: testsFamily !== null || testsFunction !== null
+    kind: testsFunction !== null
       ? (isTestFindingKind(draft.kind) ? draft.kind : 'attack_simulation' as const)
       : (shown.has('kind') ? draft.kind : null),
     code: code === null ? null : { match: draft.codeMatch, value: code },
     name: name === null ? null : { match: draft.nameMatch, value: name },
-    testsFamily,
     testsFunction,
   };
 };
@@ -149,7 +145,7 @@ export const hasCondition = (condition: RuleCondition): boolean =>
 
 /** A rule targets tests when its type says so, or when it names what they test. */
 export const targetsExpectations = (condition: RuleCondition): boolean =>
-  isTestFindingKind(condition.kind) || condition.testsFamily !== null || condition.testsFunction !== null;
+  isTestFindingKind(condition.kind) || condition.testsFunction !== null;
 
 /** Why a pattern cannot be previewed before the server is asked: too long, or referring back to a group. */
 export type PatternRefusal = 'too-long' | 'backreference';
@@ -180,7 +176,7 @@ export const textConditionDisplay = (text: { match: MappingRuleTextMatch, value:
   (text.match === 'regex' ? `/${text.value}/` : text.value);
 
 /** A condition column of the rules list, shown only when one rule of its card holds the condition. */
-export const RULE_CONDITION_COLUMNS = ['source', 'subSource', 'kind', 'code', 'name', 'testsFamily', 'testsFunction'] as const;
+export const RULE_CONDITION_COLUMNS = ['source', 'subSource', 'kind', 'code', 'name', 'testsFunction'] as const;
 export type RuleConditionColumn = (typeof RULE_CONDITION_COLUMNS)[number];
 
 export const heldConditionColumns = (rules: ReadonlyArray<Pick<MeasurementRule, 'condition'>>): Array<RuleConditionColumn> =>

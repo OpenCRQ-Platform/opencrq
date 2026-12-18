@@ -2850,9 +2850,6 @@ msgstr "Toutes les issues d'attaque"
 msgid "All owners"
 msgstr "Tous les propriétaires"
 
-msgid "All platform families"
-msgstr "Toutes les familles de plateformes"
-
 msgid "All relationships"
 msgstr "Toutes les relations"
 
@@ -3134,9 +3131,6 @@ msgstr "Tout connecteur"
 
 msgid "Any data identifying people: customers, employees, patients, users, including special categories such as health or biometrics and non-card financial identifiers."
 msgstr "Toute donnée identifiant des personnes : clients, employés, patients, utilisateurs, y compris les catégories particulières comme la santé ou la biométrie et les identifiants financiers hors carte."
-
-msgid "Any family"
-msgstr "Toute famille"
 
 msgid "Any function"
 msgstr "Toute fonction"
@@ -5446,12 +5440,6 @@ msgstr "Défaut vu"
 msgid "Defects"
 msgstr "Défauts"
 
-msgid "Defence family"
-msgstr "Famille de défense"
-
-msgid "Defence family tested"
-msgstr "Famille de défense testée"
-
 msgid "Defense sources"
 msgstr "Sources de défenses"
 
@@ -6653,9 +6641,6 @@ msgstr "Faux positif"
 msgid "Family"
 msgstr "Famille"
 
-msgid "Family tested"
-msgstr "Famille testée"
-
 msgid "federation services"
 msgstr "services de fédération"
 
@@ -6730,9 +6715,6 @@ msgstr "Filtrer par issue d'attaque"
 
 msgid "Filter by overall level"
 msgstr "Filtrer par niveau global"
-
-msgid "Filter by platform family"
-msgstr "Filtrer par famille de plateformes"
 
 msgid "Filter by presence on your estate"
 msgstr "Filtrer par présence dans votre parc"
@@ -7031,8 +7013,8 @@ msgstr "Suivre dans Intégrations"
 msgid "Follows the category's own winning source, dropped if a hand-set category no longer places it there. Reported — {reported}"
 msgstr "Suit la source retenue pour la catégorie ; abandonnée si une catégorie définie manuellement ne l'inclut plus. Signalé — {reported}"
 
-msgid "For an attack simulation: the defence family and the function"
-msgstr "Pour une simulation d'attaque : la famille de défense et la fonction"
+msgid "For an attack simulation: the function tested"
+msgstr "Pour une simulation d'attaque : la fonction testée"
 
 msgid "Forever"
 msgstr "Pour toujours"
@@ -11503,9 +11485,6 @@ msgstr "Capacités de la plateforme"
 msgid "Platform connected"
 msgstr "Plateforme connectée"
 
-msgid "Platform family"
-msgstr "Famille de plateforme"
-
 msgid "Platform group created successfully."
 msgstr "Groupe de plateforme créé avec succès."
 
@@ -13273,9 +13252,6 @@ msgstr "Orchestration, automatisation et réponse de sécurité : playbooks"
 
 msgid "Security platform"
 msgstr "Plateforme de sécurité"
-
-msgid "Security platform families"
-msgstr "Familles de plateformes de sécurité"
 
 msgid "See all assessments"
 msgstr "Voir toutes les évaluations"

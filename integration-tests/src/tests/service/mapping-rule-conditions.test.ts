@@ -357,7 +357,7 @@ describe('Mapping rules on what a source says', () => {
     const technique = () => {
       minute += 1;
       return fileObservations(services.withOrigin(connectorOrigin), connectorId, [{
-        ...techniqueMessage({ id: 'test-1', assetId, observedAt: new Date(Date.UTC(2026, 11, 1, 0, minute)), technique: 'T1027', tested: 'prevent', family: 'EDR' }),
+        ...techniqueMessage({ id: 'test-1', assetId, observedAt: new Date(Date.UTC(2026, 11, 1, 0, minute)), technique: 'T1027', tested: 'prevent', platformType: 'EDR' }),
         ...effects(),
       }]);
     };

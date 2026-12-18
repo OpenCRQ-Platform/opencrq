@@ -143,7 +143,7 @@ describe('Technique Mapping Service', () => {
     it('should create nothing for a finding naming a technique rather than a vulnerability', async () => {
       const connectorId = await createConnector();
       await fileObservations(services.withOrigin(adminOrigin), connectorId, [
-        techniqueMessage({ id: 'finding-1', assetId, observedAt: new Date(), technique: 'T1003', tested: 'detect', family: 'SIEM', scenario: 'scenario-1', passed: false }),
+        techniqueMessage({ id: 'finding-1', assetId, observedAt: new Date(), technique: 'T1003', tested: 'detect', platformType: 'SIEM', scenario: 'scenario-1', passed: false }),
       ]);
 
       expect(await db.select().from(cveTechniqueResolution)).toEqual([]);

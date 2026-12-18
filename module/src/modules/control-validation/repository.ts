@@ -313,7 +313,6 @@ export interface EvidenceLineFilters {
   expectationType?: ExpectationType,
   /** `contradicted` keeps the lines where an asset gave way. */
   verdict?: ProvenVerdict,
-  securityPlatformType?: string,
 }
 
 export interface EvidenceLinePageQuery extends EvidenceLineFilters {
@@ -326,14 +325,13 @@ export interface EvidenceLinePageQuery extends EvidenceLineFilters {
 
 const lineFilter = (
   lines: EvidenceLines,
-  { techniqueExternalId, expectationType, verdict, securityPlatformType }: EvidenceLineFilters,
+  { techniqueExternalId, expectationType, verdict }: EvidenceLineFilters,
 ): SQL | undefined => and(
   techniqueExternalId === undefined
     ? undefined
     : or(eq(lines.techniqueExternalId, techniqueExternalId), sql`starts_with(${lines.techniqueExternalId}, ${`${techniqueExternalId}.`})`),
   expectationType === undefined ? undefined : eq(lines.expectationType, expectationType),
   verdict === undefined ? undefined : sql`${lines.contradicted} ${verdict === 'contradicted' ? sql`>` : sql`=`} 0`,
-  securityPlatformType === undefined ? undefined : eq(lines.securityPlatformType, securityPlatformType),
 );
 
 /**

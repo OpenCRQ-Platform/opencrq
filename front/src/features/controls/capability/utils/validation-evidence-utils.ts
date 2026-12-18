@@ -1,6 +1,5 @@
 import type { CapabilityFunction } from '@app/module/client';
 import type { CapabilityValidationEvidenceListSearch } from '../capability-validation-evidence-list-search';
-import { resolveOptionFilter } from '../../../../utils';
 
 export interface EvidenceTechnique {
   externalId: string,
@@ -31,22 +30,13 @@ export interface EvidenceLineFilters {
   technique?: string,
   function?: CapabilityFunction,
   result?: 'validated' | 'contradicted',
-  securityPlatformType?: string,
 }
 
-/** The filters the server applies; a family the control does not have reads as every family. */
-export const evidenceLineFilters = (
-  search: CapabilityValidationEvidenceListSearch,
-  familyKeys: Array<string>,
-): EvidenceLineFilters => {
-  const family = resolveOptionFilter(search.family ?? '', familyKeys, '');
-  return {
-    technique: search.technique,
-    function: search.function === 'all' ? undefined : search.function,
-    result: search.result === 'all' ? undefined : search.result,
-    securityPlatformType: family === '' ? undefined : family,
-  };
-};
+export const evidenceLineFilters = (search: CapabilityValidationEvidenceListSearch): EvidenceLineFilters => ({
+  technique: search.technique,
+  function: search.function === 'all' ? undefined : search.function,
+  result: search.result === 'all' ? undefined : search.result,
+});
 
 export const isFiltered = (filters: EvidenceLineFilters): boolean =>
   Object.values(filters).some((value) => value !== undefined);

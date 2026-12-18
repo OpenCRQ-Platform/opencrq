@@ -18,15 +18,13 @@ export const creditedExpectations = (
 /**
  * Whether a simulation can ever say anything about this control.
  *
- * The derivation attributes a result through the security-platform-family junction, so a control no
- * family implements can never receive one. It is not untested, it is untestable, and a proof
- * coverage of zero on it would read as a gap someone could go and close. The controls list counts
- * the same controls as out of simulation reach, so the rule is named once here rather than restated
- * at each surface that has to tell the two apart.
+ * The server answers it from the controls the OpenAEV adapter files its tests under: a control none
+ * of them names never receives a result from it. It is not untested, it is untestable, and a proof
+ * coverage of zero on it would read as a gap someone could go and close.
  */
 export const isSimulationReachable = (
-  capability: Pick<CapabilityDetail, 'securityPlatformFamilies'>,
-): boolean => capability.securityPlatformFamilies.length > 0;
+  capability: Pick<CapabilityDetail, 'simulationReachable'>,
+): boolean => capability.simulationReachable;
 
 /**
  * Proven posture is stated per function or not at all: the two questions a control answers, whether

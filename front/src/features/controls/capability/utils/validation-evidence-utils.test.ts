@@ -22,21 +22,17 @@ describe('techniqueFilterOptions', () => {
 
 describe('evidenceLineFilters', () => {
   it('maps every "all" to no filter', () => {
-    const filters = evidenceLineFilters({ technique: undefined, function: 'all', result: 'all', family: undefined }, ['EDR']);
+    const filters = evidenceLineFilters({ technique: undefined, function: 'all', result: 'all' });
 
-    expect(filters).toEqual({ technique: undefined, function: undefined, result: undefined, securityPlatformType: undefined });
+    expect(filters).toEqual({ technique: undefined, function: undefined, result: undefined });
     expect(isFiltered(filters)).toBe(false);
   });
 
   it('keeps the filters the address sets', () => {
-    const filters = evidenceLineFilters({ technique: 'T1055', function: 'prevent', result: 'validated', family: 'EDR' }, ['EDR']);
+    const filters = evidenceLineFilters({ technique: 'T1055', function: 'prevent', result: 'validated' });
 
-    expect(filters).toEqual({ technique: 'T1055', function: 'prevent', result: 'validated', securityPlatformType: 'EDR' });
+    expect(filters).toEqual({ technique: 'T1055', function: 'prevent', result: 'validated' });
     expect(isFiltered(filters)).toBe(true);
-  });
-
-  it('reads a family the control does not have as every family', () => {
-    expect(evidenceLineFilters({ technique: undefined, function: 'all', result: 'all', family: 'XDR' }, ['EDR']).securityPlatformType).toBeUndefined();
   });
 });
 

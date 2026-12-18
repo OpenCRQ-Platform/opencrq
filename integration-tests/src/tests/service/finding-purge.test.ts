@@ -168,7 +168,7 @@ describe('the purge of the findings nobody observes', () => {
 
     // A technique test retired long ago: a test is never purged here.
     await fileObservations(services.withOrigin(openaev.origin), openaev.id, [techniqueMessage({
-      id: `${SILENT}:T1003`, assetId: assets.get(SILENT)!, observedAt: new Date(), technique: 'T1003', tested: 'prevent', family: 'EDR', scenario: SCENARIO, passed: false,
+      id: `${SILENT}:T1003`, assetId: assets.get(SILENT)!, observedAt: new Date(), technique: 'T1003', tested: 'prevent', platformType: 'EDR', scenario: SCENARIO, passed: false,
     })]);
     await services.withOrigin(openaev.origin).supportingAssets.applyStatement({
       connectorId: openaev.id, pairs: [{ supportingAssetId: assets.get(SILENT)!, campaignId: SCENARIO }], asOf: new Date(), reason: 'No longer reported',

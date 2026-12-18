@@ -269,7 +269,7 @@ describe('A retirement pass overlapping another connector\'s sync', () => {
     const assetId = await asset();
     const cves = [await insertCve(), await insertCve()];
     const technique = (externalId: string, platformType: string | null, scenarioId: string | null) => techniqueMessage({
-      id: `${externalId}:${platformType}:${scenarioId}`, assetId, observedAt: new Date(), technique: externalId, tested: 'detect', family: platformType ?? '',
+      id: `${externalId}:${platformType}:${scenarioId}`, assetId, observedAt: new Date(), technique: externalId, tested: 'detect', platformType: platformType ?? '',
       ...(scenarioId === null ? {} : { scenario: scenarioId }),
     });
     // Mixed case, punctuation and nulls: where a collation's order and a byte order part. A

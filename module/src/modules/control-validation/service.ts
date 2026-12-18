@@ -236,16 +236,14 @@ export interface EvidenceLinesQuery extends Pick<EvidenceLinePageQuery, 'sortBy'
   technique?: string,
   function?: CapabilityFunction,
   result?: ProvenVerdict,
-  securityPlatformType?: string,
 }
 
-const toLineFilters = ({ technique, function: capabilityFunction, result, securityPlatformType }: EvidenceLinesQuery): EvidenceLineFilters => ({
+const toLineFilters = ({ technique, function: capabilityFunction, result }: EvidenceLinesQuery): EvidenceLineFilters => ({
   techniqueExternalId: technique,
   expectationType: capabilityFunction === undefined
     ? undefined
     : EXPECTATION_TYPE_VALUES.find((type) => EXPECTATION_TYPE_TO_FUNCTION[type] === capabilityFunction),
   verdict: result,
-  securityPlatformType,
 });
 
 /**

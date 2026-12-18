@@ -25,7 +25,7 @@ import {
   uniqueFindingAddressOf,
 } from './measurement-rules-utils';
 
-const NO_CONDITION: MeasurementRule['condition'] = { source: null, subSource: null, kind: null, code: null, name: null, testsFamily: null, testsFunction: null };
+const NO_CONDITION: MeasurementRule['condition'] = { source: null, subSource: null, kind: null, code: null, name: null, testsFunction: null };
 
 const control = (overrides: Partial<MeasurementRule['controls'][number]> = {}): MeasurementRule['controls'][number] => ({
   ruleId: '00000000-0000-4000-8000-000000000003',
@@ -99,7 +99,7 @@ describe('draftOf', () => {
 });
 
 describe('conditionKeysOf', () => {
-  it('lists the rows a rule holds in the order they are offered, the family or the function as one row', () => {
+  it('lists the rows a rule holds in the order they are offered, the function as one row', () => {
     expect(conditionKeysOf({ ...NO_CONDITION, testsFunction: 'detect', source: 'openaev', kind: 'attack_simulation' })).toEqual(['source', 'kind', 'tests']);
   });
 });
@@ -127,7 +127,6 @@ const BLANK_DRAFT = {
   code: '',
   nameMatch: 'exact' as const,
   nameValue: '',
-  testsFamily: null,
   testsFunction: null,
 };
 
@@ -143,8 +142,8 @@ describe('conditionOfDraft', () => {
   });
 
   it('sets the type to expectation when the rule names what it tests', () => {
-    expect(conditionOfDraft({ ...BLANK_DRAFT, conditions: ['kind', 'tests'], kind: 'vulnerability', testsFamily: 'EDR' }))
-      .toEqual({ ...NO_CONDITION, kind: 'attack_simulation', testsFamily: 'EDR' });
+    expect(conditionOfDraft({ ...BLANK_DRAFT, conditions: ['kind', 'tests'], kind: 'vulnerability', testsFunction: 'prevent' }))
+      .toEqual({ ...NO_CONDITION, kind: 'attack_simulation', testsFunction: 'prevent' });
   });
 
   it('tells a draft with no condition from one with any', () => {

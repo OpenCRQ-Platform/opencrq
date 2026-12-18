@@ -68,7 +68,7 @@ describe('evidence observations', () => {
 
   const techniqueReport = (isExposed: boolean, observedAt: Date, id = `${OPENAEV_ASSET}:${TECHNIQUE}:prevention:EDR:${SCENARIO}`) =>
     fileObservations(services.withOrigin(openaev.origin), openaev.id, [
-      techniqueMessage({ id, assetId, observedAt, technique: TECHNIQUE, tested: 'prevent', family: 'EDR', scenario: SCENARIO, passed: !isExposed }),
+      techniqueMessage({ id, assetId, observedAt, technique: TECHNIQUE, tested: 'prevent', platformType: 'EDR', scenario: SCENARIO, passed: !isExposed }),
     ]);
 
   const tlsPqcReport = (observedAt: Date) => fileObservations(services.withOrigin(openaev.origin), openaev.id, [

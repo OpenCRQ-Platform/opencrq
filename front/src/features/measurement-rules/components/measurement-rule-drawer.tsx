@@ -31,11 +31,11 @@ const RuleForm: FunctionComponent<{ rule: MeasurementRule | null, prefill?: Meas
   const { data: sources } = useQuery(trpc.measurementRules.getMappingRuleSources.queryOptions());
 
   const form = useForm<RuleFormValues>({ resolver: zodResolver(buildRuleFormSchema()), defaultValues: draftOf(rule, prefill) });
-  const [conditions, source, subSource, kind, codeMatch, code, nameMatch, nameValue, testsFamily, testsFunction, mode] = useWatch({
+  const [conditions, source, subSource, kind, codeMatch, code, nameMatch, nameValue, testsFunction, mode] = useWatch({
     control: form.control,
-    name: ['conditions', 'source', 'subSource', 'kind', 'codeMatch', 'code', 'nameMatch', 'nameValue', 'testsFamily', 'testsFunction', 'mode'],
+    name: ['conditions', 'source', 'subSource', 'kind', 'codeMatch', 'code', 'nameMatch', 'nameValue', 'testsFunction', 'mode'],
   });
-  const condition = conditionOfDraft({ conditions, source, subSource, kind, codeMatch, code, nameMatch, nameValue, testsFamily, testsFunction });
+  const condition = conditionOfDraft({ conditions, source, subSource, kind, codeMatch, code, nameMatch, nameValue, testsFunction });
   const [previewedCondition] = useDebounce(condition, PREVIEW_DEBOUNCE_MS, { equalityFn: sameCondition });
   const refusal = conditionPatternRefusal(condition);
   const [limit, setLimit] = useState(PREVIEW_FIRST_ROWS);
@@ -107,7 +107,6 @@ const RuleForm: FunctionComponent<{ rule: MeasurementRule | null, prefill?: Meas
       <MeasurementRuleConditions
         control={form.control}
         setValue={form.setValue}
-        families={options?.families ?? []}
         sources={sources}
         error={errors.conditions?.message}
       />

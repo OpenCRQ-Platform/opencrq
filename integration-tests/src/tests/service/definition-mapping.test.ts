@@ -55,7 +55,7 @@ describe('Definition mapping', () => {
   };
 
   const techniqueTested = (supportingAssetId: string, tested: 'detect' | 'prevent', platform: string): ObservationMessage =>
-    techniqueMessage({ id: uuidv7(), assetId: supportingAssetId, observedAt: new Date(), technique: 'T1003', tested, family: platform, scenario: 'scenario-a' });
+    techniqueMessage({ id: uuidv7(), assetId: supportingAssetId, observedAt: new Date(), technique: 'T1003', tested, platformType: platform, scenario: 'scenario-a' });
 
   const syncMisconfiguration = async (supportingAssetId: string, check: MisconfigurationCheck, kind: MisconfigurationKind, detail: string | null = null) => {
     if (check === 'reported-weakness') {

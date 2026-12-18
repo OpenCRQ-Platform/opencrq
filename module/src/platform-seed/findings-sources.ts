@@ -1,9 +1,10 @@
 import type { ExpectationType, TlsPqcCheckKind } from '../modules/supporting-assets/constants';
 import type { FindingsSource } from '../modules/supporting-assets/findings-source';
+import { openaevPlatformTypeControls } from '../modules/openaev-connector/platform-type-controls';
 import { TESTED_MISCONFIGURATION_CHECK, TLS_PQC_CHECK_CODES, TLS_PQC_CHECK_NAMES } from '../modules/supporting-assets/constants';
 import { OBSERVATION_MESSAGE_VERSION } from '../modules/supporting-assets/observation-message';
 import { portMetadata } from '../modules/supporting-assets/observation-metadata';
-import { defenceFamilyControls, tlsPqcCheckDeclaration } from '../modules/supporting-assets/openaev-effects';
+import { tlsPqcCheckDeclaration } from '../modules/supporting-assets/openaev-effects';
 
 /** One walk of the seeded Microsoft Defender over its devices: every CVE still open on each, observed when the device was last seen. */
 export const seededDefenderMessages: FindingsSource<{
@@ -42,7 +43,7 @@ export const seededTechniqueTestMessages: FindingsSource<ReadonlyArray<{
   scenario: { id: string, name: string },
 }>> = (tests) => tests.flatMap((test) => {
   const verdict = VERDICTS[test.expectationType][test.failed ? 'failed' : 'passed'];
-  const controls = defenceFamilyControls(test.securityPlatformType);
+  const controls = openaevPlatformTypeControls(test.securityPlatformType);
   return (controls.length === 0 ? [null] : controls).map((control) => ({
     version: OBSERVATION_MESSAGE_VERSION,
     id: `${test.openaevAssetId}:${test.technique.externalId}:${test.expectationType}:${test.securityPlatformType}:${test.scenario.id}${control === null ? '' : `:${control}`}`,

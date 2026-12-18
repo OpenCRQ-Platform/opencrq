@@ -30,7 +30,6 @@ export const buildRuleFormSchema = () => z.object({
   code: z.string(),
   nameMatch: z.enum(MAPPING_RULE_TEXT_MATCHES),
   nameValue: z.string(),
-  testsFamily: z.string().nullable(),
   testsFunction: z.enum(EXPECTATION_FUNCTION_VALUES).nullable(),
   mode: z.enum(MAPPING_RULE_MODES),
   controls: z.array(CONTROL_SCHEMA.refine((control) => control.capabilityId !== null, { path: ['capabilityId'], error: t`Choose the control or layer the rule maps` })

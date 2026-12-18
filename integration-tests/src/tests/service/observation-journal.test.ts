@@ -200,7 +200,7 @@ describe('The journal of what an observation said', () => {
 
     it('should write a line for the status of a closing message, of a closing statement and of a reopening', async () => {
       const technique = (observedAt: Date, status: 'open' | 'retired' = 'open') =>
-        ({ ...techniqueMessage({ id: 'test-1', assetId, observedAt, technique: 'T1003', tested: 'detect', family: 'EDR', scenario: 'scn-1' }), status });
+        ({ ...techniqueMessage({ id: 'test-1', assetId, observedAt, technique: 'T1003', tested: 'detect', platformType: 'EDR', scenario: 'scn-1' }), status });
       // A statement closes what was last received before it: the dates follow the clock of the sync.
       const later = (minutes: number) => new Date(Math.ceil(Date.now() / 60_000) * 60_000 + minutes * 60_000);
       await send(technique(at(1)));
@@ -392,7 +392,7 @@ describe('The journal of what an observation said', () => {
 
   describe('a second sync of unchanged data', () => {
     it('should write no line from a connector, sent again as it was or dated later', async () => {
-      const messages = [cveMessage({ id: 'vuln-1', assetId, observedAt: at(1), cve: CVE_ID }), techniqueMessage({ id: 'test-1', assetId, observedAt: at(1), technique: 'T1003', tested: 'detect', family: 'EDR', scenario: 'scn-1' })];
+      const messages = [cveMessage({ id: 'vuln-1', assetId, observedAt: at(1), cve: CVE_ID }), techniqueMessage({ id: 'test-1', assetId, observedAt: at(1), technique: 'T1003', tested: 'detect', platformType: 'EDR', scenario: 'scn-1' })];
       expect(await linesWrittenBy(() => send(...messages))).toBe(2);
 
       expect(await linesWrittenBy(() => send(...messages))).toBe(0);

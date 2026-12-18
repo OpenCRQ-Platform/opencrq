@@ -1,7 +1,6 @@
 import type { CatalogueEdgeFunction } from '../controls/capability/constants';
 import type { TlsPqcCheckKind } from './constants';
 import type { ObservationMessage } from './observation-message';
-import { SECURITY_PLATFORM_FAMILY_CONTROLS } from '../controls/capability/data/security-platform-families';
 import { TLS_PQC_REACH } from '../controls/capability/measured-coverage';
 
 type CheckDeclaration = Required<Pick<ObservationMessage, 'compliance'>> & Pick<ObservationMessage, 'effects'>;
@@ -37,7 +36,3 @@ export const tlsPqcCheckDeclaration = (kind: TlsPqcCheckKind): CheckDeclaration 
     ? { compliance }
     : { compliance, effects: { degrades: defect.techniques.map((technique) => ({ control: defect.control, function: technique.function, technique: technique.id })) } };
 };
-
-/** The controls a technique test OpenAEV reports for a defence family tests, one message each. */
-export const defenceFamilyControls = (family: string): ReadonlyArray<string> =>
-  (Object.hasOwn(SECURITY_PLATFORM_FAMILY_CONTROLS, family) ? SECURITY_PLATFORM_FAMILY_CONTROLS[family] ?? [] : []);

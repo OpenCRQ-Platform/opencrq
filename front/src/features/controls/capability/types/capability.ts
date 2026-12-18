@@ -106,12 +106,6 @@ export type RendersUnusableLink = {
   unusableDuration: UnusableDuration,
 }
 
-export type SecurityPlatformFamily = {
-  id: string,
-  name: string,
-  platformTypeKey: string,
-}
-
 export type CapabilityCrosswalk = {
   framework: string,
   externalId: string,
@@ -155,7 +149,7 @@ export type CapabilityDetail = Capability & {
   rungs: Array<CapabilityRung>,
   edges: Array<CapabilityEdge>,
   crosswalk: Array<CapabilityCrosswalk>,
-  securityPlatformFamilies: Array<SecurityPlatformFamily>,
+  simulationReachable: boolean,
   protectedFamilies: Array<AssetCategory>,
   rendersUnusable: Array<RendersUnusableLink>,
   parent: ControlRef | null,

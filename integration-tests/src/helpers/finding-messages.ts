@@ -1,5 +1,5 @@
 import type { CheckRef, EventOrigin, MisconfigurationKind, ObservationMessage, TlsPqcCheckKind } from '@app/module';
-import { assetEvidenceSources, defenceFamilyControls, findingDefinitionIdentifier, isTlsPqcCheckKind, OBSERVATION_MESSAGE_VERSION, portMetadata, TLS_PQC_CHECK_CODES, TLS_PQC_CHECK_KINDS, TLS_PQC_CHECK_NAMES, tlsPqcCheckDeclaration, UNRECOGNISED_LINE_KIND, UNRECOGNISED_LINE_NAME } from '@app/module';
+import { assetEvidenceSources, findingDefinitionIdentifier, isTlsPqcCheckKind, OBSERVATION_MESSAGE_VERSION, openaevPlatformTypeControls, portMetadata, TLS_PQC_CHECK_CODES, TLS_PQC_CHECK_KINDS, TLS_PQC_CHECK_NAMES, tlsPqcCheckDeclaration, UNRECOGNISED_LINE_KIND, UNRECOGNISED_LINE_NAME } from '@app/module';
 import { and, eq } from 'drizzle-orm';
 import { uuidv7 } from 'uuidv7';
 import type { TestServices } from '../setup/test-context';
@@ -71,20 +71,20 @@ export const cveMessage = (fixture: Observed & {
 
 /**
  * A defence tested on a technique within a campaign (`scenario` is its id), failed unless it passed,
- * on the cell of the first control its defence family stands for, or of `control`. Without either the
+ * on the cell of the first control its OpenAEV platform type stands for, or of `control`. Without either the
  * test names no control.
  */
 export const techniqueMessage = (fixture: Observed & {
   technique: string,
   tested: 'detect' | 'prevent',
-  family?: string,
+  platformType?: string,
   control?: string,
   scenario?: string,
   campaignName?: string,
   link?: string,
   passed?: boolean,
 }): ObservationMessage => {
-  const [familyControl = null] = fixture.family === undefined ? [] : defenceFamilyControls(fixture.family);
+  const [platformControl = null] = fixture.platformType === undefined ? [] : openaevPlatformTypeControls(fixture.platformType);
   return {
     ...observed({
       ...fixture,
@@ -95,7 +95,7 @@ export const techniqueMessage = (fixture: Observed & {
       },
     }),
     kind: 'attack_simulation',
-    test: { control: fixture.control ?? familyControl, function: fixture.tested, technique: fixture.technique },
+    test: { control: fixture.control ?? platformControl, function: fixture.tested, technique: fixture.technique },
     result: fixture.passed ? 'pass' : 'fail',
     status: 'open',
   };

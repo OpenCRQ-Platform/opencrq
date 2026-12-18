@@ -1,5 +1,5 @@
 import type { assetEvidence, DrizzleDB, TlsPqcCheckKind } from '@app/module';
-import { defenceFamilyControls, findingDefinitionIdentifier, TLS_PQC_CHECK_NAMES } from '@app/module';
+import { findingDefinitionIdentifier, openaevPlatformTypeControls, TLS_PQC_CHECK_NAMES } from '@app/module';
 import { sql } from 'drizzle-orm';
 import { uuidv7 } from 'uuidv7';
 import { db as testDb } from '../setup/db';
@@ -13,15 +13,15 @@ type FindingRow = Omit<typeof assetEvidence.$inferInsert, 'definitionId' | 'id'>
  * id of the finding that files it.
  */
 /**
- * A technique test filed on its cell, as the sync files one: the first control its defence family
- * stands for, else none, and the family's place taken by that control.
+ * A technique test filed on its cell, as the sync files one: the first control its OpenAEV platform
+ * type stands for, else none, and the type's place taken by that control.
  */
 const withAttackCell = async <T extends FindingRow>(
   finding: T & { mitreTechniqueId: string, expectationType: 'prevention' | 'detection' },
   id: string,
   db: Pick<DrizzleDB, 'execute'>,
 ): Promise<T & { id: string, definitionId: string }> => {
-  const [control = null] = finding.securityPlatformType ? defenceFamilyControls(finding.securityPlatformType) : [];
+  const [control = null] = finding.securityPlatformType ? openaevPlatformTypeControls(finding.securityPlatformType) : [];
   const fn = finding.expectationType === 'prevention' ? 'prevent' : 'detect';
   const rows = await db.execute<{ id: string, capability_id: string | null, technique: string }>(sql`
     insert into finding_definitions as f (id, tenant_id, kind, identifier, name, tests_techniques, tests_function, attack_capability_id, attack_function, attack_technique)

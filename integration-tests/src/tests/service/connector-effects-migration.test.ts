@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { ObservationMessage, TlsPqcCheckKind } from '@app/module';
-import { DEFENCE_FAMILY_VALUES, TLS_PQC_CHECK_CODES, TLS_PQC_CHECK_KINDS, tlsPqcCheckDeclaration } from '@app/module';
+import { TLS_PQC_CHECK_CODES, TLS_PQC_CHECK_KINDS, tlsPqcCheckDeclaration } from '@app/module';
 import pg from 'pg';
 import { uuidv7 } from 'uuidv7';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -21,6 +21,7 @@ const statementsOf = (tag: string): Array<string> => readFileSync(join(MIGRATION
 const FAMILY_CONTROLS_AT_MIGRATION: Record<string, Array<string>> = {
   EDR: ['EDR', 'OSH'], XDR: ['EDR', 'NDR', 'SEG'], SIEM: ['SIEM'], NDR: ['NDR', 'IPS'], ISPM: ['IDP', 'IGA'], LLM_FIREWALL: ['AIGW'], AI_GATEWAY: ['AIGW'],
 };
+const DEFENCE_FAMILIES = ['EDR', 'XDR', 'SIEM', 'SOAR', 'NDR', 'ISPM', 'LLM_FIREWALL', 'AI_GATEWAY', 'VULNERABILITY_SCANNER'];
 const defenceFamilyEffects = (family: string): Pick<ObservationMessage, 'effects'> => ({
   effects: { degrades: (Object.hasOwn(FAMILY_CONTROLS_AT_MIGRATION, family) ? FAMILY_CONTROLS_AT_MIGRATION[family] : []).map((control) => ({ control })) },
 });
@@ -113,7 +114,7 @@ describe('the migration to the effects the connectors declare', () => {
     noRules: { checks: new Map(), families: new Map(), closed: '', outside: '', unknownFamily: '' },
   };
   const UNKNOWN_FAMILY = 'MAINFRAME_MONITOR';
-  const FAMILIES_MAPPING_NOTHING = [...DEFENCE_FAMILY_VALUES.filter((family) => declaredControls(defenceFamilyEffects(family)).length === 0), UNKNOWN_FAMILY];
+  const FAMILIES_MAPPING_NOTHING = [...DEFENCE_FAMILIES.filter((family) => declaredControls(defenceFamilyEffects(family)).length === 0), UNKNOWN_FAMILY];
   let effects: Map<string, Array<string>>;
   let mappingBefore: Array<string>;
   let changesBefore: Array<string>;
@@ -172,7 +173,7 @@ describe('the migration to the effects the connectors declare', () => {
       for (const kind of TLS_PQC_CHECK_KINDS) {
         observed[key].checks.set(kind, await observation(tenantId, { identifier: TLS_PQC_CHECK_CODES[kind], kind, subSource: 'tls-pqc' }));
       }
-      for (const family of DEFENCE_FAMILY_VALUES) {
+      for (const family of DEFENCE_FAMILIES) {
         observed[key].families.set(family, await observation(tenantId, { identifier: `T1003:prevention:${family}`, testsFamily: family }));
       }
       observed[key].closed = await observation(tenantId, { identifier: 'certificate_not_weak_closed', kind: 'weak_certificate', subSource: 'tls-pqc', status: 'fixed' });
@@ -211,7 +212,7 @@ describe('the migration to the effects the connectors declare', () => {
 
   it('should give each open technique test of the connector the controls it declares for its family, rules or not', () => {
     for (const key of TENANT_KEYS) {
-      for (const family of DEFENCE_FAMILY_VALUES) {
+      for (const family of DEFENCE_FAMILIES) {
         expect({ key, family, effects: effects.get(observed[key].families.get(family)!) ?? [] }).toEqual({ key, family, effects: declared(defenceFamilyEffects(family)) });
       }
     }

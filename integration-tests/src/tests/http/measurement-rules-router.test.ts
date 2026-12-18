@@ -147,7 +147,7 @@ describe('Measurement rules router: every member reads, MANAGE_SECURITY edits (H
         name: 'SMB on the wire',
         enabled: true,
         mode: 'add',
-        condition: { source: null, subSource: null, kind: null, code: null, name: null, testsFamily: null, testsFunction: null, ...condition },
+        condition: { source: null, subSource: null, kind: null, code: null, name: null, testsFunction: null, ...condition },
         controls: [first, second].map((target) => ({ capabilityId: target.id, measures: false, reach: null })),
       });
 

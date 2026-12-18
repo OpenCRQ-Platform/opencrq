@@ -38,7 +38,7 @@ const CAPABILITY: CapabilityDetail = {
   rungs: [],
   edges: [],
   crosswalk: [],
-  securityPlatformFamilies: [],
+  simulationReachable: false,
   protectedFamilies: [],
   rendersUnusable: [],
   parentId: null,

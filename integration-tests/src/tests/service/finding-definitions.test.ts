@@ -81,7 +81,7 @@ describe('Finding definitions', () => {
     }
     if (finding.technique !== undefined) {
       const { expectationType, platform, scenario } = finding.technique;
-      const message = techniqueMessage({ ...fixture, technique: 'T1003', tested: expectationType === 'detection' ? 'detect' : 'prevent', family: platform ?? undefined, scenario });
+      const message = techniqueMessage({ ...fixture, technique: 'T1003', tested: expectationType === 'detection' ? 'detect' : 'prevent', platformType: platform ?? undefined, scenario });
       return message;
     }
     const { check, kind, port, detail } = finding.misconfiguration!;

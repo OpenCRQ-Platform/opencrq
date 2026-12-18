@@ -10,7 +10,7 @@ import {
   TECHNIQUE_T1111,
   TECHNIQUE_T1530,
 } from '@app/module';
-import { eq } from 'drizzle-orm';
+import { uuidv7 } from 'uuidv7';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createTenant, createTenantWithAdmin } from '../../helpers/factories';
 import { db } from '../../setup/db';
@@ -213,61 +213,18 @@ describe('Control capability technique overrides', () => {
     });
   });
 
-  describe('security platform families', () => {
-    it('seeds the nine OpenAEV families with their platform-type keys', async () => {
-      const families = await db.select().from(securityPlatformFamilies);
-      expect(families).toHaveLength(9);
-      expect(families.map((f) => f.platformTypeKey).sort()).toEqual([
-        'AI_GATEWAY', 'EDR', 'ISPM', 'LLM_FIREWALL', 'NDR', 'SIEM', 'SOAR', 'VULNERABILITY_SCANNER', 'XDR',
-      ]);
-    });
-
-    it('associates controls with the families that implement them', async () => {
-      const [edr] = await db
-        .select()
-        .from(securityPlatformFamilies)
-        .where(eq(securityPlatformFamilies.platformTypeKey, 'EDR'));
-      const links = await db
-        .select()
-        .from(securityPlatformFamilyControls)
-        .where(eq(securityPlatformFamilyControls.familyId, edr.id));
-      expect(links.length).toBeGreaterThan(0);
-    });
-
-    it('drops a link the authored mapping no longer carries', async () => {
-      const [edr] = await db
-        .select()
-        .from(securityPlatformFamilies)
-        .where(eq(securityPlatformFamilies.platformTypeKey, 'EDR'));
-      const capabilities = await services.withOrigin(adminOrigin).controlCapabilities.getControlCapabilities();
-      const before = await db
-        .select()
-        .from(securityPlatformFamilyControls)
-        .where(eq(securityPlatformFamilyControls.familyId, edr.id));
-
-      // SAT is deliberately outside the mapping, so this row can only be a stale one.
-      const staleCapabilityId = capabilities.find((c) => c.externalId === 'SAT')!.id;
-      await db.insert(securityPlatformFamilyControls).values({ familyId: edr.id, capabilityId: staleCapabilityId });
-
-      await seed(db);
-
-      const after = await db
-        .select()
-        .from(securityPlatformFamilyControls)
-        .where(eq(securityPlatformFamilyControls.familyId, edr.id));
-      expect(after.map((l) => l.capabilityId).sort()).toEqual(before.map((l) => l.capabilityId).sort());
-    });
-
-    it('surfaces a control its families, read-only (no mutation exists to test)', async () => {
+  describe('simulation reach', () => {
+    it('is false for a control no catalogue family names, true once one does', async () => {
       const capabilities = await services.withOrigin(adminOrigin).controlCapabilities.getControlCapabilities();
       const edrControlId = capabilities.find((c) => c.externalId === 'EDR')!.id;
-      const edrDetail = await services.withOrigin(adminOrigin).controlCapabilities.getControlCapability(edrControlId);
-      expect(edrDetail!.securityPlatformFamilies.map((f) => f.platformTypeKey).sort()).toEqual(['EDR', 'XDR']);
+      const read = async () => (await services.withOrigin(adminOrigin).controlCapabilities.getControlCapability(edrControlId))!.simulationReachable;
+      expect(await read()).toBe(false);
 
-      // A control the mapping leaves out carries no family and is perfectly valid.
-      const satControlId = capabilities.find((c) => c.externalId === 'SAT')!.id;
-      const satDetail = await services.withOrigin(adminOrigin).controlCapabilities.getControlCapability(satControlId);
-      expect(satDetail!.securityPlatformFamilies).toEqual([]);
+      const familyId = uuidv7();
+      await db.insert(securityPlatformFamilies).values({ id: familyId, platformTypeKey: 'EDR', name: 'EDR' });
+      await db.insert(securityPlatformFamilyControls).values({ familyId, capabilityId: edrControlId });
+
+      expect(await read()).toBe(true);
     });
   });
 });

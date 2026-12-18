@@ -50,7 +50,7 @@ const capability = (overrides: Partial<CapabilityDetail> = {}): CapabilityDetail
   rungs: [],
   edges: [],
   crosswalk: [],
-  securityPlatformFamilies: [],
+  simulationReachable: false,
   protectedFamilies: [],
   rendersUnusable: [],
   parent: null,

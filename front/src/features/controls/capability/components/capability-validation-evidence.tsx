@@ -8,7 +8,6 @@ import { useParams } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { Icon, Text } from '@filigran/design-system';
-import type { SecurityPlatformFamily } from '../types/capability';
 import type { ValidationEvidenceLine } from '../types/validation';
 import type { EvidenceFunctionFilter, EvidenceResultFilter } from '../capability-validation-evidence-list-search';
 import { SingleSelectField } from '../../../../components/shared';
@@ -25,8 +24,6 @@ import { formatBoundedRate } from '../utils/validation-summary-utils';
 
 interface CapabilityValidationEvidenceProps {
   capabilityId: string,
-  /** Read-only reference rows of the control, used to name the family behind its integration key. */
-  securityPlatformFamilies: Array<SecurityPlatformFamily>,
 }
 
 type EvidenceRow = ValidationEvidenceLine & { id: string }
@@ -34,7 +31,6 @@ type EvidenceRow = ValidationEvidenceLine & { id: string }
 const TABLE_ID = 'capability-validation-evidence';
 const PAGE_LIMIT = 50;
 const DEFAULT_SORTING = [{ id: 'technique', desc: false }];
-const ALL_FAMILIES = 'all';
 // Each sortable column is named after the sort key the server orders it on.
 const isSortKey = (id: string): id is EvidenceLineSortKey => (EVIDENCE_LINE_SORT_KEYS as ReadonlyArray<string>).includes(id);
 
@@ -50,14 +46,13 @@ const assetRatioLabel = (capabilityFunction: CapabilityFunction, validatedCount:
 
 export const CapabilityValidationEvidence = ({
   capabilityId,
-  securityPlatformFamilies,
 }: CapabilityValidationEvidenceProps): ReactNode => {
   const trpc = useTRPC();
   const { organizationId } = useParams({ strict: false });
   const { pageSize } = usePersistedPageSize(TABLE_ID, PAGE_LIMIT);
   const { sorting } = usePersistedSorting(TABLE_ID, DEFAULT_SORTING);
   const { filters: search, setFilters } = useUrlListFilters(capabilityValidationEvidenceListSearchSchema);
-  const filters = evidenceLineFilters(search, securityPlatformFamilies.map((family) => family.platformTypeKey));
+  const filters = evidenceLineFilters(search);
   // A page belongs to the filters it was turned on: changing one starts the list over.
   const filterKey = JSON.stringify(filters);
   const [paging, setPaging] = useState({ filterKey, pageIndex: 0 });
@@ -77,9 +72,8 @@ export const CapabilityValidationEvidence = ({
   ));
   const { data: techniques } = useQuery(trpc.controlValidation.listControlValidationEvidenceTechniques.queryOptions({ capabilityId, organizationId }));
 
-  const familyName = new Map(securityPlatformFamilies.map((family) => [family.platformTypeKey, family.name]));
   const techniqueName = new Map((techniques ?? []).map((technique) => [technique.externalId, technique.name]));
-  // Technique, function, family and vote key: the key the server derives the line on.
+  // Technique, function, control tested and vote key: the key the server derives the line on.
   const rows: Array<EvidenceRow> = (data?.items ?? []).map((line) => ({
     ...line,
     id: `${line.techniqueId}:${line.function}:${line.securityPlatformType}:${line.scenarioId ?? line.link ?? ''}`,
@@ -106,11 +100,11 @@ export const CapabilityValidationEvidence = ({
       cell: ({ row }) => row.original.scenarioName ?? <span className="text-default-secondary">{t`Unnamed scenario`}</span>,
     },
     {
-      id: 'family',
+      id: 'control',
       accessorKey: 'securityPlatformType',
-      header: t`Platform family`,
+      header: t`Control tested`,
       size: 200,
-      cell: ({ row }) => familyName.get(row.original.securityPlatformType) ?? row.original.securityPlatformType,
+      cell: ({ row }) => row.original.securityPlatformType,
     },
     {
       id: 'function',
@@ -223,20 +217,6 @@ export const CapabilityValidationEvidence = ({
           <SelectItem value="all"><Trans>All results</Trans></SelectItem>
           <SelectItem value="validated"><Trans>Held on every asset</Trans></SelectItem>
           <SelectItem value="contradicted"><Trans>Gave way on an asset</Trans></SelectItem>
-        </SelectContent>
-      </Select>
-      <Select
-        value={filters.securityPlatformType ?? ALL_FAMILIES}
-        onValueChange={(value) => setFilters({ family: value === ALL_FAMILIES ? undefined : value })}
-      >
-        <SelectTrigger className="w-56" aria-label={t`Filter by platform family`}>
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent>
-          <SelectItem value={ALL_FAMILIES}><Trans>All platform families</Trans></SelectItem>
-          {securityPlatformFamilies.map((family) => (
-            <SelectItem key={family.platformTypeKey} value={family.platformTypeKey}>{family.name}</SelectItem>
-          ))}
         </SelectContent>
       </Select>
     </>

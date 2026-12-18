@@ -40,7 +40,7 @@ describe('a test a connector sends as an expectation', () => {
     observedAt,
     technique: TECHNIQUE,
     tested: 'prevent',
-    family,
+    platformType: family,
     scenario: SCENARIO,
     passed: !isExposed,
   });

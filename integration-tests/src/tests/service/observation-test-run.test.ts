@@ -32,7 +32,7 @@ describe('an observation keeps its own campaign', () => {
   }
 
   const message = (scenario: string, observedAt: Date, named: Named = {}, passed = false, evidence = passed ? 'Prevented by EDR' : 'Not prevented by EDR') => techniqueMessage({
-    id: `${OPENAEV_ASSET}:${TECHNIQUE}:prevention:EDR:${scenario}`, assetId, observedAt, technique: TECHNIQUE, tested: 'prevent', family: 'EDR', scenario, passed,
+    id: `${OPENAEV_ASSET}:${TECHNIQUE}:prevention:EDR:${scenario}`, assetId, observedAt, technique: TECHNIQUE, tested: 'prevent', platformType: 'EDR', scenario, passed,
     evidence,
     ...(named.name === undefined ? {} : { campaignName: named.name }),
     ...(named.link === undefined ? {} : { link: named.link }),
@@ -172,7 +172,7 @@ describe('an observation keeps its own campaign', () => {
   it('should make two observations of one finding from one test id sent in two campaigns, and close one campaign without the other', async () => {
     const id = `${OPENAEV_ASSET}:${TECHNIQUE}:prevention:EDR`;
     const inCampaign = (campaignId: string, observedAt: Date) => techniqueMessage({
-      id, assetId, observedAt, technique: TECHNIQUE, tested: 'prevent', family: 'EDR', scenario: campaignId, passed: false,
+      id, assetId, observedAt, technique: TECHNIQUE, tested: 'prevent', platformType: 'EDR', scenario: campaignId, passed: false,
     });
     await fileObservations(services.withOrigin(openaev.origin), openaev.id, [inCampaign(CREDENTIAL_THEFT, new Date('2026-11-02T10:00:00Z')), inCampaign(LATERAL_MOVEMENT, new Date('2026-11-03T10:00:00Z'))]);
 
@@ -207,7 +207,7 @@ describe('an observation keeps its own campaign', () => {
 
   it('should read the results of the latest run of a finding\'s campaign on its list as on its page, a same-state run moving no finding', async () => {
     const expectation = (tested: 'prevent' | 'detect', observedAt: Date, run: string, passed: boolean) => techniqueMessage({
-      id: `${OPENAEV_ASSET}:${TECHNIQUE}:${tested}:EDR:${CREDENTIAL_THEFT}`, assetId, observedAt, technique: TECHNIQUE, tested, family: 'EDR',
+      id: `${OPENAEV_ASSET}:${TECHNIQUE}:${tested}:EDR:${CREDENTIAL_THEFT}`, assetId, observedAt, technique: TECHNIQUE, tested, platformType: 'EDR',
       scenario: CREDENTIAL_THEFT, passed, campaignName: 'Credential theft', link: `https://openaev.test/injects/${run}`,
     });
     await fileObservations(services.withOrigin(openaev.origin), openaev.id, [
@@ -238,7 +238,7 @@ describe('an observation keeps its own campaign', () => {
       properties: { family: 'machine', hostname: 'web-03.corp.example' },
     }])).values()];
     const uncampaigned = (onAsset: string, observedAt: Date) => techniqueMessage({
-      id: `${onAsset}:${TECHNIQUE}:prevention:EDR`, assetId: onAsset, observedAt, technique: TECHNIQUE, tested: 'prevent', family: 'EDR',
+      id: `${onAsset}:${TECHNIQUE}:prevention:EDR`, assetId: onAsset, observedAt, technique: TECHNIQUE, tested: 'prevent', platformType: 'EDR',
     });
     await fileObservations(services.withOrigin(openaev.origin), openaev.id, [uncampaigned(assetId, daysAgo(4))]);
     await fileObservations(services.withOrigin(openaev.origin), openaev.id, [uncampaigned(otherAssetId, daysAgo(3))]);

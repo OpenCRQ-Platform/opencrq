@@ -91,11 +91,6 @@ const LayerLinkSchema = z.object({
   techniqueExternalId: z.string(),
   techniqueName: z.string(),
 });
-const SecurityPlatformFamilySchema = z.object({
-  id: z.uuid(),
-  name: z.string(),
-  platformTypeKey: z.string(),
-});
 const RiskScenarioSummarySchema = z.object({
   id: z.uuid(),
   name: z.string(),
@@ -119,7 +114,7 @@ const CapabilityDetailSchema = CapabilitySchema.extend({
   rungs: z.array(RungSchema),
   edges: z.array(EdgeSchema),
   crosswalk: z.array(CrosswalkSchema),
-  securityPlatformFamilies: z.array(SecurityPlatformFamilySchema),
+  simulationReachable: z.boolean(),
   protectedFamilies: z.array(z.enum(ASSET_CATEGORY_VALUES)),
   rendersUnusable: z.array(RendersUnusableSchema),
   parent: ControlRefSchema.nullable(),

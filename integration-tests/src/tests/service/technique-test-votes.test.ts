@@ -59,7 +59,7 @@ describe('the votes a technique test casts on tested efficacy', () => {
       { messageId?: string, scenario?: string, family?: string, passed?: boolean, observedAt?: Date, of?: Tenant } = {},
   ): Promise<string> => {
     await fileObservations(services.withOrigin(of.connectorOrigin), of.connectorId, [
-      techniqueMessage({ id: messageId, assetId, observedAt, technique: 'T1059', tested: 'prevent', family, scenario, passed }),
+      techniqueMessage({ id: messageId, assetId, observedAt, technique: 'T1059', tested: 'prevent', platformType: family, scenario, passed }),
     ]);
     const [{ id }] = await db.select({ id: assetEvidence.id }).from(assetEvidence)
       .innerJoin(assetEvidenceSources, eq(assetEvidenceSources.assetEvidenceId, assetEvidence.id))

@@ -2850,9 +2850,6 @@ msgstr "All outcomes"
 msgid "All owners"
 msgstr "All owners"
 
-msgid "All platform families"
-msgstr "All platform families"
-
 msgid "All relationships"
 msgstr "All relationships"
 
@@ -3134,9 +3131,6 @@ msgstr "Any connector"
 
 msgid "Any data identifying people: customers, employees, patients, users, including special categories such as health or biometrics and non-card financial identifiers."
 msgstr "Any data identifying people: customers, employees, patients, users, including special categories such as health or biometrics and non-card financial identifiers."
-
-msgid "Any family"
-msgstr "Any family"
 
 msgid "Any function"
 msgstr "Any function"
@@ -5446,12 +5440,6 @@ msgstr "Defect seen"
 msgid "Defects"
 msgstr "Defects"
 
-msgid "Defence family"
-msgstr "Defence family"
-
-msgid "Defence family tested"
-msgstr "Defence family tested"
-
 msgid "Defense sources"
 msgstr "Defense sources"
 
@@ -6653,9 +6641,6 @@ msgstr "False positive"
 msgid "Family"
 msgstr "Family"
 
-msgid "Family tested"
-msgstr "Family tested"
-
 msgid "federation services"
 msgstr "federation services"
 
@@ -6730,9 +6715,6 @@ msgstr "Filter by outcome"
 
 msgid "Filter by overall level"
 msgstr "Filter by overall level"
-
-msgid "Filter by platform family"
-msgstr "Filter by platform family"
 
 msgid "Filter by presence on your estate"
 msgstr "Filter by presence on your estate"
@@ -7031,8 +7013,8 @@ msgstr "Follow in Integrations"
 msgid "Follows the category's own winning source, dropped if a hand-set category no longer places it there. Reported — {reported}"
 msgstr "Follows the category's own winning source, dropped if a hand-set category no longer places it there. Reported — {reported}"
 
-msgid "For an attack simulation: the defence family and the function"
-msgstr "For an attack simulation: the defence family and the function"
+msgid "For an attack simulation: the function tested"
+msgstr "For an attack simulation: the function tested"
 
 msgid "Forever"
 msgstr "Forever"
@@ -11503,9 +11485,6 @@ msgstr "Platform Capabilities"
 msgid "Platform connected"
 msgstr "Platform connected"
 
-msgid "Platform family"
-msgstr "Platform family"
-
 msgid "Platform group created successfully."
 msgstr "Platform group created successfully."
 
@@ -13273,9 +13252,6 @@ msgstr "Security orchestration, automation and response: playbooks"
 
 msgid "Security platform"
 msgstr "Security platform"
-
-msgid "Security platform families"
-msgstr "Security platform families"
 
 msgid "See all assessments"
 msgstr "See all assessments"

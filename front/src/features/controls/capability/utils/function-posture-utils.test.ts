@@ -36,14 +36,12 @@ const cell = (
 });
 
 describe('isSimulationReachable', () => {
-  it('reads a control no security platform family implements as untestable, never as untested', () => {
-    expect(isSimulationReachable({ securityPlatformFamilies: [] })).toBe(false);
+  it('reads a control the server says no simulation reaches as untestable, never as untested', () => {
+    expect(isSimulationReachable({ simulationReachable: false })).toBe(false);
   });
 
-  it('reads a control a family implements as reachable, whatever any tenant has ingested', () => {
-    const families = [{ id: 'family-edr', name: 'EDR', platformTypeKey: 'EDR' }];
-
-    expect(isSimulationReachable({ securityPlatformFamilies: families })).toBe(true);
+  it('reads a control the server says a simulation reaches as reachable, whatever any tenant has ingested', () => {
+    expect(isSimulationReachable({ simulationReachable: true })).toBe(true);
   });
 });
 
