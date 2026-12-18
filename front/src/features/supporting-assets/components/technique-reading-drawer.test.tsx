@@ -307,12 +307,12 @@ describe('the misconfigurations opening a technique', () => {
     expect(drawer.textContent).toContain('Keeps stolen data unreadable');
   });
 
-  it('types each finding opening it, a failed check reading as an expectation and leaving the misconfiguration step', async () => {
-    const TLS13 = { ...LEGACY, evidenceId: 'tls13', kind: 'no_tls13', findingKind: 'expectation' } as const;
+  it('types each finding opening it, a failed check reading as a compliance check and leaving the misconfiguration step', async () => {
+    const TLS13 = { ...LEGACY, evidenceId: 'tls13', kind: 'no_tls13', findingKind: 'compliance_check' } as const;
     const drawer = await openOn(technique({ misconfigurations: [LEGACY, TLS13] }));
 
     expect(within(drawer).getByText('TLS 1.3 supported')).toBeTruthy();
-    expect(within(drawer).getByText('Expectation')).toBeTruthy();
+    expect(within(drawer).getByText('Compliance check')).toBeTruthy();
     expect(drawer.textContent).not.toContain('2 misconfigurations');
   });
 

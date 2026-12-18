@@ -141,7 +141,7 @@ const makeHarness = (
 };
 
 const expectationWrites = (svc: ReturnType<typeof makeSvc>): Array<Array<ObservationMessage>> => svc.supportingAssets.applyObservations.mock.calls
-  .map(([, messages]) => messages.filter((message) => message.kind === 'expectation'))
+  .map(([, messages]) => messages.filter((message) => (message.kind === 'attack_simulation' || message.kind === 'compliance_check')))
   .filter((messages) => messages.length > 0);
 
 const assetOf = (message: ObservationMessage) => ('assetId' in message.asset ? message.asset.assetId : null);

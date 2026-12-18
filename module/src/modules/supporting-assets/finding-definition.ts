@@ -1,5 +1,6 @@
 import type { ExpectationFunction, FindingDefinitionKind } from './constants';
 import type { ValidObservationMessage } from './observation-message';
+import { isTestFindingKind } from './constants';
 
 const ASCII_SPACE_RUNS = /[\t\n\v\f\r ]+/g;
 const ASCII_EDGE_SPACES = /^[\t\n\v\f\r ]+|[\t\n\v\f\r ]+$/g;
@@ -45,7 +46,7 @@ const messageCode = (message: ValidObservationMessage): string | null => {
 export const mappingSubjectOfMessage = (message: ValidObservationMessage): MappingSubject => {
   const code = messageCode(message);
   const identifier = findingDefinitionIdentifier(code, message.subject.name);
-  const tests = message.kind === 'expectation' ? message.tests : undefined;
+  const tests = isTestFindingKind(message.kind) ? message.tests : undefined;
   return {
     kind: message.kind,
     identifier,
@@ -79,7 +80,7 @@ export const findingDefinitionOfMessage = (
   if (identifier === null || id === null) {
     return null;
   }
-  const tests = message.kind === 'expectation' ? message.tests : undefined;
+  const tests = isTestFindingKind(message.kind) ? message.tests : undefined;
   return {
     id,
     kind: message.kind,

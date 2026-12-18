@@ -2,13 +2,15 @@ import { sql } from 'drizzle-orm';
 import { boolean, check, doublePrecision, foreignKey, index, integer, pgTable, primaryKey, text, timestamp, unique, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 import type { CatalogueEdgeFunction } from '../controls/capability/constants';
 import type { MappingChange, MappingChangeCause, MappingOrigin, MappingRuleMode, MappingRuleTextMatch, MeasurementRuleType } from './constants';
-import type { ExpectationFunction, FindingDefinitionKind, MisconfigurationCheck, MisconfigurationDefectKind, ObservationSource } from '../supporting-assets/constants';
+import type { ExpectationFunction, FindingDefinitionKind, MisconfigurationCheck, MisconfigurationDefectKind, ObservationSource, TechniqueRole } from '../supporting-assets/constants';
 import { defineSecurityPolicies, tenantIsolationPolicy } from '../../security';
 import {
   EXPECTATION_FUNCTION_VALUES,
   FINDING_DEFINITION_KIND_VALUES,
   MISCONFIGURATION_CHECK_VALUES,
   MISCONFIGURATION_DEFECT_KIND_VALUES,
+  TECHNIQUE_ROLE_VALUES,
+  TEST_FINDING_KIND_VALUES,
 } from '../supporting-assets/constants';
 import { findingDefinitions } from '../supporting-assets/schema';
 import { CATALOGUE_EDGE_FUNCTIONS } from '../controls/capability/constants';
@@ -54,6 +56,10 @@ export const measurementRules = pgTable('measurement_rules', {
   nameValue: text('name_value'),
   testsFamily: text('tests_family'),
   testsFunction: text('tests_function').$type<ExpectationFunction>(),
+  /** The cell an attack is recognized by, each level matched alone. */
+  testsCapabilityId: uuid('tests_capability_id').references(() => controlCapabilities.id, { onDelete: 'cascade' }),
+  testsTechnique: text('tests_technique'),
+  testsProcedureId: text('tests_procedure_id'),
   mode: text('mode').notNull().default('add').$type<MappingRuleMode>(),
   /** The definitions' passes speak for `reach` of their asset on the control or layer. */
   measures: boolean('measures').notNull().default(false),
@@ -69,6 +75,7 @@ export const measurementRules = pgTable('measurement_rules', {
   index('measurement_rules_capability_idx').on(table.capabilityId),
   index('measurement_rules_group_idx').on(table.ruleGroupId),
   index('measurement_rules_definition_idx').on(table.tenantId, table.definitionKind),
+  index('measurement_rules_tests_capability_idx').on(table.testsCapabilityId).where(sql`${table.testsCapabilityId} IS NOT NULL`),
   check('measurement_rules_type_ck', sql`${table.type} IN (${literals(MEASUREMENT_RULE_TYPES)})`),
   check('measurement_rules_misconfiguration_check_ck', sql`${table.misconfigurationCheck} IN (${literals(MISCONFIGURATION_CHECK_VALUES)})`),
   check('measurement_rules_misconfiguration_kind_ck', sql`${table.misconfigurationKind} IN (${literals(MISCONFIGURATION_DEFECT_KIND_VALUES)})`),
@@ -83,9 +90,10 @@ export const measurementRules = pgTable('measurement_rules', {
     AND ${table.nameMatch} IN (${literals(MAPPING_RULE_TEXT_MATCHES)})
     AND char_length(${table.nameValue}) BETWEEN 1 AND ${sql.raw(String(MAPPING_RULE_TEXT_MAX_LENGTH))}`),
   check('measurement_rules_mode_ck', sql`${table.mode} IN (${literals(MAPPING_RULE_MODES)})`),
-  check('measurement_rules_tests_ck', sql`${table.definitionKind} = 'expectation' OR (${table.testsFamily} IS NULL AND ${table.testsFunction} IS NULL)`),
+  check('measurement_rules_tests_ck', sql`${table.definitionKind} IN (${literals(TEST_FINDING_KIND_VALUES)}) OR (${table.testsFamily} IS NULL AND ${table.testsFunction} IS NULL)`),
+  check('measurement_rules_attack_ck', sql`coalesce(${table.definitionKind} = 'attack_simulation', false) OR num_nonnulls(${table.testsCapabilityId}, ${table.testsTechnique}, ${table.testsProcedureId}) = 0`),
   check('measurement_rules_reach_ck', sql`CASE WHEN ${table.measures} THEN coalesce(${table.reach} BETWEEN 0 AND 1, false) ELSE ${table.reach} IS NULL END`),
-  check('measurement_rules_condition_ck', sql`num_nonnulls(${table.source}, ${table.subSource}, ${table.definitionKind}, ${table.codeValue}, ${table.nameValue}, ${table.testsFamily}, ${table.testsFunction}) > 0
+  check('measurement_rules_condition_ck', sql`num_nonnulls(${table.source}, ${table.subSource}, ${table.definitionKind}, ${table.codeValue}, ${table.nameValue}, ${table.testsFamily}, ${table.testsFunction}, ${table.testsCapabilityId}, ${table.testsTechnique}, ${table.testsProcedureId}) > 0
     AND num_nonnulls(${table.misconfigurationCheck}, ${table.misconfigurationKind}) = CASE ${table.type} WHEN 'misconfiguration' THEN 2 ELSE 0 END`),
 ]);
 
@@ -128,6 +136,9 @@ export const findingDefinitionMappings = pgTable('finding_definition_mappings', 
   capabilityId: uuid('capability_id').notNull().references(() => controlCapabilities.id, { onDelete: 'cascade' }),
   techniqueExternalId: text('technique_external_id'),
   function: text('function').$type<CatalogueEdgeFunction>(),
+  /** The procedure an attack played on the technique, by its source's id, and the role the technique takes. */
+  procedureId: text('procedure_id'),
+  techniqueRole: text('technique_role').$type<TechniqueRole>(),
   measures: boolean('measures').notNull().default(false),
   reach: doublePrecision('reach'),
   origin: text('origin').notNull().$type<MappingOrigin>(),
@@ -139,7 +150,7 @@ export const findingDefinitionMappings = pgTable('finding_definition_mappings', 
   lastAssertedAt: timestamp('last_asserted_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
 }, (table) => [
   unique('finding_definition_mappings_value_uq')
-    .on(table.definitionId, table.capabilityId, table.techniqueExternalId, table.function, table.origin, table.ruleId, table.source)
+    .on(table.definitionId, table.capabilityId, table.techniqueExternalId, table.function, table.procedureId, table.techniqueRole, table.origin, table.ruleId, table.source)
     .nullsNotDistinct(),
   index('finding_definition_mappings_tenant_definition_idx').on(table.tenantId, table.definitionId),
   index('finding_definition_mappings_capability_idx').on(table.capabilityId),
@@ -154,6 +165,8 @@ export const findingDefinitionMappings = pgTable('finding_definition_mappings', 
   check('finding_definition_mappings_rule_name_ck', sql`(${table.origin} = 'rule') = (${table.ruleName} IS NOT NULL)`),
   check('finding_definition_mappings_rule_mode_ck', sql`(${table.origin} = 'rule') = (${table.ruleMode} IS NOT NULL)`),
   check('finding_definition_mappings_mode_ck', sql`${table.ruleMode} IN (${literals(MAPPING_RULE_MODES)})`),
+  check('finding_definition_mappings_technique_role_ck', sql`${table.techniqueRole} IN (${literals(TECHNIQUE_ROLE_VALUES)})`),
+  check('finding_definition_mappings_procedure_ck', sql`(${table.procedureId} IS NULL AND ${table.techniqueRole} IS NULL) OR ${table.techniqueExternalId} IS NOT NULL`),
   check('finding_definition_mappings_source_ck', sql`(${table.origin} = 'source') = (${table.source} IS NOT NULL)`),
 ]);
 
@@ -173,6 +186,9 @@ export const findingDefinitionMappingCarriers = pgTable('finding_definition_mapp
   capabilityId: uuid('capability_id').notNull().references(() => controlCapabilities.id, { onDelete: 'cascade' }),
   techniqueExternalId: text('technique_external_id'),
   function: text('function').$type<CatalogueEdgeFunction>(),
+  /** The procedure an attack played on the technique, by its source's id, and the role the technique takes. */
+  procedureId: text('procedure_id'),
+  techniqueRole: text('technique_role').$type<TechniqueRole>(),
   ruleId: uuid('rule_id'),
   ruleName: text('rule_name'),
   ruleMode: text('rule_mode').$type<MappingRuleMode>(),
@@ -183,7 +199,7 @@ export const findingDefinitionMappingCarriers = pgTable('finding_definition_mapp
   latestReportedAt: timestamp('latest_reported_at', { withTimezone: true, mode: 'date' }).notNull(),
 }, (table) => [
   unique('finding_definition_mapping_carriers_uq')
-    .on(table.definitionId, table.capabilityId, table.techniqueExternalId, table.function, table.ruleId, table.source,
+    .on(table.definitionId, table.capabilityId, table.techniqueExternalId, table.function, table.procedureId, table.techniqueRole, table.ruleId, table.source,
       table.ruleName, table.ruleMode, table.measures, table.reach)
     .nullsNotDistinct(),
   index('finding_definition_mapping_carriers_tenant_definition_idx').on(table.tenantId, table.definitionId),
@@ -193,6 +209,8 @@ export const findingDefinitionMappingCarriers = pgTable('finding_definition_mapp
     columns: [table.definitionId, table.tenantId],
     foreignColumns: [findingDefinitions.id, findingDefinitions.tenantId],
   }).onDelete('cascade'),
+  check('finding_definition_mapping_carriers_technique_role_ck', sql`${table.techniqueRole} IN (${literals(TECHNIQUE_ROLE_VALUES)})`),
+  check('finding_definition_mapping_carriers_procedure_ck', sql`(${table.procedureId} IS NULL AND ${table.techniqueRole} IS NULL) OR ${table.techniqueExternalId} IS NOT NULL`),
   check('finding_definition_mapping_carriers_owner_ck', sql`(${table.ruleId} IS NULL) <> (${table.source} IS NULL)`),
 ]);
 
@@ -247,6 +265,8 @@ export const findingDefinitionMappingChanges = pgTable('finding_definition_mappi
   definitionId: uuid('definition_id').notNull(),
   capabilityId: uuid('capability_id').notNull().references(() => controlCapabilities.id, { onDelete: 'cascade' }),
   techniqueExternalId: text('technique_external_id'),
+  procedureId: text('procedure_id'),
+  techniqueRole: text('technique_role').$type<TechniqueRole>(),
   change: text('change').notNull().$type<MappingChange>(),
   cause: text('cause').notNull().$type<MappingChangeCause>(),
   origin: text('origin').$type<MappingOrigin>(),

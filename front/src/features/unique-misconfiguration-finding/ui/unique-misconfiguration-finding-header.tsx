@@ -12,7 +12,7 @@ import { configurationCheckName, isPostedWeakness } from '../../finding-detail/m
 const UNIQUE_MISCONFIGURATION_ROUTE = '/$tenantId/{-$organizationId}/findings/$findingType/$check/$kind';
 
 interface UniqueMisconfigurationFindingHeaderProps {
-  type: Extract<FindingDefinitionKind, 'misconfiguration' | 'expectation'>,
+  type: Extract<FindingDefinitionKind, 'misconfiguration' | 'compliance_check'>,
   check: MisconfigurationCheck,
   kind: MisconfigurationKind,
   detail: string | null,
@@ -33,7 +33,7 @@ export const UniqueMisconfigurationFindingHeader: FunctionComponent<UniqueMiscon
   sources,
   type,
 }) => {
-  const applicableLabel = type === 'expectation'
+  const applicableLabel = type === 'compliance_check'
     ? plural(affectedAssetCount, { one: 'Failed asset', other: 'Failed assets' })
     : plural(affectedAssetCount, { one: 'Applicable asset', other: 'Applicable assets' });
   const passedLabel = plural(passedAssetCount, { one: 'Passed asset', other: 'Passed assets' });

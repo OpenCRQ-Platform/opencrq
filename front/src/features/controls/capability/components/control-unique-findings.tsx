@@ -42,7 +42,7 @@ const GroupLink: FunctionComponent<{ row: ControlUniqueFindingRow, page: 'overvi
     return (
       <Link
         {...common}
-        to={page === 'assets' ? '/$tenantId/{-$organizationId}/findings/technique/$externalId/$expectationType/assets' : '/$tenantId/{-$organizationId}/findings/technique/$externalId/$expectationType/overview'}
+        to={page === 'assets' ? '/$tenantId/{-$organizationId}/findings/attack_simulation/$externalId/$expectationType/assets' : '/$tenantId/{-$organizationId}/findings/attack_simulation/$externalId/$expectationType/overview'}
         params={{ externalId: row.mitreTechniqueExternalId, expectationType: row.expectationType }}
       >
         {children}
@@ -211,7 +211,7 @@ export const ControlUniqueFindings: FunctionComponent<{ capability: ControlRef &
         if (cveId !== null) {
           void navigate({ from, to: '/$tenantId/{-$organizationId}/findings/cve/$cveId/overview', params: { cveId } });
         } else if (mitreTechniqueExternalId !== null && expectationType !== null) {
-          void navigate({ from, to: '/$tenantId/{-$organizationId}/findings/technique/$externalId/$expectationType/overview', params: { externalId: mitreTechniqueExternalId, expectationType } });
+          void navigate({ from, to: '/$tenantId/{-$organizationId}/findings/attack_simulation/$externalId/$expectationType/overview', params: { externalId: mitreTechniqueExternalId, expectationType } });
         } else if (check !== null && kind !== null) {
           void navigate({
             from,

@@ -86,7 +86,7 @@ const measuredSince = (ctx: Pick<RepositoryContext, 'views'>, since: Date | unde
  * seen since `since` when the tenant has a window.
  */
 const standingVote = ({ views }: Pick<RepositoryContext, 'views'>, since: Date | undefined): SQL => and(
-  sql`${findingListState(views, sql`'expectation'`)} in ('applicable', 'passed')`,
+  sql`${findingListState(views, sql`'attack_simulation'`)} in ('applicable', 'passed')`,
   since === undefined ? undefined : sql`${testRunSeenAt} >= ${since.toISOString()}::timestamptz`,
 )!;
 
@@ -815,7 +815,7 @@ export const controlValidationRepository = defineRepository({
       .where(and(
         eq(views.assetEvidence.supportingAssetId, supportingAssetId),
         latestRun.spoken,
-        eq(views.findingDefinitions.kind, 'expectation'),
+        eq(views.findingDefinitions.kind, 'attack_simulation'),
         isNotNull(views.findingDefinitions.testsFunction),
         estateFilter({ db, views }, estate, views.assetEvidence.supportingAssetId),
       ));
@@ -1279,7 +1279,7 @@ export const controlValidationRepository = defineRepository({
         marked: sql<boolean>`${sources.id} is not null`,
         scenario: observationScenario({ views }),
         at: history.stateChangedAt,
-        standing: sql<boolean>`${listStateOf(history.state, history.origin, sql`'expectation'`)} in ('applicable', 'passed')`,
+        standing: sql<boolean>`${listStateOf(history.state, history.origin, sql`'attack_simulation'`)} in ('applicable', 'passed')`,
       })
       .from(history)
       .innerJoin(views.assetEvidence, eq(views.assetEvidence.id, history.assetEvidenceId))

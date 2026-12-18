@@ -47,25 +47,25 @@ describe('toFindingTableRow', () => {
   });
 
   it('should name a technique test by its external id and append the function it tests to its name', () => {
-    const row = toFindingTableRow(source({ type: 'expectation', mitreTechniqueExternalId: 'T1003', mitreTechniqueName: 'OS Credential Dumping', expectationType: 'prevention' }));
-    expect(row).toMatchObject({ name: 'T1003', detail: 'OS Credential Dumping, Prevention', kind: 'expectation' });
+    const row = toFindingTableRow(source({ type: 'attack_simulation', mitreTechniqueExternalId: 'T1003', mitreTechniqueName: 'OS Credential Dumping', expectationType: 'prevention' }));
+    expect(row).toMatchObject({ name: 'T1003', detail: 'OS Credential Dumping, Prevention', kind: 'attack_simulation' });
   });
 
-  it('should take the type the server read off the definition, a tls-pqc check being an expectation', () => {
-    expect(toFindingTableRow(source({ type: 'expectation', misconfigurationCheck: 'tls-pqc', misconfigurationKind: 'no_tls13' })).kind).toBe('expectation');
+  it('should take the type the server read off the definition, a tls-pqc check being a compliance check', () => {
+    expect(toFindingTableRow(source({ type: 'compliance_check', misconfigurationCheck: 'tls-pqc', misconfigurationKind: 'no_tls13' })).kind).toBe('compliance_check');
     expect(toFindingTableRow(source({ misconfigurationCheck: 'tls-pqc', misconfigurationKind: 'unrecognised_line' })).kind).toBe('misconfiguration');
   });
 
   it('should keep the stale reading of an expectation the server computed', () => {
     const staleTest = { since: new Date('2026-09-10T12:00:00Z'), days: 94, afterDays: 35, counts: true };
-    expect(toFindingTableRow(source({ type: 'expectation', staleTest })).staleTest).toEqual(staleTest);
+    expect(toFindingTableRow(source({ type: 'attack_simulation', staleTest })).staleTest).toEqual(staleTest);
   });
 
   it('should name a misconfiguration by the check that found it and keep its defect and port for the table to word', () => {
-    const row = toFindingTableRow(source({ type: 'expectation', misconfigurationCheck: 'tls-pqc', misconfigurationKind: 'no_tls13', misconfigurationPort: 443 }));
+    const row = toFindingTableRow(source({ type: 'compliance_check', misconfigurationCheck: 'tls-pqc', misconfigurationKind: 'no_tls13', misconfigurationPort: 443 }));
     expect(row).toMatchObject({
       name: 'tls-pqc',
-      kind: 'expectation',
+      kind: 'compliance_check',
       misconfiguration: { check: 'tls-pqc', kind: 'no_tls13', port: 443 },
     });
   });

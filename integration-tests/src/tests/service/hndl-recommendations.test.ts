@@ -265,7 +265,7 @@ describe('recommendations of a harvest now, decrypt later scenario', { timeout: 
   });
 
   describe('findings list', () => {
-    const list = (query: { type?: 'all' | 'vulnerability' | 'misconfiguration' | 'expectation', operatedBy?: 'all' | 'own' | 'third-party' } = {}) =>
+    const list = (query: { type?: 'all' | 'vulnerability' | 'misconfiguration' | 'attack_simulation' | 'compliance_check', operatedBy?: 'all' | 'own' | 'third-party' } = {}) =>
       scoped().riskScenarios.listFindingsForRiskScenario(scenario.riskScenarioId, { page: 1, limit: 50, sortDesc: true, state: 'all', severity: 'all', ...query });
 
     it('should list the tls-pqc expectations beside the vulnerabilities, unscored, with the third party operating the asset', async () => {
@@ -277,20 +277,20 @@ describe('recommendations of a harvest now, decrypt later scenario', { timeout: 
       const all = await list();
       expect(all.reachesThirdPartyAsset).toBe(true);
       const rows = new Map(all.items.map((row) => [row.id, row]));
-      expect(rows.get(own)).toMatchObject({ findingType: 'expectation', cveId: null, misconfigurationKind: 'no_hybrid_key_exchange', misconfigurationPort: 443, thirdParties: [] });
+      expect(rows.get(own)).toMatchObject({ findingType: 'compliance_check', cveId: null, misconfigurationKind: 'no_hybrid_key_exchange', misconfigurationPort: 443, thirdParties: [] });
       expect(rows.get(theirs)).toMatchObject({ misconfigurationKind: 'legacy_protocol', misconfigurationPort: 8443, thirdParties: [{ id: thirdPartyId, name: 'Payroll Cloud' }] });
       const vulnerabilities = all.items.filter((row) => row.findingType === 'vulnerability');
       expect(all.summary.unscored).toBeGreaterThanOrEqual(2);
 
-      const expectations = await list({ type: 'expectation' });
+      const expectations = await list({ type: 'compliance_check' });
       expect(expectations.items.map((row) => row.id)).toEqual(expect.arrayContaining([own, theirs]));
-      expect(expectations.items.every((row) => row.findingType === 'expectation' && row.cveId === null)).toBe(true);
+      expect(expectations.items.every((row) => row.findingType === 'compliance_check' && row.cveId === null)).toBe(true);
       expect(expectations.summary).toMatchObject({ unscored: expectations.summary.total, unfiltered: all.summary.unfiltered });
       expect((await list({ type: 'misconfiguration' })).items.map((row) => row.id)).not.toContain(own);
       expect((await list({ type: 'vulnerability' })).items.map((row) => row.id).toSorted()).toEqual(vulnerabilities.map((row) => row.id).toSorted());
-      expect((await list({ type: 'expectation', operatedBy: 'third-party' })).items.map((row) => row.id)).toContain(theirs);
-      expect((await list({ type: 'expectation', operatedBy: 'third-party' })).items.map((row) => row.id)).not.toContain(own);
-      expect((await list({ type: 'expectation', operatedBy: 'own' })).items.map((row) => row.id)).toContain(own);
+      expect((await list({ type: 'compliance_check', operatedBy: 'third-party' })).items.map((row) => row.id)).toContain(theirs);
+      expect((await list({ type: 'compliance_check', operatedBy: 'third-party' })).items.map((row) => row.id)).not.toContain(own);
+      expect((await list({ type: 'compliance_check', operatedBy: 'own' })).items.map((row) => row.id)).toContain(own);
     });
 
     it('should say no third party operates an asset of a scenario reaching none', async () => {

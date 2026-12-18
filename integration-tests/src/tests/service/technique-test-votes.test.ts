@@ -196,7 +196,7 @@ describe('the votes a technique test casts on tested efficacy', () => {
       .where(eq(controlCapabilityEdges.mitreTechniqueId, T1059));
     const [elsewhere] = await db.select({ id: controlCapabilities.id, externalId: controlCapabilities.externalId }).from(controlCapabilities)
       .where(notInArray(controlCapabilities.id, covering)).limit(1);
-    await services.withOrigin(tenant.origin).controlPoints.createMappingRule(ruleInput('EDR tests vote elsewhere', elsewhere.id, { kind: 'expectation', testsFamily: 'EDR' }));
+    await services.withOrigin(tenant.origin).controlPoints.createMappingRule(ruleInput('EDR tests vote elsewhere', elsewhere.id, { kind: 'attack_simulation', testsFamily: 'EDR' }));
     await tested(await host());
 
     expect(await votes()).toEqual({
@@ -233,7 +233,7 @@ describe('the votes a technique test casts on tested efficacy', () => {
     const rules = services.withOrigin(tenant.origin).controlPoints;
     expect(Object.keys(await votes()).sort()).toEqual(['EDR', 'OSH']);
 
-    const { id: siemRule } = await rules.createMappingRule(ruleInput('EDR tests vote for SIEM', await capabilityIdOf('SIEM'), { kind: 'expectation', testsFamily: 'EDR' }, { mode: 'replace' }));
+    const { id: siemRule } = await rules.createMappingRule(ruleInput('EDR tests vote for SIEM', await capabilityIdOf('SIEM'), { kind: 'attack_simulation', testsFamily: 'EDR' }, { mode: 'replace' }));
     expect(Object.keys(await votes()).sort()).toEqual(['EDR', 'OSH']);
     await retest(2);
     expect(Object.keys(await votes())).toEqual(['SIEM']);

@@ -13,7 +13,7 @@ import { estateReadingLabel, missingExpectationLabel } from '../../finding-detai
 import { uniqueFindingTypeOverline } from '../../finding-detail/finding-type-vocabulary';
 import { currentEstateExpectationOf } from '../unique-technique-reading-utils';
 
-const UNIQUE_TECHNIQUE_FINDING_ROUTE = '/$tenantId/{-$organizationId}/findings/technique/$externalId/$expectationType';
+const UNIQUE_TECHNIQUE_FINDING_ROUTE = '/$tenantId/{-$organizationId}/findings/attack_simulation/$externalId/$expectationType';
 
 const CountsAgainstStat: FunctionComponent<{ tenantId: string, reading: UniqueTechniqueFindingReading }> = ({ tenantId, reading }) => {
   const control = countedControlOf(reading.controls);
@@ -66,7 +66,7 @@ export const UniqueTechniqueFindingHeaderPanel: FunctionComponent<UniqueTechniqu
   return (
     <EntityHero
       kindIcon="radar"
-      overline={uniqueFindingTypeOverline('expectation')}
+      overline={uniqueFindingTypeOverline('attack_simulation')}
       title={(
         <span>
           <span className="font-content-code">{externalId}</span>

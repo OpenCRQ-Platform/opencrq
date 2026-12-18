@@ -505,7 +505,7 @@ const tlsPqcCheckMessage = (
   if (isTlsPqcCheckKind(kind)) {
     return {
       ...base,
-      kind: 'expectation',
+      kind: 'compliance_check',
       subject: { code: TLS_PQC_CHECK_CODES[kind], name: TLS_PQC_CHECK_NAMES[kind] },
       result: exposure === null ? 'pass' : 'fail',
       // The finding's history line is worded from it: without one, a pass names no run.

@@ -7,7 +7,8 @@ export const definitionKindLabel = (kind: FindingDefinitionKind): string => {
   switch (kind) {
     case 'vulnerability': return t`Vulnerability`;
     case 'misconfiguration': return t`Misconfiguration`;
-    case 'expectation': return t`Expectation`;
+    case 'attack_simulation': return t`Attack simulation`;
+    case 'compliance_check': return t`Compliance check`;
     default: return kind satisfies never;
   }
 };

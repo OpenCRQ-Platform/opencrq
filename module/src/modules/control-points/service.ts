@@ -9,7 +9,7 @@ import type { FindingMapping } from './definition-mapping';
 import { isLockTimeout, isStatementTimeout, isUniqueViolationOf } from '../../db/pg-errors';
 import { defineService } from '../../registry';
 import { originUserId, requireTenantId } from '../../security';
-import { isMisconfigurationDefectKind, isTlsPqcCheckKind, TESTED_MISCONFIGURATION_CHECK } from '../supporting-assets/constants';
+import { isMisconfigurationDefectKind, isTestFindingKind, isTlsPqcCheckKind, TESTED_MISCONFIGURATION_CHECK } from '../supporting-assets/constants';
 import { controlMembersOf, countedDefinitionTargetsOf, misconfigurationTargetsOf } from './misconfiguration-rules';
 import { hasMappingRuleCondition, hasRegularExpressionBackreference, legacyPairOf } from './mapping-rules';
 import { MAPPING_CHANGE_LIMIT } from './constants';
@@ -133,8 +133,8 @@ const checkMappingRuleInput = async (repo: Repo, input: MappingRuleInput, ruleGr
   if (!hasMappingRuleCondition(condition)) {
     throw new MeasurementRuleRefusedError('A rule needs at least one condition');
   }
-  if (condition.kind !== 'expectation' && (condition.testsFamily !== null || condition.testsFunction !== null || input.controls.some((control) => control.measures))) {
-    throw new MeasurementRuleRefusedError('Only an expectation tests a defence or measures');
+  if (!isTestFindingKind(condition.kind) && (condition.testsFamily !== null || condition.testsFunction !== null || input.controls.some((control) => control.measures))) {
+    throw new MeasurementRuleRefusedError('Only an attack simulation or a compliance check tests a defence or measures');
   }
   if (input.controls.length === 0) {
     throw new MeasurementRuleRefusedError('A rule names at least one control or layer');

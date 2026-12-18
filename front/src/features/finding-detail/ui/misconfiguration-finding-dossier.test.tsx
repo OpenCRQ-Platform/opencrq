@@ -87,7 +87,7 @@ describe('MisconfigurationFindingDossier', () => {
   it('should open on a tls-pqc check, an expectation, named by its untranslated identifier and its port, on its asset', async () => {
     renderDossier({});
 
-    expect(await screen.findByText('Expectation finding')).toBeTruthy();
+    expect(await screen.findByText('Compliance check finding')).toBeTruthy();
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Hybrid key exchange (port 443) on Legacy Partner Portal');
     expect(screen.queryByText(/finding score/i)).toBeNull();
     expect(screen.queryByText('No effect on the engine')).toBeNull();
@@ -124,14 +124,14 @@ describe('MisconfigurationFindingDossier', () => {
 
     expect(await screen.findByText('other failed assets · 3 passed')).toBeTruthy();
     expect(screen.getByText('5')).toBeTruthy();
-    expect(hrefOf('other failed assets · 3 passed')).toBe(`/${TENANT_ID}/findings/expectation/tls-pqc/no_hybrid_key_exchange/overview`);
+    expect(hrefOf('other failed assets · 3 passed')).toBe(`/${TENANT_ID}/findings/compliance_check/tls-pqc/no_hybrid_key_exchange/overview`);
   });
 
   it('should open the unique finding of a check failing on no other asset while others pass it', async () => {
     renderDossier({ 'findingScore.getOtherAssetsOfFinding': { impactedAssetCount: 0, passedAssetCount: 16 } });
 
     expect(await screen.findByText('other failed assets · 16 passed')).toBeTruthy();
-    expect(hrefOf('other failed assets · 16 passed')).toBe(`/${TENANT_ID}/findings/expectation/tls-pqc/no_hybrid_key_exchange/overview`);
+    expect(hrefOf('other failed assets · 16 passed')).toBe(`/${TENANT_ID}/findings/compliance_check/tls-pqc/no_hybrid_key_exchange/overview`);
   });
 
   it('should name one other failed asset in the singular', async () => {

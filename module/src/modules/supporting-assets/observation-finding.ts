@@ -48,7 +48,7 @@ const tlsPqcKindOf = (message: ValidObservationMessage): MisconfigurationKind | 
   if (message.kind === 'misconfiguration') {
     return code === UNRECOGNISED_LINE_KIND ? UNRECOGNISED_LINE_KIND : undefined;
   }
-  return message.kind === 'expectation' ? TLS_PQC_KIND_BY_CODE.get(code) : undefined;
+  return message.kind === 'compliance_check' ? TLS_PQC_KIND_BY_CODE.get(code) : undefined;
 };
 
 /**

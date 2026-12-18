@@ -72,7 +72,7 @@ export const conditionOfLegacyPair = ({ check, kind }: LegacyPair): MappingRuleC
   }
   return {
     ...EMPTY_MAPPING_RULE_CONDITION,
-    kind: 'expectation',
+    kind: 'compliance_check',
     code: { match: 'exact', value: isTlsPqcCheckKind(kind) ? TLS_PQC_CHECK_CODES[kind] : kind },
   };
 };
@@ -85,7 +85,7 @@ export const conditionOfLegacyPair = ({ check, kind }: LegacyPair): MappingRuleC
  */
 export const legacyPairOf = (condition: MappingRuleCondition): LegacyPair | null => {
   if (condition.testsFamily !== null || condition.testsFunction !== null || condition.name !== null
-    || condition.kind !== 'expectation' || condition.code?.match !== 'exact'
+    || condition.kind !== 'compliance_check' || condition.code?.match !== 'exact'
     || (condition.source !== null && condition.source !== 'openaev')
     || (condition.subSource !== null && condition.subSource !== TESTED_MISCONFIGURATION_CHECK)) {
     return null;

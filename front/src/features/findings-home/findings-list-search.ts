@@ -14,9 +14,9 @@ export const findingSourceSearchParam = z.union([z.literal('all'), z.string().re
 // Held to the server's bound, which refuses the whole query past it.
 export const findingsSearchParam = urlSearchText.transform((search) => search.slice(0, FINDINGS_SEARCH_MAX_LENGTH));
 
-/** Saved addresses still carry `technique`, the former type of a technique test. */
+/** A saved address may name the type `technique` or `expectation`: both read as an attack simulation. */
 export const findingTypeSearchParam = z.preprocess(
-  (value) => (value === 'technique' ? 'expectation' : value),
+  (value) => (value === 'technique' || value === 'expectation' ? 'attack_simulation' : value),
   z.enum([...FINDING_DEFINITION_KIND_VALUES, 'all']),
 ).catch('all').default('all');
 

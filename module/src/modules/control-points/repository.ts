@@ -435,12 +435,12 @@ export const controlPointsRepository = defineRepository({
       finding.detail === null ? isNull(views.assetEvidence.misconfigurationDetail) : eq(views.assetEvidence.misconfigurationDetail, finding.detail),
     ))).map((row) => row.id),
 
-  /** The expectations testing one technique for one function, one per defence family. */
+  /** The attacks testing one technique for one function, one per defence family. */
   findTechniqueDefinitionIds: async ({ db, views }, externalId: string, testsFunction: ExpectationFunction): Promise<Array<string>> => (await db
     .select({ id: views.findingDefinitions.id })
     .from(views.findingDefinitions)
     .where(and(
-      eq(views.findingDefinitions.kind, 'expectation'),
+      eq(views.findingDefinitions.kind, 'attack_simulation'),
       sql`${views.findingDefinitions.testsTechniques} = ARRAY[${externalId}]::text[]`,
       eq(views.findingDefinitions.testsFunction, testsFunction),
     ))).map((row) => row.id),

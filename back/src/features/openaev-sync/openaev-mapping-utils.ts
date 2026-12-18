@@ -495,7 +495,7 @@ export const techniqueTestMessage = (test: TechniqueTest): ObservationMessage =>
     id: test.id,
     observedAt: test.observedAt,
     asset: { assetId: test.assetId },
-    kind: 'expectation',
+    kind: 'attack_simulation',
     subject: { code: `${test.technique.externalId}:${test.expectationType}:${defenceFamily}`, name: test.technique.name },
     tests: { techniques: [test.technique.externalId], function: TESTED_FUNCTIONS[test.expectationType], defenceFamily },
     result: test.isExposed ? 'fail' : 'pass',

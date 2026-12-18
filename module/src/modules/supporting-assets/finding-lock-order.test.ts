@@ -35,7 +35,7 @@ describe('compareFindingDefinitionKeys', () => {
   const definition = (identifier: string, kind = 'misconfiguration') => ({ kind, identifier });
 
   it('orders on the kind before the identifier', () => {
-    expect(compareFindingDefinitionKeys(definition('a', 'misconfiguration'), definition('b', 'expectation'))).toBeGreaterThan(0);
+    expect(compareFindingDefinitionKeys(definition('a', 'misconfiguration'), definition('b', 'attack_simulation'))).toBeGreaterThan(0);
   });
 
   it('orders an identifier by its UTF-8 bytes, a character past U+FFFF after one below it', () => {

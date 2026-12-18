@@ -44,15 +44,15 @@ any field the schema does not know, is refused.
 | Field | Required | Meaning | Kept |
 | --- | --- | --- | --- |
 | `version` | yes | `"1.0"`. | Checked, kept nowhere. |
-| `id` | yes | The source's own id for this observation, stable across calls. Sending the same id again updates the observation rather than adding one, and for another subject (another code or name) closes it as `not_reported`, or `retired` for an expectation, and files the observation under the new subject. | On the observation, as its key. |
+| `id` | yes | The source's own id for this observation, stable across calls. Sending the same id again updates the observation rather than adding one, and for another subject (another code or name) closes it as `not_reported`, or `retired` for a test, and files the observation under the new subject. | On the observation, as its key. |
 | `observedAt` | no | When the source made the observation, ISO 8601 with an offset. The time of the call when absent. | On the observation. |
-| `status` | no | `open` (default), `fixed`, `withdrawn` or `not_reported` for a vulnerability or a misconfiguration, `open` or `retired` for an expectation. | On the observation. |
+| `status` | no | `open` (default), `fixed`, `withdrawn` or `not_reported` for a vulnerability or a misconfiguration, `open` or `retired` for an attack simulation or a compliance check. | On the observation. |
 | `asset` | yes | The asset the observation is on, named one of two ways: see [Naming the asset](#naming-the-asset). | To find the asset. A `sourceAssetId` is kept as the pairing it makes, the hints nowhere. |
-| `kind` | yes | `vulnerability`, `misconfiguration` or `expectation`. | On the definition, from the first message. |
+| `kind` | yes | `vulnerability`, `misconfiguration`, `attack_simulation` (an attack played against a defence) or `compliance_check` (a check that a control is in place). The last two are tests. `expectation` is still accepted for a while: it is filed as an attack simulation when it carries `tests.techniques`, `tests.function` or `tests.defenceFamily`, and as a compliance check otherwise. | On the definition, from the first message. |
 | `subject.code`, `subject.name` | at least one | A vulnerability's `code` is a CVE id. A misconfiguration is filed under its `code`, else its `name`: two external connectors sending the same code make one finding with two sources. | On the definition, from the first message. |
 | `subject.description` | no | What the finding is. | On the observation, and the latest of each source on the definition. |
 | `subject.cwe` | no | The CWE ids of the weakness, up to 10. | On the observation. |
-| `result` | for an expectation | `pass` or `fail`; refused on any other kind. | On the observation. |
+| `result` | for a test | `pass` or `fail`; refused on any other kind. | On the observation. |
 | `severity.level` | no | `critical`, `high`, `medium`, `low` or `info`. | On the observation. |
 | `severity.reported` | no | The severity in the source's own words. | On the observation. |
 | `severity.cvss` | no | A CVSS score, 0 to 10. | On the observation. |
@@ -64,7 +64,7 @@ any field the schema does not know, is refused.
 | `evidence` | no | Why the source reports it, naming no run: `provenance.runName` names it. | On the observation, and in the history line the observation writes on its finding. |
 | `remediation` | no | How to fix it, in the source's words. | On the observation. |
 | `tags` | no | The source's own labels. | On the observation. |
-| `tests` | for an expectation | `techniques`, `function` and `defenceFamily`: the defence tested. | On the definition, from the first message. |
+| `tests` | for a test | `techniques`, `function` and `defenceFamily`: the defence tested. | On the definition, from the first message. |
 | `provenance.product` | no | The source's product that made the observation. | On the observation. |
 | `provenance.link` | no | A link back to the observation at the source. | On the observation. |
 | `provenance.injectorContract` | no | The injector contract that ran the test. | On the observation. A message naming none leaves the one held: see below. |
@@ -176,11 +176,12 @@ A source that sends its own closings gets it refused with `closing_not_allowed`.
 | --- | --- |
 | `invalid_message` | Not a valid observation message: a field missing, unknown or of the wrong type, a `sourceAssetId` over 2048 bytes, or a message over 64 KiB. |
 | `unknown_version` | A `version` other than `1.0`. |
-| `result_not_allowed`, `result_missing` | A `result` on a kind that takes none, or an expectation without one. |
+| `result_not_allowed`, `result_missing` | A `result` on a kind that takes none, or a test without one. |
 | `status_not_allowed` | A status the kind does not take. |
 | `subject_missing` | Neither a code nor a name. |
 | `subject_not_cve` | A vulnerability whose code is not a CVE id. |
 | `location_invalid` | A port outside 1 to 65535, or a location field too long. |
+| `tests_contradict_kind` | An `attack_simulation` whose `tests` name nothing, or a `compliance_check` whose `tests` name a technique, a function or a defence family. |
 | `moved_asset` | The id was first sent on another asset, by a sender that is not a connector. Send a new id instead. |
 | `closing_not_allowed` | A closing statement from a source that sends its own closings. |
 
@@ -202,7 +203,7 @@ observation of the connector carries it, and falls when none does.
 - `controls[].id`: a control's id in the catalogue.
 - `controls[].techniques`: the techniques the control acts on for this finding, each with its
   `function`: `prevent`, `detect` or `renders_unusable`.
-- `controls[].measures`: `{ "reach": 0 to 1 }`, read on an expectation only.
+- `controls[].measures`: `{ "reach": 0 to 1 }`, read on a test only.
 - `techniques[].id`: a technique the finding touches with no control named. A mapping links a
   technique through a control, so such a technique is written nowhere and comes back in
   `ignoredEffects`.

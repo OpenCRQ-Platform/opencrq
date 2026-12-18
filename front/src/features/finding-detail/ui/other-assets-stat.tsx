@@ -20,7 +20,7 @@ interface OtherAssetsStatProps {
 const expectationLabel = (failed: number, passed: number): string =>
   t`${plural(failed, { one: 'other failed asset', other: 'other failed assets' })} · ${plural(passed, { one: '# passed', other: '# passed' })}`;
 
-/** The other assets holding the finding's definition: those it fails or stands on, and those it passes for an expectation. */
+/** The other assets holding the finding's definition: those it fails or stands on, and those it passes for an attack simulation or a compliance check. */
 export const OtherAssetsStat: FunctionComponent<OtherAssetsStatProps> = ({ counts: { impactedAssetCount, passedAssetCount }, link }) => {
   const label = passedAssetCount === null
     ? plural(impactedAssetCount, { one: 'other impacted asset', other: 'other impacted assets' })

@@ -7,6 +7,7 @@ import type { MisconfigurationCheck, MisconfigurationKind } from '../supporting-
 import { LATERAL_ON } from '../../db/lateral';
 import { inUuids } from '../../db/uuid-array';
 import { protectedFamilies } from '../crq-indicators/misconfigured-controls';
+import { isTestKind } from '../supporting-assets/finding-kind';
 import { findingListState } from '../supporting-assets/latest-evidence-state';
 
 type ReadContext = Pick<RepositoryContext, 'db' | 'views'>;
@@ -29,9 +30,9 @@ const standingMapping = (views: ReadContext['views']): SQL => {
   )`;
 };
 
-/** An expectation testing a technique for a defence family votes in tested efficacy and decides no asset alone. */
+/** A test of a technique for a defence family votes in tested efficacy and decides no asset alone. */
 const decidesAlone = (views: ReadContext['views']): SQL =>
-  sql`(${views.findingDefinitions.kind} <> 'expectation' or ${views.findingDefinitions.testsFamily} is null)`;
+  sql`(not ${isTestKind(views.findingDefinitions.kind)} or ${views.findingDefinitions.testsFamily} is null)`;
 
 /** A mapping row, with its definition joined, that decides the control it names. */
 export const decidingMappingRow = (views: ReadContext['views']): SQL => sql`(${decidesAlone(views)} and ${standingMapping(views)})`;
@@ -258,7 +259,7 @@ const findCountingObservations = async (
   const evidence = views.assetEvidence;
   const definitions = views.findingDefinitions;
   const observation = views.assetEvidenceSources;
-  const isExpectation = sql`${definitions.kind} = 'expectation'`;
+  const isExpectation = isTestKind(definitions.kind);
   // bounded-by: the open observations of the assets `assetFilter` keeps, of the findings of a definition the mapping decides a control by or of one check, a few per tested port
   return db
     .select({
@@ -357,7 +358,7 @@ export const findAssetControlObservations = async (
         definitionId: mappings.definitionId,
         capabilityId: mappings.capabilityId,
         capabilityExternalId: views.controlCapabilities.externalId,
-        isCheck: sql<boolean>`${views.findingDefinitions.kind} = 'expectation' and ${views.findingDefinitions.testsFunction} is null`,
+        isCheck: sql<boolean>`${isTestKind(views.findingDefinitions.kind)} and ${views.findingDefinitions.testsFunction} is null`,
       })
       .from(mappings)
       .innerJoin(views.findingDefinitions, eq(views.findingDefinitions.id, mappings.definitionId))

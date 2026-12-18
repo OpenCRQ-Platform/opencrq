@@ -9,7 +9,7 @@ describe('tlsPqcCheckEffects', () => {
   it.each(TLS_PQC_CHECK_KINDS)('measures the post-quantum layer at the tls-pqc reach on %s, in a shape a message carries', (kind) => {
     const effects = tlsPqcCheckEffects(kind);
 
-    expect(observationMessageSchema.shape.effects.parse(effects)).toEqual(effects);
+    expect(observationMessageSchema.in.shape.effects.parse(effects)).toEqual(effects);
     expect(effects.controls?.find((control) => control.id === 'DIT-PQC')?.measures).toEqual({ reach: TLS_PQC_REACH });
     expect(effects.controls?.filter((control) => control.measures !== undefined)).toHaveLength(1);
   });

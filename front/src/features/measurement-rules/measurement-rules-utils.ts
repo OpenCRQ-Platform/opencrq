@@ -1,7 +1,7 @@
 import type { TRPCRouter } from '@app/back/src/types/trpc-router';
 import type { CatalogueEdgeFunction, ExpectationFunction, FindingDefinitionKind, MappingRuleMode, MappingRuleTextMatch } from '@app/module/client';
 import type { inferRouterOutputs } from '@trpc/server';
-import { CVE_ID_PATTERN, hasRegularExpressionBackreference, MAPPING_RULE_TEXT_MAX_LENGTH } from '@app/module/client';
+import { CVE_ID_PATTERN, hasRegularExpressionBackreference, isTestFindingKind, MAPPING_RULE_TEXT_MAX_LENGTH } from '@app/module/client';
 
 type RouterOutputs = inferRouterOutputs<TRPCRouter>;
 export type MeasurementRule = RouterOutputs['measurementRules']['listMeasurementRules'][number];
@@ -129,8 +129,10 @@ export const conditionOfDraft = (draft: ConditionDraft) => {
   return {
     source: shown.has('source') ? textOrNull(draft.source) : null,
     subSource: shown.has('subSource') ? textOrNull(draft.subSource) : null,
-    // Only an expectation tests a defence, so naming what it tests sets the type.
-    kind: testsFamily !== null || testsFunction !== null ? 'expectation' as const : (shown.has('kind') ? draft.kind : null),
+    // Only a test tests a defence, so naming what it tests sets the type, an attack simulation unless the draft already names another test.
+    kind: testsFamily !== null || testsFunction !== null
+      ? (isTestFindingKind(draft.kind) ? draft.kind : 'attack_simulation' as const)
+      : (shown.has('kind') ? draft.kind : null),
     code: code === null ? null : { match: draft.codeMatch, value: code },
     name: name === null ? null : { match: draft.nameMatch, value: name },
     testsFamily,
@@ -143,9 +145,9 @@ export type RuleCondition = ReturnType<typeof conditionOfDraft>;
 export const hasCondition = (condition: RuleCondition): boolean =>
   Object.values(condition).some((value) => value !== null);
 
-/** A rule targets expectations when its type says so, or when it names what they test. */
+/** A rule targets tests when its type says so, or when it names what they test. */
 export const targetsExpectations = (condition: RuleCondition): boolean =>
-  condition.kind === 'expectation' || condition.testsFamily !== null || condition.testsFunction !== null;
+  isTestFindingKind(condition.kind) || condition.testsFamily !== null || condition.testsFunction !== null;
 
 /** Why a pattern cannot be previewed before the server is asked: too long, or referring back to a group. */
 export type PatternRefusal = 'too-long' | 'backreference';

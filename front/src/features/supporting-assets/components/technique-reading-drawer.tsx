@@ -178,7 +178,7 @@ const MisconfigurationSection: FunctionComponent<{ misconfigurations: ReadonlyAr
     {misconfigurations.length === 0
       ? (
         <span className="border-t border-elevation-subtle pt-3 font-content-compact text-content-compact text-default-secondary">
-          <Trans>No misconfiguration and no failed expectation opens it here</Trans>
+          <Trans>No misconfiguration and no failed compliance check opens it here</Trans>
         </span>
       )
       : (

@@ -1,7 +1,7 @@
 import type { AnyPgColumn } from 'drizzle-orm/pg-core';
 import { boolean, check, doublePrecision, foreignKey, index, integer, pgTable, primaryKey, text, timestamp, unique, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 import { sql } from 'drizzle-orm';
-import type { AiTargetModality, AiTargetProvider, AssetCategory, AssetCriticality, AssetCriticalityRule, AssetIdentityProvider, AssetManualAttribute, AssetRelationKind, AssetRelationSource, AssetSourceOrigin, AssetSubcategory, CloudProvider, DismissalReasonCode, DismissalType, EndpointArch, EvidenceHistoryOrigin, EvidenceSourceOrigin, EvidenceState, ExpectationFunction, ExpectationType, FindingDefinitionKind, FindingSourcePushIdentity, MisconfigurationCheck, MisconfigurationKind, ObservationResult, ObservationSeverityLevel, ObservationSource, ObservationStatus } from './constants';
+import type { AiTargetModality, AiTargetProvider, AssetCategory, AssetCriticality, AssetCriticalityRule, AssetIdentityProvider, AssetManualAttribute, AssetRelationKind, AssetRelationSource, AssetSourceOrigin, AssetSubcategory, CloudProvider, DismissalReasonCode, DismissalType, EndpointArch, EvidenceHistoryOrigin, EvidenceSourceOrigin, EvidenceState, ExpectationFunction, ExpectationType, FindingDefinitionKind, FindingSourcePushIdentity, MisconfigurationCheck, MisconfigurationKind, ObservationResult, ObservationSeverityLevel, ObservationSource, ObservationStatus, TechniqueRole } from './constants';
 import type { AssetOwnerSource } from './owner-resolution';
 import type { ObservationJournalField } from './observation-journal';
 import type { CatalogueEdgeFunction } from '../controls/capability/constants';
@@ -19,7 +19,7 @@ import { cve } from '../cve/schema';
 import { tenants } from '../tenants';
 import { users } from '../users';
 import { OBSERVATION_JOURNAL_FIELD_VALUES } from './observation-journal';
-import { ASSET_CRITICALITY_RULE_VALUES, ASSET_RELATION_KIND_VALUES, ASSET_RELATION_SOURCE_VALUES, DEFAULT_EVIDENCE_STATE, EVIDENCE_SOURCE_ORIGIN_VALUES, EXPECTATION_FUNCTION_VALUES, FINDING_DEFINITION_DESCRIPTION_MAX_LENGTH, FINDING_DEFINITION_KIND_VALUES, FINDING_SOURCE_PUSH_IDENTITY_VALUES, OBSERVATION_CVSS_MAX, OBSERVATION_RESULT_VALUES, OBSERVATION_SEVERITY_LEVELS, OBSERVATION_SOURCE_ASSET_ID_MAX_BYTES, OBSERVATION_STATUS_VALUES, REPORTED_CWE_IDS_MAX } from './constants';
+import { ASSET_CRITICALITY_RULE_VALUES, ASSET_RELATION_KIND_VALUES, ASSET_RELATION_SOURCE_VALUES, DEFAULT_EVIDENCE_STATE, EVIDENCE_SOURCE_ORIGIN_VALUES, EXPECTATION_FUNCTION_VALUES, FINDING_DEFINITION_DESCRIPTION_MAX_LENGTH, FINDING_DEFINITION_KIND_VALUES, FINDING_SOURCE_PUSH_IDENTITY_VALUES, OBSERVATION_CVSS_MAX, OBSERVATION_RESULT_VALUES, OBSERVATION_SEVERITY_LEVELS, OBSERVATION_SOURCE_ASSET_ID_MAX_BYTES, OBSERVATION_STATUS_VALUES, REPORTED_CWE_IDS_MAX, TECHNIQUE_ROLE_VALUES, TEST_FINDING_KIND_VALUES } from './constants';
 
 export {
   AI_TARGET_MODALITY_VALUES,
@@ -577,10 +577,20 @@ export const findingDefinitions = pgTable('finding_definitions', {
   name: text('name').notNull(),
   /** The longer text of the message that filed it, when that message gave one. */
   description: text('description'),
-  /** What an expectation tests, from the finding that filed it and never rewritten; null on any other kind. */
+  /** What a test tests, from the finding that filed it and never rewritten; null on any other kind. */
   testsTechniques: text('tests_techniques').array(),
   testsFunction: text('tests_function').$type<ExpectationFunction>(),
   testsFamily: text('tests_family'),
+  /**
+   * The cell an attack is recognized by: a control, then a function, a technique and a procedure, each
+   * level set only under the one above it. Null on any other kind.
+   */
+  attackCapabilityId: uuid('attack_capability_id').references(() => controlCapabilities.id),
+  attackFunction: text('attack_function').$type<ExpectationFunction>(),
+  attackTechnique: text('attack_technique'),
+  /** The source's id of the procedure, prefixed by its tool, and the name shown for it. */
+  attackProcedureId: text('attack_procedure_id'),
+  attackProcedureName: text('attack_procedure_name'),
   /** A vulnerability's definition takes the id of its `cve` row: the purge of a CVE nothing carries takes its definition with it. */
   cveId: uuid('cve_id').generatedAlwaysAs(sql`CASE WHEN kind = 'vulnerability' THEN id END`),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
@@ -593,7 +603,14 @@ export const findingDefinitions = pgTable('finding_definitions', {
   check('finding_definitions_kind_ck', sql`${table.kind} IN (${literals(FINDING_DEFINITION_KIND_VALUES)})`),
   check('finding_definitions_description_ck', sql`char_length(${table.description}) <= ${sql.raw(String(FINDING_DEFINITION_DESCRIPTION_MAX_LENGTH))}`),
   check('finding_definitions_tests_function_ck', sql`${table.testsFunction} IN (${literals(EXPECTATION_FUNCTION_VALUES)})`),
-  check('finding_definitions_tests_ck', sql`${table.kind} = 'expectation' OR (${table.testsTechniques} IS NULL AND ${table.testsFunction} IS NULL AND ${table.testsFamily} IS NULL)`),
+  check('finding_definitions_tests_ck', sql`${table.kind} IN (${literals(TEST_FINDING_KIND_VALUES)}) OR (${table.testsTechniques} IS NULL AND ${table.testsFunction} IS NULL AND ${table.testsFamily} IS NULL)`),
+  check('finding_definitions_attack_function_ck', sql`${table.attackFunction} IN (${literals(EXPECTATION_FUNCTION_VALUES)})`),
+  check('finding_definitions_attack_ck', sql`(${table.kind} = 'attack_simulation' OR num_nonnulls(${table.attackCapabilityId}, ${table.attackFunction}, ${table.attackTechnique}, ${table.attackProcedureId}, ${table.attackProcedureName}) = 0)
+    AND (${table.attackFunction} IS NULL OR ${table.attackCapabilityId} IS NOT NULL)
+    AND (${table.attackTechnique} IS NULL OR ${table.attackFunction} IS NOT NULL)
+    AND (${table.attackProcedureId} IS NULL OR ${table.attackTechnique} IS NOT NULL)
+    AND (${table.attackProcedureId} IS NULL) = (${table.attackProcedureName} IS NULL)`),
+  index('finding_definitions_attack_capability_idx').on(table.attackCapabilityId).where(sql`${table.attackCapabilityId} IS NOT NULL`),
   foreignKey({
     name: 'finding_definitions_cve_tenant_fk',
     columns: [table.cveId, table.tenantId],
@@ -633,7 +650,6 @@ export const assetEvidence = pgTable('asset_evidence', {
   id: uuid('id').primaryKey(),
   supportingAssetId: uuid('supporting_asset_id').notNull(),
   tenantId: uuid('tenant_id').notNull().references(() => tenants.id, { onDelete: 'cascade' }),
-  // Exactly one of cveId, mitreTechniqueId or misconfigurationKind is non-null (check constraint below)
   cveId: uuid('cve_id'),
   mitreTechniqueId: uuid('mitre_technique_id').references(() => mitreTechniques.id, { onDelete: 'cascade' }),
   // null when cveId is set; 'detection' or 'prevention' when mitreTechniqueId is set
@@ -641,6 +657,13 @@ export const assetEvidence = pgTable('asset_evidence', {
   /** The check that found the misconfiguration, set with its kind and on a misconfiguration only. */
   misconfigurationCheck: text('misconfiguration_check').$type<MisconfigurationCheck>(),
   misconfigurationKind: text('misconfiguration_kind').$type<MisconfigurationKind>(),
+  /** The cell of an attack, as its definition holds it: the shape of the identity, see `asset_evidence_fk_exclusive_chk`. */
+  attackCapabilityId: uuid('attack_capability_id').references(() => controlCapabilities.id),
+  attackFunction: text('attack_function').$type<ExpectationFunction>(),
+  attackTechnique: text('attack_technique'),
+  attackProcedureId: text('attack_procedure_id'),
+  /** A compliance check's name, folded as its definition's identifier is. */
+  checkName: text('check_name'),
   /** The port the check found the misconfiguration on, null when it named none. */
   misconfigurationPort: integer('misconfiguration_port'),
   /**
@@ -693,10 +716,22 @@ export const assetEvidence = pgTable('asset_evidence', {
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 }, (table) => [
+  // A finding is a CVE, a technique a defence was tested on, a misconfiguration, the cell of an attack
+  // (a control, then a function, a technique and a procedure, each under the one above it), or a check
+  // by its name: exactly one of the five.
   check(
     'asset_evidence_fk_exclusive_chk',
-    sql`(${table.cveId} IS NOT NULL AND ${table.mitreTechniqueId} IS NULL AND ${table.expectationType} IS NULL AND ${table.misconfigurationCheck} IS NULL AND ${table.misconfigurationKind} IS NULL AND ${table.misconfigurationPort} IS NULL) OR (${table.cveId} IS NULL AND ${table.mitreTechniqueId} IS NOT NULL AND ${table.expectationType} IS NOT NULL AND ${table.misconfigurationCheck} IS NULL AND ${table.misconfigurationKind} IS NULL AND ${table.misconfigurationPort} IS NULL) OR (${table.cveId} IS NULL AND ${table.mitreTechniqueId} IS NULL AND ${table.expectationType} IS NULL AND ${table.misconfigurationCheck} IS NOT NULL AND ${table.misconfigurationKind} IS NOT NULL)`,
+    sql`(${table.cveId} IS NOT NULL AND ${table.mitreTechniqueId} IS NULL AND ${table.expectationType} IS NULL AND ${table.misconfigurationCheck} IS NULL AND ${table.misconfigurationKind} IS NULL AND ${table.misconfigurationPort} IS NULL AND num_nonnulls(${table.attackCapabilityId}, ${table.attackFunction}, ${table.attackTechnique}, ${table.attackProcedureId}, ${table.checkName}) = 0)
+    OR (${table.cveId} IS NULL AND ${table.mitreTechniqueId} IS NOT NULL AND ${table.expectationType} IS NOT NULL AND ${table.misconfigurationCheck} IS NULL AND ${table.misconfigurationKind} IS NULL AND ${table.misconfigurationPort} IS NULL AND num_nonnulls(${table.attackCapabilityId}, ${table.attackFunction}, ${table.attackTechnique}, ${table.attackProcedureId}, ${table.checkName}) = 0)
+    OR (${table.cveId} IS NULL AND ${table.mitreTechniqueId} IS NULL AND ${table.expectationType} IS NULL AND ${table.misconfigurationCheck} IS NOT NULL AND ${table.misconfigurationKind} IS NOT NULL AND num_nonnulls(${table.attackCapabilityId}, ${table.attackFunction}, ${table.attackTechnique}, ${table.attackProcedureId}, ${table.checkName}) = 0)
+    OR (num_nonnulls(${table.cveId}, ${table.mitreTechniqueId}, ${table.expectationType}, ${table.misconfigurationCheck}, ${table.misconfigurationKind}, ${table.misconfigurationPort}, ${table.misconfigurationDetail}, ${table.checkName}) = 0
+      AND ${table.attackCapabilityId} IS NOT NULL
+      AND (${table.attackTechnique} IS NULL OR ${table.attackFunction} IS NOT NULL)
+      AND (${table.attackProcedureId} IS NULL OR ${table.attackTechnique} IS NOT NULL))
+    OR (num_nonnulls(${table.cveId}, ${table.mitreTechniqueId}, ${table.expectationType}, ${table.misconfigurationCheck}, ${table.misconfigurationKind}, ${table.misconfigurationPort}, ${table.misconfigurationDetail}, ${table.attackCapabilityId}, ${table.attackFunction}, ${table.attackTechnique}, ${table.attackProcedureId}) = 0
+      AND ${table.checkName} IS NOT NULL)`,
   ),
+  check('asset_evidence_attack_function_ck', sql`${table.attackFunction} IN (${literals(EXPECTATION_FUNCTION_VALUES)})`),
   // A port, a scenario or a connector is an observation of the finding, never a finding of its own.
   unique(ASSET_EVIDENCE_UNIQUE).on(table.supportingAssetId, table.definitionId),
   // The CVE and technique pages read the findings of one flaw. A CVE row belongs to one tenant; a
@@ -716,6 +751,7 @@ export const assetEvidence = pgTable('asset_evidence', {
   index('asset_evidence_tenant_idx').on(table.tenantId, table.id),
   // The findings list narrowed to misconfigurations, which no flaw table indexes.
   index('asset_evidence_misconfiguration_tenant_idx').on(table.tenantId, table.misconfigurationKind).where(sql`${table.misconfigurationKind} IS NOT NULL`),
+  index('asset_evidence_attack_capability_idx').on(table.attackCapabilityId).where(sql`${table.attackCapabilityId} IS NOT NULL`),
   index('asset_evidence_technique_changed_idx').on(table.mitreTechniqueId, table.tenantId, table.currentStateChangedAt, table.id).where(sql`${table.mitreTechniqueId} IS NOT NULL`),
   // Redundant with the primary key, and what a composite foreign key naming the tenant can point at.
   unique('asset_evidence_id_tenant_id_uq').on(table.id, table.tenantId),
@@ -925,7 +961,10 @@ export const assetEvidenceSourceEffects = pgTable('asset_evidence_source_effects
   capabilityId: uuid('capability_id').notNull().references(() => controlCapabilities.id, { onDelete: 'cascade' }),
   techniqueExternalId: text('technique_external_id'),
   function: text('function').$type<CatalogueEdgeFunction>(),
-  /** On the control or layer row of an expectation only: a pass speaks for `reach` of its asset. */
+  /** The procedure an attack played on the technique, by its source's id, and the role the technique takes. */
+  procedureId: text('procedure_id'),
+  techniqueRole: text('technique_role').$type<TechniqueRole>(),
+  /** On the control or layer row of a test only: a pass speaks for `reach` of its asset. */
   measures: boolean('measures').notNull().default(false),
   reach: doublePrecision('reach'),
 }, (table) => [
@@ -935,13 +974,15 @@ export const assetEvidenceSourceEffects = pgTable('asset_evidence_source_effects
     foreignColumns: [assetEvidenceSources.id, assetEvidenceSources.tenantId],
   }).onDelete('cascade'),
   unique('asset_evidence_source_effects_value_uq')
-    .on(table.assetEvidenceSourceId, table.capabilityId, table.techniqueExternalId, table.function)
+    .on(table.assetEvidenceSourceId, table.capabilityId, table.techniqueExternalId, table.function, table.procedureId, table.techniqueRole)
     .nullsNotDistinct(),
   index('asset_evidence_source_effects_capability_idx').on(table.capabilityId),
   // What lets an update of observations skip the mapping when its tenant holds no effects at all.
   index('asset_evidence_source_effects_tenant_idx').on(table.tenantId),
   check('asset_evidence_source_effects_function_ck', sql`${table.function} IN (${literals(CATALOGUE_EDGE_FUNCTIONS)})`),
   check('asset_evidence_source_effects_technique_ck', sql`(${table.techniqueExternalId} IS NULL) = (${table.function} IS NULL)`),
+  check('asset_evidence_source_effects_technique_role_ck', sql`${table.techniqueRole} IN (${literals(TECHNIQUE_ROLE_VALUES)})`),
+  check('asset_evidence_source_effects_procedure_ck', sql`(${table.procedureId} IS NULL AND ${table.techniqueRole} IS NULL) OR ${table.techniqueExternalId} IS NOT NULL`),
   check('asset_evidence_source_effects_reach_ck', sql`CASE WHEN ${table.measures} THEN ${table.techniqueExternalId} IS NULL AND coalesce(${table.reach} BETWEEN 0 AND 1, false) ELSE ${table.reach} IS NULL END`),
 ]);
 
@@ -963,6 +1004,9 @@ export const observationRuleEffects = pgTable('observation_rule_effects', {
   capabilityId: uuid('capability_id').notNull().references(() => controlCapabilities.id, { onDelete: 'cascade' }),
   techniqueExternalId: text('technique_external_id'),
   function: text('function').$type<CatalogueEdgeFunction>(),
+  /** The procedure an attack played on the technique, by its source's id, and the role the technique takes. */
+  procedureId: text('procedure_id'),
+  techniqueRole: text('technique_role').$type<TechniqueRole>(),
   measures: boolean('measures').notNull().default(false),
   reach: doublePrecision('reach'),
 }, (table) => [
@@ -972,7 +1016,7 @@ export const observationRuleEffects = pgTable('observation_rule_effects', {
     foreignColumns: [assetEvidenceSources.id, assetEvidenceSources.tenantId],
   }).onDelete('cascade'),
   unique('observation_rule_effects_value_uq')
-    .on(table.assetEvidenceSourceId, table.ruleId, table.capabilityId, table.techniqueExternalId, table.function)
+    .on(table.assetEvidenceSourceId, table.ruleId, table.capabilityId, table.techniqueExternalId, table.function, table.procedureId, table.techniqueRole)
     .nullsNotDistinct(),
   index('observation_rule_effects_capability_idx').on(table.capabilityId),
   // What lets an update of observations skip the mapping when its tenant holds no effects at all.
@@ -980,6 +1024,8 @@ export const observationRuleEffects = pgTable('observation_rule_effects', {
   check('observation_rule_effects_mode_ck', sql`${table.ruleMode} IN (${literals(MAPPING_RULE_MODES)})`),
   check('observation_rule_effects_function_ck', sql`${table.function} IN (${literals(CATALOGUE_EDGE_FUNCTIONS)})`),
   check('observation_rule_effects_technique_ck', sql`(${table.techniqueExternalId} IS NULL) = (${table.function} IS NULL)`),
+  check('observation_rule_effects_technique_role_ck', sql`${table.techniqueRole} IN (${literals(TECHNIQUE_ROLE_VALUES)})`),
+  check('observation_rule_effects_procedure_ck', sql`(${table.procedureId} IS NULL AND ${table.techniqueRole} IS NULL) OR ${table.techniqueExternalId} IS NOT NULL`),
   check('observation_rule_effects_reach_ck', sql`CASE WHEN ${table.measures} THEN ${table.techniqueExternalId} IS NULL AND coalesce(${table.reach} BETWEEN 0 AND 1, false) ELSE ${table.reach} IS NULL END`),
 ]);
 

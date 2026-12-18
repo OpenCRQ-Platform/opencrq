@@ -469,7 +469,7 @@ describe('runLegacySync', () => {
       expect(mocks.applyObservations).toHaveBeenCalledOnce();
       expect(evidenceWritten()).toEqual([expect.objectContaining({
         asset: { assetId: 'sa-uuid-1' },
-        kind: 'expectation',
+        kind: 'attack_simulation',
         subject: { code: 'T1110.001:detection:SIEM', name: 'Password Guessing' },
         tests: { techniques: ['T1110.001'], function: 'detect', defenceFamily: 'SIEM' },
         result: 'fail',

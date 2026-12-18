@@ -157,7 +157,7 @@ const expectationColumns = (externalId: string): Array<ColumnDefWithOptionsHeade
         ? <span>{label}</span>
         : (
           <Link
-            to="/$tenantId/{-$organizationId}/findings/technique/$externalId/$expectationType/overview"
+            to="/$tenantId/{-$organizationId}/findings/attack_simulation/$externalId/$expectationType/overview"
             params={(prev) => ({ ...prev, tenantId: prev.tenantId ?? '', externalId, expectationType })}
             className="text-filigran-brand-primary hover:underline focus-visible:underline"
           >

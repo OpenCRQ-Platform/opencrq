@@ -10,7 +10,7 @@ beforeAll(() => {
 
 const source = (overrides: Partial<UniqueTechniqueFindingAssetSource>): UniqueTechniqueFindingAssetSource => ({
   evidenceId: 'e1',
-  type: 'expectation',
+  type: 'attack_simulation',
   cveId: null,
   cveTitle: null,
   mitreTechniqueExternalId: 'T1059',
@@ -49,7 +49,7 @@ describe('toUniqueTechniqueFindingAssetRow', () => {
     expect(row).toMatchObject({
       id: 'e1',
       name: 'T1059',
-      kind: 'expectation',
+      kind: 'attack_simulation',
       assetName: 'ws-fin-014',
       assetCriticality: 'high',
       assetPlatforms: ['linux', 'windows'],

@@ -236,6 +236,7 @@ export {
   FINDING_SOURCE_TYPE_PATTERN,
   FINDINGS_SEARCH_MAX_LENGTH,
   isLossBearingAssetCategory,
+  isTestFindingKind,
   isTlsPqcCheckKind,
   MISCONFIGURATION_CHECK_VALUES,
   MISCONFIGURATION_DEFECT_KIND_VALUES,
@@ -249,6 +250,7 @@ export {
   CONTROL_FILTER_MAX_CONTROLS,
   TLS_PQC_CHECK_KINDS,
   TLS_PQC_CHECK_NAMES,
+  TEST_FINDING_KIND_VALUES,
   TESTED_MISCONFIGURATION_CHECK,
   UNCLASSIFIED_ASSET_CATEGORY,
   UNRECOGNISED_LINE_KIND,
@@ -280,6 +282,7 @@ export type {
   ObservationResult,
   ObservationSource,
   ObservationStatus,
+  TestFindingKind,
   TlsPqcCheckKind,
 } from './modules/supporting-assets/constants';
 export type { ObservationRefusal } from './modules/supporting-assets/observation-message';

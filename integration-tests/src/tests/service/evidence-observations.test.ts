@@ -25,7 +25,7 @@ const locationBackfill = () => {
 
 /** The statements of `0059` that fill the source rows, from its first temporary table to its last drop, on the column `0064` renamed. */
 const backfillStatements = (): Array<string> => {
-  const text = readFileSync(MIGRATION, 'utf8').replaceAll('"pushed_source"', '"sub_source"');
+  const text = readFileSync(MIGRATION, 'utf8').replaceAll('"pushed_source"', '"sub_source"').replaceAll("= 'expectation'", "IN ('attack_simulation', 'compliance_check')");
   const start = text.indexOf('CREATE TEMPORARY TABLE "observation_asset_sources"');
   const end = text.indexOf('DROP TABLE "observation_asset_sources";') + 'DROP TABLE "observation_asset_sources";'.length;
   return text.slice(start, end).split('--> statement-breakpoint').map((statement) => statement.trim()).filter((statement) => statement !== '');
@@ -321,13 +321,13 @@ describe('evidence observations', () => {
       expect(detail?.observationSources.toSorted()).toEqual(['manual', 'microsoft_graph', 'xtm_one']);
     });
 
-    it('reads a check as an expectation behind tls-pqc, on the asset as OpenAEV names it and at its port', async () => {
+    it('reads a check as a compliance check behind tls-pqc, on the asset as OpenAEV names it and at its port', async () => {
       await tlsPqcReport(new Date('2026-11-02T10:00:00Z'));
       const [{ id }] = await db.select({ id: assetEvidence.id }).from(assetEvidence).where(eq(assetEvidence.tenantId, tenantId));
 
       const read = await services.withOrigin(adminOrigin).supportingAssets.listEvidenceObservations(id);
       expect(read).toMatchObject({
-        findingKind: 'expectation',
+        findingKind: 'compliance_check',
         observations: [{ source: 'openaev', subSource: 'tls-pqc', scope: 'web-01', locationPort: 443, result: 'fail', status: 'open' }],
       });
     });

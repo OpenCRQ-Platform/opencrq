@@ -93,21 +93,21 @@ const misconfigurationReading = (misconfigurations: ReadonlyArray<TechniqueMisco
   };
 };
 
-/** As the misconfiguration reading, for the expectations whose check failed: the figure is how many fail here. */
+/** As the misconfiguration reading, for the compliance checks that failed: the figure is how many fail here. */
 const expectationReading = (expectations: ReadonlyArray<TechniqueMisconfiguration>, kept: ReadonlyArray<CatalogueEdgeFunction>): CellReading => {
   const icon = <Icon name="list-checks" size={READING_ICON_SIZE} />;
   const count = openingFindingCount(expectations);
   if (count === 0) {
-    return { icon, color: NO_DATA_COLOR, figure: '', label: t`Expectation: none fails here` };
+    return { icon, color: NO_DATA_COLOR, figure: '', label: t`Compliance check: none fails here` };
   }
   if (countedMisconfigurations(expectations, kept).length === 0) {
-    return { icon, color: NO_DATA_COLOR, figure: String(count), label: t`Expectation: not counted by the filter` };
+    return { icon, color: NO_DATA_COLOR, figure: String(count), label: t`Compliance check: not counted by the filter` };
   }
   return {
     icon,
     color: feedbackFigureColor('error'),
     figure: String(count),
-    label: plural(count, { one: 'Expectation: # fails here', other: 'Expectation: # fail here' }),
+    label: plural(count, { one: 'Compliance check: # fails here', other: 'Compliance check: # fail here' }),
   };
 };
 
@@ -203,16 +203,16 @@ const misconfigurationColumn = (): ColumnDefWithOptionsHeader<DrawerTechnique, u
 const expectationColumn = (): ColumnDefWithOptionsHeader<DrawerTechnique, unknown> => ({
   id: 'expectation',
   accessorFn: (row) => {
-    const count = openingFindingCount(ofFindingKind(row.misconfigurations, 'expectation'));
+    const count = openingFindingCount(ofFindingKind(row.misconfigurations, 'compliance_check'));
     return count === 0 ? undefined : count;
   },
   sortUndefined: 'last',
-  header: t`Expectation`,
+  header: t`Compliance check`,
   size: 220,
   cell: ({ row }) => {
-    const expectations = ofFindingKind(row.original.misconfigurations, 'expectation');
+    const expectations = ofFindingKind(row.original.misconfigurations, 'compliance_check');
     return expectations.length === 0
-      ? <span className="text-default-secondary"><Trans>No failed expectation</Trans></span>
+      ? <span className="text-default-secondary"><Trans>No failed compliance check</Trans></span>
       : <CutText value={expectationsValue(expectations)} />;
   },
 });
@@ -267,7 +267,7 @@ export const SupportingAssetTtps: FunctionComponent<SupportingAssetTtpsProps> = 
       readings: [
         vulnerabilityReading(technique.scores),
         misconfigurationReading(ofFindingKind(technique.misconfigurations, 'misconfiguration'), kept),
-        expectationReading(ofFindingKind(technique.misconfigurations, 'expectation'), kept),
+        expectationReading(ofFindingKind(technique.misconfigurations, 'compliance_check'), kept),
         testReading('prevention', technique.tests.prevention, preventionCounted),
         testReading('detection', technique.tests.detection, detectionCounted),
       ],
@@ -333,14 +333,14 @@ export const SupportingAssetTtps: FunctionComponent<SupportingAssetTtpsProps> = 
                 <MetricInfo
                   className="mt-0.5"
                   title={t`Technique verdict`}
-                  what={<Trans>Six readings per technique, and the verdict they give: whether the asset's category carries it, whether a vulnerability finding, a misconfiguration or a failed expectation opens it here, and whether OpenAEV's prevention and detection tests on this asset held it.</Trans>}
+                  what={<Trans>Six readings per technique, and the verdict they give: whether the asset's category carries it, whether a vulnerability finding, a misconfiguration or a failed compliance check opens it here, and whether OpenAEV's prevention and detection tests on this asset held it.</Trans>}
                   how={(
                     <>
-                      <Trans>The first matching rule wins. Out of category: the category does not carry the technique and nothing opens it here. Held: tested, and every prevention or every detection test held. Exposed: opened by a vulnerability, a misconfiguration or a failed expectation, tested, held by neither. Open, untested: opened by a vulnerability, a misconfiguration or a failed expectation, never tested here. Not held: tested, held by neither, nothing opens it. Not assessed: none of these.</Trans>
+                      <Trans>The first matching rule wins. Out of category: the category does not carry the technique and nothing opens it here. Held: tested, and every prevention or every detection test held. Exposed: opened by a vulnerability, a misconfiguration or a failed compliance check, tested, held by neither. Open, untested: opened by a vulnerability, a misconfiguration or a failed compliance check, never tested here. Not held: tested, held by neither, nothing opens it. Not assessed: none of these.</Trans>
                       {' '}
                       <Trans>Each open vulnerability finding scores the techniques it opens and this asset's category carries: its vector access, times its threat, times the impact its CVSS vector gives, as the finding score reads them. The technique takes its worst finding.</Trans>
                       {' '}
-                      <Trans>A misconfiguration or a failed expectation opens the techniques its measurement rule names, each through one function of the rule's control. The function filter says what counts: a misconfiguration or a failed expectation when its function is kept, a prevention test when Prevent is, a detection test when Detect is, a vulnerability always.</Trans>
+                      <Trans>A misconfiguration or a failed compliance check opens the techniques its measurement rule names, each through one function of the rule's control. The function filter says what counts: a misconfiguration or a failed compliance check when its function is kept, a prevention test when Prevent is, a detection test when Detect is, a vulnerability always.</Trans>
                       {' '}
                       <Trans>An enabled user account has no finding: its phishing cell is the susceptibility of its people, the share of people caught by the phishing simulation declared in the settings, or a default of {defaultPercent} % without one or once it has expired.</Trans>
                     </>

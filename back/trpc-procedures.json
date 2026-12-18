@@ -5694,7 +5694,8 @@
                 "enum": [
                   "vulnerability",
                   "misconfiguration",
-                  "expectation"
+                  "attack_simulation",
+                  "compliance_check"
                 ]
               },
               {
@@ -6589,7 +6590,8 @@
                 "enum": [
                   "vulnerability",
                   "misconfiguration",
-                  "expectation"
+                  "attack_simulation",
+                  "compliance_check"
                 ]
               },
               {
@@ -6743,7 +6745,8 @@
                 "enum": [
                   "vulnerability",
                   "misconfiguration",
-                  "expectation"
+                  "attack_simulation",
+                  "compliance_check"
                 ]
               },
               {
@@ -8226,7 +8229,8 @@
                     "enum": [
                       "vulnerability",
                       "misconfiguration",
-                      "expectation"
+                      "attack_simulation",
+                      "compliance_check"
                     ]
                   },
                   {
@@ -8681,7 +8685,8 @@
                     "enum": [
                       "vulnerability",
                       "misconfiguration",
-                      "expectation"
+                      "attack_simulation",
+                      "compliance_check"
                     ]
                   },
                   {
@@ -8939,7 +8944,8 @@
                     "enum": [
                       "vulnerability",
                       "misconfiguration",
-                      "expectation"
+                      "attack_simulation",
+                      "compliance_check"
                     ]
                   },
                   {
@@ -11347,7 +11353,8 @@
               "all",
               "vulnerability",
               "misconfiguration",
-              "expectation"
+              "attack_simulation",
+              "compliance_check"
             ]
           },
           "operatedBy": {

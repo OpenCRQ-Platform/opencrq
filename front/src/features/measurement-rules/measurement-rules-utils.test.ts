@@ -45,7 +45,7 @@ const rule = (overrides: Partial<MeasurementRule> = {}): MeasurementRule => ({
   id: '00000000-0000-4000-8000-000000000001',
   name: 'No hybrid key exchange',
   enabled: true,
-  condition: { ...NO_CONDITION, kind: 'expectation' },
+  condition: { ...NO_CONDITION, kind: 'attack_simulation' },
   mode: 'add',
   matchCount: 0,
   controls: [control()],
@@ -100,7 +100,7 @@ describe('draftOf', () => {
 
 describe('conditionKeysOf', () => {
   it('lists the rows a rule holds in the order they are offered, the family or the function as one row', () => {
-    expect(conditionKeysOf({ ...NO_CONDITION, testsFunction: 'detect', source: 'openaev', kind: 'expectation' })).toEqual(['source', 'kind', 'tests']);
+    expect(conditionKeysOf({ ...NO_CONDITION, testsFunction: 'detect', source: 'openaev', kind: 'attack_simulation' })).toEqual(['source', 'kind', 'tests']);
   });
 });
 
@@ -144,7 +144,7 @@ describe('conditionOfDraft', () => {
 
   it('sets the type to expectation when the rule names what it tests', () => {
     expect(conditionOfDraft({ ...BLANK_DRAFT, conditions: ['kind', 'tests'], kind: 'vulnerability', testsFamily: 'EDR' }))
-      .toEqual({ ...NO_CONDITION, kind: 'expectation', testsFamily: 'EDR' });
+      .toEqual({ ...NO_CONDITION, kind: 'attack_simulation', testsFamily: 'EDR' });
   });
 
   it('tells a draft with no condition from one with any', () => {
@@ -155,7 +155,7 @@ describe('conditionOfDraft', () => {
 
 describe('targetsExpectations', () => {
   it('reads a rule on expectations from its type or from what it tests', () => {
-    expect(targetsExpectations({ ...NO_CONDITION, kind: 'expectation' })).toBe(true);
+    expect(targetsExpectations({ ...NO_CONDITION, kind: 'attack_simulation' })).toBe(true);
     expect(targetsExpectations({ ...NO_CONDITION, testsFunction: 'prevent' })).toBe(true);
     expect(targetsExpectations({ ...NO_CONDITION, kind: 'vulnerability' })).toBe(false);
   });
@@ -186,7 +186,7 @@ describe('textConditionDisplay', () => {
 describe('heldConditionColumns', () => {
   it('keeps only the condition columns one rule of the card holds', () => {
     expect(heldConditionColumns([
-      rule({ condition: { ...NO_CONDITION, kind: 'expectation' } }),
+      rule({ condition: { ...NO_CONDITION, kind: 'attack_simulation' } }),
       rule({ condition: { ...NO_CONDITION, source: 'openaev', code: { match: 'exact', value: 'x' } } }),
     ])).toEqual(['source', 'kind', 'code']);
     expect(heldConditionColumns([])).toEqual([]);
@@ -248,17 +248,17 @@ describe('uniqueFindingAddressOf', () => {
     expect(uniqueFindingAddressOf({ ...row, code: 'QID-1' })).toBeNull();
   });
 
-  it('opens an expectation by the technique and the function it tests', () => {
-    expect(uniqueFindingAddressOf({ ...row, kind: 'expectation', testsTechniques: ['T1557'], testsFunction: 'prevent' }))
+  it('opens an attack simulation by the technique and the function it tests', () => {
+    expect(uniqueFindingAddressOf({ ...row, kind: 'attack_simulation', testsTechniques: ['T1557'], testsFunction: 'prevent' }))
       .toEqual({ type: 'technique', externalId: 'T1557', expectationType: 'prevention' });
-    expect(uniqueFindingAddressOf({ ...row, kind: 'expectation', testsTechniques: ['T1557'], testsFunction: 'detect' }))
+    expect(uniqueFindingAddressOf({ ...row, kind: 'attack_simulation', testsTechniques: ['T1557'], testsFunction: 'detect' }))
       .toEqual({ type: 'technique', externalId: 'T1557', expectationType: 'detection' });
   });
 });
 
 describe('filterRules', () => {
   const rules = [
-    rule({ id: 'a', name: 'Défense TLS', condition: { ...NO_CONDITION, source: 'openaev', kind: 'expectation' }, mode: 'replace' }),
+    rule({ id: 'a', name: 'Défense TLS', condition: { ...NO_CONDITION, source: 'openaev', kind: 'attack_simulation' }, mode: 'replace' }),
     rule({ id: 'b', name: 'SMB', condition: { ...NO_CONDITION, kind: 'misconfiguration' }, enabled: false, controls: [control({ capabilityId: 'pki', capabilityExternalId: 'PKI-01' })] }),
   ];
   const targets = [{ id: 'pki', parentId: null }];
@@ -266,7 +266,7 @@ describe('filterRules', () => {
   it('narrows on each filter set and lets every rule through an unset one', () => {
     expect(filterRules(rules, {}, targets).map((one) => one.id)).toEqual(['a', 'b']);
     expect(filterRules(rules, { source: 'any' }, targets).map((one) => one.id)).toEqual(['b']);
-    expect(filterRules(rules, { type: 'expectation', mode: 'replace' }, targets).map((one) => one.id)).toEqual(['a']);
+    expect(filterRules(rules, { type: 'attack_simulation', mode: 'replace' }, targets).map((one) => one.id)).toEqual(['a']);
     expect(filterRules(rules, { status: 'disabled' }, targets).map((one) => one.id)).toEqual(['b']);
     expect(filterRules(rules, { countsAgainst: 'pki' }, targets).map((one) => one.id)).toEqual(['b']);
   });

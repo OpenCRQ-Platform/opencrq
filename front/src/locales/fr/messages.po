@@ -635,8 +635,8 @@ msgstr "{count, plural, one {# endpoint} other {# endpoints}}"
 msgid "{count, plural, one {# exploitation} other {# exploitations}}"
 msgstr "{count, plural, one {# exploitation} other {# exploitations}}"
 
-msgid "{count, plural, one {# failed expectation} other {# failed expectations}}"
-msgstr "{count, plural, one {# attente en échec} other {# attentes en échec}}"
+msgid "{count, plural, one {# failed compliance check} other {# failed compliance checks}}"
+msgstr "{count, plural, one {# vérification de conformité en échec} other {# vérifications de conformité en échec}}"
 
 msgid "{count, plural, one {# finding} other {# findings}}"
 msgstr "{count, plural, one {# finding} other {# findings}}"
@@ -740,14 +740,14 @@ msgstr "{count, plural, one {# sans posture} other {# sans posture}}"
 msgid "{count, plural, one {Carries the data of # scenario} other {Carries the data of # scenarios}}"
 msgstr "{count, plural, one {Porte les données de # scénario} other {Porte les données de # scénarios}}"
 
+msgid "{count, plural, one {Compliance check: # fails here} other {Compliance check: # fail here}}"
+msgstr "{count, plural, one {Vérification de conformité : # en échec ici} other {Vérification de conformité : # en échec ici}}"
+
 msgid "{count, plural, one {control not assessed} other {controls not assessed}}"
 msgstr "{count, plural, one {contrôle non évalué} other {contrôles non évalués}}"
 
 msgid "{count, plural, one {Controls that moved · # selected} other {Controls that moved · # selected}}"
 msgstr "{count, plural, one {Contrôles qui ont progressé · # retenu} other {Contrôles qui ont progressé · # retenus}}"
-
-msgid "{count, plural, one {Expectation: # fails here} other {Expectation: # fail here}}"
-msgstr "{count, plural, one {Attente : # en échec ici} other {Attente : # en échec ici}}"
 
 msgid "{count, plural, one {Feeds # control} other {Feeds # controls}}"
 msgstr "{count, plural, one {Alimente # contrôle} other {Alimente # contrôles}}"
@@ -2189,8 +2189,8 @@ msgstr "Une borne basse, en connaissance de cause : le taux de découverte est a
 msgid "A medium worst finding, or a breadth lifting a low one into this band."
 msgstr "Un pire finding moyen, ou une largeur qui y porte un pire finding faible."
 
-msgid "A misconfiguration or a failed expectation opens the techniques its measurement rule names, each through one function of the rule's control. The function filter says what counts: a misconfiguration or a failed expectation when its function is kept, a prevention test when Prevent is, a detection test when Detect is, a vulnerability always."
-msgstr "Une mauvaise configuration ou une attente en échec ouvre les techniques que nomme sa règle de mesure, chacune par une fonction du contrôle de la règle. Le filtre de fonction dit ce qui compte : une mauvaise configuration ou une attente en échec quand sa fonction est retenue, un test de prévention quand Prévenir l'est, un test de détection quand Détecter l'est, une vulnérabilité toujours."
+msgid "A misconfiguration or a failed compliance check opens the techniques its measurement rule names, each through one function of the rule's control. The function filter says what counts: a misconfiguration or a failed compliance check when its function is kept, a prevention test when Prevent is, a detection test when Detect is, a vulnerability always."
+msgstr "Une mauvaise configuration ou une vérification de conformité en échec ouvre les techniques que nomme sa règle de mesure, chacune par une fonction du contrôle de la règle. Le filtre de fonction dit ce qui compte : une mauvaise configuration ou une vérification de conformité en échec quand sa fonction est retenue, un test de prévention quand Prévenir l'est, un test de détection quand Détecter l'est, une vulnérabilité toujours."
 
 msgid "A misconfiguration's gain is what fixing every failing asset of that control removes, on your assets or on the endpoints of the third party who has to fix them."
 msgstr "Le gain d'une mauvaise configuration est ce que retire la correction de chaque actif en échec de ce contrôle, sur vos actifs ou sur les points d'accès du tiers qui doit les corriger."
@@ -2332,6 +2332,9 @@ msgstr "Une technique hors catégorie reste visible mais ne compte jamais dans l
 
 msgid "A technique states what the flaw allows, never that anyone did it here."
 msgstr "Une technique dit ce que la faille permet, jamais que quelqu'un l'a fait ici."
+
+msgid "A test without its result"
+msgstr "Un test sans son résultat"
 
 msgid "A threat actor weighs less as its latest known activity ages. The half-life is the number of days after which that weight is halved. Observed anchors come from the reported start or stop date of an activity, authored anchors only from the date the intelligence relationship was written, so they deserve a slower decay."
 msgstr "Un acteur pèse moins à mesure que sa dernière activité connue vieillit. La demi-vie est le nombre de jours au bout duquel ce poids est divisé par deux. Les ancrages observés proviennent de la date de début ou de fin rapportée d'une activité, les ancrages déclarés uniquement de la date de rédaction de la relation de renseignement, ils méritent donc une décroissance plus lente."
@@ -2955,6 +2958,9 @@ msgstr "Une évaluation note votre organisation sur un référentiel, exigence p
 msgid "An asset at the worst level counts for one. An asset below counts for less the further it is: 4 points under, it weighs about a fiftieth of an asset."
 msgstr "Un actif au niveau du pire compte pour un. Un actif plus bas compte d'autant moins qu'il en est loin : à 4 points sous le pire, il pèse environ un cinquantième d'actif."
 
+msgid "An attack simulation naming nothing it tests, or a compliance check naming an attack"
+msgstr "Une simulation d'attaque qui ne nomme rien de ce qu'elle teste, ou une vérification de conformité qui nomme une attaque"
+
 msgid "An attempt is an attack carried out, whether it succeeds or not."
 msgstr "Une tentative est un passage à l'acte, qu'il aboutisse ou non."
 
@@ -2972,9 +2978,6 @@ msgstr "Une erreur est survenue lors de la lecture des CVE de cette menace. Veui
 
 msgid "An exact value holds {MAPPING_RULE_TEXT_MAX_LENGTH} characters at most."
 msgstr "Une valeur exacte compte {MAPPING_RULE_TEXT_MAX_LENGTH} caractères au plus."
-
-msgid "An expectation without its result"
-msgstr "Une attente sans son résultat"
 
 msgid "An expression cannot refer back to an earlier group, which would slow every sync."
 msgstr "Une expression ne peut pas renvoyer à un groupe précédent, ce qui ralentirait chaque synchronisation."
@@ -3648,6 +3651,18 @@ msgstr "prérequis d'attaque présents"
 
 msgid "Attack run outcomes"
 msgstr "Issues des attaques simulées"
+
+msgid "Attack simulation"
+msgstr "Simulation d'attaque"
+
+msgid "Attack simulation finding"
+msgstr "Finding de simulation d'attaque"
+
+msgid "Attack simulations that test a defence by detection, held of total: the attacks a simulation ran against it."
+msgstr "Simulations d'attaque qui testent une défense par la détection, tenues sur le total : les attaques qu'une simulation a lancées contre elle."
+
+msgid "Attack simulations that test a defence by prevention, held of total: the attacks a simulation ran against it."
+msgstr "Simulations d'attaque qui testent une défense par la prévention, tenues sur le total : les attaques qu'une simulation a lancées contre elle."
 
 msgid "Attack surface"
 msgstr "Surface d'attaque"
@@ -4485,6 +4500,21 @@ msgstr "Conformité"
 
 msgid "COMPLIANCE"
 msgstr "CONFORMITÉ"
+
+msgid "Compliance check"
+msgstr "Vérification de conformité"
+
+msgid "Compliance check finding"
+msgstr "Finding de vérification de conformité"
+
+msgid "Compliance check: none fails here"
+msgstr "Vérification de conformité : aucune en échec ici"
+
+msgid "Compliance check: not counted by the filter"
+msgstr "Vérification de conformité : non comptée par le filtre"
+
+msgid "Compliance checks, held of total: the post-quantum TLS checks, for one."
+msgstr "Vérifications de conformité, tenues sur le total : les contrôles TLS post-quantiques, par exemple."
 
 msgid "Compliant"
 msgstr "Conformes"
@@ -6394,26 +6424,8 @@ msgstr "Déplier la section"
 msgid "Expectation"
 msgstr "Attente"
 
-msgid "Expectation finding"
-msgstr "Finding d'attente"
-
-msgid "Expectation: none fails here"
-msgstr "Attente : aucune en échec ici"
-
-msgid "Expectation: not counted by the filter"
-msgstr "Attente : non comptée par le filtre"
-
 msgid "Expectations across the estate"
 msgstr "Les attentes sur le parc"
-
-msgid "Expectations that test a defence by detection, held of total: the attacks a simulation ran against it."
-msgstr "Attentes qui testent une défense par la détection, tenues sur le total : les attaques qu'une simulation a lancées contre elle."
-
-msgid "Expectations that test a defence by prevention, held of total: the attacks a simulation ran against it."
-msgstr "Attentes qui testent une défense par la prévention, tenues sur le total : les attaques qu'une simulation a lancées contre elle."
-
-msgid "Expectations that test no defence, held of total: the post-quantum TLS checks, for one."
-msgstr "Attentes qui ne testent aucune défense, tenues sur le total : les contrôles TLS post-quantiques, par exemple."
 
 msgid "Expected"
 msgstr "Attendu"
@@ -7012,8 +7024,8 @@ msgstr "Suivre dans Intégrations"
 msgid "Follows the category's own winning source, dropped if a hand-set category no longer places it there. Reported — {reported}"
 msgstr "Suit la source retenue pour la catégorie ; abandonnée si une catégorie définie manuellement ne l'inclut plus. Signalé — {reported}"
 
-msgid "For an expectation: the defence family and the function"
-msgstr "Pour une attente : la famille de défense et la fonction"
+msgid "For an attack simulation: the defence family and the function"
+msgstr "Pour une simulation d'attaque : la famille de défense et la fonction"
 
 msgid "Forever"
 msgstr "Pour toujours"
@@ -9564,8 +9576,8 @@ msgstr "Aucun export n'a encore été tenté."
 msgid "No export was attempted for longer than the export interval: no process that runs jobs seems to be sending."
 msgstr "Aucun export n'a été tenté depuis plus longtemps que l'intervalle d'export : aucun processus qui exécute des jobs ne semble envoyer."
 
-msgid "No failed expectation"
-msgstr "Aucune attente en échec"
+msgid "No failed compliance check"
+msgstr "Aucune vérification de conformité en échec"
 
 msgid "No figure shows a change: neither the known exploited flag nor an asset's exposure keeps a history."
 msgstr "Aucun chiffre n'affiche de variation : ni l'indicateur d'exploitation connue ni l'exposition d'un actif ne gardent d'historique."
@@ -9756,8 +9768,8 @@ msgstr "Aucun message n'est encore arrivé. Envoyez-en un avec le jeton."
 msgid "No misconfiguration"
 msgstr "Aucune mauvaise configuration"
 
-msgid "No misconfiguration and no failed expectation opens it here"
-msgstr "Aucune mauvaise configuration ni aucune attente en échec ne l'ouvre ici"
+msgid "No misconfiguration and no failed compliance check opens it here"
+msgstr "Aucune mauvaise configuration ni aucune vérification de conformité en échec ne l'ouvre ici"
 
 msgid "No month found"
 msgstr "Aucun mois trouvé"
@@ -10653,8 +10665,8 @@ msgstr "Retour sur un an"
 msgid "Only"
 msgstr "Uniquement"
 
-msgid "Only an expectation passes"
-msgstr "Seule une attente peut être réussie"
+msgid "Only an attack simulation or a compliance check passes"
+msgstr "Seule une simulation d'attaque ou une vérification de conformité peut être réussie"
 
 msgid "Only assets synchronised from OpenAEV can be endpoints: its post-quantum TLS check tests them."
 msgstr "Seuls les actifs synchronisés depuis OpenAEV peuvent être des endpoints : son contrôle TLS post-quantique les teste."
@@ -10926,8 +10938,8 @@ msgstr "OpenCTI n'est pas lié au XTM One de cette plateforme : OpenCRQ ne peut 
 msgid "OpenCTI or XTM One did not answer, so OpenCRQ shows threats from OpenCTI only when they carry no marking and no sharing restriction. They come back once the answer does. If this lasts, tell an administrator."
 msgstr "OpenCTI ou XTM One n'a pas répondu : OpenCRQ n'affiche donc les menaces provenant d'OpenCTI que si elles ne portent aucun marquage ni restriction de partage. Elles reviennent dès que la réponse revient. Si cela dure, prévenez un administrateur."
 
-msgid "Opened by a failed expectation"
-msgstr "Ouverte par une attente en échec"
+msgid "Opened by a failed compliance check"
+msgstr "Ouverte par une vérification de conformité en échec"
 
 msgid "Opened by a misconfiguration"
 msgstr "Ouverte par une mauvaise configuration"
@@ -10935,11 +10947,11 @@ msgstr "Ouverte par une mauvaise configuration"
 msgid "Opened by a vulnerability"
 msgstr "Ouverte par une vulnérabilité"
 
-msgid "opened by a vulnerability, a misconfiguration or a failed expectation, neither prevented nor detected"
-msgstr "ouvertes par une vulnérabilité, une mauvaise configuration ou une attente en échec, ni bloquées ni détectées"
+msgid "opened by a vulnerability, a misconfiguration or a failed compliance check, neither prevented nor detected"
+msgstr "ouvertes par une vulnérabilité, une mauvaise configuration ou une vérification de conformité en échec, ni bloquées ni détectées"
 
-msgid "opened by a vulnerability, a misconfiguration or a failed expectation, never tested here"
-msgstr "ouvertes par une vulnérabilité, une mauvaise configuration ou une attente en échec, jamais testées ici"
+msgid "opened by a vulnerability, a misconfiguration or a failed compliance check, never tested here"
+msgstr "ouvertes par une vulnérabilité, une mauvaise configuration ou une vérification de conformité en échec, jamais testées ici"
 
 msgid "Opened on"
 msgstr "Ouvert le"
@@ -13887,8 +13899,8 @@ msgstr "Application monopage"
 msgid "Site served to browsers"
 msgstr "Site servi aux navigateurs"
 
-msgid "Six readings per technique, and the verdict they give: whether the asset's category carries it, whether a vulnerability finding, a misconfiguration or a failed expectation opens it here, and whether OpenAEV's prevention and detection tests on this asset held it."
-msgstr "Six lectures par technique, et le verdict qu'elles donnent : si la catégorie de l'actif la porte, si un finding de vulnérabilité, une mauvaise configuration ou une attente en échec l'ouvre ici, et si les tests de prévention et de détection d'OpenAEV sur cet actif l'ont tenue."
+msgid "Six readings per technique, and the verdict they give: whether the asset's category carries it, whether a vulnerability finding, a misconfiguration or a failed compliance check opens it here, and whether OpenAEV's prevention and detection tests on this asset held it."
+msgstr "Six lectures par technique, et le verdict qu'elles donnent : si la catégorie de l'actif la porte, si un finding de vulnérabilité, une mauvaise configuration ou une vérification de conformité en échec l'ouvre ici, et si les tests de prévention et de détection d'OpenAEV sur cet actif l'ont tenue."
 
 msgid "Size"
 msgstr "Taille"
@@ -15040,8 +15052,8 @@ msgstr "Les findings de ce scénario sont indisponibles : ce scénario n'est pas
 msgid "The findings of this control could not be read. Reload the page to try again."
 msgstr "Les findings de ce contrôle n'ont pas pu être lus. Rechargez la page pour réessayer."
 
-msgid "The first matching rule wins. Out of category: the category does not carry the technique and nothing opens it here. Held: tested, and every prevention or every detection test held. Exposed: opened by a vulnerability, a misconfiguration or a failed expectation, tested, held by neither. Open, untested: opened by a vulnerability, a misconfiguration or a failed expectation, never tested here. Not held: tested, held by neither, nothing opens it. Not assessed: none of these."
-msgstr "La première règle qui s'applique l'emporte. Hors catégorie : la catégorie ne porte pas la technique et rien ne l'ouvre ici. Tenue : testée, et tous les tests de prévention ou tous les tests de détection l'ont tenue. Exposée : ouverte par une vulnérabilité, une mauvaise configuration ou une attente en échec, testée, tenue par aucun. Ouverte, non testée : ouverte par une vulnérabilité, une mauvaise configuration ou une attente en échec, jamais testée ici. Non tenue : testée, tenue par aucun, rien ne l'ouvre. Non évaluée : aucun de ces cas."
+msgid "The first matching rule wins. Out of category: the category does not carry the technique and nothing opens it here. Held: tested, and every prevention or every detection test held. Exposed: opened by a vulnerability, a misconfiguration or a failed compliance check, tested, held by neither. Open, untested: opened by a vulnerability, a misconfiguration or a failed compliance check, never tested here. Not held: tested, held by neither, nothing opens it. Not assessed: none of these."
+msgstr "La première règle qui s'applique l'emporte. Hors catégorie : la catégorie ne porte pas la technique et rien ne l'ouvre ici. Tenue : testée, et tous les tests de prévention ou tous les tests de détection l'ont tenue. Exposée : ouverte par une vulnérabilité, une mauvaise configuration ou une vérification de conformité en échec, testée, tenue par aucun. Ouverte, non testée : ouverte par une vulnérabilité, une mauvaise configuration ou une vérification de conformité en échec, jamais testée ici. Non tenue : testée, tenue par aucun, rien ne l'ouvre. Non évaluée : aucun de ces cas."
 
 msgid "The first time a worker claimed this run, not when it was put in the queue."
 msgstr "La première prise par un worker, pas la mise en file."
@@ -16531,8 +16543,11 @@ msgstr "Annuler une fusion dans « {name} »"
 msgid "Undo a merge…"
 msgstr "Annuler une fusion…"
 
-msgid "Unique expectation finding"
-msgstr "Finding unique d'attente"
+msgid "Unique attack simulation finding"
+msgstr "Finding unique de simulation d'attaque"
+
+msgid "Unique compliance check finding"
+msgstr "Finding unique de vérification de conformité"
 
 msgid "Unique finding"
 msgstr "Finding unique"
@@ -16898,8 +16913,8 @@ msgstr "Finding de vulnérabilité"
 msgid "Vulnerability scanner"
 msgstr "Scanner de vulnérabilités"
 
-msgid "Vulnerability, misconfiguration or expectation"
-msgstr "Vulnérabilité, mauvaise configuration ou attente"
+msgid "Vulnerability, misconfiguration, attack simulation or compliance check"
+msgstr "Vulnérabilité, mauvaise configuration, simulation d'attaque ou vérification de conformité"
 
 msgid "Vulnerability: no finding"
 msgstr "Vulnérabilité : aucun finding"
@@ -16983,8 +16998,8 @@ msgstr "Pèse sur"
 msgid "weight"
 msgstr "poids"
 
-msgid "What a bad outcome lowers, opens or, for an expectation, measures."
-msgstr "Ce qu'un mauvais résultat abaisse, ouvre ou, pour une attente, mesure."
+msgid "What a bad outcome lowers, opens or, for an attack simulation or a compliance check, measures."
+msgstr "Ce qu'un mauvais résultat abaisse, ouvre ou, pour une simulation d'attaque ou une vérification de conformité, mesure."
 
 msgid "What a landed attempt costs. The potential impact is what the asset is worth, narrowed by how much of it this flaw reaches, before any control. What the controls let through on the techniques that follow the breach then narrows it. Those techniques run wherever the attacker goes next, so their controls are measured on the whole estate, never on this asset's family alone."
 msgstr "Ce que coûte une tentative qui aboutit. L'impact potentiel est ce que vaut l'actif, réduit à la part que cette faille en atteint, avant tout contrôle. Ce que les contrôles laissent passer sur les techniques qui suivent la compromission le réduit ensuite. Ces techniques s'exécutent partout où l'attaquant va ensuite, donc leurs contrôles sont mesurés sur tout le parc, jamais sur la seule famille de cet actif."

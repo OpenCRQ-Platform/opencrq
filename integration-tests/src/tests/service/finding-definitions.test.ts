@@ -153,7 +153,7 @@ describe('Finding definitions', () => {
     };
     expect(await definitions()).toEqual(expect.arrayContaining([
       ...TLS_PQC_CHECK_KINDS.map((kind) => expect.objectContaining({
-        kind: 'expectation', code: codes[kind], identifier: codes[kind], name: TLS_PQC_CHECK_NAMES[kind], testsTechniques: null,
+        kind: 'compliance_check', code: codes[kind], identifier: codes[kind], name: TLS_PQC_CHECK_NAMES[kind], testsTechniques: null,
       })),
       expect.objectContaining({ kind: 'misconfiguration', code: 'unrecognised_line', identifier: 'unrecognised_line', name: 'Unrecognised line' }),
     ]));
@@ -175,7 +175,7 @@ describe('Finding definitions', () => {
     ]);
 
     const expectation = (code: string, testsFunction: string, testsFamily: string | null) => ({
-      kind: 'expectation', identifier: code, code, name: technique.name, testsTechniques: [technique.externalId], testsFunction, testsFamily,
+      kind: 'attack_simulation', identifier: code, code, name: technique.name, testsTechniques: [technique.externalId], testsFunction, testsFamily,
     });
     expect((await definitions()).map(({ id: _id, ...definition }) => definition)).toEqual([
       expectation(`${technique.externalId}:detection:`, 'detect', null),
@@ -274,7 +274,7 @@ describe('Finding definitions', () => {
       where e.id = ${findingId}`);
     expect(filed.stored).toEqual(filed.rule);
     expect(filed.stored).toEqual({
-      id: findingId, kind: 'expectation', identifier: `T1003:${expectationType}:`, code: `T1003:${expectationType}:`, name: technique.name,
+      id: findingId, kind: 'attack_simulation', identifier: `T1003:${expectationType}:`, code: `T1003:${expectationType}:`, name: technique.name,
       tests_techniques: ['T1003'], tests_function: testsFunction, tests_family: null,
     });
   });

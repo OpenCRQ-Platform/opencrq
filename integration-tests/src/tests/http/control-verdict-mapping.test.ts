@@ -215,7 +215,7 @@ describe('A control\'s verdict on an asset, read from the mapping and the observ
     await rule('By code', 'NDR', { kind: 'misconfiguration', code: { match: 'exact', value: 'RDP-OPEN' } });
     await rule('By sub-source', 'PATCH', { subSource: 'nuclei' });
     await rule('By source', 'SEG', { source: 'openaev', kind: 'misconfiguration' });
-    await rule('By what it tests', 'EDR', { kind: 'expectation', code: { match: 'exact', value: TLS_PQC_CHECK_CODES.no_hybrid_key_exchange } });
+    await rule('By what it tests', 'EDR', { kind: 'compliance_check', code: { match: 'exact', value: TLS_PQC_CHECK_CODES.no_hybrid_key_exchange } });
     await openaev([
       weaknessMessage({ id: 'listing', assetId: named, observedAt: daysAgo(1), name: 'Directory listing' }),
       { ...weaknessMessage({ id: 'rdp', assetId: coded, observedAt: daysAgo(1), name: 'RDP' }), subject: { code: 'RDP-OPEN', name: 'RDP' } },

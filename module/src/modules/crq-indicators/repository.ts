@@ -18,6 +18,7 @@ import {
   decidingMappingRow, definitionsDecidingControls, findAssetCheckVerdicts, findAssetFindingVerdicts, findCountedFindings, findMeasuredControls, findOffFamilyFindings, isOneOfDefinitions, measuringDefinitions,
 } from '../control-points/check-runs';
 import { LATERAL_ON } from '../../db/lateral';
+import { isTestKind } from '../supporting-assets/finding-kind';
 import { defineRepository } from '../../registry';
 import { entryTechniqueApplies } from '../attack-surfaces/entry-applicability';
 import { SILENT_FLAW_THREAT } from '../cve/silent-flaw-threat';
@@ -1033,7 +1034,7 @@ export const crqIndicatorsRepository = defineRepository({
     const definitions = views.findingDefinitions;
     const observation = views.assetEvidenceSources;
     const mappings = views.findingDefinitionMappings;
-    const isExpectation = sql`${definitions.kind} = 'expectation'`;
+    const isExpectation = isTestKind(definitions.kind);
     const observedAt = sql`coalesce(${observation.lastSeenAt}, ${observation.observedAt})`;
     // bounded-by: the controls of the catalogue times the asset families
     return db

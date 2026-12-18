@@ -12,10 +12,10 @@ const vulnerability: ObservationMessage = {
   status: 'open',
 };
 
-const expectation: ObservationMessage = {
+const attack: ObservationMessage = {
   ...vulnerability,
   id: 'asset-1:T1059.001:prevention',
-  kind: 'expectation',
+  kind: 'attack_simulation',
   subject: { code: 'T1059.001:prevention:EDR', name: 'PowerShell' },
   tests: { techniques: ['T1059.001'], function: 'prevent', defenceFamily: 'EDR' },
   result: 'fail',
@@ -27,7 +27,7 @@ const everyField = {
   observedAt: '2026-12-10T21:44:00Z',
   status: 'open',
   asset: { sourceAssetId: 'oaev-asset-7', hints: { hostname: 'pay-gw-01', fqdn: 'pay-gw-01.acme.example', cloudId: null } },
-  kind: 'expectation',
+  kind: 'attack_simulation',
   subSource: 'tls-pqc',
   subject: { code: 'hybrid_key_exchange', name: 'Hybrid key exchange', description: 'The endpoint negotiates a hybrid post-quantum key exchange.', cwe: ['CWE-327'] },
   result: 'fail',
@@ -53,10 +53,24 @@ const refusal = (input: unknown) => {
 };
 
 describe('parseObservationMessage', () => {
-  it('accepts a vulnerability, a misconfiguration and an expectation that follow the rules', () => {
+  it('accepts a vulnerability, a misconfiguration, an attack simulation and a compliance check that follow the rules', () => {
     expect(refusal(vulnerability)).toBeNull();
     expect(refusal({ ...vulnerability, kind: 'misconfiguration', subject: { name: 'SMB signing not required' } })).toBeNull();
-    expect(refusal(expectation)).toBeNull();
+    expect(refusal(attack)).toBeNull();
+    expect(refusal({ ...attack, kind: 'compliance_check', tests: undefined, subject: { code: 'tls13_supported', name: 'TLS 1.3 supported' } })).toBeNull();
+  });
+
+  it('files an expectation as an attack simulation when it says what it tests, and as a compliance check otherwise', () => {
+    const kindOf = (message: unknown) => {
+      const parsed = parseObservationMessage(message);
+      return 'message' in parsed ? parsed.message.kind : parsed.refusal;
+    };
+
+    expect(kindOf({ ...attack, kind: 'expectation' })).toBe('attack_simulation');
+    expect(kindOf({ ...attack, kind: 'expectation', tests: { function: 'detect' } })).toBe('attack_simulation');
+    expect(kindOf({ ...attack, kind: 'expectation', tests: { defenceFamily: 'WAF' } })).toBe('attack_simulation');
+    expect(kindOf({ ...attack, kind: 'expectation', tests: undefined, subject: { code: 'tls13_supported' } })).toBe('compliance_check');
+    expect(kindOf({ ...attack, kind: 'expectation', result: null })).toBe('result_missing');
   });
 
   it('accepts a message carrying every field of the contract, its date read from its text', () => {
@@ -77,7 +91,7 @@ describe('parseObservationMessage', () => {
       expect(refusal({ ...vulnerability, [field]: 'x' }), field).toBe('invalid_message');
     }
     expect(refusal({ ...vulnerability, subject: { code: 'CVE-2024-38063', namespace: 'cve' } })).toBe('invalid_message');
-    expect(refusal({ ...expectation, tests: { ...expectation.tests, platform: 'EDR' } })).toBe('invalid_message');
+    expect(refusal({ ...attack, tests: { ...attack.tests, platform: 'EDR' } })).toBe('invalid_message');
     expect(refusal({ ...everyField, provenance: { ...everyField.provenance, simulation: 'sim-12' } })).toBe('invalid_message');
   });
 
@@ -88,7 +102,7 @@ describe('parseObservationMessage', () => {
     expect(refusal({ ...vulnerability, observedAt: 'yesterday' })).toBe('invalid_message');
     expect(refusal({ ...vulnerability, severity: { level: 'severe' } })).toBe('invalid_message');
     expect(refusal({ ...vulnerability, subject: { code: 'CVE-2024-38063', cwe: ['327'] } })).toBe('invalid_message');
-    expect(refusal({ ...expectation, tests: { techniques: ['PowerShell'] } })).toBe('invalid_message');
+    expect(refusal({ ...attack, tests: { techniques: ['PowerShell'] } })).toBe('invalid_message');
     expect(refusal({ ...everyField, effects: { controls: [{ id: 'DIT-PQC', measures: { reach: 1.5 } }] } })).toBe('invalid_message');
   });
 
@@ -106,14 +120,23 @@ describe('parseObservationMessage', () => {
     expect(refusal({ ...vulnerability, version: '2.0' })).toBe('unknown_version');
   });
 
-  it('refuses a result on a defect and an expectation without one', () => {
+  it('refuses a result on a defect and a test without one', () => {
     expect(refusal({ ...vulnerability, result: 'fail' })).toBe('result_not_allowed');
-    expect(refusal({ ...expectation, result: null })).toBe('result_missing');
+    expect(refusal({ ...attack, result: null })).toBe('result_missing');
+    expect(refusal({ ...attack, kind: 'compliance_check', tests: undefined, result: null })).toBe('result_missing');
+  });
+
+  it('refuses an attack simulation naming nothing it tests and a compliance check naming an attack', () => {
+    expect(refusal({ ...attack, tests: undefined })).toBe('tests_contradict_kind');
+    expect(refusal({ ...attack, subSource: 'tls-pqc', tests: {}, subject: { code: 'tls13_supported' } })).toBe('tests_contradict_kind');
+    expect(refusal({ ...attack, kind: 'compliance_check' })).toBe('tests_contradict_kind');
+    expect(refusal({ ...attack, kind: 'compliance_check', tests: { defenceFamily: 'WAF' } })).toBe('tests_contradict_kind');
   });
 
   it('refuses a status its kind does not allow', () => {
     for (const status of ['fixed', 'withdrawn', 'not_reported'] as const) {
-      expect(refusal({ ...expectation, status })).toBe('status_not_allowed');
+      expect(refusal({ ...attack, status })).toBe('status_not_allowed');
+      expect(refusal({ ...attack, kind: 'compliance_check', tests: undefined, status })).toBe('status_not_allowed');
     }
     expect(refusal({ ...vulnerability, status: 'retired' })).toBe('status_not_allowed');
   });

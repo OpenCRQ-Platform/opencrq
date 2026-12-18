@@ -70,9 +70,15 @@ export const fleetTotal = (control: ProtectingControl): { verdicts: Verdicts, te
 
 export type ResultLine = ProtectingControl['results'][number];
 
-/** The type a result line's findings take on the findings lists: a defect is a misconfiguration, a check or an attack an expectation. */
-export const resultLineFindingType = (type: AssetResultLineType): Extract<FindingDefinitionKind, 'expectation' | 'misconfiguration'> =>
-  (type === 'defect' ? 'misconfiguration' : 'expectation');
+/** The type a result line's findings take on the findings lists: a defect is a misconfiguration, a check a compliance check, an attack an attack simulation. */
+export const resultLineFindingType = (type: AssetResultLineType): Extract<FindingDefinitionKind, 'compliance_check' | 'attack_simulation' | 'misconfiguration'> => {
+  switch (type) {
+    case 'defect': return 'misconfiguration';
+    case 'check': return 'compliance_check';
+    case 'simulated-attacks': return 'attack_simulation';
+    default: return type satisfies never;
+  }
+};
 
 export interface ProtectedByFilter {
   result?: ControlResult,

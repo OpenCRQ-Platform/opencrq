@@ -1,9 +1,10 @@
 import type { CatalogueEdgeFunction } from '../controls/capability/constants';
 import type { ExpectationFunction, FindingDefinitionKind, ObservationSource } from '../supporting-assets/constants';
 import type { MappingChange, MappingChangeCause, MappingOrigin, MappingRuleMode } from './constants';
+import { isTestFindingKind } from '../supporting-assets/constants';
 
 /**
- * What a value does to its control or layer: a failure lowers it, an expectation whose mapping
+ * What a value does to its control or layer: a failure lowers it, a test whose mapping
  * measures it reads it asset by asset, and one testing a defence votes on its tested efficacy.
  */
 export type MappingEffect = 'fails' | 'measures' | 'votes';
@@ -130,7 +131,7 @@ const effectOf = (definition: MappingDefinition | undefined, measures: boolean):
   if (measures) {
     return 'measures';
   }
-  return definition?.kind === 'expectation' && definition.testsFamily !== null ? 'votes' : 'fails';
+  return definition !== undefined && isTestFindingKind(definition.kind) && definition.testsFamily !== null ? 'votes' : 'fails';
 };
 
 /**

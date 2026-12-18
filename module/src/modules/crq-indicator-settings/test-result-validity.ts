@@ -1,5 +1,6 @@
 import type { FindingDefinitionKind, FindingListState } from '../supporting-assets/constants';
 import { SCAN_RECENCY_DAYS } from '../controls/capability/scan-reading';
+import { isTestFindingKind } from '../supporting-assets/constants';
 
 const DAY_MS = 86_400_000;
 
@@ -34,7 +35,7 @@ export const staleTest = (
   validity: TestResultValidity,
   now: Date,
 ): StaleTest | null => {
-  if (finding.type !== 'expectation' || (finding.listState !== 'applicable' && finding.listState !== 'passed')) {
+  if (!isTestFindingKind(finding.type) || (finding.listState !== 'applicable' && finding.listState !== 'passed')) {
     return null;
   }
   const since = finding.lastEvaluatedAt ?? finding.firstSeenAt;

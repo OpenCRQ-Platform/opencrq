@@ -13,7 +13,7 @@ const UniqueTechniqueFindingMappingTab = () => {
   );
 };
 
-export const Route = createFileRoute('/_auth/$tenantId/{-$organizationId}/findings/technique/$externalId/$expectationType/mapping')({
+export const Route = createFileRoute('/_auth/$tenantId/{-$organizationId}/findings/attack_simulation/$externalId/$expectationType/mapping')({
   loader: () => ({ crumb: t`Mapping` }),
   component: UniqueTechniqueFindingMappingTab,
 });

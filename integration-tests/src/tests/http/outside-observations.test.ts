@@ -122,7 +122,7 @@ describe('Observations posted by an outside source (HTTP)', () => {
     expect(await controls()).toEqual([]);
 
     const [{ id: capabilityId }] = await db.select({ id: controlCapabilities.id }).from(controlCapabilities).where(eq(controlCapabilities.externalId, 'EDR'));
-    await services.withOrigin(adminOrigin).controlPoints.createMappingRule(ruleInput('EDR family', capabilityId, { kind: 'expectation', testsFamily: 'EDR' }));
+    await services.withOrigin(adminOrigin).controlPoints.createMappingRule(ruleInput('EDR family', capabilityId, { kind: 'attack_simulation', testsFamily: 'EDR' }));
     expect(await controls()).toEqual([]);
     await post(plainToken, { messages: [{ ...message, observedAt: new Date() }] });
     expect(await controls()).toEqual(['rule:EDR']);

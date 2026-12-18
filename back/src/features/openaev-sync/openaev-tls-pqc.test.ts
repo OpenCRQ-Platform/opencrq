@@ -314,7 +314,7 @@ describe('buildTlsPqcMessages', () => {
       location: { port: 443 },
       provenance: { run: 'simulation-9', runName: 'Weekly TLS run', inject: 'inject-9', link: 'finding-7' },
       evidence: 'example.com:443: TLS 1.3 not supported',
-      kind: 'expectation',
+      kind: 'compliance_check',
       subject: { code: 'tls13_supported', name: 'TLS 1.3 supported' },
       result: 'fail',
       effects: {

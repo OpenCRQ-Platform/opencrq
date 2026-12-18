@@ -3,7 +3,7 @@ import type { PgColumn } from 'drizzle-orm/pg-core';
 import type { RepositoryContext } from '../../registry';
 import type { EvidenceState, FindingListState } from './constants';
 import { and, desc, eq, isNotNull, lte, sql } from 'drizzle-orm';
-import { findingDefinitionKind } from './finding-kind';
+import { findingDefinitionKind, isTestKind } from './finding-kind';
 import { verdictScenario } from './test-runs';
 
 /**
@@ -113,7 +113,7 @@ export const findingListState = (views: RepositoryContext['views'], definitionKi
 /** `findingListState` of any state and cause, such as a history row's. */
 export const listStateOf = (state: SQLWrapper, origin: SQLWrapper, definitionKind: SQLWrapper) => sql<FindingListState>`case
   when ${state} = 'applicable' then 'applicable'
-  when ${origin} = 'not_exposed' and ${definitionKind} = 'expectation' then 'passed'
+  when ${origin} = 'not_exposed' and ${isTestKind(definitionKind)} then 'passed'
   when ${origin} in ('not_exposed', 'no_longer_reported') then 'resolved'
   else 'set_aside'
 end`;

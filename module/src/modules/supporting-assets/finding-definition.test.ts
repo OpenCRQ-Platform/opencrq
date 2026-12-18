@@ -53,9 +53,9 @@ describe('findingDefinitionOfMessage', () => {
       });
   });
 
-  it('keeps what an expectation tests', () => {
+  it('keeps what an attack tests', () => {
     const definition = findingDefinitionOfMessage(message({
-      kind: 'expectation',
+      kind: 'attack_simulation',
       result: 'fail',
       subject: { code: 'T1059.001:prevention:EDR', name: 'PowerShell' },
       tests: { techniques: ['T1059.001'], function: 'prevent', defenceFamily: 'EDR' },

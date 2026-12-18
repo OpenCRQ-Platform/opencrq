@@ -9,7 +9,8 @@ export const findingTypeLabel = (type: FindingDefinitionKind): string => {
   switch (type) {
     case 'vulnerability': return t`Vulnerability`;
     case 'misconfiguration': return t`Misconfiguration`;
-    case 'expectation': return t`Expectation`;
+    case 'attack_simulation': return t`Attack simulation`;
+    case 'compliance_check': return t`Compliance check`;
     default: return type satisfies never;
   }
 };

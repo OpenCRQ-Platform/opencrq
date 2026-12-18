@@ -5,7 +5,7 @@ import type { inferRouterOutputs } from '@trpc/server';
 import { Button, Chip, Icon, Paper, Skeleton, SkeletonGroup, Text } from '@filigran/design-system';
 import { plural, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
-import { SCENARIO_FINDING_OPERATOR_FILTERS, SCENARIO_FINDING_SORT_KEYS, SCENARIO_FINDING_TYPE_FILTERS } from '@app/module/client';
+import { isTestFindingKind, SCENARIO_FINDING_OPERATOR_FILTERS, SCENARIO_FINDING_SORT_KEYS, SCENARIO_FINDING_TYPE_FILTERS } from '@app/module/client';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import type { FunctionComponent, ReactElement } from 'react';
@@ -113,7 +113,7 @@ const RiskScenarioAllFindings: FunctionComponent<RiskScenarioFindingsProps> = ({
       cell: ({ row }): ReactElement => (
         <EvidenceStateChip
           state={row.original.currentState ?? 'applicable'}
-          kind={row.original.findingType === 'expectation' ? 'technique' : 'cve'}
+          kind={isTestFindingKind(row.original.findingType) ? 'technique' : 'cve'}
           origin={row.original.stateOrigin}
           dismissalType={row.original.dismissalType}
         />

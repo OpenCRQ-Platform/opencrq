@@ -33,7 +33,7 @@ describe('findingColumnsOf', () => {
 
   it('files a tested technique under the technique, the function, the defence family and the scenario it was played in', () => {
     const message = valid({
-      kind: 'expectation',
+      kind: 'attack_simulation',
       subject: { code: 'T1059.001:detection:SIEM' },
       tests: { techniques: ['T1059.001'], function: 'detect', defenceFamily: 'SIEM' },
       result: 'fail',
@@ -51,13 +51,14 @@ describe('findingColumnsOf', () => {
   });
 
   it('files a tls-pqc check under its kind, read back from its code, on the port of its location', () => {
-    const check = valid({ kind: 'expectation', subSource: 'tls-pqc', subject: { code: 'tls13_supported' }, result: 'pass', location: { port: 443 } });
+    const check = valid({ kind: 'compliance_check', subSource: 'tls-pqc', subject: { code: 'tls13_supported' }, result: 'pass', location: { port: 443 } });
 
     expect(findingColumnsOf('openaev', check, references))
       .toEqual({ ...none, misconfigurationCheck: 'tls-pqc', misconfigurationKind: 'no_tls13', misconfigurationPort: 443 });
     expect(findingColumnsOf('openaev', valid({ kind: 'misconfiguration', subSource: 'tls-pqc', subject: { code: 'unrecognised_line' } }), references))
       .toEqual({ ...none, misconfigurationCheck: 'tls-pqc', misconfigurationKind: 'unrecognised_line' });
     expect(findingColumnsOf('openaev', valid({ ...check, subject: { code: 'no_such_check' } }), references)).toBeNull();
+    expect(findingColumnsOf('openaev', valid({ ...check, kind: 'attack_simulation', tests: { defenceFamily: 'TLS' } }), references)).toBeNull();
   });
 
   it('files a weakness by its name under the check of the source that reports it, and nothing for a source that reports none', () => {

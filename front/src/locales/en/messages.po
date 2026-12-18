@@ -635,8 +635,8 @@ msgstr "{count, plural, one {# endpoint} other {# endpoints}}"
 msgid "{count, plural, one {# exploitation} other {# exploitations}}"
 msgstr "{count, plural, one {# exploitation} other {# exploitations}}"
 
-msgid "{count, plural, one {# failed expectation} other {# failed expectations}}"
-msgstr "{count, plural, one {# failed expectation} other {# failed expectations}}"
+msgid "{count, plural, one {# failed compliance check} other {# failed compliance checks}}"
+msgstr "{count, plural, one {# failed compliance check} other {# failed compliance checks}}"
 
 msgid "{count, plural, one {# finding} other {# findings}}"
 msgstr "{count, plural, one {# finding} other {# findings}}"
@@ -740,14 +740,14 @@ msgstr "{count, plural, one {# with no posture} other {# with no posture}}"
 msgid "{count, plural, one {Carries the data of # scenario} other {Carries the data of # scenarios}}"
 msgstr "{count, plural, one {Carries the data of # scenario} other {Carries the data of # scenarios}}"
 
+msgid "{count, plural, one {Compliance check: # fails here} other {Compliance check: # fail here}}"
+msgstr "{count, plural, one {Compliance check: # fails here} other {Compliance check: # fail here}}"
+
 msgid "{count, plural, one {control not assessed} other {controls not assessed}}"
 msgstr "{count, plural, one {control not assessed} other {controls not assessed}}"
 
 msgid "{count, plural, one {Controls that moved · # selected} other {Controls that moved · # selected}}"
 msgstr "{count, plural, one {Controls that moved · # selected} other {Controls that moved · # selected}}"
-
-msgid "{count, plural, one {Expectation: # fails here} other {Expectation: # fail here}}"
-msgstr "{count, plural, one {Expectation: # fails here} other {Expectation: # fail here}}"
 
 msgid "{count, plural, one {Feeds # control} other {Feeds # controls}}"
 msgstr "{count, plural, one {Feeds # control} other {Feeds # controls}}"
@@ -2189,8 +2189,8 @@ msgstr "A lower bound, knowingly: the discovery rate is fitted on breaches that 
 msgid "A medium worst finding, or a breadth lifting a low one into this band."
 msgstr "A medium worst finding, or a breadth lifting a low one into this band."
 
-msgid "A misconfiguration or a failed expectation opens the techniques its measurement rule names, each through one function of the rule's control. The function filter says what counts: a misconfiguration or a failed expectation when its function is kept, a prevention test when Prevent is, a detection test when Detect is, a vulnerability always."
-msgstr "A misconfiguration or a failed expectation opens the techniques its measurement rule names, each through one function of the rule's control. The function filter says what counts: a misconfiguration or a failed expectation when its function is kept, a prevention test when Prevent is, a detection test when Detect is, a vulnerability always."
+msgid "A misconfiguration or a failed compliance check opens the techniques its measurement rule names, each through one function of the rule's control. The function filter says what counts: a misconfiguration or a failed compliance check when its function is kept, a prevention test when Prevent is, a detection test when Detect is, a vulnerability always."
+msgstr "A misconfiguration or a failed compliance check opens the techniques its measurement rule names, each through one function of the rule's control. The function filter says what counts: a misconfiguration or a failed compliance check when its function is kept, a prevention test when Prevent is, a detection test when Detect is, a vulnerability always."
 
 msgid "A misconfiguration's gain is what fixing every failing asset of that control removes, on your assets or on the endpoints of the third party who has to fix them."
 msgstr "A misconfiguration's gain is what fixing every failing asset of that control removes, on your assets or on the endpoints of the third party who has to fix them."
@@ -2332,6 +2332,9 @@ msgstr "A technique out of category stays visible but never counts in the tiles.
 
 msgid "A technique states what the flaw allows, never that anyone did it here."
 msgstr "A technique states what the flaw allows, never that anyone did it here."
+
+msgid "A test without its result"
+msgstr "A test without its result"
 
 msgid "A threat actor weighs less as its latest known activity ages. The half-life is the number of days after which that weight is halved. Observed anchors come from the reported start or stop date of an activity, authored anchors only from the date the intelligence relationship was written, so they deserve a slower decay."
 msgstr "A threat actor weighs less as its latest known activity ages. The half-life is the number of days after which that weight is halved. Observed anchors come from the reported start or stop date of an activity, authored anchors only from the date the intelligence relationship was written, so they deserve a slower decay."
@@ -2955,6 +2958,9 @@ msgstr "An assessment rates your organization against a framework, requirement b
 msgid "An asset at the worst level counts for one. An asset below counts for less the further it is: 4 points under, it weighs about a fiftieth of an asset."
 msgstr "An asset at the worst level counts for one. An asset below counts for less the further it is: 4 points under, it weighs about a fiftieth of an asset."
 
+msgid "An attack simulation naming nothing it tests, or a compliance check naming an attack"
+msgstr "An attack simulation naming nothing it tests, or a compliance check naming an attack"
+
 msgid "An attempt is an attack carried out, whether it succeeds or not."
 msgstr "An attempt is an attack carried out, whether it succeeds or not."
 
@@ -2972,9 +2978,6 @@ msgstr "An error occurred while reading this threat's CVEs. Please try again."
 
 msgid "An exact value holds {MAPPING_RULE_TEXT_MAX_LENGTH} characters at most."
 msgstr "An exact value holds {MAPPING_RULE_TEXT_MAX_LENGTH} characters at most."
-
-msgid "An expectation without its result"
-msgstr "An expectation without its result"
 
 msgid "An expression cannot refer back to an earlier group, which would slow every sync."
 msgstr "An expression cannot refer back to an earlier group, which would slow every sync."
@@ -3648,6 +3651,18 @@ msgstr "attack requirements present"
 
 msgid "Attack run outcomes"
 msgstr "Attack run outcomes"
+
+msgid "Attack simulation"
+msgstr "Attack simulation"
+
+msgid "Attack simulation finding"
+msgstr "Attack simulation finding"
+
+msgid "Attack simulations that test a defence by detection, held of total: the attacks a simulation ran against it."
+msgstr "Attack simulations that test a defence by detection, held of total: the attacks a simulation ran against it."
+
+msgid "Attack simulations that test a defence by prevention, held of total: the attacks a simulation ran against it."
+msgstr "Attack simulations that test a defence by prevention, held of total: the attacks a simulation ran against it."
 
 msgid "Attack surface"
 msgstr "Attack surface"
@@ -4485,6 +4500,21 @@ msgstr "Compliance"
 
 msgid "COMPLIANCE"
 msgstr "COMPLIANCE"
+
+msgid "Compliance check"
+msgstr "Compliance check"
+
+msgid "Compliance check finding"
+msgstr "Compliance check finding"
+
+msgid "Compliance check: none fails here"
+msgstr "Compliance check: none fails here"
+
+msgid "Compliance check: not counted by the filter"
+msgstr "Compliance check: not counted by the filter"
+
+msgid "Compliance checks, held of total: the post-quantum TLS checks, for one."
+msgstr "Compliance checks, held of total: the post-quantum TLS checks, for one."
 
 msgid "Compliant"
 msgstr "Compliant"
@@ -6394,26 +6424,8 @@ msgstr "Expand section"
 msgid "Expectation"
 msgstr "Expectation"
 
-msgid "Expectation finding"
-msgstr "Expectation finding"
-
-msgid "Expectation: none fails here"
-msgstr "Expectation: none fails here"
-
-msgid "Expectation: not counted by the filter"
-msgstr "Expectation: not counted by the filter"
-
 msgid "Expectations across the estate"
 msgstr "Expectations across the estate"
-
-msgid "Expectations that test a defence by detection, held of total: the attacks a simulation ran against it."
-msgstr "Expectations that test a defence by detection, held of total: the attacks a simulation ran against it."
-
-msgid "Expectations that test a defence by prevention, held of total: the attacks a simulation ran against it."
-msgstr "Expectations that test a defence by prevention, held of total: the attacks a simulation ran against it."
-
-msgid "Expectations that test no defence, held of total: the post-quantum TLS checks, for one."
-msgstr "Expectations that test no defence, held of total: the post-quantum TLS checks, for one."
 
 msgid "Expected"
 msgstr "Expected"
@@ -7012,8 +7024,8 @@ msgstr "Follow in Integrations"
 msgid "Follows the category's own winning source, dropped if a hand-set category no longer places it there. Reported — {reported}"
 msgstr "Follows the category's own winning source, dropped if a hand-set category no longer places it there. Reported — {reported}"
 
-msgid "For an expectation: the defence family and the function"
-msgstr "For an expectation: the defence family and the function"
+msgid "For an attack simulation: the defence family and the function"
+msgstr "For an attack simulation: the defence family and the function"
 
 msgid "Forever"
 msgstr "Forever"
@@ -9564,8 +9576,8 @@ msgstr "No export has been attempted yet."
 msgid "No export was attempted for longer than the export interval: no process that runs jobs seems to be sending."
 msgstr "No export was attempted for longer than the export interval: no process that runs jobs seems to be sending."
 
-msgid "No failed expectation"
-msgstr "No failed expectation"
+msgid "No failed compliance check"
+msgstr "No failed compliance check"
 
 msgid "No figure shows a change: neither the known exploited flag nor an asset's exposure keeps a history."
 msgstr "No figure shows a change: neither the known exploited flag nor an asset's exposure keeps a history."
@@ -9756,8 +9768,8 @@ msgstr "No message has arrived yet. Post one with the token."
 msgid "No misconfiguration"
 msgstr "No misconfiguration"
 
-msgid "No misconfiguration and no failed expectation opens it here"
-msgstr "No misconfiguration and no failed expectation opens it here"
+msgid "No misconfiguration and no failed compliance check opens it here"
+msgstr "No misconfiguration and no failed compliance check opens it here"
 
 msgid "No month found"
 msgstr "No month found"
@@ -10653,8 +10665,8 @@ msgstr "One-year return"
 msgid "Only"
 msgstr "Only"
 
-msgid "Only an expectation passes"
-msgstr "Only an expectation passes"
+msgid "Only an attack simulation or a compliance check passes"
+msgstr "Only an attack simulation or a compliance check passes"
 
 msgid "Only assets synchronised from OpenAEV can be endpoints: its post-quantum TLS check tests them."
 msgstr "Only assets synchronised from OpenAEV can be endpoints: its post-quantum TLS check tests them."
@@ -10926,8 +10938,8 @@ msgstr "OpenCTI is not linked to this platform's XTM One, so OpenCRQ cannot tell
 msgid "OpenCTI or XTM One did not answer, so OpenCRQ shows threats from OpenCTI only when they carry no marking and no sharing restriction. They come back once the answer does. If this lasts, tell an administrator."
 msgstr "OpenCTI or XTM One did not answer, so OpenCRQ shows threats from OpenCTI only when they carry no marking and no sharing restriction. They come back once the answer does. If this lasts, tell an administrator."
 
-msgid "Opened by a failed expectation"
-msgstr "Opened by a failed expectation"
+msgid "Opened by a failed compliance check"
+msgstr "Opened by a failed compliance check"
 
 msgid "Opened by a misconfiguration"
 msgstr "Opened by a misconfiguration"
@@ -10935,11 +10947,11 @@ msgstr "Opened by a misconfiguration"
 msgid "Opened by a vulnerability"
 msgstr "Opened by a vulnerability"
 
-msgid "opened by a vulnerability, a misconfiguration or a failed expectation, neither prevented nor detected"
-msgstr "opened by a vulnerability, a misconfiguration or a failed expectation, neither prevented nor detected"
+msgid "opened by a vulnerability, a misconfiguration or a failed compliance check, neither prevented nor detected"
+msgstr "opened by a vulnerability, a misconfiguration or a failed compliance check, neither prevented nor detected"
 
-msgid "opened by a vulnerability, a misconfiguration or a failed expectation, never tested here"
-msgstr "opened by a vulnerability, a misconfiguration or a failed expectation, never tested here"
+msgid "opened by a vulnerability, a misconfiguration or a failed compliance check, never tested here"
+msgstr "opened by a vulnerability, a misconfiguration or a failed compliance check, never tested here"
 
 msgid "Opened on"
 msgstr "Opened on"
@@ -13887,8 +13899,8 @@ msgstr "Single-page app"
 msgid "Site served to browsers"
 msgstr "Site served to browsers"
 
-msgid "Six readings per technique, and the verdict they give: whether the asset's category carries it, whether a vulnerability finding, a misconfiguration or a failed expectation opens it here, and whether OpenAEV's prevention and detection tests on this asset held it."
-msgstr "Six readings per technique, and the verdict they give: whether the asset's category carries it, whether a vulnerability finding, a misconfiguration or a failed expectation opens it here, and whether OpenAEV's prevention and detection tests on this asset held it."
+msgid "Six readings per technique, and the verdict they give: whether the asset's category carries it, whether a vulnerability finding, a misconfiguration or a failed compliance check opens it here, and whether OpenAEV's prevention and detection tests on this asset held it."
+msgstr "Six readings per technique, and the verdict they give: whether the asset's category carries it, whether a vulnerability finding, a misconfiguration or a failed compliance check opens it here, and whether OpenAEV's prevention and detection tests on this asset held it."
 
 msgid "Size"
 msgstr "Size"
@@ -15040,8 +15052,8 @@ msgstr "The findings for this scenario are unavailable, so this is not a clean s
 msgid "The findings of this control could not be read. Reload the page to try again."
 msgstr "The findings of this control could not be read. Reload the page to try again."
 
-msgid "The first matching rule wins. Out of category: the category does not carry the technique and nothing opens it here. Held: tested, and every prevention or every detection test held. Exposed: opened by a vulnerability, a misconfiguration or a failed expectation, tested, held by neither. Open, untested: opened by a vulnerability, a misconfiguration or a failed expectation, never tested here. Not held: tested, held by neither, nothing opens it. Not assessed: none of these."
-msgstr "The first matching rule wins. Out of category: the category does not carry the technique and nothing opens it here. Held: tested, and every prevention or every detection test held. Exposed: opened by a vulnerability, a misconfiguration or a failed expectation, tested, held by neither. Open, untested: opened by a vulnerability, a misconfiguration or a failed expectation, never tested here. Not held: tested, held by neither, nothing opens it. Not assessed: none of these."
+msgid "The first matching rule wins. Out of category: the category does not carry the technique and nothing opens it here. Held: tested, and every prevention or every detection test held. Exposed: opened by a vulnerability, a misconfiguration or a failed compliance check, tested, held by neither. Open, untested: opened by a vulnerability, a misconfiguration or a failed compliance check, never tested here. Not held: tested, held by neither, nothing opens it. Not assessed: none of these."
+msgstr "The first matching rule wins. Out of category: the category does not carry the technique and nothing opens it here. Held: tested, and every prevention or every detection test held. Exposed: opened by a vulnerability, a misconfiguration or a failed compliance check, tested, held by neither. Open, untested: opened by a vulnerability, a misconfiguration or a failed compliance check, never tested here. Not held: tested, held by neither, nothing opens it. Not assessed: none of these."
 
 msgid "The first time a worker claimed this run, not when it was put in the queue."
 msgstr "The first time a worker claimed this run, not when it was put in the queue."
@@ -16531,8 +16543,11 @@ msgstr "Undo a merge into “{name}”"
 msgid "Undo a merge…"
 msgstr "Undo a merge…"
 
-msgid "Unique expectation finding"
-msgstr "Unique expectation finding"
+msgid "Unique attack simulation finding"
+msgstr "Unique attack simulation finding"
+
+msgid "Unique compliance check finding"
+msgstr "Unique compliance check finding"
 
 msgid "Unique finding"
 msgstr "Unique finding"
@@ -16898,8 +16913,8 @@ msgstr "Vulnerability finding"
 msgid "Vulnerability scanner"
 msgstr "Vulnerability scanner"
 
-msgid "Vulnerability, misconfiguration or expectation"
-msgstr "Vulnerability, misconfiguration or expectation"
+msgid "Vulnerability, misconfiguration, attack simulation or compliance check"
+msgstr "Vulnerability, misconfiguration, attack simulation or compliance check"
 
 msgid "Vulnerability: no finding"
 msgstr "Vulnerability: no finding"
@@ -16983,8 +16998,8 @@ msgstr "Weighs on"
 msgid "weight"
 msgstr "weight"
 
-msgid "What a bad outcome lowers, opens or, for an expectation, measures."
-msgstr "What a bad outcome lowers, opens or, for an expectation, measures."
+msgid "What a bad outcome lowers, opens or, for an attack simulation or a compliance check, measures."
+msgstr "What a bad outcome lowers, opens or, for an attack simulation or a compliance check, measures."
 
 msgid "What a landed attempt costs. The potential impact is what the asset is worth, narrowed by how much of it this flaw reaches, before any control. What the controls let through on the techniques that follow the breach then narrows it. Those techniques run wherever the attacker goes next, so their controls are measured on the whole estate, never on this asset's family alone."
 msgstr "What a landed attempt costs. The potential impact is what the asset is worth, narrowed by how much of it this flaw reaches, before any control. What the controls let through on the techniques that follow the breach then narrows it. Those techniques run wherever the attacker goes next, so their controls are measured on the whole estate, never on this asset's family alone."

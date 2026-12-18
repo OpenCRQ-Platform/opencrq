@@ -23,7 +23,7 @@ describe('the sources of findings', () => {
 });
 
 describe('the effects the platform seed declares', () => {
-  const effectsByCode = (name: keyof typeof FINDINGS_SOURCES) => new Map(sent(name).flatMap((message) => (message.kind === 'expectation' ? [[message.subject.code, message.effects]] : [])));
+  const effectsByCode = (name: keyof typeof FINDINGS_SOURCES) => new Map(sent(name).flatMap((message) => ((message.kind === 'attack_simulation' || message.kind === 'compliance_check') ? [[message.subject.code, message.effects]] : [])));
 
   it.each([
     ['openaev-tls-pqc-checks', 'platform-seed-tls-pqc-checks'],

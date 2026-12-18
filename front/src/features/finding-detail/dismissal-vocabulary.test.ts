@@ -51,7 +51,7 @@ describe('findingListStateLabel', () => {
   const STATES = ['applicable', 'passed', 'resolved', 'set_aside'] as const;
 
   it('reads a failing expectation as failed, and a failing defect as applicable', () => {
-    expect(STATES.map((state) => findingListStateLabel(state, 'expectation'))).toEqual(['Failed', 'Passed', 'Resolved', 'Set aside']);
+    expect(STATES.map((state) => findingListStateLabel(state, 'attack_simulation'))).toEqual(['Failed', 'Passed', 'Resolved', 'Set aside']);
     expect(STATES.map((state) => findingListStateLabel(state, 'vulnerability'))).toEqual(['Applicable', 'Passed', 'Resolved', 'Set aside']);
     expect(STATES.map((state) => findingListStateLabel(state, 'misconfiguration'))).toEqual(['Applicable', 'Passed', 'Resolved', 'Set aside']);
   });
@@ -64,7 +64,7 @@ describe('findingListStateLabel', () => {
 
 describe('findingListStateFilterLabel', () => {
   it('words the first state after the type the list shows, both words under every type', () => {
-    expect(findingListStateFilterLabel('applicable', 'expectation')).toBe('Failed');
+    expect(findingListStateFilterLabel('applicable', 'attack_simulation')).toBe('Failed');
     expect(findingListStateFilterLabel('applicable', 'vulnerability')).toBe('Applicable');
     expect(findingListStateFilterLabel('applicable', 'misconfiguration')).toBe('Applicable');
     expect(findingListStateFilterLabel('applicable', 'all')).toBe('Applicable or failed');
