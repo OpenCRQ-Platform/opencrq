@@ -115,8 +115,8 @@ const renderOverview = (answers: Record<string, unknown>) => renderWithTrpc(
 
 const POSTED_FINDING = {
   ...FINDING,
-  misconfigurationCheck: 'outside-weakness',
-  misconfigurationKind: 'outside_weakness',
+  misconfigurationCheck: 'reported-weakness',
+  misconfigurationKind: 'reported_weakness',
   checkName: null,
   misconfigurationDetail: 'SMB-SIGNING-OFF',
   sources: [{ source: null, connectorId: null, sourceFindingId: 'acme-scanner:m-smb', link: null, reason: null }],
@@ -125,7 +125,7 @@ const POSTED_FINDING = {
 };
 
 const renderPosted = () => renderWithTrpc(
-  <MisconfigurationOverview evidenceId={EVIDENCE_ID} tenantId="tenant-1" checkRef={{ check: 'outside-weakness', kind: 'outside_weakness', detail: 'SMB-SIGNING-OFF' }} />,
+  <MisconfigurationOverview evidenceId={EVIDENCE_ID} tenantId="tenant-1" checkRef={{ check: 'reported-weakness', kind: 'reported_weakness', detail: 'SMB-SIGNING-OFF' }} />,
   {
     answers: {
       'supportingAssets.getEvidenceDetail': POSTED_FINDING,

@@ -1,6 +1,6 @@
 import type { MappingRuleTextMatch } from './constants';
 import type { ExpectationFunction, FindingDefinitionKind, MisconfigurationCheck, MisconfigurationDefectKind, ObservationSource } from '../supporting-assets/constants';
-import { isTlsPqcCheckKind, TESTED_MISCONFIGURATION_CHECK, TLS_PQC_CHECK_CODES, TLS_PQC_CHECK_KINDS } from '../supporting-assets/constants';
+import { isTlsPqcCheckKind, REPORTED_WEAKNESS, TESTED_MISCONFIGURATION_CHECK, TLS_PQC_CHECK_CODES, TLS_PQC_CHECK_KINDS } from '../supporting-assets/constants';
 
 export interface MappingRuleText {
   readonly match: MappingRuleTextMatch,
@@ -56,8 +56,6 @@ export interface LegacyPair {
   readonly kind: MisconfigurationDefectKind,
 }
 
-const WEAKNESS_KINDS: ReadonlyArray<MisconfigurationDefectKind> = ['openaev_weakness', 'xtm_one_weakness', 'outside_weakness'];
-
 /**
  * The condition a check and kind stand for: a weakness of any source, or a `tls-pqc` check by its code.
  * A kind no definition is filed under keeps its name as a code no definition carries.
@@ -67,7 +65,7 @@ export const conditionOfLegacyPair = ({ check, kind }: LegacyPair): MappingRuleC
     return {
       ...EMPTY_MAPPING_RULE_CONDITION,
       kind: 'misconfiguration',
-      code: WEAKNESS_KINDS.includes(kind) ? null : { match: 'exact', value: kind },
+      code: kind === REPORTED_WEAKNESS.kind ? null : { match: 'exact', value: kind },
     };
   }
   return {

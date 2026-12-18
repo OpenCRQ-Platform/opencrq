@@ -464,15 +464,15 @@ describe('Asset protecting controls', () => {
     /** A weakness rule written before the re-keying keeps the check and kind the engine reads; one written since has none. */
     const weaknessRuleOnDit = async () => {
       const { id } = await services.withOrigin(adminOrigin).controlPoints.createMappingRule(legacyRuleInput({
-        name: 'OpenAEV weakness', capabilityId: capabilityIds.get('DIT')!, enabled: true, check: 'openaev-weakness', kind: 'openaev_weakness',
+        name: 'OpenAEV weakness', capabilityId: capabilityIds.get('DIT')!, enabled: true, check: 'reported-weakness', kind: 'reported_weakness',
       }));
-      await db.update(measurementRules).set({ type: 'misconfiguration', misconfigurationCheck: 'openaev-weakness', misconfigurationKind: 'openaev_weakness' }).where(eq(measurementRules.id, id));
+      await db.update(measurementRules).set({ type: 'misconfiguration', misconfigurationCheck: 'reported-weakness', misconfigurationKind: 'reported_weakness' }).where(eq(measurementRules.id, id));
     };
 
     it('should count an applicable misconfiguration a rule names and no run passes as a defect', async () => {
       await weaknessRuleOnDit();
       await fileObservations(services.withOrigin(connectorOrigin), connectorId, [weaknessMessage({
-        id: 'oaev-portal:openaev-weakness:directory-listing',
+        id: 'oaev-portal:reported-weakness:directory-listing',
         assetId,
         observedAt: daysAgo(1),
         scope: 'oaev-portal',
@@ -483,7 +483,7 @@ describe('Asset protecting controls', () => {
 
       const dit = await control('DIT');
       expect(dit).toMatchObject({ result: 'failed', defectCount: 1, compliance: null, sources: ['openaev'] });
-      expect(dit?.results).toEqual([expect.objectContaining({ type: 'defect', misconfigurationKind: 'openaev_weakness', failing: 1, passed: null })]);
+      expect(dit?.results).toEqual([expect.objectContaining({ type: 'defect', misconfigurationKind: 'reported_weakness', failing: 1, passed: null })]);
     });
 
     it('should tally each finding by its definition on a mixed asset: an expectation testing a defence, one testing none, a misconfiguration', async () => {
@@ -491,7 +491,7 @@ describe('Asset protecting controls', () => {
       await insertMeasuredResult('applicable', { technique: 'T1110' });
       await runCheck({ misconfigurationKinds: ['legacy_protocol'] });
       await fileObservations(services.withOrigin(connectorOrigin), connectorId, [weaknessMessage({
-        id: 'oaev-portal:openaev-weakness:directory-listing',
+        id: 'oaev-portal:reported-weakness:directory-listing',
         assetId,
         observedAt: daysAgo(1),
         scope: 'oaev-portal',
@@ -503,7 +503,7 @@ describe('Asset protecting controls', () => {
       expect(await control('IDP')).toMatchObject({ testedHere: { prevention: { held: 0, total: 1 }, detection: null }, compliance: null, defectCount: 0 });
       const dit = await control('DIT');
       expect(dit).toMatchObject({ testedHere: null, compliance: { held: 0, total: 1 }, defectCount: 1 });
-      expect(dit?.results.map((line) => [line.type, line.misconfigurationKind ?? line.checkName])).toEqual([['check', 'Legacy protocols refused'], ['defect', 'openaev_weakness']]);
+      expect(dit?.results.map((line) => [line.type, line.misconfigurationKind ?? line.checkName])).toEqual([['check', 'Legacy protocols refused'], ['defect', 'reported_weakness']]);
     });
 
     it('should fail a control on an attack let through and lead the findings list to every result behind it', async () => {

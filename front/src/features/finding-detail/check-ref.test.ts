@@ -24,8 +24,8 @@ describe('checkRefOf', () => {
   });
 
   it('should fall back to the check, kind and wording of a misconfiguration', () => {
-    expect(checkRefOf({ checkName: null, check: 'openaev-weakness', kind: 'openaev_weakness', detail: 'TLS 1.0 enabled' }))
-      .toEqual({ check: 'openaev-weakness', kind: 'openaev_weakness', detail: 'TLS 1.0 enabled' });
+    expect(checkRefOf({ checkName: null, check: 'reported-weakness', kind: 'reported_weakness', detail: 'TLS 1.0 enabled' }))
+      .toEqual({ check: 'reported-weakness', kind: 'reported_weakness', detail: 'TLS 1.0 enabled' });
   });
 
   it('should name nothing for a row that is neither', () => {

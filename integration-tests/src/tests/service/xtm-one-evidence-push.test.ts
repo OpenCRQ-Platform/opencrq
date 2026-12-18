@@ -190,7 +190,7 @@ describe('XTM One evidence push', () => {
       kind: assetEvidence.misconfigurationKind,
       detail: assetEvidence.misconfigurationDetail,
     }).from(assetEvidence).where(eq(assetEvidence.supportingAssetId, repositoryId));
-    expect(rows).toEqual([{ cveId: null, check: 'xtm-one-weakness', kind: 'xtm_one_weakness', detail: 'codeql: js/sql-injection' }]);
+    expect(rows).toEqual([{ cveId: null, check: 'reported-weakness', kind: 'reported_weakness', detail: 'codeql: js/sql-injection' }]);
 
     expect(await withdraw([{ source: 'github_code_scanning', externalId: 'cs-1' }])).toMatchObject({ withdrawn: 1, closed: 0 });
     expect(await withdraw([{ source: 'github_code_scanning', externalId: 'cs-2' }])).toMatchObject({ withdrawn: 1, closed: 1 });
@@ -395,7 +395,7 @@ describe('XTM One evidence push', () => {
 
     expect(answer.outcome).toBe('created');
     expect(await db.select({ check: assetEvidence.misconfigurationCheck, detail: assetEvidence.misconfigurationDetail }).from(assetEvidence))
-      .toEqual([{ check: 'xtm-one-weakness', detail: 'hybrid_key_exchange' }]);
+      .toEqual([{ check: 'reported-weakness', detail: 'hybrid_key_exchange' }]);
   });
 
   describe('a weakness named by its name and the descriptions sources send', () => {

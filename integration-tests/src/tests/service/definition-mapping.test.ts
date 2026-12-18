@@ -58,7 +58,7 @@ describe('Definition mapping', () => {
     techniqueMessage({ id: uuidv7(), assetId: supportingAssetId, observedAt: new Date(), technique: 'T1003', tested, family: platform, scenario: 'scenario-a' });
 
   const syncMisconfiguration = async (supportingAssetId: string, check: MisconfigurationCheck, kind: MisconfigurationKind, detail: string | null = null) => {
-    if (check === 'xtm-one-weakness') {
+    if (check === 'reported-weakness') {
       await services.withOrigin(adminOrigin).supportingAssets.upsertPushedEvidence([
         { source: 'scanner', externalId: uuidv7(), asset: { supportingAssetId }, weakness: detail!, status: 'open', observedAt: new Date() },
       ]);
@@ -228,9 +228,8 @@ describe('Definition mapping', () => {
     const assetId = await asset();
     const ndr = await capabilityIdOf('NDR');
     const pairs = [
-      ...MISCONFIGURATION_DEFECT_KIND_VALUES.filter((kind) => kind !== 'openaev_weakness' && kind !== 'xtm_one_weakness' && kind !== 'outside_weakness').map((kind) => ({ check: 'tls-pqc' as const, kind })),
-      { check: 'openaev-weakness' as const, kind: 'openaev_weakness' as const },
-      { check: 'xtm-one-weakness' as const, kind: 'xtm_one_weakness' as const },
+      ...MISCONFIGURATION_DEFECT_KIND_VALUES.filter((kind) => kind !== 'reported_weakness').map((kind) => ({ check: 'tls-pqc' as const, kind })),
+      { check: 'reported-weakness' as const, kind: 'reported_weakness' as const },
     ];
     const legacy = pairs.map((pair) => ({ ...pair, id: uuidv7() }));
     await db.insert(measurementRules).values(legacy.map(({ id, check, kind }) => {
@@ -243,10 +242,10 @@ describe('Definition mapping', () => {
     await db.insert(measurementRuleTechniques).values(legacy.map(({ id }) => ({ tenantId, ruleId: id, techniqueExternalId: 'T1040', function: 'detect' as const })));
     await fileObservations(services.withOrigin(connectorOrigin), connectorId, [
       ...[...TLS_PQC_CHECK_KINDS, 'unrecognised_line' as const].map((kind) => misconfigurationMessage(assetId, 'tls-pqc', kind)),
-      misconfigurationMessage(assetId, 'openaev-weakness', 'openaev_weakness', 'Directory listing'),
+      misconfigurationMessage(assetId, 'reported-weakness', 'reported_weakness', 'Directory listing'),
       ...(['EDR', 'XDR', 'NDR', 'SOAR'] as const).flatMap((platform) => [techniqueTested(assetId, 'prevent', platform), techniqueTested(assetId, 'detect', platform)]),
     ]);
-    await syncMisconfiguration(assetId, 'xtm-one-weakness', 'xtm_one_weakness', 'SMB signing not required');
+    await syncMisconfiguration(assetId, 'reported-weakness', 'reported_weakness', 'SMB signing not required');
 
     const rules = await db.select({ id: measurementRules.id, capabilityId: measurementRules.capabilityId, check: measurementRules.misconfigurationCheck, kind: measurementRules.misconfigurationKind })
       .from(measurementRules).where(and(eq(measurementRules.tenantId, tenantId), eq(measurementRules.type, 'misconfiguration'), eq(measurementRules.enabled, true)));
@@ -273,7 +272,7 @@ describe('Definition mapping', () => {
       const controls: Record<string, { measures: boolean, reach: number | null }> = {};
       const techniques = new Set<string>();
       const misconfiguration = finding.check !== null && !isTlsPqcCheckKind(finding.kind ?? '');
-      const weaknessRule = (rule: (typeof rules)[number]) => rule.check !== 'tls-pqc' && (rule.kind === 'openaev_weakness' || rule.kind === 'xtm_one_weakness');
+      const weaknessRule = (rule: (typeof rules)[number]) => rule.check !== 'tls-pqc' && rule.kind === 'reported_weakness';
       for (const rule of rules.filter((candidate) => (candidate.check === finding.check && candidate.kind === finding.kind) || (misconfiguration && weaknessRule(candidate)))) {
         controls[rule.capabilityId] = { measures: false, reach: null };
         (ruleTechniques.get(rule.id) ?? []).forEach((row) => techniques.add(`${rule.capabilityId}:${row.techniqueExternalId}:${row.function}`));
@@ -313,7 +312,7 @@ describe('Definition mapping', () => {
     const weakness = (id: string, assetId: string, minutes: number, extra: Partial<ObservationMessage> = {}): ObservationMessage =>
       ({ ...weaknessMessage({ id, assetId, observedAt: at(minutes), name: smb }), ...extra });
     const effects = (controls: NonNullable<ObservationMessage['effects']>['controls']): Partial<ObservationMessage> => ({ effects: { controls } });
-    const smbAddress = { type: 'misconfiguration' as const, check: 'openaev-weakness' as const, kind: 'openaev_weakness' as const, detail: smb };
+    const smbAddress = { type: 'misconfiguration' as const, check: 'reported-weakness' as const, kind: 'reported_weakness' as const, detail: smb };
     const apply = (messages: ReadonlyArray<ObservationMessage>) => services.withOrigin(connectorOrigin).supportingAssets.applyObservations(connectorId, messages);
     const sourceValues = async (definitionId: string) => (await db
       .select({ control: controlCapabilities.externalId, technique: findingDefinitionMappings.techniqueExternalId, source: findingDefinitionMappings.source })

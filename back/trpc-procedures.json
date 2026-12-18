@@ -3649,9 +3649,7 @@
             "type": "string",
             "enum": [
               "tls-pqc",
-              "openaev-weakness",
-              "xtm-one-weakness",
-              "outside-weakness"
+              "reported-weakness"
             ]
           },
           "kind": {
@@ -3665,9 +3663,7 @@
               "key_below_transition_floor",
               "weak_certificate",
               "not_checked",
-              "openaev_weakness",
-              "xtm_one_weakness",
-              "outside_weakness",
+              "reported_weakness",
               "unrecognised_line"
             ]
           },
@@ -5951,9 +5947,7 @@
             "type": "string",
             "enum": [
               "tls-pqc",
-              "openaev-weakness",
-              "xtm-one-weakness",
-              "outside-weakness"
+              "reported-weakness"
             ]
           },
           "kind": {
@@ -5967,9 +5961,7 @@
               "key_below_transition_floor",
               "weak_certificate",
               "not_checked",
-              "openaev_weakness",
-              "xtm_one_weakness",
-              "outside_weakness",
+              "reported_weakness",
               "unrecognised_line"
             ]
           },
@@ -6017,9 +6009,7 @@
             "type": "string",
             "enum": [
               "tls-pqc",
-              "openaev-weakness",
-              "xtm-one-weakness",
-              "outside-weakness"
+              "reported-weakness"
             ]
           },
           "kind": {
@@ -6033,9 +6023,7 @@
               "key_below_transition_floor",
               "weak_certificate",
               "not_checked",
-              "openaev_weakness",
-              "xtm_one_weakness",
-              "outside_weakness",
+              "reported_weakness",
               "unrecognised_line"
             ]
           },
@@ -6801,9 +6789,7 @@
             "type": "string",
             "enum": [
               "tls-pqc",
-              "openaev-weakness",
-              "xtm-one-weakness",
-              "outside-weakness"
+              "reported-weakness"
             ]
           },
           "kind": {
@@ -6817,9 +6803,7 @@
               "key_below_transition_floor",
               "weak_certificate",
               "not_checked",
-              "openaev_weakness",
-              "xtm_one_weakness",
-              "outside_weakness",
+              "reported_weakness",
               "unrecognised_line"
             ]
           },
@@ -6922,9 +6906,7 @@
             "type": "string",
             "enum": [
               "tls-pqc",
-              "openaev-weakness",
-              "xtm-one-weakness",
-              "outside-weakness"
+              "reported-weakness"
             ]
           },
           "kind": {
@@ -6938,9 +6920,7 @@
               "key_below_transition_floor",
               "weak_certificate",
               "not_checked",
-              "openaev_weakness",
-              "xtm_one_weakness",
-              "outside_weakness",
+              "reported_weakness",
               "unrecognised_line"
             ]
           },
@@ -8493,9 +8473,7 @@
                 "type": "string",
                 "enum": [
                   "tls-pqc",
-                  "openaev-weakness",
-                  "xtm-one-weakness",
-                  "outside-weakness"
+                  "reported-weakness"
                 ]
               },
               "kind": {
@@ -8509,9 +8487,7 @@
                   "key_below_transition_floor",
                   "weak_certificate",
                   "not_checked",
-                  "openaev_weakness",
-                  "xtm_one_weakness",
-                  "outside_weakness",
+                  "reported_weakness",
                   "unrecognised_line"
                 ]
               },
@@ -8602,9 +8578,7 @@
             "type": "string",
             "enum": [
               "tls-pqc",
-              "openaev-weakness",
-              "xtm-one-weakness",
-              "outside-weakness"
+              "reported-weakness"
             ]
           },
           "kind": {
@@ -8618,9 +8592,7 @@
               "key_below_transition_floor",
               "weak_certificate",
               "not_checked",
-              "openaev_weakness",
-              "xtm_one_weakness",
-              "outside_weakness",
+              "reported_weakness",
               "unrecognised_line"
             ]
           },
@@ -8655,9 +8627,7 @@
             "type": "string",
             "enum": [
               "tls-pqc",
-              "openaev-weakness",
-              "xtm-one-weakness",
-              "outside-weakness"
+              "reported-weakness"
             ]
           },
           "kind": {
@@ -8671,9 +8641,7 @@
               "key_below_transition_floor",
               "weak_certificate",
               "not_checked",
-              "openaev_weakness",
-              "xtm_one_weakness",
-              "outside_weakness",
+              "reported_weakness",
               "unrecognised_line"
             ]
           },

@@ -24,13 +24,13 @@ describe('canonicalCheckHref', () => {
   });
 
   it('should leave a misconfiguration under its own type where it is', () => {
-    expect(canonicalCheckHref(at(`${TENANT}/findings/misconfiguration/openaev-weakness/openaev_weakness/overview`), 'misconfiguration', 'openaev-weakness', 'openaev_weakness')).toBeNull();
+    expect(canonicalCheckHref(at(`${TENANT}/findings/misconfiguration/reported-weakness/reported_weakness/overview`), 'misconfiguration', 'reported-weakness', 'reported_weakness')).toBeNull();
     expect(canonicalCheckHref(at(`${TENANT}/findings/misconfiguration/tls-pqc/unrecognised_line/overview`), 'misconfiguration', 'tls-pqc', 'unrecognised_line')).toBeNull();
   });
 
   it('should send a misconfiguration given another type back to misconfiguration', () => {
-    expect(canonicalCheckHref(at(`${TENANT}/findings/compliance_check/xtm-one-weakness/xtm_one_weakness/events`), 'compliance_check', 'xtm-one-weakness', 'xtm_one_weakness'))
-      .toBe(`${TENANT}/findings/misconfiguration/xtm-one-weakness/xtm_one_weakness/events`);
+    expect(canonicalCheckHref(at(`${TENANT}/findings/compliance_check/reported-weakness/reported_weakness/events`), 'compliance_check', 'reported-weakness', 'reported_weakness'))
+      .toBe(`${TENANT}/findings/misconfiguration/reported-weakness/reported_weakness/events`);
     expect(canonicalCheckHref(at(`${TENANT}/findings/compliance_check/tls-pqc/unrecognised_line/overview`), 'compliance_check', 'tls-pqc', 'unrecognised_line'))
       .toBe(`${TENANT}/findings/misconfiguration/tls-pqc/unrecognised_line/overview`);
   });

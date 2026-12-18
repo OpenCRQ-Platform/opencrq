@@ -200,8 +200,8 @@ describe('Misconfigurations as unique findings', () => {
 
   describe('the weaknesses a check names in its own words', () => {
     const weakness = (supportingAssetId: string, detail: string, options: { state?: 'applicable' | 'dismissed' } = {}) =>
-      misconfiguration(supportingAssetId, 'openaev_weakness', { check: 'openaev-weakness', detail, port: null, ...options });
-    const weaknessRef = (detail: string) => ({ check: 'openaev-weakness', kind: 'openaev_weakness', detail, mappedToOrganizationId: null } as const);
+      misconfiguration(supportingAssetId, 'reported_weakness', { check: 'reported-weakness', detail, port: null, ...options });
+    const weaknessRef = (detail: string) => ({ check: 'reported-weakness', kind: 'reported_weakness', detail, mappedToOrganizationId: null } as const);
 
     beforeEach(async () => {
       await weakness(assetIds[0], 'TLS 1.0 enabled');
@@ -214,17 +214,17 @@ describe('Misconfigurations as unique findings', () => {
     it('should store one unique finding per wording, never one for the kind', async () => {
       await recompute();
 
-      const rows = await db.select().from(uniqueFindingScores).where(eq(uniqueFindingScores.misconfigurationCheck, 'openaev-weakness'));
+      const rows = await db.select().from(uniqueFindingScores).where(eq(uniqueFindingScores.misconfigurationCheck, 'reported-weakness'));
       expect(rows.map((row) => [row.misconfigurationDetail, row.affectedAssetCount]).sort()).toEqual([['Self-signed certificate', 1], ['TLS 1.0 enabled', 2]]);
     });
 
     it('should list each wording as its own unique finding, found by its words', async () => {
       await recompute();
 
-      const weaknesses = (await listUnique({ type: 'misconfiguration' })).items.filter((row) => row.misconfigurationCheck === 'openaev-weakness');
+      const weaknesses = (await listUnique({ type: 'misconfiguration' })).items.filter((row) => row.misconfigurationCheck === 'reported-weakness');
       expect(weaknesses.map((row) => [row.key, row.misconfigurationDetail, row.affectedAssetCount])).toEqual([
-        ['misconfiguration:openaev-weakness:openaev_weakness:TLS 1.0 enabled', 'TLS 1.0 enabled', 2],
-        ['misconfiguration:openaev-weakness:openaev_weakness:Self-signed certificate', 'Self-signed certificate', 1],
+        ['misconfiguration:reported-weakness:reported_weakness:TLS 1.0 enabled', 'TLS 1.0 enabled', 2],
+        ['misconfiguration:reported-weakness:reported_weakness:Self-signed certificate', 'Self-signed certificate', 1],
       ]);
       expect((await listUnique({ search: 'self-signed' })).items.map((row) => row.misconfigurationDetail)).toEqual(['Self-signed certificate']);
       expect((await listUnique({ source: 'openaev' })).total).toBe(4);
@@ -247,7 +247,7 @@ describe('Misconfigurations as unique findings', () => {
     });
 
     it.each([null, '', ' ', '\t\n '])('should answer a weakness with no wording (%j) as one no definition stands for, never as an error', async (detail) => {
-      const unworded = { check: 'openaev-weakness', kind: 'openaev_weakness', detail, mappedToOrganizationId: null } as const;
+      const unworded = { check: 'reported-weakness', kind: 'reported_weakness', detail, mappedToOrganizationId: null } as const;
       const service = scoped().findingScore;
 
       expect(await service.getUniqueMisconfigurationFinding(unworded)).toBeNull();

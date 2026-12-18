@@ -1,6 +1,6 @@
-import type { ExpectationFunction, ExpectationType, MisconfigurationCheck, MisconfigurationKind, ObservationSource } from './constants';
+import type { ExpectationFunction, ExpectationType, MisconfigurationCheck, MisconfigurationKind } from './constants';
 import type { ValidObservationMessage } from './observation-message';
-import { RESERVED_FINDING_SOURCE_TYPES, TESTED_MISCONFIGURATION_CHECK, UNRECOGNISED_LINE_KIND } from './constants';
+import { REPORTED_WEAKNESS, TESTED_MISCONFIGURATION_CHECK, UNRECOGNISED_LINE_KIND } from './constants';
 import { foldedCheckName } from './finding-definition';
 
 /** The columns a finding is keyed by, read from the message that observes it. */
@@ -33,12 +33,6 @@ export interface MessageReferences {
   techniqueIds: ReadonlyMap<string, string>,
   capabilityIds: ReadonlyMap<string, string>,
 }
-
-/** The check whose defects a source's weaknesses are filed as, for a source that reports weaknesses. */
-const WEAKNESS_CHECK_BY_SOURCE: Partial<Record<ObservationSource, { check: MisconfigurationCheck, kind: MisconfigurationKind }>> = {
-  openaev: { check: 'openaev-weakness', kind: 'openaev_weakness' },
-  xtm_one: { check: 'xtm-one-weakness', kind: 'xtm_one_weakness' },
-};
 
 const TESTED_FUNCTIONS: Readonly<Record<'prevent' | 'detect', ExpectationType>> = { prevent: 'prevention', detect: 'detection' };
 
@@ -90,13 +84,12 @@ export const attackReferenceIdsOf = (messages: ReadonlyArray<ValidObservationMes
 });
 
 /**
- * The finding a message observes, from its kind, its sub-source and its subject: a CVE by its id, a
- * compliance check by its name whatever its source, the line OpenAEV's `tls-pqc` check does not
- * recognise, a weakness by its name under the check of its source, an external connector's by its code
- * else its name, an attack by its cell, with the campaign it was first played in. Null when the message
- * names nothing the tenant holds or the source can file.
+ * The finding a message observes, from the message alone, never from its sender: a CVE by its id, a
+ * compliance check by its name, the line the `tls-pqc` check does not recognise, any other
+ * misconfiguration by its code else its name, an attack by its cell, with the campaign it was first
+ * played in. Null when the message names nothing the tenant holds.
  */
-export const findingColumnsOf = (source: ObservationSource, message: ValidObservationMessage, references: MessageReferences): FindingColumns | null => {
+export const findingColumnsOf = (message: ValidObservationMessage, references: MessageReferences): FindingColumns | null => {
   if (message.kind === 'attack_simulation') {
     return attackColumnsOf(message, references);
   }
@@ -108,20 +101,13 @@ export const findingColumnsOf = (source: ObservationSource, message: ValidObserv
     const checkName = foldedCheckName(message.subject.name);
     return checkName === null ? null : { ...none, checkName };
   }
-  if (source === 'openaev' && message.subSource === TESTED_MISCONFIGURATION_CHECK) {
-    return message.kind === 'misconfiguration' && message.subject.code?.trim() === UNRECOGNISED_LINE_KIND
-      ? { ...none, misconfigurationCheck: TESTED_MISCONFIGURATION_CHECK, misconfigurationKind: UNRECOGNISED_LINE_KIND }
-      : null;
-  }
   if (message.kind === 'misconfiguration') {
-    const weakness = WEAKNESS_CHECK_BY_SOURCE[source];
-    if (weakness === undefined && !RESERVED_FINDING_SOURCE_TYPES.includes(source)) {
-      // Keyed as its definition is, so two connectors naming one code in their own words make one finding.
-      const detail = message.subject.code?.trim() || message.subject.name?.trim();
-      return detail ? { ...none, misconfigurationCheck: 'outside-weakness', misconfigurationKind: 'outside_weakness', misconfigurationDetail: detail } : null;
+    if (message.subSource === TESTED_MISCONFIGURATION_CHECK && message.subject.code?.trim() === UNRECOGNISED_LINE_KIND) {
+      return { ...none, misconfigurationCheck: TESTED_MISCONFIGURATION_CHECK, misconfigurationKind: UNRECOGNISED_LINE_KIND };
     }
-    const detail = message.subject.name?.trim();
-    return weakness === undefined || !detail ? null : { ...none, misconfigurationCheck: weakness.check, misconfigurationKind: weakness.kind, misconfigurationDetail: detail };
+    // Keyed as its definition is, so two sources naming one code in their own words make one finding.
+    const detail = message.subject.code?.trim() || message.subject.name?.trim();
+    return detail ? { ...none, misconfigurationCheck: REPORTED_WEAKNESS.check, misconfigurationKind: REPORTED_WEAKNESS.kind, misconfigurationDetail: detail } : null;
   }
   return null;
 };

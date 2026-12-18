@@ -18,7 +18,7 @@ afterEach(() => {
 });
 
 const BASE = '/tenant-1/findings/compliance_check/hybrid%20key%20exchange';
-const MISCONFIGURATION_BASE = '/tenant-1/findings/misconfiguration/openaev-weakness/openaev_weakness';
+const MISCONFIGURATION_BASE = '/tenant-1/findings/misconfiguration/reported-weakness/reported_weakness';
 const CHECK_REF: CheckRef = { checkName: 'hybrid key exchange' };
 
 const renderHeader = (
@@ -30,7 +30,7 @@ const renderHeader = (
   const rootRoute = createRootRoute({ component: Outlet });
   const checkRef: CheckRef = type === 'compliance_check'
     ? CHECK_REF
-    : { check: posted === undefined ? 'openaev-weakness' : 'outside-weakness', kind: posted === undefined ? 'openaev_weakness' : 'outside_weakness', detail };
+    : { check: posted === undefined ? 'reported-weakness' : 'reported-weakness', kind: posted === undefined ? 'reported_weakness' : 'reported_weakness', detail };
   const findingRoute = createRoute({
     getParentRoute: () => rootRoute,
     path: type === 'compliance_check' ? '/$tenantId/{-$organizationId}/findings/compliance_check/$checkName' : '/$tenantId/{-$organizationId}/findings/$findingType/$check/$kind',

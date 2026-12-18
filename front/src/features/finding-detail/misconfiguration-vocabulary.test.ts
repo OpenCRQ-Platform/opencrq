@@ -13,7 +13,7 @@ describe('checkDisplayName', () => {
   });
 
   it('should name a misconfiguration by its wording, else by its kind', () => {
-    expect(checkDisplayName({ checkTitle: null, kind: 'openaev_weakness', detail: 'TLS 1.0 enabled' })).toBe('TLS 1.0 enabled');
+    expect(checkDisplayName({ checkTitle: null, kind: 'reported_weakness', detail: 'TLS 1.0 enabled' })).toBe('TLS 1.0 enabled');
     expect(checkDisplayName({ checkTitle: null, kind: 'unrecognised_line', detail: null })).toBe('Unrecognised line');
   });
 });

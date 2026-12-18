@@ -68,11 +68,11 @@ describe('The findings lists by list state', () => {
       page: 1, limit: 50, state: null, states, source: null, type, mappedToOrganizationId: null, sortBy: 'score', sortDesc: true,
     });
 
-  const weaknessFinding = async (check: 'openaev-weakness' | 'xtm-one-weakness', detail: string): Promise<string> => {
+  const weaknessFinding = async (check: 'reported-weakness' | 'reported-weakness', detail: string): Promise<string> => {
     const id = uuidv7();
     await db.insert(assetEvidence).values(await withDefinitions([{
       id, supportingAssetId: assetId, tenantId: adminTenantId,
-      misconfigurationCheck: check, misconfigurationKind: check === 'openaev-weakness' ? 'openaev_weakness' : 'xtm_one_weakness', misconfigurationDetail: detail,
+      misconfigurationCheck: check, misconfigurationKind: check === 'reported-weakness' ? 'reported_weakness' : 'reported_weakness', misconfigurationDetail: detail,
     }]));
     return id;
   };
@@ -237,11 +237,11 @@ describe('The findings lists by list state', () => {
       await recordCauses(passedTechnique, 'exposed', 'not_exposed');
       passedCheck = await checkFinding();
       await recordCauses(passedCheck, 'exposed', 'not_exposed');
-      fixedWeakness = await weaknessFinding('xtm-one-weakness', 'codeql: js/sql-injection');
+      fixedWeakness = await weaknessFinding('reported-weakness', 'codeql: js/sql-injection');
       await recordCauses(fixedWeakness, 'exposed', 'not_exposed');
-      fixedOpenaevWeakness = await weaknessFinding('openaev-weakness', 'TLS 1.0 enabled');
+      fixedOpenaevWeakness = await weaknessFinding('reported-weakness', 'TLS 1.0 enabled');
       await recordCauses(fixedOpenaevWeakness, 'exposed', 'not_exposed');
-      silentWeakness = await weaknessFinding('xtm-one-weakness', 'codeql: js/xss');
+      silentWeakness = await weaknessFinding('reported-weakness', 'codeql: js/xss');
       await recordCauses(silentWeakness, 'exposed', 'no_longer_reported');
     });
 
@@ -281,7 +281,7 @@ describe('The findings lists by list state', () => {
       await recordCauses(passedCheck, 'exposed', 'not_exposed');
       closedUnrecognisedLine = await checkFinding('unrecognised_line');
       await recordCauses(closedUnrecognisedLine, 'exposed', 'not_exposed');
-      fixedWeakness = await weaknessFinding('xtm-one-weakness', 'codeql: js/sql-injection');
+      fixedWeakness = await weaknessFinding('reported-weakness', 'codeql: js/sql-injection');
       await recordCauses(fixedWeakness, 'exposed', 'not_exposed');
       resolvedCve = await scoredCveFinding('CVE-2023-38408');
       await recordCauses(resolvedCve, 'exposed', 'not_exposed');

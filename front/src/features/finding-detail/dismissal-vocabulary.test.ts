@@ -32,8 +32,8 @@ describe('dismissedStateLabel', () => {
 
   it('reads a compliance check that held as passed, and a weakness its source fixed as resolved', () => {
     expect(dismissedStateLabel({ kind: checkRefFlawKind({ checkName: 'tls 1.3 supported' }), origin: 'not_exposed', dismissalType: null })).toBe('Passed');
-    expect(dismissedStateLabel({ kind: checkRefFlawKind({ check: 'xtm-one-weakness', kind: 'xtm_one_weakness', detail: 'x' }), origin: 'not_exposed', dismissalType: null })).toBe('Resolved');
-    expect(dismissedStateLabel({ kind: checkRefFlawKind({ check: 'openaev-weakness', kind: 'openaev_weakness', detail: 'x' }), origin: 'not_exposed', dismissalType: null })).toBe('Resolved');
+    expect(dismissedStateLabel({ kind: checkRefFlawKind({ check: 'reported-weakness', kind: 'reported_weakness', detail: 'x' }), origin: 'not_exposed', dismissalType: null })).toBe('Resolved');
+    expect(dismissedStateLabel({ kind: checkRefFlawKind({ check: 'reported-weakness', kind: 'reported_weakness', detail: 'x' }), origin: 'not_exposed', dismissalType: null })).toBe('Resolved');
     expect(dismissedStateLabel({ kind: checkRefFlawKind({ check: 'tls-pqc', kind: 'unrecognised_line', detail: null }), origin: 'not_exposed', dismissalType: null })).toBe('Resolved');
   });
 

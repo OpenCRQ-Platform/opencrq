@@ -115,7 +115,7 @@ describe('The other assets of a finding\'s definition', () => {
 
   it('should read a weakness by its definition, whatever the spelling its source gave, with no pass to count', async () => {
     const weakness = (supportingAssetId: string, detail: string) =>
-      misconfiguration(supportingAssetId, 'applicable', { check: 'openaev-weakness', kind: 'openaev_weakness', detail });
+      misconfiguration(supportingAssetId, 'applicable', { check: 'reported-weakness', kind: 'reported_weakness', detail });
     const own = await weakness(await createAsset('Customer API Gateway'), 'TLS 1.0 enabled');
     await weakness(await createAsset('Legacy Partner Portal'), 'tls 1.0  ENABLED');
     await weakness(await createAsset('Archive'), 'Self-signed certificate');

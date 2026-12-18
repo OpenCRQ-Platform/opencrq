@@ -107,7 +107,7 @@ describe('OpenAEV snapshot sync against a fake OpenAEV', () => {
   const evidenceOf = async (sourceAssetId: string): Promise<Map<string, EvidenceView>> => {
     const rows = await evidenceRowsOfAsset(await supportingAssetIdOf(sourceAssetId));
     return new Map(rows.map((row) => [
-      row.cveId ?? (row.misconfigurationCheck === 'openaev-weakness' ? `weakness:${row.misconfigurationDetail}` : null) ?? attackLabel(
+      row.cveId ?? (row.misconfigurationCheck === 'reported-weakness' ? `weakness:${row.misconfigurationDetail}` : null) ?? attackLabel(
         row.mitreTechniqueExternalId ?? '',
         row.securityPlatformType ?? '',
         row.sourceScenarioId ?? '',

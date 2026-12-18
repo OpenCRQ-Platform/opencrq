@@ -191,8 +191,8 @@ describe('Finding definitions', () => {
   describe('a weakness no CVE names', () => {
     it('should file two spellings of one OpenAEV weakness as one finding under one definition, named by the first', async () => {
       const assetId = await asset();
-      await sync([observed(assetId, { misconfiguration: { check: 'openaev-weakness', kind: 'openaev_weakness', detail: 'Directory listing' } })]);
-      await sync([observed(assetId, { misconfiguration: { check: 'openaev-weakness', kind: 'openaev_weakness', detail: '  directory \t LISTING ' } })]);
+      await sync([observed(assetId, { misconfiguration: { check: 'reported-weakness', kind: 'reported_weakness', detail: 'Directory listing' } })]);
+      await sync([observed(assetId, { misconfiguration: { check: 'reported-weakness', kind: 'reported_weakness', detail: '  directory \t LISTING ' } })]);
 
       expect(await definitions()).toEqual([expect.objectContaining({
         kind: 'misconfiguration', identifier: 'directory listing', code: null, name: 'Directory listing', testsTechniques: null,
@@ -202,7 +202,7 @@ describe('Finding definitions', () => {
 
     it('should file the same weakness text from OpenAEV and from XTM One under one definition, its provider prefix kept', async () => {
       const assetId = await asset();
-      await sync([observed(assetId, { misconfiguration: { check: 'openaev-weakness', kind: 'openaev_weakness', detail: 'codeql: js/sql-injection' } })]);
+      await sync([observed(assetId, { misconfiguration: { check: 'reported-weakness', kind: 'reported_weakness', detail: 'codeql: js/sql-injection' } })]);
       await services.withOrigin(adminOrigin).supportingAssets.upsertPushedEvidence([{
         source: 'github_code_scanning', externalId: 'cs-1', asset: { supportingAssetId: assetId }, weakness: 'codeql: js/sql-injection', status: 'open', observedAt: new Date(),
       }]);
@@ -214,7 +214,7 @@ describe('Finding definitions', () => {
 
   it('should write the description of the observation that creates a definition, and keep it when another files under it', async () => {
     const assetId = await asset();
-    const weakness = { misconfiguration: { check: 'openaev-weakness' as const, kind: 'openaev_weakness' as const, detail: 'Directory listing' } };
+    const weakness = { misconfiguration: { check: 'reported-weakness' as const, kind: 'reported_weakness' as const, detail: 'Directory listing' } };
     const fileDescribed = async (supportingAssetId: string, definitionDescription: string) =>
       sync([{ ...observed(supportingAssetId, weakness), subject: { name: weakness.misconfiguration.detail, description: definitionDescription } }]);
     await fileDescribed(assetId, 'The server lists a directory.');
@@ -230,7 +230,7 @@ describe('Finding definitions', () => {
     const batch = () => [
       observed(assetId, { cve: 'CVE-2026-0001' }),
       observed(assetId, { misconfiguration: { check: 'tls-pqc', kind: 'no_tls13', port: 443 } }),
-      observed(assetId, { misconfiguration: { check: 'openaev-weakness', kind: 'openaev_weakness', detail: 'Directory listing' } }),
+      observed(assetId, { misconfiguration: { check: 'reported-weakness', kind: 'reported_weakness', detail: 'Directory listing' } }),
     ];
     await sync(batch());
     const filed = await definitions();
@@ -283,7 +283,7 @@ describe('Finding definitions', () => {
       observed(assetId, { technique: { expectationType: 'detection', platform: 'EDR', scenario: 'scenario-a' } }),
       observed(assetId, { technique: { expectationType: 'prevention', platform: null, scenario: 'scenario-a' } }),
       observed(assetId, { technique: { expectationType: 'detection', platform: LONG_FAMILY, scenario: 'scenario-a' } }),
-      observed(assetId, { misconfiguration: { check: 'openaev-weakness', kind: 'openaev_weakness', detail: 'GitHub:\tOpen  S3 bucket' } }),
+      observed(assetId, { misconfiguration: { check: 'reported-weakness', kind: 'reported_weakness', detail: 'GitHub:\tOpen  S3 bucket' } }),
     ]);
 
     const filed = await db.execute<{ kind: string, identifier: string, ruleKind: string, ruleIdentifier: string }>(sql`
@@ -346,7 +346,7 @@ describe('Finding definitions', () => {
     const [survivor, second, third] = held.map((definition) => definition.id);
     // One asset each: an asset holds one finding per definition, and the three become one.
     await db.insert(assetEvidence).values(held.map(({ id, name }, index) => ({
-      id: uuidv7(), supportingAssetId: assetIds[index], tenantId, misconfigurationCheck: 'openaev-weakness' as const, misconfigurationKind: 'openaev_weakness' as const,
+      id: uuidv7(), supportingAssetId: assetIds[index], tenantId, misconfigurationCheck: 'reported-weakness' as const, misconfigurationKind: 'reported_weakness' as const,
       misconfigurationDetail: name, definitionId: id,
     })));
     await db.insert(findingDefinitionMappingRemovals).values([
@@ -384,11 +384,10 @@ describe('Finding definitions', () => {
       const assetId = await asset();
 
       const answers = await services.withOrigin(connectorOrigin).supportingAssets.applyObservations(connectorId, [
-        observed(assetId, { misconfiguration: { check: 'tls-pqc', kind: 'handshake_failed', port: 443 } }),
-        observed(assetId, { misconfiguration: { check: 'openaev-weakness', kind: 'openaev_weakness', detail: '  ' } }),
+        observed(assetId, { misconfiguration: { check: 'reported-weakness', kind: 'reported_weakness', detail: '  ' } }),
       ]);
 
-      expect(answers.map(({ answer }) => answer)).toEqual([{ outcome: 'asset_unknown' }, { outcome: 'refused', reason: 'subject_missing' }]);
+      expect(answers.map(({ answer }) => answer)).toEqual([{ outcome: 'refused', reason: 'subject_missing' }]);
       expect(await definitions()).toEqual([]);
     });
   });
@@ -416,9 +415,9 @@ describe('Finding definitions', () => {
     const assetId = await asset();
     const other = await createTenantWithAdmin(services);
     const otherAssetId = await asset(other.origin);
-    await sync([observed(assetId, { misconfiguration: { check: 'openaev-weakness', kind: 'openaev_weakness', detail: 'Directory listing' } })]);
+    await sync([observed(assetId, { misconfiguration: { check: 'reported-weakness', kind: 'reported_weakness', detail: 'Directory listing' } })]);
     await db.insert(assetEvidence).values([await withDefinition({
-      supportingAssetId: otherAssetId, tenantId: other.tenantId, misconfigurationCheck: 'openaev-weakness', misconfigurationKind: 'openaev_weakness', misconfigurationDetail: 'Directory listing',
+      supportingAssetId: otherAssetId, tenantId: other.tenantId, misconfigurationCheck: 'reported-weakness', misconfigurationKind: 'reported_weakness', misconfigurationDetail: 'Directory listing',
     })]);
 
     const [ours] = await definitions();
@@ -448,7 +447,7 @@ describe('Finding definitions', () => {
     // Created in this order, so that each asset sorts before the next one in the order findings are locked in.
     const [first, held, third, fourth, fifth] = [await asset(), await asset(), await asset(), await asset(), await asset()];
     const weakness = (supportingAssetId: string, detail: string) =>
-      observed(supportingAssetId, { misconfiguration: { check: 'openaev-weakness', kind: 'openaev_weakness', detail } });
+      observed(supportingAssetId, { misconfiguration: { check: 'reported-weakness', kind: 'reported_weakness', detail } });
     await sync([weakness(held, 'Held')]);
 
     // A writer holding a finding the first sync reaches between its two new definitions.
