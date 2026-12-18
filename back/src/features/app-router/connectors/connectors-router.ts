@@ -231,6 +231,7 @@ export const connectorsRouter = (
           historyStartAt: openctiSettings?.historyStartAt ?? null,
           backfillTargetAt: openctiSettings?.backfillTargetAt ?? null,
           currentEventAt: openctiSettings?.lastEventAt ?? null,
+          reachedLiveTailAt: openctiSettings?.reachedLiveTailAt ?? null,
         }),
       };
     }),
@@ -492,6 +493,7 @@ export const connectorsRouter = (
           historyStartAt: settings?.historyStartAt ?? null,
           backfillTargetAt: settings?.backfillTargetAt ?? null,
           currentEventAt: settings?.lastEventAt ?? null,
+          reachedLiveTailAt: settings?.reachedLiveTailAt ?? null,
         }),
         objectsRead: settings?.objectsRead ?? 0,
         objectsReadAt: settings?.objectsReadAt?.toISOString() ?? null,

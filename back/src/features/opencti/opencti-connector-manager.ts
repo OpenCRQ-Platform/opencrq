@@ -34,7 +34,7 @@ export const STREAM_TIMING = {
 // this ceiling on how many events one flush window may carry.
 const FORCED_FLUSH_EVENT_COUNT = 500;
 
-// Event date within this of "now" means the live tail is reached (latched in `reachedLiveTailAt`).
+// An event or a heartbeat dated within this of "now" means the live tail is reached (latched in `reachedLiveTailAt`).
 const CATCHING_UP_THRESHOLD_MS = 10 * 60 * 1000;
 
 const SYSTEM_ORIGIN = { type: 'system' } as const;
@@ -203,6 +203,20 @@ const consumeTenantStream = async (
   let flushChain: Promise<void> = Promise.resolve();
 
   const generation = settings.streamGeneration;
+  let liveTailReached = settings.reachedLiveTailAt !== null;
+
+  const noteLatch = (candidate: Date | null, persisted: { reachedLiveTailAt: Date | null, objectsRead: number }): void => {
+    if (persisted.reachedLiveTailAt) {
+      liveTailReached = true;
+    }
+    // The latch is a coalesce, so it holds this call's own candidate only when this write is the one
+    // that set it: a consumer being replaced and its successor can both be flushing behind the edge.
+    if (candidate && persisted.reachedLiveTailAt?.getTime() === candidate.getTime()) {
+      // The persisted total, which a reset or a configure zeroes, so it spans every reconnection of the replay.
+      const { objectsRead } = persisted;
+      logTrace(`OpenCTI stream caught up with its live edge after reading ${objectsRead} ${objectsRead === 1 ? 'object' : 'objects'}`, { tenantId });
+    }
+  };
 
   /** Whether the position reached the database, which is what lets the caller retire its read count. */
   const persistCursor = async (cursor: string | null, cursorAt: Date | null, readCount: number): Promise<boolean> => {
@@ -215,13 +229,7 @@ const consumeTenantStream = async (
     if (!persisted) {
       return false;
     }
-    // The latch is a coalesce, so it holds this call's own candidate only when this write is the one
-    // that set it: a consumer being replaced and its successor can both be flushing behind the edge.
-    if (reachedLiveTailAt && persisted.reachedLiveTailAt?.getTime() === reachedLiveTailAt.getTime()) {
-      // The persisted total, which a reset or a configure zeroes, so it spans every reconnection of the replay.
-      const { objectsRead } = persisted;
-      logTrace(`OpenCTI stream caught up with its live edge after reading ${objectsRead} ${objectsRead === 1 ? 'object' : 'objects'}`, { tenantId });
-    }
+    noteLatch(reachedLiveTailAt, persisted);
     return true;
   };
 
@@ -261,6 +269,19 @@ const consumeTenantStream = async (
     }, STREAM_TIMING.idleDebounceMs);
   };
 
+  // The flush comes first so that a latched row never holds a position older than what was received
+  // before the latch: a latched consumer reconnects without `recover`.
+  const latchLiveTail = async (): Promise<void> => {
+    await flush();
+    const candidate = new Date();
+    const persisted = await services.openctiConnector.latchLiveTail(tenantId, candidate, generation);
+    if (persisted) {
+      noteLatch(candidate, persisted);
+    }
+  };
+
+  let readerSeenBehindEdge = false;
+
   logTrace(describeStreamStart(settings.cursor, settings.reachedLiveTailAt !== null), { tenantId, streamId: settings.streamId });
   try {
     for await (const event of consumeOpenCtiStream({
@@ -282,9 +303,24 @@ const consumeTenantStream = async (
       // open sends one and nothing after it.
       if (event.event === 'heartbeat') {
         onFrame();
+        // OpenCTI stamps a heartbeat with the position its own reader has reached, events the stream
+        // filters out included, which can also read "now" before anything was read (after a
+        // `no-recover` frame, or a batch of internal events only), so it counts once this connection
+        // has seen the reader behind the edge.
+        const readerAt = parseEventTimestamp(event.id);
+        if (readerAt && !isCloseToLiveTail(readerAt, new Date())) {
+          readerSeenBehindEdge = true;
+        } else if (readerAt && readerSeenBehindEdge && !liveTailReached) {
+          liveTailReached = true;
+          await latchLiveTail().catch((err: unknown) => {
+            liveTailReached = false;
+            logFromError(err, 'OpenCTI stream live edge write failed', { tenantId });
+          });
+        }
         continue;
       }
 
+      readerSeenBehindEdge = true;
       lastEventId = event.id;
       totalRead += 1;
       eventsSinceFlush += 1;

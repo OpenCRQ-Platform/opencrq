@@ -250,6 +250,7 @@ export const openctiRouter = (procedure: TenantProcedure, db: DrizzleDB) => rout
         historyStartAt: settings?.historyStartAt ?? null,
         backfillTargetAt: settings?.backfillTargetAt ?? null,
         currentEventAt: settings?.lastEventAt ?? null,
+        reachedLiveTailAt: settings?.reachedLiveTailAt ?? null,
       });
       return isCatchingUp
         ? { isCatchingUp, mirroredObjectCount: await connector.countStreamObjects(), progressPercent }
