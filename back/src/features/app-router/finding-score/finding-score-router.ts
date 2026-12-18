@@ -449,7 +449,6 @@ const FindingListRowSchema = z.object({
   expectationType: z.enum(EXPECTATION_TYPE_VALUES).nullable(),
   misconfigurationCheck: z.enum(MISCONFIGURATION_CHECK_VALUES).nullable(),
   misconfigurationKind: z.enum(MISCONFIGURATION_KIND_VALUES).nullable(),
-  misconfigurationPort: z.number().int().nullable(),
   /** The defect in the check's own words, where its kind alone does not name it (an OpenAEV weakness). */
   misconfigurationDetail: z.string().nullable(),
   /** Whether an enabled rule counts the misconfiguration's kind against a control; null on any other finding. */
@@ -501,9 +500,9 @@ const ControlUniqueFindingRowSchema = z.object({
   definitionId: z.uuid(),
   /** Empty when no asset of the group is on a family the control protects: the group counts for nothing. */
   countsAgainst: z.array(z.uuid()),
-  /** The assets whose worst port of the kind is applicable. */
+  /** The assets whose worst finding of the kind is applicable. */
   affectedAssetCount: z.number().int(),
-  /** The assets every port of which passed the kind's check. */
+  /** The assets whose every finding passed the kind's check. */
   passedAssetCount: z.number().int(),
   sources: z.array(z.string()),
   firstSeenAt: z.date(),
@@ -561,7 +560,6 @@ const UniqueMisconfigurationFindingSchema = z.object({
   affectedAssetCount: z.number().int(),
   passedAssetCount: z.number().int(),
   thirdPartyAssetCount: z.number().int(),
-  ports: z.array(z.number().int()),
   sources: z.array(z.string()),
   tags: z.array(z.string()),
   descriptions: z.array(DefinitionDescriptionSchema),
@@ -608,8 +606,6 @@ const UniqueFindingMemberEventSchema = z.object({
     stateChangedAt: z.date(),
   }).nullable(),
 });
-
-const UniqueMisconfigurationEventSchema = UniqueFindingMemberEventSchema.extend({ port: z.number().int().nullable() });
 
 const UniqueTechniqueEventSchema = UniqueFindingMemberEventSchema.extend({ securityPlatformType: z.string().nullable() });
 
@@ -845,7 +841,7 @@ export const findingScoreRouter = (procedure: TenantProcedure) => router({
       };
     }),
 
-  /** The findings of `listControlFindings` grouped by definition: a misconfiguration by check and kind whatever the port, a vulnerability by CVE. */
+  /** The findings of `listControlFindings` grouped by definition: a misconfiguration by check and kind, a vulnerability by CVE. */
   // bounded-by: the definitions the mapping decides the control by, one row each
   listControlUniqueFindings: procedure
     .input(ControlFindingsInput)
@@ -900,7 +896,7 @@ export const findingScoreRouter = (procedure: TenantProcedure) => router({
     .input(uniqueMisconfigurationInput.extend({
       page: z.number().int().min(1).default(1),
       limit: z.number().int().min(1).max(100).default(50),
-      /** `passed`: the assets every port of which passed the check. */
+      /** `passed`: the assets whose every finding passed the check. */
       state: z.enum([...EVIDENCE_STATE_VALUES, 'passed']).nullable().default('applicable'),
       operatedBy: z.enum(MISCONFIGURATION_OPERATORS).default('all'),
       /** Controls' catalogue ids: the assets of the families they protect alone. */
@@ -946,7 +942,7 @@ export const findingScoreRouter = (procedure: TenantProcedure) => router({
       page: z.number().int().min(1).default(1),
       limit: z.number().int().min(1).max(100).default(100),
     }))
-    .output(pagedOutput(UniqueMisconfigurationEventSchema))
+    .output(pagedOutput(UniqueFindingMemberEventSchema))
     .query(async ({ input, ctx: { services, origin } }) => {
       const svc = services.withOrigin(origin);
       return svc.findingScore.listUniqueMisconfigurationEvents({

@@ -48,11 +48,11 @@ describe('The findings lists by list state', () => {
     return id;
   };
 
-  const checkFinding = async (port: number, kind: 'no_tls13' | 'no_hybrid_key_exchange' | 'unrecognised_line' = 'no_tls13'): Promise<string> => {
+  const checkFinding = async (kind: 'no_tls13' | 'no_hybrid_key_exchange' | 'unrecognised_line' = 'no_tls13'): Promise<string> => {
     const id = uuidv7();
     await db.insert(assetEvidence).values(await withDefinitions([{
       id, supportingAssetId: assetId, tenantId: adminTenantId,
-      misconfigurationCheck: 'tls-pqc', misconfigurationKind: kind, misconfigurationPort: port,
+      misconfigurationCheck: 'tls-pqc', misconfigurationKind: kind,
     }]));
     return id;
   };
@@ -121,7 +121,7 @@ describe('The findings lists by list state', () => {
     });
 
     it('should count a check failed again after a run proved it held, never the runs themselves', async () => {
-      const id = await checkFinding(443);
+      const id = await checkFinding();
       await recordCauses(id, 'exposed', 'not_exposed', 'exposed', 'not_exposed');
 
       expect(await stored(id)).toEqual({ origin: 'not_exposed', reappearances: 1 });
@@ -153,7 +153,7 @@ describe('The findings lists by list state', () => {
     beforeEach(async () => {
       applicable = await cveFinding('CVE-2024-6387');
       await recordCauses(applicable, 'exposed', 'no_longer_reported', 'exposed');
-      passedCheck = await checkFinding(443);
+      passedCheck = await checkFinding();
       await recordCauses(passedCheck, 'exposed', 'not_exposed');
       resolvedCve = await cveFinding('CVE-2023-38408');
       await recordCauses(resolvedCve, 'exposed', 'no_longer_reported');
@@ -193,7 +193,7 @@ describe('The findings lists by list state', () => {
     });
 
     it('should give the applicable findings tile the list\'s Applicable count under the same type, misconfigurations included', async () => {
-      const failedCheck = await checkFinding(8443, 'no_hybrid_key_exchange');
+      const failedCheck = await checkFinding('no_hybrid_key_exchange');
       await recordCauses(failedCheck, 'exposed');
       const failedTechnique = uuidv7();
       await db.insert(assetEvidence).values(await withDefinitions([{
@@ -235,7 +235,7 @@ describe('The findings lists by list state', () => {
     beforeEach(async () => {
       passedTechnique = await techniqueFinding();
       await recordCauses(passedTechnique, 'exposed', 'not_exposed');
-      passedCheck = await checkFinding(443);
+      passedCheck = await checkFinding();
       await recordCauses(passedCheck, 'exposed', 'not_exposed');
       fixedWeakness = await weaknessFinding('xtm-one-weakness', 'codeql: js/sql-injection');
       await recordCauses(fixedWeakness, 'exposed', 'not_exposed');
@@ -277,9 +277,9 @@ describe('The findings lists by list state', () => {
       await recordCauses(passedTechnique, 'exposed', 'not_exposed');
       retiredTechnique = await techniqueFinding('detection');
       await recordCauses(retiredTechnique, 'exposed', 'no_longer_reported');
-      passedCheck = await checkFinding(443);
+      passedCheck = await checkFinding();
       await recordCauses(passedCheck, 'exposed', 'not_exposed');
-      closedUnrecognisedLine = await checkFinding(8443, 'unrecognised_line');
+      closedUnrecognisedLine = await checkFinding('unrecognised_line');
       await recordCauses(closedUnrecognisedLine, 'exposed', 'not_exposed');
       fixedWeakness = await weaknessFinding('xtm-one-weakness', 'codeql: js/sql-injection');
       await recordCauses(fixedWeakness, 'exposed', 'not_exposed');

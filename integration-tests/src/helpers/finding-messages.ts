@@ -1,5 +1,5 @@
 import type { EventOrigin, MisconfigurationKind, ObservationMessage } from '@app/module';
-import { assetEvidenceSources, defenceFamilyEffects, fitDefenceFamily, isTlsPqcCheckKind, OBSERVATION_MESSAGE_VERSION, TLS_PQC_CHECK_CODES, TLS_PQC_CHECK_NAMES, tlsPqcCheckEffects, UNRECOGNISED_LINE_KIND, UNRECOGNISED_LINE_NAME } from '@app/module';
+import { assetEvidenceSources, defenceFamilyEffects, fitDefenceFamily, isTlsPqcCheckKind, OBSERVATION_MESSAGE_VERSION, portMetadata, TLS_PQC_CHECK_CODES, TLS_PQC_CHECK_NAMES, tlsPqcCheckEffects, UNRECOGNISED_LINE_KIND, UNRECOGNISED_LINE_NAME } from '@app/module';
 import { and, eq } from 'drizzle-orm';
 import { uuidv7 } from 'uuidv7';
 import type { TestServices } from '../setup/test-context';
@@ -103,7 +103,7 @@ export const techniqueMessage = (fixture: Observed & {
 export const tlsPqcMessage = (fixture: Observed & { kind: MisconfigurationKind, port: number | null, failed: boolean }): ObservationMessage => ({
   ...observed(fixture),
   subSource: 'tls-pqc',
-  ...(fixture.port === null ? {} : { location: { port: fixture.port } }),
+  ...(fixture.port === null ? {} : { metadata: [portMetadata(fixture.port)] }),
   status: 'open',
   ...(isTlsPqcCheckKind(fixture.kind)
     ? { kind: 'compliance_check' as const, subject: { code: TLS_PQC_CHECK_CODES[fixture.kind], name: TLS_PQC_CHECK_NAMES[fixture.kind] }, result: fixture.failed ? 'fail' as const : 'pass' as const, effects: tlsPqcCheckEffects(fixture.kind) }

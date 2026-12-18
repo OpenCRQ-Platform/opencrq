@@ -11,7 +11,7 @@ import { CutText, TooltipHintProvider } from '../../../components/shared';
 import { DataPageLayout } from '../../../components/ui/data-page-layout';
 import { EmptyValue } from '../../../components/ui/empty-value';
 import { formatDate } from '../../../utils';
-import { misconfigurationDefectLabel } from '../../finding-detail/misconfiguration-vocabulary';
+import { misconfigurationKindLabel } from '../../finding-detail/misconfiguration-vocabulary';
 import { carrierShare, coveragePercent } from '../measured-controls-utils';
 
 type MeasuredCarrier = inferRouterOutputs<TRPCRouter>['crqIndicators']['getScenarioMeasuredControls'][number]['carriers'][number];
@@ -93,7 +93,7 @@ export const MeasuredCarriersTable: FunctionComponent<MeasuredCarriersTableProps
         if (finding === null) {
           return <EmptyValue />;
         }
-        const name = finding.kind === null ? finding.name : misconfigurationDefectLabel(finding.kind, finding.port);
+        const name = finding.kind === null ? finding.name : misconfigurationKindLabel(finding.kind);
         return (
           <Link
             to="/$tenantId/{-$organizationId}/findings/$evidenceId"

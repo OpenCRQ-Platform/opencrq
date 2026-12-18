@@ -15,8 +15,8 @@ import { assetNameText } from '../../../utils/asset-name-utils';
 import { findingTypeLabel } from './finding-type-filter';
 import { LastSeenCell } from './last-seen-cell';
 
-const misconfigurationDetail = ({ kind, port, detail, line }: FindingMisconfiguration): string =>
-  (line === null ? misconfigurationLabel(kind, port, detail) : unrecognisedLinesText(line));
+const misconfigurationDetail = ({ kind, detail, line }: FindingMisconfiguration): string =>
+  (line === null ? misconfigurationLabel(kind, detail) : unrecognisedLinesText(line));
 
 interface FindingsTableColumnsOptions {
   /** The state column only earns its width when the filter lets a dismissed finding through, whose chip names what dismissed it. */

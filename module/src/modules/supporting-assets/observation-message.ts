@@ -8,6 +8,9 @@ import {
   MISCONFIGURATION_DETAIL_MAX_LENGTH,
   OBSERVATION_CVSS_MAX,
   OBSERVATION_KIND_VALUES,
+  OBSERVATION_METADATA_LABEL_MAX_LENGTH,
+  OBSERVATION_METADATA_MAX,
+  OBSERVATION_METADATA_TYPES,
   OBSERVATION_RESULT_VALUES,
   OBSERVATION_SEVERITY_LEVELS,
   OBSERVATION_SOURCE_ASSET_ID_MAX_BYTES,
@@ -15,11 +18,9 @@ import {
   REPORTED_CWE_IDS_MAX,
   TECHNIQUE_ROLE_VALUES,
 } from './constants';
+import { metadataIsValid } from './observation-metadata';
 
 export const OBSERVATION_MESSAGE_VERSION = '1.0';
-
-export const OBSERVATION_LOCATION_TEXT_MAX_LENGTH = 2048;
-export const OBSERVATION_PROTOCOL_MAX_LENGTH = 32;
 
 const CVE_CODE = /^CVE-\d{4}-\d+$/;
 
@@ -141,12 +142,11 @@ export const observationMessageSchema = z.strictObject({
     })).max(LIST_MAX_LENGTH).optional(),
   }).optional(),
   scope: scope.optional(),
-  location: z.strictObject({
-    port: z.number().nullable().optional(),
-    protocol: textValue().nullable().optional(),
-    path: textValue().nullable().optional(),
-    url: textValue().nullable().optional(),
-  }).optional(),
+  metadata: z.array(z.strictObject({
+    label: textValue().min(1).max(OBSERVATION_METADATA_LABEL_MAX_LENGTH),
+    value: z.union([textValue(), z.number(), z.boolean()]),
+    type: z.enum(OBSERVATION_METADATA_TYPES),
+  })).max(OBSERVATION_METADATA_MAX).nullable().optional(),
   provenance: z.strictObject({
     scenario: text(),
     inject: text(),
@@ -181,7 +181,7 @@ export type ObservationMessage = z.input<typeof observationMessageSchema>;
 
 export type ValidObservationMessage = z.output<typeof observationMessageSchema>;
 
-export type ObservationLocation = NonNullable<ValidObservationMessage['location']>;
+export type ObservationMetadataEntry = NonNullable<ValidObservationMessage['metadata']>[number];
 
 /**
  * The closing a source that does not send its own sends instead: this is everything it sees in this
@@ -215,7 +215,7 @@ export type ObservationRefusal =
   | 'status_not_allowed'
   | 'subject_missing'
   | 'subject_not_cve'
-  | 'location_invalid'
+  | 'metadata_invalid'
   | 'tests_contradict_kind'
   | 'moved_asset'
   | 'closing_not_allowed';
@@ -245,21 +245,6 @@ export type ObservationAnswer =
 
 const isBlank = (value: string | null | undefined): boolean => !value?.trim();
 
-const tooLong = (value: string | null | undefined, max: number): boolean => (value ?? '').length > max;
-
-const locationIsValid = (location: ObservationLocation | undefined): boolean => {
-  if (location === undefined) {
-    return true;
-  }
-  const { port } = location;
-  if (port !== undefined && port !== null && (!Number.isInteger(port) || port < 1 || port > 65_535)) {
-    return false;
-  }
-  return !tooLong(location.protocol, OBSERVATION_PROTOCOL_MAX_LENGTH)
-    && !tooLong(location.path, OBSERVATION_LOCATION_TEXT_MAX_LENGTH)
-    && !tooLong(location.url, OBSERVATION_LOCATION_TEXT_MAX_LENGTH);
-};
-
 /** The rules between fields the schema does not say: why a well-formed message is refused, or null. */
 export const validateObservationMessage = (message: ValidObservationMessage): ObservationRefusal | null => {
   if (message.version !== OBSERVATION_MESSAGE_VERSION) {
@@ -282,8 +267,8 @@ export const validateObservationMessage = (message: ValidObservationMessage): Ob
   if (message.kind === 'vulnerability' && !CVE_CODE.test(message.subject.code?.trim().toUpperCase() ?? '')) {
     return 'subject_not_cve';
   }
-  if (!locationIsValid(message.location)) {
-    return 'location_invalid';
+  if (!metadataIsValid(message.metadata ?? [])) {
+    return 'metadata_invalid';
   }
   return null;
 };

@@ -92,16 +92,15 @@ describe('Control findings (HTTP/tRPC)', () => {
 
     expect(res.status).toBe(200);
     const assetNames = new Map([[portal, 'portal'], [gateway, 'gateway'], [identity, 'directory']]);
-    const rows = res.json.result.data.items.map((item: { supportingAssetId: string, misconfigurationKind: string, misconfigurationPort: number, listState: string, countsAgainst: Array<string> }) =>
-      [assetNames.get(item.supportingAssetId), item.misconfigurationKind, item.misconfigurationPort, item.listState, item.countsAgainst.toSorted()]);
+    const rows = res.json.result.data.items.map((item: { supportingAssetId: string, misconfigurationKind: string, listState: string, countsAgainst: Array<string> }) =>
+      [assetNames.get(item.supportingAssetId), item.misconfigurationKind, item.listState, item.countsAgainst.toSorted()]);
     expect(rows.sort()).toEqual([
       // An identity is no family the control protects: its finding is listed and counts against nothing.
-      ['directory', 'legacy_protocol', 443, 'applicable', []],
-      ['directory', 'no_hybrid_key_exchange', 443, 'applicable', []],
-      ['gateway', 'no_hybrid_key_exchange', 443, 'passed', [layerId]],
-      ['portal', 'legacy_protocol', 443, 'applicable', [ditId, layerId].toSorted()],
-      // One finding for both ports, failed on one: it reads no single port.
-      ['portal', 'no_hybrid_key_exchange', null, 'applicable', [layerId]],
+      ['directory', 'legacy_protocol', 'applicable', []],
+      ['directory', 'no_hybrid_key_exchange', 'applicable', []],
+      ['gateway', 'no_hybrid_key_exchange', 'passed', [layerId]],
+      ['portal', 'legacy_protocol', 'applicable', [ditId, layerId].toSorted()],
+      ['portal', 'no_hybrid_key_exchange', 'applicable', [layerId]],
     ]);
     expect(res.json.result.data.stateCounts).toEqual({ applicable: 4, passed: 1, resolved: 0, set_aside: 0 });
   });

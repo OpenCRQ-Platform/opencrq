@@ -1057,9 +1057,6 @@ msgstr "{kept, plural, one {# threat was not deleted: it is no longer an import,
 msgid "{kevCount} known exploited"
 msgstr "{kevCount} known exploited"
 
-msgid "{label} (port {port})"
-msgstr "{label} (port {port})"
-
 #. js-lingui-explicit-id
 msgid "{label} occupancy over the last 6 months"
 msgstr "{label} occupancy over the last 6 months"
@@ -2179,9 +2176,6 @@ msgstr "A line touching several functions counts in each, so the amounts do not 
 
 msgid "A link between two supporting assets carries no role: {assetName} takes on everything {dependent} inherits."
 msgstr "A link between two supporting assets carries no role: {assetName} takes on everything {dependent} inherits."
-
-msgid "A location that is not valid"
-msgstr "A location that is not valid"
 
 msgid "A lower bound, knowingly: the discovery rate is fitted on breaches that were eventually discovered, and never-discovered breaches are absent from that data by construction. The real unnoticed share is at least this figure."
 msgstr "A lower bound, knowingly: the discovery rate is fitted on breaches that were eventually discovered, and never-discovered breaches are absent from that data by construction. The real unnoticed share is at least this figure."
@@ -8903,6 +8897,12 @@ msgstr "Message ID"
 
 msgid "Messaging queue"
 msgstr "Messaging queue"
+
+msgid "Metadata"
+msgstr "Metadata"
+
+msgid "Metadata that is not valid"
+msgstr "Metadata that is not valid"
 
 msgid "Microservice"
 msgstr "Microservice"
@@ -17264,9 +17264,6 @@ msgstr "When the tests succeed less often than declared, the efficacy loses the 
 
 msgid "When this driver applies"
 msgstr "When this driver applies"
-
-msgid "Where"
-msgstr "Where"
 
 msgid "Where each annual loss dollar comes from, and what it ends up paying for."
 msgstr "Where each annual loss dollar comes from, and what it ends up paying for."

@@ -28,7 +28,7 @@ interface FindingMemberEventsProps<Event extends FindingMemberEvent> {
   /** The connector a sync's change is credited to. */
   connectorName: string,
   /** What tells this member apart on its asset, after the asset's name. */
-  memberDetail: (event: Event) => ReactNode,
+  memberDetail?: (event: Event) => ReactNode,
 }
 
 /** Every state change of a unique finding's members, newest first; a row opens the finding it changed. */
@@ -66,7 +66,7 @@ export const FindingMemberEvents = <Event extends FindingMemberEvent>({
               <span>{title}</span>
               <Text as="span" variant="content-compact" className="flex items-center gap-2 text-default-secondary">
                 <AssetName name={row.original.assetName} derivedName={row.original.assetDerivedName} />
-                {memberDetail(row.original)}
+                {memberDetail?.(row.original)}
                 <HistoryTestedOn testedAt={testedAt} />
               </Text>
             </span>

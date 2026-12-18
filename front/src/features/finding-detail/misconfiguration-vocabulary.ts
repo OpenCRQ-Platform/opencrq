@@ -21,7 +21,7 @@ export const misconfigurationKindLabel = (kind: MisconfigurationKind): string =>
   }
 };
 
-/** A finding's name without its port: a check's own identifier, else what the line reports. */
+/** A check's own identifier, else what the line reports. */
 export const configurationCheckName = (kind: MisconfigurationKind): string =>
   (isTlsPqcCheckKind(kind) ? TLS_PQC_CHECK_NAMES[kind] : misconfigurationKindLabel(kind));
 
@@ -39,20 +39,9 @@ export const checkFindingType = (check: MisconfigurationCheck, kind: Misconfigur
 export const misconfigurationFlawKind = (check: MisconfigurationCheck, kind: MisconfigurationKind): FlawKind =>
   (checkFindingType(check, kind) === 'compliance_check' ? 'technique' : 'cve');
 
-/**
- * A finding's name with its port, which tells two findings of one check on one asset apart. A defect
- * its kind alone does not name (an OpenAEV or XTM One weakness) is named by its detail, the injector's own words.
- */
-export const misconfigurationLabel = (kind: MisconfigurationKind, port: number | null, detail: string | null = null): string => {
-  const label = detail ?? configurationCheckName(kind);
-  return port === null ? label : t`${label} (port ${port})`;
-};
-
-/** The defect a failed check reports and where, as one line. */
-export const misconfigurationDefectLabel = (kind: MisconfigurationKind, port: number | null): string => {
-  const label = misconfigurationKindLabel(kind);
-  return port === null ? label : t`${label} (port ${port})`;
-};
+/** A defect its kind alone does not name (an OpenAEV or XTM One weakness) is named by its detail, the injector's own words. */
+export const misconfigurationLabel = (kind: MisconfigurationKind, detail: string | null = null): string =>
+  detail ?? configurationCheckName(kind);
 
 /** Said of a misconfiguration no enabled rule counts against a control, which the engine therefore never reads. */
 export const noEngineEffectLabel = (): string => t`No effect on the engine`;

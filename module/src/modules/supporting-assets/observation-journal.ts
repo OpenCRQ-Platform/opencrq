@@ -31,10 +31,6 @@ export const OBSERVATION_JOURNAL_FIELDS = {
   tags: 'tags',
   reportingProduct: 'reporting_product',
   reportedCweIds: 'reported_cwe_ids',
-  locationPort: 'location_port',
-  locationProtocol: 'location_protocol',
-  locationPath: 'location_path',
-  locationUrl: 'location_url',
   sourceInjectorContractId: 'source_injector_contract_id',
   scenarioName: 'scenario_name',
 } as const;
@@ -44,6 +40,7 @@ export const OBSERVATION_JOURNAL_SET_FIELDS = {
   software: 'software',
   effects: 'effects',
   techniques: 'techniques',
+  metadata: 'metadata',
 } as const;
 
 export type JournaledProperty = keyof typeof OBSERVATION_JOURNAL_FIELDS;
@@ -82,7 +79,7 @@ export interface ObservationJournalLine {
 
 const encoded = (value: JournalValue | JournalRecord | undefined): string | null => encodeJournalValue(value ?? null);
 
-/** A value of a line: a record is a value of a set field (`softwareJournalValue`, `effectJournalValue`, `techniqueJournalValue`). */
+/** A value of a line: a record is a value of a set field (`softwareJournalValue`, `effectJournalValue`, `techniqueJournalValue`, `metadataJournalValue`). */
 export const observationJournalValueSchema = z.union([journalValueSchema, journalRecordSchema]);
 
 export type ObservationJournalValue = z.infer<typeof observationJournalValueSchema>;

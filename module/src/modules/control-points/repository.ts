@@ -10,7 +10,6 @@ import { inUuids } from '../../db/uuid-array';
 import { isInvalidRegularExpression } from '../../db/pg-errors';
 import { defineRepository } from '../../registry';
 import { controlCapabilities } from '../controls/capability/schema';
-import { findingPort } from '../supporting-assets/finding-port';
 import { decidingMappingRow, findingsOpeningTechniques, misconfigurationDefinitionId } from './check-runs';
 import { MAPPING_RULE_REPLACED_SOURCE_LIMIT, MAPPING_RULE_SOURCE_OPTION_LIMIT, MAPPING_RULES_LOCK_CLASS } from './constants';
 import { findingDefinitionMappingChanges, findingDefinitionMappingRemovals, measurementRules, measurementRuleTechniques } from './schema';
@@ -628,9 +627,8 @@ export const controlPointsRepository = defineRepository({
 
   /**
    * The techniques the asset's applicable findings open through the rules mapping their definition,
-   * one row per finding, technique and function however many rules name the pair. A finding's check,
-   * kind and port are null when its source named none, its port also when its observations name
-   * several.
+   * one row per finding, technique and function however many rules name the pair. A finding's check
+   * and kind are null when its source named none.
    */
   findAssetMisconfigurationTechniques: async ({ db, views }, supportingAssetId: string) => {
     const evidence = views.assetEvidence;
@@ -644,7 +642,6 @@ export const controlPointsRepository = defineRepository({
         evidenceId: evidence.id,
         check: sql<MisconfigurationCheck | null>`${evidence.misconfigurationCheck}`,
         kind: sql<MisconfigurationKind | null>`${evidence.misconfigurationKind}`,
-        port: findingPort(views),
         findingName: definitions.name,
         findingKind: sql<Exclude<FindingDefinitionKind, 'vulnerability'>>`${definitions.kind}`,
         sources: sql<Array<string>>`(

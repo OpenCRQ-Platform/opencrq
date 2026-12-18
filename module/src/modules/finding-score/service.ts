@@ -168,7 +168,6 @@ export interface ScoredFindingPage {
     expectationType: ExpectationType | null,
     misconfigurationCheck: MisconfigurationCheck | null,
     misconfigurationKind: MisconfigurationKind | null,
-    misconfigurationPort: number | null,
     misconfigurationDetail: string | null,
     definitionId: string,
     /** Whether the mapping of the misconfiguration's definition decides a control; null on any other finding. */
@@ -646,7 +645,7 @@ interface UniqueFindingGroupRefs {
   misconfigurationDetail: string | null,
 }
 
-/** The CVE's catalogue row, the technique's, or the misconfiguration's check, kind and wording, whatever its port. */
+/** The CVE's catalogue row, the technique's, or the misconfiguration's check, kind and wording. */
 const uniqueFindingKey = (group: UniqueFindingGroupRefs): string => {
   if (group.cveId !== null) {
     return `cve:${group.cveId}`;
@@ -2046,7 +2045,7 @@ export const findingScoreService = defineService(
 
   /**
    * The findings of `listMisconfigurationKindFindings` grouped: a misconfiguration by definition, check,
-   * kind and wording whatever the port, a vulnerability by its CVE, an expectation by its technique.
+   * kind and wording, a vulnerability by its CVE, an expectation by its technique.
    * `counting` says on which families each definition counts for the members, so that a group read
    * only on other families says it counts for nothing.
    */

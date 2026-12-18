@@ -8,7 +8,6 @@ import { LATERAL_ON } from '../../db/lateral';
 import { inUuids } from '../../db/uuid-array';
 import { cisaListedSql } from '../cve/cisa-listing';
 import { latestEvidenceState } from '../supporting-assets/latest-evidence-state';
-import { findingPort } from '../supporting-assets/finding-port';
 
 type ReadContext = Pick<RepositoryContext, 'db' | 'views'>;
 
@@ -53,7 +52,6 @@ export const scenarioFindings = ({ db, views }: ReadContext, primaryAssetIds: Ar
       kev: cisaListedSql(views.cve).as('kev'),
       kind: views.findingDefinitions.kind,
       misconfigurationKind: views.assetEvidence.misconfigurationKind,
-      misconfigurationPort: findingPort(views).as('misconfiguration_port'),
       userId: views.assetEvidence.userId,
       createdAt: views.assetEvidence.createdAt,
       evaluatedAt: views.assetEvidence.evaluatedAt,
@@ -95,7 +93,6 @@ export const scenarioFindingColumns = (findings: ScenarioFindings) => ({
   kev: findings.kev,
   kind: findings.kind,
   misconfigurationKind: findings.misconfigurationKind,
-  misconfigurationPort: findings.misconfigurationPort,
   userId: findings.userId,
   createdAt: findings.createdAt,
   evaluatedAt: findings.evaluatedAt,

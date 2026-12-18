@@ -38,7 +38,7 @@ const everyField = {
     techniques: [{ id: 'T1190', role: 'exploitation' }],
   },
   scope: 'oaev-asset-7:8443',
-  location: { port: 8443, protocol: 'tcp', path: null, url: null },
+  metadata: [{ label: 'Port', value: 8443, type: 'number' }, { label: 'Protocol', value: 'tcp', type: 'text' }],
   provenance: { scenario: 'Ransomware PME', inject: 'inj-91', injectorContract: 'contract-55', run: 'sim-12', product: 'OpenAEV', link: 'https://openaev.example/' },
   severity: { level: 'high', reported: 'High', cvss: 7.5 },
   software: [{ vendor: 'openssl', name: 'openssl', version: '3.0.7' }],
@@ -147,11 +147,39 @@ describe('parseObservationMessage', () => {
     expect(refusal({ ...vulnerability, subject: { code: 'GHSA-jfh8-c2jp-5v3q' } })).toBe('subject_not_cve');
   });
 
-  it('refuses a port out of range and a path or url beyond its length', () => {
-    expect(refusal({ ...vulnerability, location: { port: 0 } })).toBe('location_invalid');
-    expect(refusal({ ...vulnerability, location: { port: 65_536 } })).toBe('location_invalid');
-    expect(refusal({ ...vulnerability, location: { url: 'x'.repeat(2049) } })).toBe('location_invalid');
-    expect(refusal({ ...vulnerability, location: { port: 443, protocol: 'tcp', path: '/', url: 'https://a' } })).toBeNull();
+  it('takes metadata of each type whose value reads as its type', () => {
+    expect(refusal({ ...vulnerability, metadata: [
+      { label: 'Port', value: 443, type: 'number' },
+      { label: 'Agent', value: 'dc01-agent-2', type: 'text' },
+      { label: 'Elevated', value: false, type: 'boolean' },
+      { label: 'Scanned', value: '2026-12-16', type: 'date' },
+      { label: 'Played at', value: '2026-12-16T09:21:00Z', type: 'date' },
+      { label: 'Report', value: 'https://scanner.example/r/1', type: 'url' },
+    ] })).toBeNull();
+    expect(refusal({ ...vulnerability, metadata: null })).toBeNull();
+  });
+
+  it('refuses metadata whose labels repeat, whatever their case', () => {
+    expect(refusal({ ...vulnerability, metadata: [{ label: 'Port', value: 443, type: 'number' }, { label: ' port ', value: 8443, type: 'number' }] })).toBe('metadata_invalid');
+  });
+
+  it('refuses a metadata value that does not read as its type', () => {
+    for (const entry of [
+      { label: 'Port', value: '443', type: 'number' },
+      { label: 'Elevated', value: 'yes', type: 'boolean' },
+      { label: 'Agent', value: ' ', type: 'text' },
+      { label: 'Agent', value: 'x'.repeat(2049), type: 'text' },
+      { label: 'Scanned', value: 'yesterday', type: 'date' },
+      { label: 'Report', value: 'javascript:alert(1)', type: 'url' },
+      { label: 'Report', value: 'not a url', type: 'url' },
+      { label: ' ', value: 'x', type: 'text' },
+    ] as const) {
+      expect(refusal({ ...vulnerability, metadata: [entry] }), JSON.stringify(entry)).toBe('metadata_invalid');
+    }
+  });
+
+  it('refuses the location a message no longer carries', () => {
+    expect(parseObservationMessage({ ...vulnerability, location: { port: 443 } })).toEqual({ refusal: 'invalid_message' });
   });
 });
 

@@ -294,7 +294,7 @@ describe('the misconfigurations opening a technique', () => {
   it('names the one misconfiguration on its step, and lists it with its port and the function it defeats', async () => {
     const drawer = await openOn(technique({ misconfigurations: [LEGACY] }));
 
-    expect(drawer.textContent).toContain('Legacy TLS protocol accepted (port 443)');
+    expect(drawer.textContent).toContain('Legacy TLS protocol accepted');
     expect(drawer.textContent).toContain('Prevent');
     expect(within(drawer).getAllByText('Legacy TLS protocol accepted').length).toBeGreaterThan(0);
   });
@@ -303,7 +303,7 @@ describe('the misconfigurations opening a technique', () => {
     const drawer = await openOn(technique({ misconfigurations: [LEGACY, HYBRID] }));
 
     expect(drawer.textContent).toContain('2 misconfigurations');
-    expect(drawer.textContent).toContain('No hybrid post-quantum key exchange (port 443)');
+    expect(drawer.textContent).toContain('No hybrid post-quantum key exchange');
     expect(drawer.textContent).toContain('Keeps stolen data unreadable');
   });
 

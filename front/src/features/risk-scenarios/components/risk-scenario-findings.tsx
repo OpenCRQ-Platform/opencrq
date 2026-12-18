@@ -45,7 +45,7 @@ const operatorLabel = (operatedBy: Exclude<ScenarioFindingOperatorFilter, 'all'>
 
 const findingText = (finding: RiskScenarioFinding): string => (finding.misconfigurationKind === null
   ? finding.cveId ?? ''
-  : misconfigurationLabel(finding.misconfigurationKind, finding.misconfigurationPort));
+  : misconfigurationLabel(finding.misconfigurationKind));
 
 interface RiskScenarioFindingsProps {
   riskScenarioId: string,
@@ -153,9 +153,9 @@ const RiskScenarioAllFindings: FunctionComponent<RiskScenarioFindingsProps> = ({
       header: t`Finding`,
       size: 280,
       cell: ({ row }): ReactElement => {
-        const { misconfigurationKind, misconfigurationPort, cveId, cveTitle } = row.original;
+        const { misconfigurationKind, cveId, cveTitle } = row.original;
         if (misconfigurationKind !== null) {
-          return <span className="truncate">{misconfigurationLabel(misconfigurationKind, misconfigurationPort)}</span>;
+          return <span className="truncate">{misconfigurationLabel(misconfigurationKind)}</span>;
         }
         return (
           <span className="flex items-baseline gap-2 min-w-0">

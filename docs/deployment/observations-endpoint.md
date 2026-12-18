@@ -58,7 +58,7 @@ any field the schema does not know, is refused.
 | `severity.cvss` | no | A CVSS score, 0 to 10. | On the observation. |
 | `scope` | no | The part of the asset this observation belongs to, for a source that sends closing statements. | On the observation. |
 | `effects` | no | The cells a defect or a failure weakens, and the techniques it plays a role in: see [Effects](#effects). | On the observation, whose cells write the definition's mapping. |
-| `location` | no | `port`, `protocol`, `path` and `url` where the source made the observation. | On the observation. |
+| `metadata` | no | Whatever else the source says about the observation, up to 64 entries, each `{ "label", "value", "type" }`: a port, a protocol, an agent, a plugin id. See [Metadata](#metadata). | On the observation, shown as sent. Nothing names, groups or counts a finding by it. |
 | `software` | no | The products, as `vendor`, `name` and `version`, that carry the finding. | On the observation. |
 | `versions` | no | `installed`, `fixed`, `fixAvailable`, and `read` when the source reads installed versions. | On the observation. |
 | `evidence` | no | Why the source reports it, naming no run: `provenance.runName` names it. | On the observation, and in the history line the observation writes on its finding. |
@@ -75,7 +75,7 @@ any field the schema does not know, is refused.
 | `subSource` | no | The tool behind the source. | On the observation. |
 
 The observation keeps what the latest message sent for it says: a later message without a field
-clears it, `effects`, `location` and `software` included, so a message lists everything the source
+clears it, `effects`, `metadata` and `software` included, so a message lists everything the source
 knows of the observation each time. An empty list and a missing key both mean none. The one
 exception is `provenance.injectorContract`, which a message naming none leaves as held: a source
 reads it apart from the test itself, and a read that found none says nothing of the one held. A
@@ -92,6 +92,26 @@ its `evidence` followed by `in simulation` and its `provenance.runName`, or its 
 it gives no name or a blank one. A source sending `provenance.run` without `provenance.runName` gets its
 `evidence` alone: the run identifier never enters the line. The line is worded when it is written: a later
 message naming another run changes the observation, never a line already written.
+
+### Metadata
+
+Each entry of `metadata` is a `label`, up to 128 characters, which is also the entry's id within the
+message, a `value` and the `type` the value reads as:
+
+| `type` | `value` |
+| --- | --- |
+| `text` | A string, not blank, up to 2048 characters. |
+| `number` | A JSON number. |
+| `boolean` | `true` or `false`. |
+| `date` | An ISO 8601 date (`2026-12-16`) or date and time with an offset. |
+| `url` | An `http` or `https` address, up to 2048 characters. |
+
+```json
+"metadata": [ { "label": "Port", "value": 445, "type": "number" }, { "label": "Protocol", "value": "smb", "type": "text" } ]
+```
+
+OpenCRQ knows no label: two checks of one asset on two ports are one finding with two
+observations, each showing its own port.
 
 ### Naming the asset
 
@@ -180,7 +200,7 @@ A source that sends its own closings gets it refused with `closing_not_allowed`.
 | `status_not_allowed` | A status the kind does not take. |
 | `subject_missing` | Neither a code nor a name. |
 | `subject_not_cve` | A vulnerability whose code is not a CVE id. |
-| `location_invalid` | A port outside 1 to 65535, or a location field too long. |
+| `metadata_invalid` | Two entries of `metadata` with the same label, whatever its case, a blank label, or a value that does not read as its type. |
 | `tests_contradict_kind` | An `attack_simulation` whose `tests` name nothing, or a `compliance_check` whose `tests` name a technique, a function or a defence family. |
 | `moved_asset` | The id was first sent on another asset, by a sender that is not a connector. Send a new id instead. |
 | `closing_not_allowed` | A closing statement from a source that sends its own closings. |

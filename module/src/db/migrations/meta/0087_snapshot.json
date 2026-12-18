@@ -1,5 +1,5 @@
 {
-  "id": "a6cd9db7-a867-457a-9efc-17d1e37fa3e0",
+  "id": "19ca1927-1159-4c4d-99d7-342354c3c3cc",
   "prevId": "d0b92545-f05c-43e9-b4af-0f0d64c1dd45",
   "version": "7",
   "dialect": "postgresql",
@@ -6509,12 +6509,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "misconfiguration_port": {
-          "name": "misconfiguration_port",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
         "misconfiguration_detail": {
           "name": "misconfiguration_detail",
           "type": "text",
@@ -7018,7 +7012,7 @@
       "checkConstraints": {
         "asset_evidence_fk_exclusive_chk": {
           "name": "asset_evidence_fk_exclusive_chk",
-          "value": "(\"asset_evidence\".\"cve_id\" IS NOT NULL AND \"asset_evidence\".\"mitre_technique_id\" IS NULL AND \"asset_evidence\".\"expectation_type\" IS NULL AND \"asset_evidence\".\"misconfiguration_check\" IS NULL AND \"asset_evidence\".\"misconfiguration_kind\" IS NULL AND \"asset_evidence\".\"misconfiguration_port\" IS NULL AND num_nonnulls(\"asset_evidence\".\"attack_capability_id\", \"asset_evidence\".\"attack_function\", \"asset_evidence\".\"attack_technique\", \"asset_evidence\".\"attack_procedure_id\", \"asset_evidence\".\"check_name\") = 0)\n    OR (\"asset_evidence\".\"cve_id\" IS NULL AND \"asset_evidence\".\"mitre_technique_id\" IS NOT NULL AND \"asset_evidence\".\"expectation_type\" IS NOT NULL AND \"asset_evidence\".\"misconfiguration_check\" IS NULL AND \"asset_evidence\".\"misconfiguration_kind\" IS NULL AND \"asset_evidence\".\"misconfiguration_port\" IS NULL AND num_nonnulls(\"asset_evidence\".\"attack_capability_id\", \"asset_evidence\".\"attack_function\", \"asset_evidence\".\"attack_technique\", \"asset_evidence\".\"attack_procedure_id\", \"asset_evidence\".\"check_name\") = 0)\n    OR (\"asset_evidence\".\"cve_id\" IS NULL AND \"asset_evidence\".\"mitre_technique_id\" IS NULL AND \"asset_evidence\".\"expectation_type\" IS NULL AND \"asset_evidence\".\"misconfiguration_check\" IS NOT NULL AND \"asset_evidence\".\"misconfiguration_kind\" IS NOT NULL AND num_nonnulls(\"asset_evidence\".\"attack_capability_id\", \"asset_evidence\".\"attack_function\", \"asset_evidence\".\"attack_technique\", \"asset_evidence\".\"attack_procedure_id\", \"asset_evidence\".\"check_name\") = 0)\n    OR (num_nonnulls(\"asset_evidence\".\"cve_id\", \"asset_evidence\".\"mitre_technique_id\", \"asset_evidence\".\"expectation_type\", \"asset_evidence\".\"misconfiguration_check\", \"asset_evidence\".\"misconfiguration_kind\", \"asset_evidence\".\"misconfiguration_port\", \"asset_evidence\".\"misconfiguration_detail\", \"asset_evidence\".\"check_name\") = 0\n      AND \"asset_evidence\".\"attack_capability_id\" IS NOT NULL\n      AND (\"asset_evidence\".\"attack_technique\" IS NULL OR \"asset_evidence\".\"attack_function\" IS NOT NULL)\n      AND (\"asset_evidence\".\"attack_procedure_id\" IS NULL OR \"asset_evidence\".\"attack_technique\" IS NOT NULL))\n    OR (num_nonnulls(\"asset_evidence\".\"cve_id\", \"asset_evidence\".\"mitre_technique_id\", \"asset_evidence\".\"expectation_type\", \"asset_evidence\".\"misconfiguration_check\", \"asset_evidence\".\"misconfiguration_kind\", \"asset_evidence\".\"misconfiguration_port\", \"asset_evidence\".\"misconfiguration_detail\", \"asset_evidence\".\"attack_capability_id\", \"asset_evidence\".\"attack_function\", \"asset_evidence\".\"attack_technique\", \"asset_evidence\".\"attack_procedure_id\") = 0\n      AND \"asset_evidence\".\"check_name\" IS NOT NULL)"
+          "value": "(\"asset_evidence\".\"cve_id\" IS NOT NULL AND \"asset_evidence\".\"mitre_technique_id\" IS NULL AND \"asset_evidence\".\"expectation_type\" IS NULL AND \"asset_evidence\".\"misconfiguration_check\" IS NULL AND \"asset_evidence\".\"misconfiguration_kind\" IS NULL AND num_nonnulls(\"asset_evidence\".\"attack_capability_id\", \"asset_evidence\".\"attack_function\", \"asset_evidence\".\"attack_technique\", \"asset_evidence\".\"attack_procedure_id\", \"asset_evidence\".\"check_name\") = 0)\n    OR (\"asset_evidence\".\"cve_id\" IS NULL AND \"asset_evidence\".\"mitre_technique_id\" IS NOT NULL AND \"asset_evidence\".\"expectation_type\" IS NOT NULL AND \"asset_evidence\".\"misconfiguration_check\" IS NULL AND \"asset_evidence\".\"misconfiguration_kind\" IS NULL AND num_nonnulls(\"asset_evidence\".\"attack_capability_id\", \"asset_evidence\".\"attack_function\", \"asset_evidence\".\"attack_technique\", \"asset_evidence\".\"attack_procedure_id\", \"asset_evidence\".\"check_name\") = 0)\n    OR (\"asset_evidence\".\"cve_id\" IS NULL AND \"asset_evidence\".\"mitre_technique_id\" IS NULL AND \"asset_evidence\".\"expectation_type\" IS NULL AND \"asset_evidence\".\"misconfiguration_check\" IS NOT NULL AND \"asset_evidence\".\"misconfiguration_kind\" IS NOT NULL AND num_nonnulls(\"asset_evidence\".\"attack_capability_id\", \"asset_evidence\".\"attack_function\", \"asset_evidence\".\"attack_technique\", \"asset_evidence\".\"attack_procedure_id\", \"asset_evidence\".\"check_name\") = 0)\n    OR (num_nonnulls(\"asset_evidence\".\"cve_id\", \"asset_evidence\".\"mitre_technique_id\", \"asset_evidence\".\"expectation_type\", \"asset_evidence\".\"misconfiguration_check\", \"asset_evidence\".\"misconfiguration_kind\", \"asset_evidence\".\"misconfiguration_detail\", \"asset_evidence\".\"check_name\") = 0\n      AND \"asset_evidence\".\"attack_capability_id\" IS NOT NULL\n      AND (\"asset_evidence\".\"attack_technique\" IS NULL OR \"asset_evidence\".\"attack_function\" IS NOT NULL)\n      AND (\"asset_evidence\".\"attack_procedure_id\" IS NULL OR \"asset_evidence\".\"attack_technique\" IS NOT NULL))\n    OR (num_nonnulls(\"asset_evidence\".\"cve_id\", \"asset_evidence\".\"mitre_technique_id\", \"asset_evidence\".\"expectation_type\", \"asset_evidence\".\"misconfiguration_check\", \"asset_evidence\".\"misconfiguration_kind\", \"asset_evidence\".\"misconfiguration_detail\", \"asset_evidence\".\"attack_capability_id\", \"asset_evidence\".\"attack_function\", \"asset_evidence\".\"attack_technique\", \"asset_evidence\".\"attack_procedure_id\") = 0\n      AND \"asset_evidence\".\"check_name\" IS NOT NULL)"
         },
         "asset_evidence_attack_function_ck": {
           "name": "asset_evidence_attack_function_ck",
@@ -7565,11 +7559,109 @@
         },
         "asset_evidence_source_events_field_ck": {
           "name": "asset_evidence_source_events_field_ck",
-          "value": "\"asset_evidence_source_events\".\"field\" IN ('status', 'result', 'reason', 'scope', 'sub_source', 'reads_version', 'installed_version', 'fixed_version', 'fix_available', 'reported_severity', 'severity_level', 'cvss_score', 'remediation', 'tags', 'reporting_product', 'reported_cwe_ids', 'location_port', 'location_protocol', 'location_path', 'location_url', 'source_injector_contract_id', 'scenario_name', 'software', 'effects', 'techniques')"
+          "value": "\"asset_evidence_source_events\".\"field\" IN ('status', 'result', 'reason', 'scope', 'sub_source', 'reads_version', 'installed_version', 'fixed_version', 'fix_available', 'reported_severity', 'severity_level', 'cvss_score', 'remediation', 'tags', 'reporting_product', 'reported_cwe_ids', 'source_injector_contract_id', 'scenario_name', 'software', 'effects', 'metadata')"
         },
         "asset_evidence_source_events_sender_line_ck": {
           "name": "asset_evidence_source_events_sender_line_ck",
           "value": "\"asset_evidence_source_events\".\"field\" IS NOT NULL OR (\"asset_evidence_source_events\".\"old_value\" IS NULL AND \"asset_evidence_source_events\".\"new_value\" IS NULL)"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.asset_evidence_source_metadata": {
+      "name": "asset_evidence_source_metadata",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "asset_evidence_source_id": {
+          "name": "asset_evidence_source_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "position": {
+          "name": "position",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "label": {
+          "name": "label",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "value": {
+          "name": "value",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "type": {
+          "name": "type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "asset_evidence_source_metadata_tenant_id_tenants_id_fk": {
+          "name": "asset_evidence_source_metadata_tenant_id_tenants_id_fk",
+          "tableFrom": "asset_evidence_source_metadata",
+          "tableTo": "tenants",
+          "columnsFrom": [
+            "tenant_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "asset_evidence_source_metadata_source_fk": {
+          "name": "asset_evidence_source_metadata_source_fk",
+          "tableFrom": "asset_evidence_source_metadata",
+          "tableTo": "asset_evidence_sources",
+          "columnsFrom": [
+            "asset_evidence_source_id",
+            "tenant_id"
+          ],
+          "columnsTo": [
+            "id",
+            "tenant_id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "asset_evidence_source_metadata_label_uq": {
+          "name": "asset_evidence_source_metadata_label_uq",
+          "nullsNotDistinct": false,
+          "columns": [
+            "asset_evidence_source_id",
+            "label"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "asset_evidence_source_metadata_type_ck": {
+          "name": "asset_evidence_source_metadata_type_ck",
+          "value": "\"asset_evidence_source_metadata\".\"type\" IN ('text', 'number', 'boolean', 'date', 'url')"
         }
       },
       "isRLSEnabled": false
@@ -7661,109 +7753,6 @@
       },
       "policies": {},
       "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.asset_evidence_source_techniques": {
-      "name": "asset_evidence_source_techniques",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "tenant_id": {
-          "name": "tenant_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "asset_evidence_source_id": {
-          "name": "asset_evidence_source_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "technique_external_id": {
-          "name": "technique_external_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "role": {
-          "name": "role",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        }
-      },
-      "indexes": {
-        "asset_evidence_source_techniques_tenant_idx": {
-          "name": "asset_evidence_source_techniques_tenant_idx",
-          "columns": [
-            {
-              "expression": "tenant_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "asset_evidence_source_techniques_tenant_id_tenants_id_fk": {
-          "name": "asset_evidence_source_techniques_tenant_id_tenants_id_fk",
-          "tableFrom": "asset_evidence_source_techniques",
-          "tableTo": "tenants",
-          "columnsFrom": [
-            "tenant_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "asset_evidence_source_techniques_source_fk": {
-          "name": "asset_evidence_source_techniques_source_fk",
-          "tableFrom": "asset_evidence_source_techniques",
-          "tableTo": "asset_evidence_sources",
-          "columnsFrom": [
-            "asset_evidence_source_id",
-            "tenant_id"
-          ],
-          "columnsTo": [
-            "id",
-            "tenant_id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "asset_evidence_source_techniques_uq": {
-          "name": "asset_evidence_source_techniques_uq",
-          "nullsNotDistinct": false,
-          "columns": [
-            "asset_evidence_source_id",
-            "technique_external_id",
-            "role"
-          ]
-        }
-      },
-      "policies": {},
-      "checkConstraints": {
-        "asset_evidence_source_techniques_role_ck": {
-          "name": "asset_evidence_source_techniques_role_ck",
-          "value": "\"asset_evidence_source_techniques\".\"role\" IN ('exploitation', 'primary_impact', 'secondary_impact')"
-        }
-      },
       "isRLSEnabled": false
     },
     "public.asset_evidence_sources": {
@@ -8005,30 +7994,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "location_port": {
-          "name": "location_port",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "location_protocol": {
-          "name": "location_protocol",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "location_path": {
-          "name": "location_path",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "location_url": {
-          "name": "location_url",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -8210,10 +8175,6 @@
       },
       "policies": {},
       "checkConstraints": {
-        "asset_evidence_sources_location_port_ck": {
-          "name": "asset_evidence_sources_location_port_ck",
-          "value": "\"asset_evidence_sources\".\"location_port\" BETWEEN 1 AND 65535"
-        },
         "asset_evidence_sources_origin_ck": {
           "name": "asset_evidence_sources_origin_ck",
           "value": "\"asset_evidence_sources\".\"origin\" IN ('connector', 'xtm_one', 'manual')"

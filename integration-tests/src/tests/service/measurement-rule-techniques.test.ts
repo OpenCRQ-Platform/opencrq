@@ -166,7 +166,7 @@ describe('the techniques a misconfiguration rule says its defect opens', () => {
       'T1557 prevent legacy_protocol',
       'T1557 renders_unusable no_hybrid_key_exchange',
     ]);
-    expect(rows.find((row) => row.evidenceId === legacy)).toMatchObject({ port: 443, check: 'tls-pqc', sources: ['openaev'] });
+    expect(rows.find((row) => row.evidenceId === legacy)).toMatchObject({ check: 'tls-pqc', sources: ['openaev'] });
     expect(new Set(rows.map((row) => row.evidenceId))).toEqual(new Set([legacy, hybrid]));
   });
 
@@ -178,7 +178,7 @@ describe('the techniques a misconfiguration rule says its defect opens', () => {
     const rows = await scoped().getAssetMisconfigurationTechniques(assetId);
 
     expect(rows.map((row) => `${row.techniqueExternalId} ${row.function} ${row.kind}`)).toEqual(['T1557 prevent legacy_protocol']);
-    expect(rows[0]).toMatchObject({ evidenceId: legacy, check: 'tls-pqc', port: null });
+    expect(rows[0]).toMatchObject({ evidenceId: legacy, check: 'tls-pqc' });
   });
 
   it('gives a pair two rules name once, on the asset and on the finding', async () => {

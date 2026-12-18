@@ -65,8 +65,8 @@ const PQC: MeasuredControl = {
   reach: 0.8,
   cappedByControl: null,
   carriers: [
-    { supportingAssetId: '0193a000-0000-7000-8000-000000000020', name: 'Ingestion API', derivedName: null, verdict: 'failed', checkedAt: '2026-12-01T10:00:00Z', thirdParties: [{ id: '0193a000-0000-7000-8000-000000000021', name: 'Ledgerline' }], stale: false, finding: { evidenceId: FAILED_FINDING_ID, name: 'tls-pqc:no_hybrid_key_exchange', check: 'tls-pqc', kind: 'no_hybrid_key_exchange', port: 443 } },
-    { supportingAssetId: '0193a000-0000-7000-8000-000000000022', name: 'Corporate Website', derivedName: null, verdict: 'passed', checkedAt: '2026-12-02T10:00:00Z', thirdParties: [], stale: false, finding: { evidenceId: PASSED_FINDING_ID, name: 'tls-pqc:no_tls13', check: 'tls-pqc', kind: 'no_tls13', port: null } },
+    { supportingAssetId: '0193a000-0000-7000-8000-000000000020', name: 'Ingestion API', derivedName: null, verdict: 'failed', checkedAt: '2026-12-01T10:00:00Z', thirdParties: [{ id: '0193a000-0000-7000-8000-000000000021', name: 'Ledgerline' }], stale: false, finding: { evidenceId: FAILED_FINDING_ID, name: 'tls-pqc:no_hybrid_key_exchange', check: 'tls-pqc', kind: 'no_hybrid_key_exchange' } },
+    { supportingAssetId: '0193a000-0000-7000-8000-000000000022', name: 'Corporate Website', derivedName: null, verdict: 'passed', checkedAt: '2026-12-02T10:00:00Z', thirdParties: [], stale: false, finding: { evidenceId: PASSED_FINDING_ID, name: 'tls-pqc:no_tls13', check: 'tls-pqc', kind: 'no_tls13' } },
     { supportingAssetId: '0193a000-0000-7000-8000-000000000023', name: 'Statement Archive', derivedName: null, verdict: null, checkedAt: null, thirdParties: [], stale: false, finding: null },
   ],
   assetsToComplete: { controlId: '0193a000-0000-7000-8000-000000000002', organizationId: '0193a000-0000-7000-8000-0000000000f1', count: 0 },
@@ -106,7 +106,7 @@ describe('ScenarioMeasureDrawer', () => {
   it('lists each carrier with the finding behind its verdict, as a link to it, and the share it counts for', () => {
     renderDrawer(PQC);
 
-    expect(screen.getByText('No hybrid post-quantum key exchange (port 443)').closest('a')?.dataset.evidence).toBe(FAILED_FINDING_ID);
+    expect(screen.getByText('No hybrid post-quantum key exchange').closest('a')?.dataset.evidence).toBe(FAILED_FINDING_ID);
     expect(screen.getByText('TLS 1.3 not supported').closest('a')?.dataset.evidence).toBe(PASSED_FINDING_ID);
     expect(screen.queryByText(/OpenAEV scenario|One-off test|Control point/)).toBeNull();
     expect(screen.getByText('94%')).toBeTruthy();

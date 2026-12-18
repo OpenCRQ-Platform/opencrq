@@ -50,7 +50,7 @@ describe('The other assets of a finding\'s definition', () => {
   const misconfiguration = async (
     supportingAssetId: string,
     state: 'applicable' | 'dismissed',
-    options: { check?: MisconfigurationCheck, kind?: MisconfigurationKind, port?: number | null, detail?: string, tenantId?: string } = {},
+    options: { check?: MisconfigurationCheck, kind?: MisconfigurationKind, detail?: string, tenantId?: string } = {},
   ): Promise<string> => {
     const id = uuidv7();
     await db.insert(assetEvidence).values(await withDefinitions([{
@@ -59,7 +59,6 @@ describe('The other assets of a finding\'s definition', () => {
       tenantId: options.tenantId ?? tenantId,
       misconfigurationCheck: options.check ?? 'tls-pqc',
       misconfigurationKind: options.kind ?? 'weak_certificate',
-      misconfigurationPort: options.port === undefined ? 443 : options.port,
       misconfigurationDetail: options.detail ?? null,
       evaluatedAt: daysAgo(2),
     }]));
@@ -116,7 +115,7 @@ describe('The other assets of a finding\'s definition', () => {
 
   it('should read a weakness by its definition, whatever the spelling its source gave, with no pass to count', async () => {
     const weakness = (supportingAssetId: string, detail: string) =>
-      misconfiguration(supportingAssetId, 'applicable', { check: 'openaev-weakness', kind: 'openaev_weakness', port: null, detail });
+      misconfiguration(supportingAssetId, 'applicable', { check: 'openaev-weakness', kind: 'openaev_weakness', detail });
     const own = await weakness(await createAsset('Customer API Gateway'), 'TLS 1.0 enabled');
     await weakness(await createAsset('Legacy Partner Portal'), 'tls 1.0  ENABLED');
     await weakness(await createAsset('Archive'), 'Self-signed certificate');
