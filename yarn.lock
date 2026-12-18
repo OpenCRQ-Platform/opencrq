@@ -11,8 +11,8 @@ __metadata:
   dependencies:
     "@app/module": "workspace:*"
     "@app/utils": "workspace:*"
-    "@aws-sdk/client-s3": "npm:3.1190.0"
-    "@aws-sdk/lib-storage": "npm:3.1190.0"
+    "@aws-sdk/client-s3": "npm:3.1191.0"
+    "@aws-sdk/lib-storage": "npm:3.1191.0"
     "@fastify/compress": "npm:9.4.2"
     "@fastify/cookie": "npm:11.1.5"
     "@fastify/cors": "npm:11.4.3"
@@ -199,9 +199,9 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@aws-sdk/client-s3@npm:3.1190.0":
-  version: 3.1190.0
-  resolution: "@aws-sdk/client-s3@npm:3.1190.0"
+"@aws-sdk/client-s3@npm:3.1191.0":
+  version: 3.1191.0
+  resolution: "@aws-sdk/client-s3@npm:3.1191.0"
   dependencies:
     "@aws-sdk/checksums": "npm:^3.1002.10"
     "@aws-sdk/core": "npm:^3.982.0"
@@ -214,7 +214,7 @@ __metadata:
     "@smithy/node-http-handler": "npm:^4.14.2"
     "@smithy/types": "npm:^4.21.0"
     tslib: "npm:^2.6.2"
-  checksum: 10c0/422331720121f40a1db85086496f329181a95caae0634720441126c52f46bf3870e6db72c64867626e2b76c00a36acb80d92ca442a116e6134260fff470ca316
+  checksum: 10c0/3647671a05786de05005bf12a357f0f960a44bd341a10d610cebd18b04ffdf718b028ce7e644c36c8ac9f7f3d85aa45d487427aed238072adf444cc1e44d7c35
   languageName: node
   linkType: hard
 
@@ -359,9 +359,9 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@aws-sdk/lib-storage@npm:3.1190.0":
-  version: 3.1190.0
-  resolution: "@aws-sdk/lib-storage@npm:3.1190.0"
+"@aws-sdk/lib-storage@npm:3.1191.0":
+  version: 3.1191.0
+  resolution: "@aws-sdk/lib-storage@npm:3.1191.0"
   dependencies:
     "@smithy/core": "npm:^3.42.0"
     "@smithy/types": "npm:^4.21.0"
@@ -370,8 +370,8 @@ __metadata:
     stream-browserify: "npm:3.0.0"
     tslib: "npm:^2.6.2"
   peerDependencies:
-    "@aws-sdk/client-s3": ^3.1190.0
-  checksum: 10c0/b34d2a10ccb6adb6a6af8fdcc4c72233785939951b75c7e4fbce8ae8b0c0f2c26374cb7c6a179f1f5258c1c57a694cf600134dc2cecf7c1899d3ce8efd24a355
+    "@aws-sdk/client-s3": ^3.1191.0
+  checksum: 10c0/d180bafa5666593e115d7e479bbb239261272b67b7f279394ef9f174a713c0e52fe2ddba010971488dac5dacca37128607c189cf96bc34be69aa73ebb1fade1b
   languageName: node
   linkType: hard
 
