@@ -49,7 +49,7 @@ any field the schema does not know, is refused.
 | `status` | no | `open` (default), `fixed`, `withdrawn` or `not_reported` for a vulnerability or a misconfiguration, `open` or `retired` for an attack simulation or a compliance check. | On the observation. |
 | `asset` | yes | The asset the observation is on, named one of two ways: see [Naming the asset](#naming-the-asset). | To find the asset. A `sourceAssetId` is kept as the pairing it makes, the hints nowhere. |
 | `kind` | yes | `vulnerability`, `misconfiguration`, `attack_simulation` (an attack played against a defence) or `compliance_check` (a check that a control is in place). The last two are tests. `expectation` is still accepted for a while: it is filed as an attack simulation when it carries `tests.techniques`, `tests.function` or `tests.defenceFamily`, and as a compliance check otherwise. | On the definition, from the first message. |
-| `subject.code`, `subject.name` | at least one, but on an attack simulation | A vulnerability's `code` is a CVE id. A misconfiguration is filed under its `code`, else its `name`: two external connectors sending the same code make one finding with two sources. An attack simulation is named after its `test`, and its subject is ignored. | On the definition, from the first message. |
+| `subject.code`, `subject.name` | at least one, `name` for a compliance check, none on an attack simulation | A vulnerability's `code` is a CVE id. A misconfiguration is filed under its `code`, else its `name`: two external connectors sending the same code make one finding with two sources. A compliance check is filed under its `name` alone, case and runs of spaces aside, whatever its source: two tools naming a check alike meet on one finding, and its `code` is a label. An attack simulation is named after its `test`, and its subject is ignored. | On the definition, from the first message. |
 | `subject.description` | no | What the finding is. | On the observation, and the latest of each source on the definition. |
 | `subject.cwe` | no | The CWE ids of the weakness, up to 10. | On the observation. |
 | `result` | for a test | `pass` or `fail`; refused on any other kind. | On the observation. |
@@ -66,6 +66,7 @@ any field the schema does not know, is refused.
 | `tags` | no | The source's own labels. | On the observation. Its finding carries the tags of its open observations, and its unique finding those of its findings. |
 | `test` | for an attack simulation | The cell the attack tests: `control`, the external id of a control of the catalogue, `function`, `prevent` or `detect`, `technique`, an ATT&CK technique id, which needs its function, and `procedure`, which needs its technique: `id`, the tool's id prefixed by the tool (`openaev:7ae7102c`), and `name`. See [Attacks](#attacks). | On the definition, as its identity. |
 | `tests` | no | The shape `test` replaces, accepted for a while: `techniques`, `function` and `defenceFamily`. It is read as the cell of its first technique, its function and the first control its defence family stands for. Refused beside `test`. | As `test`. |
+| `compliance` | no, on a compliance check only | What the check checks: see [Compliance](#compliance). | On the observation. |
 | `provenance.campaign.id` | with a campaign | The plan a test was played in, whatever the source calls it. One `id` sent in two campaigns is two observations of one finding. | On the observation, as part of its key, and on its verdicts. |
 | `provenance.campaign.name` | no | The campaign's name. | On the observation, and in the history line the observation writes on its finding: see below. |
 | `provenance.link` | no | The web address of the result at the source. Every link to the source on OpenCRQ's pages is this one; a link that is no `http` or `https` address is kept and not shown as a link. | On the observation. |
@@ -211,11 +212,11 @@ A source that sends its own closings gets it refused with `closing_not_allowed`.
 
 | Refusal reason | Meaning |
 | --- | --- |
-| `invalid_message` | Not a valid observation message: a field missing, unknown or of the wrong type, a `sourceAssetId` over 2048 bytes, or a message over 64 KiB. |
+| `invalid_message` | Not a valid observation message: a field missing, unknown or of the wrong type, `compliance` on a kind other than a compliance check, a `sourceAssetId` over 2048 bytes, or a message over 64 KiB. |
 | `unknown_version` | A `version` other than `1.0`. |
 | `result_not_allowed`, `result_missing` | A `result` on a kind that takes none, or a test without one. |
 | `status_not_allowed` | A status the kind does not take. |
-| `subject_missing` | Neither a code nor a name. |
+| `subject_missing` | Neither a code nor a name, or a compliance check with no name. |
 | `subject_not_cve` | A vulnerability whose code is not a CVE id. |
 | `metadata_invalid` | Two entries of `metadata` with the same label, whatever its case, a blank label, or a value that does not read as its type. |
 | `tests_contradict_kind` | An `attack_simulation` whose cell names neither a control nor a technique, or a `compliance_check` sent with a `test` or with `tests` naming a technique, a function or a defence family. |
@@ -251,8 +252,8 @@ does.
   `primary_impact` or `secondary_impact`. Kept on the observation and listed on its finding's
   **Observations** tab; no risk figure reads it.
 - `controls[].id` and `controls[].measures`: `{ "reach": 0 to 1 }`, read on a test only, the share of
-  the control a pass speaks for. A control's `techniques`, `{ "id", "function" }`, are still read as
-  the cells it lists, as before `degrades`.
+  the control a pass speaks for, as `compliance.controls` now says it. A control's `techniques`,
+  `{ "id", "function" }`, are still read as the cells it lists, as before `degrades`.
 
 An id OpenCRQ does not know is written nowhere and comes back in the answer:
 
@@ -262,6 +263,32 @@ An id OpenCRQ does not know is written nowhere and comes back in the answer:
 
 A misconfiguration an external connector sends shows on the asset and its unique finding, but the
 risk figures do not count it yet.
+
+## Compliance
+
+A compliance check says which controls it checks and which standards it covers:
+
+```json
+"compliance": {
+  "controls":  [ { "control": "DIT-PQC", "reach": 0.8 } ],
+  "standards": [ { "name": "CIS", "id": "9.1.1", "version": "1.0.0" }, { "name": "STIG", "id": "V-63399", "version": null } ]
+}
+```
+
+- `controls[].control`: a control's id in the catalogue, the control a pass of this check proves in
+  place on its asset.
+- `controls[].reach`: 0 to 1, the share of the control on the asset a pass speaks for, 1 when absent.
+- Each observation credits only the controls it declares, and those a tenant's mapping rule added
+  when it entered: two checks from two tools filed under one name never credit each other's
+  controls. The check's unique finding lists the union of what its observations declare.
+- `standards[]`: the recommendations of a standard the check covers, each a `name`, an `id` and a
+  `version`, null or absent when the source names none. Kept on the observation and listed on its
+  finding's **Observations** tab; no figure reads them, since a new version of a standard renumbers
+  its recommendations without changing the check.
+
+What a failed check weakens elsewhere is said in `effects.degrades`, as for any test. Two observations
+of one check on one asset, two ports for instance, are one finding with two observations: the worst
+result wins.
 
 ## Bounds
 

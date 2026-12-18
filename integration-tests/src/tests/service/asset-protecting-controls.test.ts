@@ -407,7 +407,7 @@ describe('Asset protecting controls', () => {
 
       const dit = await control('DIT');
       expect(dit).toMatchObject({ result: 'failed', compliance: { held: 0, total: 1 }, defectCount: 0, sources: ['openaev'], findingCount: 1 });
-      expect(dit?.results).toEqual([expect.objectContaining({ type: 'check', misconfigurationKind: 'legacy_protocol', failing: 1, passed: 0 })]);
+      expect(dit?.results).toEqual([expect.objectContaining({ type: 'check', misconfigurationKind: null, checkName: 'Legacy protocols refused', failing: 1, passed: 0 })]);
       // One finding per check for both ports, beside the misconfiguration.
       expect(await control('DIT-PQC')).toMatchObject({ result: 'failed', compliance: { held: 1, total: 2 }, findingCount: 2 });
       expect((await control('PKI'))?.compliance ?? null).toBeNull();
@@ -431,7 +431,7 @@ describe('Asset protecting controls', () => {
     it('should not count a check a person set aside, as the control\'s Findings tab lists it', async () => {
       await runCheck({ misconfigurationKinds: ['legacy_protocol'] });
       expect(await control('DIT')).toMatchObject({ result: 'failed' });
-      const [legacy] = await db.select({ id: assetEvidence.id }).from(assetEvidence).where(eq(assetEvidence.misconfigurationKind, 'legacy_protocol'));
+      const [legacy] = await db.select({ id: assetEvidence.id }).from(assetEvidence).where(eq(assetEvidence.checkName, 'legacy protocols refused'));
       await db.insert(assetEvidenceHistory).values({
         id: uuidv7(), tenantId, assetEvidenceId: legacy.id, state: 'dismissed', stateChangedAt: new Date(), origin: 'user',
         dismissalType: 'risk_accepted', dismissalReasonCode: 'wont_fix', reason: 'Accepted',
@@ -503,7 +503,7 @@ describe('Asset protecting controls', () => {
       expect(await control('IDP')).toMatchObject({ testedHere: { prevention: { held: 0, total: 1 }, detection: null }, compliance: null, defectCount: 0 });
       const dit = await control('DIT');
       expect(dit).toMatchObject({ testedHere: null, compliance: { held: 0, total: 1 }, defectCount: 1 });
-      expect(dit?.results.map((line) => [line.type, line.misconfigurationKind])).toEqual([['check', 'legacy_protocol'], ['defect', 'openaev_weakness']]);
+      expect(dit?.results.map((line) => [line.type, line.misconfigurationKind ?? line.checkName])).toEqual([['check', 'Legacy protocols refused'], ['defect', 'openaev_weakness']]);
     });
 
     it('should fail a control on an attack let through and lead the findings list to every result behind it', async () => {

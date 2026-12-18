@@ -142,6 +142,7 @@ import { Route as AuthTenantIdChar123OrganizationIdChar125FindingsEvidenceIdObse
 import { Route as AuthTenantIdChar123OrganizationIdChar125FindingsEvidenceIdOverviewRouteImport } from './routes/_auth/$tenantId/{-$organizationId}/findings/$evidenceId/overview'
 import { Route as AuthTenantIdChar123OrganizationIdChar125FindingsEvidenceIdRemediationRouteImport } from './routes/_auth/$tenantId/{-$organizationId}/findings/$evidenceId/remediation'
 import { Route as AuthTenantIdChar123OrganizationIdChar125FindingsEvidenceIdScoreRouteImport } from './routes/_auth/$tenantId/{-$organizationId}/findings/$evidenceId/score'
+import { Route as AuthTenantIdChar123OrganizationIdChar125FindingsCompliance_checkCheckNameRouteRouteImport } from './routes/_auth/$tenantId/{-$organizationId}/findings/compliance_check/$checkName/route'
 import { Route as AuthTenantIdChar123OrganizationIdChar125FindingsCveCveIdRouteImport } from './routes/_auth/$tenantId/{-$organizationId}/findings/cve/$cveId'
 import { Route as AuthTenantIdChar123OrganizationIdChar125FindingsTechniqueSplatRouteImport } from './routes/_auth/$tenantId/{-$organizationId}/findings/technique.$'
 import { Route as AuthTenantIdChar123OrganizationIdChar125IntegrationsConnectorsIndexRouteImport } from './routes/_auth/$tenantId/{-$organizationId}/integrations/connectors/index'
@@ -196,6 +197,11 @@ import { Route as AuthTenantIdChar123OrganizationIdChar125ControlsControlIdFindi
 import { Route as AuthTenantIdChar123OrganizationIdChar125ControlsControlIdFindingsUniqueRouteImport } from './routes/_auth/$tenantId/{-$organizationId}/controls/$controlId/findings/unique'
 import { Route as AuthTenantIdChar123OrganizationIdChar125FindingsFindingTypeCheckKindRouteRouteImport } from './routes/_auth/$tenantId/{-$organizationId}/findings/$findingType/$check/$kind/route'
 import { Route as AuthTenantIdChar123OrganizationIdChar125FindingsAttack_simulationExternalIdExpectationTypeRouteRouteImport } from './routes/_auth/$tenantId/{-$organizationId}/findings/attack_simulation/$externalId/$expectationType/route'
+import { Route as AuthTenantIdChar123OrganizationIdChar125FindingsCompliance_checkCheckNameIndexRouteImport } from './routes/_auth/$tenantId/{-$organizationId}/findings/compliance_check/$checkName/index'
+import { Route as AuthTenantIdChar123OrganizationIdChar125FindingsCompliance_checkCheckNameAssetsRouteImport } from './routes/_auth/$tenantId/{-$organizationId}/findings/compliance_check/$checkName/assets'
+import { Route as AuthTenantIdChar123OrganizationIdChar125FindingsCompliance_checkCheckNameEventsRouteImport } from './routes/_auth/$tenantId/{-$organizationId}/findings/compliance_check/$checkName/events'
+import { Route as AuthTenantIdChar123OrganizationIdChar125FindingsCompliance_checkCheckNameMappingRouteImport } from './routes/_auth/$tenantId/{-$organizationId}/findings/compliance_check/$checkName/mapping'
+import { Route as AuthTenantIdChar123OrganizationIdChar125FindingsCompliance_checkCheckNameOverviewRouteImport } from './routes/_auth/$tenantId/{-$organizationId}/findings/compliance_check/$checkName/overview'
 import { Route as AuthTenantIdChar123OrganizationIdChar125FindingsCveCveIdIndexRouteImport } from './routes/_auth/$tenantId/{-$organizationId}/findings/cve/$cveId/index'
 import { Route as AuthTenantIdChar123OrganizationIdChar125FindingsCveCveIdAssetsRouteImport } from './routes/_auth/$tenantId/{-$organizationId}/findings/cve/$cveId/assets'
 import { Route as AuthTenantIdChar123OrganizationIdChar125FindingsCveCveIdAttackRouteImport } from './routes/_auth/$tenantId/{-$organizationId}/findings/cve/$cveId/attack'
@@ -1290,6 +1296,15 @@ const AuthTenantIdChar123OrganizationIdChar125FindingsEvidenceIdScoreRoute =
         AuthTenantIdChar123OrganizationIdChar125FindingsEvidenceIdRoute,
     } as any,
   )
+const AuthTenantIdChar123OrganizationIdChar125FindingsCompliance_checkCheckNameRouteRoute =
+  AuthTenantIdChar123OrganizationIdChar125FindingsCompliance_checkCheckNameRouteRouteImport.update(
+    {
+      id: '/compliance_check/$checkName',
+      path: '/compliance_check/$checkName',
+      getParentRoute: () =>
+        AuthTenantIdChar123OrganizationIdChar125FindingsRouteRoute,
+    } as any,
+  )
 const AuthTenantIdChar123OrganizationIdChar125FindingsCveCveIdRoute =
   AuthTenantIdChar123OrganizationIdChar125FindingsCveCveIdRouteImport.update({
     id: '/cve/$cveId',
@@ -1768,6 +1783,51 @@ const AuthTenantIdChar123OrganizationIdChar125FindingsAttack_simulationExternalI
       path: '/attack_simulation/$externalId/$expectationType',
       getParentRoute: () =>
         AuthTenantIdChar123OrganizationIdChar125FindingsRouteRoute,
+    } as any,
+  )
+const AuthTenantIdChar123OrganizationIdChar125FindingsCompliance_checkCheckNameIndexRoute =
+  AuthTenantIdChar123OrganizationIdChar125FindingsCompliance_checkCheckNameIndexRouteImport.update(
+    {
+      id: '/',
+      path: '/',
+      getParentRoute: () =>
+        AuthTenantIdChar123OrganizationIdChar125FindingsCompliance_checkCheckNameRouteRoute,
+    } as any,
+  )
+const AuthTenantIdChar123OrganizationIdChar125FindingsCompliance_checkCheckNameAssetsRoute =
+  AuthTenantIdChar123OrganizationIdChar125FindingsCompliance_checkCheckNameAssetsRouteImport.update(
+    {
+      id: '/assets',
+      path: '/assets',
+      getParentRoute: () =>
+        AuthTenantIdChar123OrganizationIdChar125FindingsCompliance_checkCheckNameRouteRoute,
+    } as any,
+  )
+const AuthTenantIdChar123OrganizationIdChar125FindingsCompliance_checkCheckNameEventsRoute =
+  AuthTenantIdChar123OrganizationIdChar125FindingsCompliance_checkCheckNameEventsRouteImport.update(
+    {
+      id: '/events',
+      path: '/events',
+      getParentRoute: () =>
+        AuthTenantIdChar123OrganizationIdChar125FindingsCompliance_checkCheckNameRouteRoute,
+    } as any,
+  )
+const AuthTenantIdChar123OrganizationIdChar125FindingsCompliance_checkCheckNameMappingRoute =
+  AuthTenantIdChar123OrganizationIdChar125FindingsCompliance_checkCheckNameMappingRouteImport.update(
+    {
+      id: '/mapping',
+      path: '/mapping',
+      getParentRoute: () =>
+        AuthTenantIdChar123OrganizationIdChar125FindingsCompliance_checkCheckNameRouteRoute,
+    } as any,
+  )
+const AuthTenantIdChar123OrganizationIdChar125FindingsCompliance_checkCheckNameOverviewRoute =
+  AuthTenantIdChar123OrganizationIdChar125FindingsCompliance_checkCheckNameOverviewRouteImport.update(
+    {
+      id: '/overview',
+      path: '/overview',
+      getParentRoute: () =>
+        AuthTenantIdChar123OrganizationIdChar125FindingsCompliance_checkCheckNameRouteRoute,
     } as any,
   )
 const AuthTenantIdChar123OrganizationIdChar125FindingsCveCveIdIndexRoute =
@@ -2580,6 +2640,7 @@ export interface FileRoutesByFullPath {
   '/platform/security/users/': typeof AuthPlatformSecurityUsersIndexRoute
   '/$tenantId/{-$organizationId}/assets/$supportingAssetId/findings': typeof AuthTenantIdChar123OrganizationIdChar125AssetsSupportingAssetIdFindingsRouteRouteWithChildren
   '/$tenantId/{-$organizationId}/controls/$controlId/findings': typeof AuthTenantIdChar123OrganizationIdChar125ControlsControlIdFindingsRouteRouteWithChildren
+  '/$tenantId/{-$organizationId}/findings/compliance_check/$checkName': typeof AuthTenantIdChar123OrganizationIdChar125FindingsCompliance_checkCheckNameRouteRouteWithChildren
   '/$tenantId/{-$organizationId}/integrations/connectors/$connectorSlug': typeof AuthTenantIdChar123OrganizationIdChar125IntegrationsConnectorsConnectorSlugRouteRouteWithChildren
   '/$tenantId/{-$organizationId}/settings/security/groups': typeof AuthTenantIdChar123OrganizationIdChar125SettingsSecurityGroupsRouteRouteWithChildren
   '/$tenantId/{-$organizationId}/settings/security/roles': typeof AuthTenantIdChar123OrganizationIdChar125SettingsSecurityRolesRouteRouteWithChildren
@@ -2673,6 +2734,10 @@ export interface FileRoutesByFullPath {
   '/$tenantId/{-$organizationId}/settings/taxonomies/mitre-attack/tactics': typeof AuthTenantIdChar123OrganizationIdChar125SettingsTaxonomiesMitreAttackTacticsRouteRouteWithChildren
   '/$tenantId/{-$organizationId}/settings/taxonomies/mitre-attack/techniques': typeof AuthTenantIdChar123OrganizationIdChar125SettingsTaxonomiesMitreAttackTechniquesRouteRouteWithChildren
   '/$tenantId/{-$organizationId}/controls/$controlId/findings/unique': typeof AuthTenantIdChar123OrganizationIdChar125ControlsControlIdFindingsUniqueRoute
+  '/$tenantId/{-$organizationId}/findings/compliance_check/$checkName/assets': typeof AuthTenantIdChar123OrganizationIdChar125FindingsCompliance_checkCheckNameAssetsRoute
+  '/$tenantId/{-$organizationId}/findings/compliance_check/$checkName/events': typeof AuthTenantIdChar123OrganizationIdChar125FindingsCompliance_checkCheckNameEventsRoute
+  '/$tenantId/{-$organizationId}/findings/compliance_check/$checkName/mapping': typeof AuthTenantIdChar123OrganizationIdChar125FindingsCompliance_checkCheckNameMappingRoute
+  '/$tenantId/{-$organizationId}/findings/compliance_check/$checkName/overview': typeof AuthTenantIdChar123OrganizationIdChar125FindingsCompliance_checkCheckNameOverviewRoute
   '/$tenantId/{-$organizationId}/findings/cve/$cveId/assets': typeof AuthTenantIdChar123OrganizationIdChar125FindingsCveCveIdAssetsRoute
   '/$tenantId/{-$organizationId}/findings/cve/$cveId/attack': typeof AuthTenantIdChar123OrganizationIdChar125FindingsCveCveIdAttackRoute
   '/$tenantId/{-$organizationId}/findings/cve/$cveId/events': typeof AuthTenantIdChar123OrganizationIdChar125FindingsCveCveIdEventsRoute
@@ -2696,6 +2761,7 @@ export interface FileRoutesByFullPath {
   '/$tenantId/{-$organizationId}/threat-center/threats/$threatId/ttp': typeof AuthTenantIdChar123OrganizationIdChar125ThreatCenterThreatsThreatIdTtpRoute
   '/$tenantId/{-$organizationId}/assets/$supportingAssetId/findings/': typeof AuthTenantIdChar123OrganizationIdChar125AssetsSupportingAssetIdFindingsIndexRoute
   '/$tenantId/{-$organizationId}/controls/$controlId/findings/': typeof AuthTenantIdChar123OrganizationIdChar125ControlsControlIdFindingsIndexRoute
+  '/$tenantId/{-$organizationId}/findings/compliance_check/$checkName/': typeof AuthTenantIdChar123OrganizationIdChar125FindingsCompliance_checkCheckNameIndexRoute
   '/$tenantId/{-$organizationId}/findings/cve/$cveId/': typeof AuthTenantIdChar123OrganizationIdChar125FindingsCveCveIdIndexRoute
   '/$tenantId/{-$organizationId}/integrations/connectors/$connectorSlug/': typeof AuthTenantIdChar123OrganizationIdChar125IntegrationsConnectorsConnectorSlugIndexRoute
   '/$tenantId/{-$organizationId}/settings/engine/crq-indicators/': typeof AuthTenantIdChar123OrganizationIdChar125SettingsEngineCrqIndicatorsIndexRoute
@@ -2869,6 +2935,10 @@ export interface FileRoutesByTo {
   '/$tenantId/{-$organizationId}/settings/taxonomies': typeof AuthTenantIdChar123OrganizationIdChar125SettingsTaxonomiesIndexRoute
   '/$tenantId/{-$organizationId}/third-parties/$thirdPartyId': typeof AuthTenantIdChar123OrganizationIdChar125ThirdPartiesThirdPartyIdIndexRoute
   '/$tenantId/{-$organizationId}/controls/$controlId/findings/unique': typeof AuthTenantIdChar123OrganizationIdChar125ControlsControlIdFindingsUniqueRoute
+  '/$tenantId/{-$organizationId}/findings/compliance_check/$checkName/assets': typeof AuthTenantIdChar123OrganizationIdChar125FindingsCompliance_checkCheckNameAssetsRoute
+  '/$tenantId/{-$organizationId}/findings/compliance_check/$checkName/events': typeof AuthTenantIdChar123OrganizationIdChar125FindingsCompliance_checkCheckNameEventsRoute
+  '/$tenantId/{-$organizationId}/findings/compliance_check/$checkName/mapping': typeof AuthTenantIdChar123OrganizationIdChar125FindingsCompliance_checkCheckNameMappingRoute
+  '/$tenantId/{-$organizationId}/findings/compliance_check/$checkName/overview': typeof AuthTenantIdChar123OrganizationIdChar125FindingsCompliance_checkCheckNameOverviewRoute
   '/$tenantId/{-$organizationId}/findings/cve/$cveId/assets': typeof AuthTenantIdChar123OrganizationIdChar125FindingsCveCveIdAssetsRoute
   '/$tenantId/{-$organizationId}/findings/cve/$cveId/attack': typeof AuthTenantIdChar123OrganizationIdChar125FindingsCveCveIdAttackRoute
   '/$tenantId/{-$organizationId}/findings/cve/$cveId/events': typeof AuthTenantIdChar123OrganizationIdChar125FindingsCveCveIdEventsRoute
@@ -2892,6 +2962,7 @@ export interface FileRoutesByTo {
   '/$tenantId/{-$organizationId}/threat-center/threats/$threatId/ttp': typeof AuthTenantIdChar123OrganizationIdChar125ThreatCenterThreatsThreatIdTtpRoute
   '/$tenantId/{-$organizationId}/assets/$supportingAssetId/findings': typeof AuthTenantIdChar123OrganizationIdChar125AssetsSupportingAssetIdFindingsIndexRoute
   '/$tenantId/{-$organizationId}/controls/$controlId/findings': typeof AuthTenantIdChar123OrganizationIdChar125ControlsControlIdFindingsIndexRoute
+  '/$tenantId/{-$organizationId}/findings/compliance_check/$checkName': typeof AuthTenantIdChar123OrganizationIdChar125FindingsCompliance_checkCheckNameIndexRoute
   '/$tenantId/{-$organizationId}/findings/cve/$cveId': typeof AuthTenantIdChar123OrganizationIdChar125FindingsCveCveIdIndexRoute
   '/$tenantId/{-$organizationId}/integrations/connectors/$connectorSlug': typeof AuthTenantIdChar123OrganizationIdChar125IntegrationsConnectorsConnectorSlugIndexRoute
   '/$tenantId/{-$organizationId}/settings/engine/crq-indicators': typeof AuthTenantIdChar123OrganizationIdChar125SettingsEngineCrqIndicatorsIndexRoute
@@ -3044,6 +3115,7 @@ export interface FileRoutesById {
   '/_auth/platform/security/users/': typeof AuthPlatformSecurityUsersIndexRoute
   '/_auth/$tenantId/{-$organizationId}/assets/$supportingAssetId/findings': typeof AuthTenantIdChar123OrganizationIdChar125AssetsSupportingAssetIdFindingsRouteRouteWithChildren
   '/_auth/$tenantId/{-$organizationId}/controls/$controlId/findings': typeof AuthTenantIdChar123OrganizationIdChar125ControlsControlIdFindingsRouteRouteWithChildren
+  '/_auth/$tenantId/{-$organizationId}/findings/compliance_check/$checkName': typeof AuthTenantIdChar123OrganizationIdChar125FindingsCompliance_checkCheckNameRouteRouteWithChildren
   '/_auth/$tenantId/{-$organizationId}/integrations/connectors/$connectorSlug': typeof AuthTenantIdChar123OrganizationIdChar125IntegrationsConnectorsConnectorSlugRouteRouteWithChildren
   '/_auth/$tenantId/{-$organizationId}/settings/security/groups': typeof AuthTenantIdChar123OrganizationIdChar125SettingsSecurityGroupsRouteRouteWithChildren
   '/_auth/$tenantId/{-$organizationId}/settings/security/roles': typeof AuthTenantIdChar123OrganizationIdChar125SettingsSecurityRolesRouteRouteWithChildren
@@ -3137,6 +3209,10 @@ export interface FileRoutesById {
   '/_auth/$tenantId/{-$organizationId}/settings/taxonomies/mitre-attack/tactics': typeof AuthTenantIdChar123OrganizationIdChar125SettingsTaxonomiesMitreAttackTacticsRouteRouteWithChildren
   '/_auth/$tenantId/{-$organizationId}/settings/taxonomies/mitre-attack/techniques': typeof AuthTenantIdChar123OrganizationIdChar125SettingsTaxonomiesMitreAttackTechniquesRouteRouteWithChildren
   '/_auth/$tenantId/{-$organizationId}/controls/$controlId/findings/unique': typeof AuthTenantIdChar123OrganizationIdChar125ControlsControlIdFindingsUniqueRoute
+  '/_auth/$tenantId/{-$organizationId}/findings/compliance_check/$checkName/assets': typeof AuthTenantIdChar123OrganizationIdChar125FindingsCompliance_checkCheckNameAssetsRoute
+  '/_auth/$tenantId/{-$organizationId}/findings/compliance_check/$checkName/events': typeof AuthTenantIdChar123OrganizationIdChar125FindingsCompliance_checkCheckNameEventsRoute
+  '/_auth/$tenantId/{-$organizationId}/findings/compliance_check/$checkName/mapping': typeof AuthTenantIdChar123OrganizationIdChar125FindingsCompliance_checkCheckNameMappingRoute
+  '/_auth/$tenantId/{-$organizationId}/findings/compliance_check/$checkName/overview': typeof AuthTenantIdChar123OrganizationIdChar125FindingsCompliance_checkCheckNameOverviewRoute
   '/_auth/$tenantId/{-$organizationId}/findings/cve/$cveId/assets': typeof AuthTenantIdChar123OrganizationIdChar125FindingsCveCveIdAssetsRoute
   '/_auth/$tenantId/{-$organizationId}/findings/cve/$cveId/attack': typeof AuthTenantIdChar123OrganizationIdChar125FindingsCveCveIdAttackRoute
   '/_auth/$tenantId/{-$organizationId}/findings/cve/$cveId/events': typeof AuthTenantIdChar123OrganizationIdChar125FindingsCveCveIdEventsRoute
@@ -3160,6 +3236,7 @@ export interface FileRoutesById {
   '/_auth/$tenantId/{-$organizationId}/threat-center/threats/$threatId/ttp': typeof AuthTenantIdChar123OrganizationIdChar125ThreatCenterThreatsThreatIdTtpRoute
   '/_auth/$tenantId/{-$organizationId}/assets/$supportingAssetId/findings/': typeof AuthTenantIdChar123OrganizationIdChar125AssetsSupportingAssetIdFindingsIndexRoute
   '/_auth/$tenantId/{-$organizationId}/controls/$controlId/findings/': typeof AuthTenantIdChar123OrganizationIdChar125ControlsControlIdFindingsIndexRoute
+  '/_auth/$tenantId/{-$organizationId}/findings/compliance_check/$checkName/': typeof AuthTenantIdChar123OrganizationIdChar125FindingsCompliance_checkCheckNameIndexRoute
   '/_auth/$tenantId/{-$organizationId}/findings/cve/$cveId/': typeof AuthTenantIdChar123OrganizationIdChar125FindingsCveCveIdIndexRoute
   '/_auth/$tenantId/{-$organizationId}/integrations/connectors/$connectorSlug/': typeof AuthTenantIdChar123OrganizationIdChar125IntegrationsConnectorsConnectorSlugIndexRoute
   '/_auth/$tenantId/{-$organizationId}/settings/engine/crq-indicators/': typeof AuthTenantIdChar123OrganizationIdChar125SettingsEngineCrqIndicatorsIndexRoute
@@ -3313,6 +3390,7 @@ export interface FileRouteTypes {
     | '/platform/security/users/'
     | '/$tenantId/{-$organizationId}/assets/$supportingAssetId/findings'
     | '/$tenantId/{-$organizationId}/controls/$controlId/findings'
+    | '/$tenantId/{-$organizationId}/findings/compliance_check/$checkName'
     | '/$tenantId/{-$organizationId}/integrations/connectors/$connectorSlug'
     | '/$tenantId/{-$organizationId}/settings/security/groups'
     | '/$tenantId/{-$organizationId}/settings/security/roles'
@@ -3406,6 +3484,10 @@ export interface FileRouteTypes {
     | '/$tenantId/{-$organizationId}/settings/taxonomies/mitre-attack/tactics'
     | '/$tenantId/{-$organizationId}/settings/taxonomies/mitre-attack/techniques'
     | '/$tenantId/{-$organizationId}/controls/$controlId/findings/unique'
+    | '/$tenantId/{-$organizationId}/findings/compliance_check/$checkName/assets'
+    | '/$tenantId/{-$organizationId}/findings/compliance_check/$checkName/events'
+    | '/$tenantId/{-$organizationId}/findings/compliance_check/$checkName/mapping'
+    | '/$tenantId/{-$organizationId}/findings/compliance_check/$checkName/overview'
     | '/$tenantId/{-$organizationId}/findings/cve/$cveId/assets'
     | '/$tenantId/{-$organizationId}/findings/cve/$cveId/attack'
     | '/$tenantId/{-$organizationId}/findings/cve/$cveId/events'
@@ -3429,6 +3511,7 @@ export interface FileRouteTypes {
     | '/$tenantId/{-$organizationId}/threat-center/threats/$threatId/ttp'
     | '/$tenantId/{-$organizationId}/assets/$supportingAssetId/findings/'
     | '/$tenantId/{-$organizationId}/controls/$controlId/findings/'
+    | '/$tenantId/{-$organizationId}/findings/compliance_check/$checkName/'
     | '/$tenantId/{-$organizationId}/findings/cve/$cveId/'
     | '/$tenantId/{-$organizationId}/integrations/connectors/$connectorSlug/'
     | '/$tenantId/{-$organizationId}/settings/engine/crq-indicators/'
@@ -3602,6 +3685,10 @@ export interface FileRouteTypes {
     | '/$tenantId/{-$organizationId}/settings/taxonomies'
     | '/$tenantId/{-$organizationId}/third-parties/$thirdPartyId'
     | '/$tenantId/{-$organizationId}/controls/$controlId/findings/unique'
+    | '/$tenantId/{-$organizationId}/findings/compliance_check/$checkName/assets'
+    | '/$tenantId/{-$organizationId}/findings/compliance_check/$checkName/events'
+    | '/$tenantId/{-$organizationId}/findings/compliance_check/$checkName/mapping'
+    | '/$tenantId/{-$organizationId}/findings/compliance_check/$checkName/overview'
     | '/$tenantId/{-$organizationId}/findings/cve/$cveId/assets'
     | '/$tenantId/{-$organizationId}/findings/cve/$cveId/attack'
     | '/$tenantId/{-$organizationId}/findings/cve/$cveId/events'
@@ -3625,6 +3712,7 @@ export interface FileRouteTypes {
     | '/$tenantId/{-$organizationId}/threat-center/threats/$threatId/ttp'
     | '/$tenantId/{-$organizationId}/assets/$supportingAssetId/findings'
     | '/$tenantId/{-$organizationId}/controls/$controlId/findings'
+    | '/$tenantId/{-$organizationId}/findings/compliance_check/$checkName'
     | '/$tenantId/{-$organizationId}/findings/cve/$cveId'
     | '/$tenantId/{-$organizationId}/integrations/connectors/$connectorSlug'
     | '/$tenantId/{-$organizationId}/settings/engine/crq-indicators'
@@ -3776,6 +3864,7 @@ export interface FileRouteTypes {
     | '/_auth/platform/security/users/'
     | '/_auth/$tenantId/{-$organizationId}/assets/$supportingAssetId/findings'
     | '/_auth/$tenantId/{-$organizationId}/controls/$controlId/findings'
+    | '/_auth/$tenantId/{-$organizationId}/findings/compliance_check/$checkName'
     | '/_auth/$tenantId/{-$organizationId}/integrations/connectors/$connectorSlug'
     | '/_auth/$tenantId/{-$organizationId}/settings/security/groups'
     | '/_auth/$tenantId/{-$organizationId}/settings/security/roles'
@@ -3869,6 +3958,10 @@ export interface FileRouteTypes {
     | '/_auth/$tenantId/{-$organizationId}/settings/taxonomies/mitre-attack/tactics'
     | '/_auth/$tenantId/{-$organizationId}/settings/taxonomies/mitre-attack/techniques'
     | '/_auth/$tenantId/{-$organizationId}/controls/$controlId/findings/unique'
+    | '/_auth/$tenantId/{-$organizationId}/findings/compliance_check/$checkName/assets'
+    | '/_auth/$tenantId/{-$organizationId}/findings/compliance_check/$checkName/events'
+    | '/_auth/$tenantId/{-$organizationId}/findings/compliance_check/$checkName/mapping'
+    | '/_auth/$tenantId/{-$organizationId}/findings/compliance_check/$checkName/overview'
     | '/_auth/$tenantId/{-$organizationId}/findings/cve/$cveId/assets'
     | '/_auth/$tenantId/{-$organizationId}/findings/cve/$cveId/attack'
     | '/_auth/$tenantId/{-$organizationId}/findings/cve/$cveId/events'
@@ -3892,6 +3985,7 @@ export interface FileRouteTypes {
     | '/_auth/$tenantId/{-$organizationId}/threat-center/threats/$threatId/ttp'
     | '/_auth/$tenantId/{-$organizationId}/assets/$supportingAssetId/findings/'
     | '/_auth/$tenantId/{-$organizationId}/controls/$controlId/findings/'
+    | '/_auth/$tenantId/{-$organizationId}/findings/compliance_check/$checkName/'
     | '/_auth/$tenantId/{-$organizationId}/findings/cve/$cveId/'
     | '/_auth/$tenantId/{-$organizationId}/integrations/connectors/$connectorSlug/'
     | '/_auth/$tenantId/{-$organizationId}/settings/engine/crq-indicators/'
@@ -4885,6 +4979,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthTenantIdChar123OrganizationIdChar125FindingsEvidenceIdScoreRouteImport
       parentRoute: typeof AuthTenantIdChar123OrganizationIdChar125FindingsEvidenceIdRoute
     }
+    '/_auth/$tenantId/{-$organizationId}/findings/compliance_check/$checkName': {
+      id: '/_auth/$tenantId/{-$organizationId}/findings/compliance_check/$checkName'
+      path: '/compliance_check/$checkName'
+      fullPath: '/$tenantId/{-$organizationId}/findings/compliance_check/$checkName'
+      preLoaderRoute: typeof AuthTenantIdChar123OrganizationIdChar125FindingsCompliance_checkCheckNameRouteRouteImport
+      parentRoute: typeof AuthTenantIdChar123OrganizationIdChar125FindingsRouteRoute
+    }
     '/_auth/$tenantId/{-$organizationId}/findings/cve/$cveId': {
       id: '/_auth/$tenantId/{-$organizationId}/findings/cve/$cveId'
       path: '/cve/$cveId'
@@ -5262,6 +5363,41 @@ declare module '@tanstack/react-router' {
       fullPath: '/$tenantId/{-$organizationId}/findings/attack_simulation/$externalId/$expectationType'
       preLoaderRoute: typeof AuthTenantIdChar123OrganizationIdChar125FindingsAttack_simulationExternalIdExpectationTypeRouteRouteImport
       parentRoute: typeof AuthTenantIdChar123OrganizationIdChar125FindingsRouteRoute
+    }
+    '/_auth/$tenantId/{-$organizationId}/findings/compliance_check/$checkName/': {
+      id: '/_auth/$tenantId/{-$organizationId}/findings/compliance_check/$checkName/'
+      path: '/'
+      fullPath: '/$tenantId/{-$organizationId}/findings/compliance_check/$checkName/'
+      preLoaderRoute: typeof AuthTenantIdChar123OrganizationIdChar125FindingsCompliance_checkCheckNameIndexRouteImport
+      parentRoute: typeof AuthTenantIdChar123OrganizationIdChar125FindingsCompliance_checkCheckNameRouteRoute
+    }
+    '/_auth/$tenantId/{-$organizationId}/findings/compliance_check/$checkName/assets': {
+      id: '/_auth/$tenantId/{-$organizationId}/findings/compliance_check/$checkName/assets'
+      path: '/assets'
+      fullPath: '/$tenantId/{-$organizationId}/findings/compliance_check/$checkName/assets'
+      preLoaderRoute: typeof AuthTenantIdChar123OrganizationIdChar125FindingsCompliance_checkCheckNameAssetsRouteImport
+      parentRoute: typeof AuthTenantIdChar123OrganizationIdChar125FindingsCompliance_checkCheckNameRouteRoute
+    }
+    '/_auth/$tenantId/{-$organizationId}/findings/compliance_check/$checkName/events': {
+      id: '/_auth/$tenantId/{-$organizationId}/findings/compliance_check/$checkName/events'
+      path: '/events'
+      fullPath: '/$tenantId/{-$organizationId}/findings/compliance_check/$checkName/events'
+      preLoaderRoute: typeof AuthTenantIdChar123OrganizationIdChar125FindingsCompliance_checkCheckNameEventsRouteImport
+      parentRoute: typeof AuthTenantIdChar123OrganizationIdChar125FindingsCompliance_checkCheckNameRouteRoute
+    }
+    '/_auth/$tenantId/{-$organizationId}/findings/compliance_check/$checkName/mapping': {
+      id: '/_auth/$tenantId/{-$organizationId}/findings/compliance_check/$checkName/mapping'
+      path: '/mapping'
+      fullPath: '/$tenantId/{-$organizationId}/findings/compliance_check/$checkName/mapping'
+      preLoaderRoute: typeof AuthTenantIdChar123OrganizationIdChar125FindingsCompliance_checkCheckNameMappingRouteImport
+      parentRoute: typeof AuthTenantIdChar123OrganizationIdChar125FindingsCompliance_checkCheckNameRouteRoute
+    }
+    '/_auth/$tenantId/{-$organizationId}/findings/compliance_check/$checkName/overview': {
+      id: '/_auth/$tenantId/{-$organizationId}/findings/compliance_check/$checkName/overview'
+      path: '/overview'
+      fullPath: '/$tenantId/{-$organizationId}/findings/compliance_check/$checkName/overview'
+      preLoaderRoute: typeof AuthTenantIdChar123OrganizationIdChar125FindingsCompliance_checkCheckNameOverviewRouteImport
+      parentRoute: typeof AuthTenantIdChar123OrganizationIdChar125FindingsCompliance_checkCheckNameRouteRoute
     }
     '/_auth/$tenantId/{-$organizationId}/findings/cve/$cveId/': {
       id: '/_auth/$tenantId/{-$organizationId}/findings/cve/$cveId/'
@@ -6194,6 +6330,33 @@ const AuthTenantIdChar123OrganizationIdChar125FindingsEvidenceIdRouteWithChildre
     AuthTenantIdChar123OrganizationIdChar125FindingsEvidenceIdRouteChildren,
   )
 
+interface AuthTenantIdChar123OrganizationIdChar125FindingsCompliance_checkCheckNameRouteRouteChildren {
+  AuthTenantIdChar123OrganizationIdChar125FindingsCompliance_checkCheckNameAssetsRoute: typeof AuthTenantIdChar123OrganizationIdChar125FindingsCompliance_checkCheckNameAssetsRoute
+  AuthTenantIdChar123OrganizationIdChar125FindingsCompliance_checkCheckNameEventsRoute: typeof AuthTenantIdChar123OrganizationIdChar125FindingsCompliance_checkCheckNameEventsRoute
+  AuthTenantIdChar123OrganizationIdChar125FindingsCompliance_checkCheckNameMappingRoute: typeof AuthTenantIdChar123OrganizationIdChar125FindingsCompliance_checkCheckNameMappingRoute
+  AuthTenantIdChar123OrganizationIdChar125FindingsCompliance_checkCheckNameOverviewRoute: typeof AuthTenantIdChar123OrganizationIdChar125FindingsCompliance_checkCheckNameOverviewRoute
+  AuthTenantIdChar123OrganizationIdChar125FindingsCompliance_checkCheckNameIndexRoute: typeof AuthTenantIdChar123OrganizationIdChar125FindingsCompliance_checkCheckNameIndexRoute
+}
+
+const AuthTenantIdChar123OrganizationIdChar125FindingsCompliance_checkCheckNameRouteRouteChildren: AuthTenantIdChar123OrganizationIdChar125FindingsCompliance_checkCheckNameRouteRouteChildren =
+  {
+    AuthTenantIdChar123OrganizationIdChar125FindingsCompliance_checkCheckNameAssetsRoute:
+      AuthTenantIdChar123OrganizationIdChar125FindingsCompliance_checkCheckNameAssetsRoute,
+    AuthTenantIdChar123OrganizationIdChar125FindingsCompliance_checkCheckNameEventsRoute:
+      AuthTenantIdChar123OrganizationIdChar125FindingsCompliance_checkCheckNameEventsRoute,
+    AuthTenantIdChar123OrganizationIdChar125FindingsCompliance_checkCheckNameMappingRoute:
+      AuthTenantIdChar123OrganizationIdChar125FindingsCompliance_checkCheckNameMappingRoute,
+    AuthTenantIdChar123OrganizationIdChar125FindingsCompliance_checkCheckNameOverviewRoute:
+      AuthTenantIdChar123OrganizationIdChar125FindingsCompliance_checkCheckNameOverviewRoute,
+    AuthTenantIdChar123OrganizationIdChar125FindingsCompliance_checkCheckNameIndexRoute:
+      AuthTenantIdChar123OrganizationIdChar125FindingsCompliance_checkCheckNameIndexRoute,
+  }
+
+const AuthTenantIdChar123OrganizationIdChar125FindingsCompliance_checkCheckNameRouteRouteWithChildren =
+  AuthTenantIdChar123OrganizationIdChar125FindingsCompliance_checkCheckNameRouteRoute._addFileChildren(
+    AuthTenantIdChar123OrganizationIdChar125FindingsCompliance_checkCheckNameRouteRouteChildren,
+  )
+
 interface AuthTenantIdChar123OrganizationIdChar125FindingsCveCveIdRouteChildren {
   AuthTenantIdChar123OrganizationIdChar125FindingsCveCveIdAssetsRoute: typeof AuthTenantIdChar123OrganizationIdChar125FindingsCveCveIdAssetsRoute
   AuthTenantIdChar123OrganizationIdChar125FindingsCveCveIdAttackRoute: typeof AuthTenantIdChar123OrganizationIdChar125FindingsCveCveIdAttackRoute
@@ -6282,6 +6445,7 @@ interface AuthTenantIdChar123OrganizationIdChar125FindingsRouteRouteChildren {
   AuthTenantIdChar123OrganizationIdChar125FindingsEvidenceIdRoute: typeof AuthTenantIdChar123OrganizationIdChar125FindingsEvidenceIdRouteWithChildren
   AuthTenantIdChar123OrganizationIdChar125FindingsUniqueRoute: typeof AuthTenantIdChar123OrganizationIdChar125FindingsUniqueRoute
   AuthTenantIdChar123OrganizationIdChar125FindingsIndexRoute: typeof AuthTenantIdChar123OrganizationIdChar125FindingsIndexRoute
+  AuthTenantIdChar123OrganizationIdChar125FindingsCompliance_checkCheckNameRouteRoute: typeof AuthTenantIdChar123OrganizationIdChar125FindingsCompliance_checkCheckNameRouteRouteWithChildren
   AuthTenantIdChar123OrganizationIdChar125FindingsCveCveIdRoute: typeof AuthTenantIdChar123OrganizationIdChar125FindingsCveCveIdRouteWithChildren
   AuthTenantIdChar123OrganizationIdChar125FindingsTechniqueSplatRoute: typeof AuthTenantIdChar123OrganizationIdChar125FindingsTechniqueSplatRoute
   AuthTenantIdChar123OrganizationIdChar125FindingsFindingTypeCheckKindRouteRoute: typeof AuthTenantIdChar123OrganizationIdChar125FindingsFindingTypeCheckKindRouteRouteWithChildren
@@ -6296,6 +6460,8 @@ const AuthTenantIdChar123OrganizationIdChar125FindingsRouteRouteChildren: AuthTe
       AuthTenantIdChar123OrganizationIdChar125FindingsUniqueRoute,
     AuthTenantIdChar123OrganizationIdChar125FindingsIndexRoute:
       AuthTenantIdChar123OrganizationIdChar125FindingsIndexRoute,
+    AuthTenantIdChar123OrganizationIdChar125FindingsCompliance_checkCheckNameRouteRoute:
+      AuthTenantIdChar123OrganizationIdChar125FindingsCompliance_checkCheckNameRouteRouteWithChildren,
     AuthTenantIdChar123OrganizationIdChar125FindingsCveCveIdRoute:
       AuthTenantIdChar123OrganizationIdChar125FindingsCveCveIdRouteWithChildren,
     AuthTenantIdChar123OrganizationIdChar125FindingsTechniqueSplatRoute:

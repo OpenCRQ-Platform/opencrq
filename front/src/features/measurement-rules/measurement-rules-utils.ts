@@ -1,7 +1,9 @@
 import type { TRPCRouter } from '@app/back/src/types/trpc-router';
 import type { CatalogueEdgeFunction, ExpectationFunction, FindingDefinitionKind, MappingRuleMode, MappingRuleTextMatch } from '@app/module/client';
 import type { inferRouterOutputs } from '@trpc/server';
+import type { CheckRef } from '../finding-detail/check-ref';
 import { CVE_ID_PATTERN, hasRegularExpressionBackreference, isTestFindingKind, MAPPING_RULE_TEXT_MAX_LENGTH } from '@app/module/client';
+import { checkRefOf } from '../finding-detail/check-ref';
 
 type RouterOutputs = inferRouterOutputs<TRPCRouter>;
 export type MeasurementRule = RouterOutputs['measurementRules']['listMeasurementRules'][number];
@@ -210,10 +212,10 @@ export const subSourceOptionsOf = (sources: MappingRuleSources | undefined, sour
     .flatMap((row) => (row.subSource === null ? [] : [row.subSource])))]
     .sort();
 
-/** Where a previewed unique finding's page is: by its CVE, its check and kind, or the technique and function it tests. */
+/** Where a previewed unique finding's page is: by its CVE, its check name or its check and kind, or the technique and function it tests. */
 export type UniqueFindingAddress =
   | { type: 'cve', cveId: string }
-  | { type: 'check', check: NonNullable<PreviewedUniqueFinding['check']>, kind: NonNullable<PreviewedUniqueFinding['misconfigurationKind']>, detail: string | null }
+  | { type: 'check', checkRef: CheckRef }
   | { type: 'technique', externalId: string, expectationType: 'detection' | 'prevention' }
   | null;
 
@@ -221,8 +223,9 @@ export const uniqueFindingAddressOf = (row: PreviewedUniqueFinding): UniqueFindi
   if (row.kind === 'vulnerability' && row.code !== null && CVE_ID_PATTERN.test(row.code)) {
     return { type: 'cve', cveId: row.code };
   }
-  if (row.check !== null && row.misconfigurationKind !== null) {
-    return { type: 'check', check: row.check, kind: row.misconfigurationKind, detail: row.detail };
+  const checkRef = checkRefOf({ checkName: row.checkName, check: row.check, kind: row.misconfigurationKind, detail: row.detail });
+  if (checkRef !== null) {
+    return { type: 'check', checkRef };
   }
   const [technique] = row.testsTechniques ?? [];
   if (technique !== undefined && row.testsFunction !== null) {

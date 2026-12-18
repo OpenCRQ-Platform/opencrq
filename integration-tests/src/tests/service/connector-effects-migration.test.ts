@@ -1,12 +1,12 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { ObservationMessage, TlsPqcCheckKind } from '@app/module';
-import { DEFENCE_FAMILY_VALUES, TLS_PQC_CHECK_CODES, TLS_PQC_CHECK_KINDS, tlsPqcCheckEffects } from '@app/module';
+import { DEFENCE_FAMILY_VALUES, TLS_PQC_CHECK_CODES, TLS_PQC_CHECK_KINDS } from '@app/module';
 import pg from 'pg';
 import { uuidv7 } from 'uuidv7';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { z } from 'zod';
-import { declaredControls } from '../../helpers/finding-messages';
+import { declaredControls, tlsPqcCheckEffects } from '../../helpers/finding-messages';
 import { getWorkerDbName, pgConfig } from '../../setup/pg-config';
 import { pool as workerPool } from '../../setup/db';
 

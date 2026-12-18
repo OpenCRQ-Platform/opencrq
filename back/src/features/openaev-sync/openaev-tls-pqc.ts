@@ -9,7 +9,7 @@ import {
   TLS_PQC_CHECK_KINDS,
   TLS_PQC_CHECK_NAMES,
   TLS_PQC_INJECTOR_TYPE,
-  tlsPqcCheckEffects,
+  tlsPqcCheckDeclaration,
   UNRECOGNISED_LINE_KIND,
   UNRECOGNISED_LINE_NAME,
 } from '@app/module';
@@ -478,9 +478,9 @@ const exposurePortsOf = (kind: MisconfigurationKind, tested: ReadonlyMap<number,
   .sort((a, b) => a - b);
 
 /**
- * The message of one check of a run on one port: an expectation of the check's code, failed when the
- * run reports its defect and declaring what it touches, or the misconfiguration holding the lines the
- * reader does not recognise, which touches nothing.
+ * The message of one check of a run on one port: a compliance check filed under the check's name,
+ * failed when the run reports its defect and declaring what it checks and touches, or the
+ * misconfiguration holding the lines the reader does not recognise, which touches nothing.
  */
 const tlsPqcCheckMessage = (
   run: TlsPqcInjectRun,
@@ -512,7 +512,7 @@ const tlsPqcCheckMessage = (
       result: exposure === null ? 'pass' : 'fail',
       // The finding's history line is worded from it: without one, a pass names no run.
       evidence: exposure?.reason ?? (port === null ? TLS_PQC_CHECK_NAMES[kind] : `${TLS_PQC_CHECK_NAMES[kind]} on port ${port}`),
-      effects: tlsPqcCheckEffects(kind),
+      ...tlsPqcCheckDeclaration(kind),
     };
   }
   return { ...base, kind: 'misconfiguration', subject: kind === UNRECOGNISED_LINE_KIND ? { code: UNRECOGNISED_LINE_KIND, name: UNRECOGNISED_LINE_NAME } : {} };

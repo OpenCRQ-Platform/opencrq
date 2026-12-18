@@ -184,7 +184,7 @@ describe('deriveAssetProtection', () => {
     const check = (overrides: Partial<AssetCheckResult>): AssetCheckResult => ({
       capabilityId: CAP_DIT,
       evidenceId: 'check-1',
-      kind: 'legacy_protocol',
+      name: 'Legacy protocols refused',
       isExposed: false,
       observedAt: RAN_AT,
       ...overrides,
@@ -194,7 +194,7 @@ describe('deriveAssetProtection', () => {
     it('lists a control only its checks speak for, passed while every check passed', () => {
       const listed = deriveAssetProtection(input({
         capabilities: [...input({}).capabilities, dit],
-        checks: [check({}), check({ evidenceId: 'check-2', kind: 'no_tls13' })],
+        checks: [check({}), check({ evidenceId: 'check-2', name: 'TLS 1.3 supported' })],
         evidenceSources: new Map([['check-1', ['openaev']], ['check-2', ['openaev']]]),
       }), CONTEXT).find((control) => control.externalId === 'DIT');
 
@@ -206,9 +206,9 @@ describe('deriveAssetProtection', () => {
         sources: ['openaev'],
         findingIds: ['check-1', 'check-2'],
       });
-      expect(listed?.results.map((line) => [line.misconfigurationKind, line.failing, line.passed])).toEqual([
-        ['legacy_protocol', 0, 1],
-        ['no_tls13', 0, 1],
+      expect(listed?.results.map((line) => [line.checkName, line.failing, line.passed])).toEqual([
+        ['Legacy protocols refused', 0, 1],
+        ['TLS 1.3 supported', 0, 1],
       ]);
     });
 
@@ -231,7 +231,7 @@ describe('deriveAssetProtection', () => {
 
       expect(control).toMatchObject({ result: 'failed', defectCount: 1, compliance: null });
       expect(control.results).toEqual([{
-        type: 'defect', misconfigurationKind: 'handshake_failed', failing: 1, passed: null, lastResultAt: RAN_AT, sources: [],
+        type: 'defect', misconfigurationKind: 'handshake_failed', checkName: null, failing: 1, passed: null, lastResultAt: RAN_AT, sources: [],
       }]);
     });
 
@@ -244,7 +244,7 @@ describe('deriveAssetProtection', () => {
 
       expect(tested).toMatchObject({ externalId: 'IDP', result: 'failed', sources: ['openaev'], findingIds: ['evidence-1', 'evidence-2'] });
       expect(tested.results).toEqual([{
-        type: 'simulated-attacks', misconfigurationKind: null, failing: 1, passed: 1, lastResultAt: new Date('2026-09-28T12:00:00Z'), sources: ['openaev'],
+        type: 'simulated-attacks', misconfigurationKind: null, checkName: null, failing: 1, passed: 1, lastResultAt: new Date('2026-09-28T12:00:00Z'), sources: ['openaev'],
       }]);
       expect(untested).toMatchObject({ externalId: 'PAM', result: 'untested', lastResultAt: null, sources: [], findingIds: [] });
     });

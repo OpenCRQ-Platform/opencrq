@@ -2,7 +2,7 @@ import { t } from '@lingui/core/macro';
 import { UNCLASSIFIED_ASSET_CATEGORY } from '@app/module/client';
 import { createFileRoute } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
-import { AttackSection, MisconfigurationTechniquesCard } from '../../../../../../features/finding-detail';
+import { AttackSection, evidenceCheckRefOf, MisconfigurationTechniquesCard } from '../../../../../../features/finding-detail';
 import { useTRPC } from '../../../../../../lib';
 import { assetNameText } from '../../../../../../utils/asset-name-utils';
 
@@ -33,12 +33,12 @@ const FindingAttackTab = () => {
   if (!finding) {
     return null;
   }
-  if (finding.misconfigurationCheck !== null && finding.misconfigurationKind !== null) {
+  const checkRef = evidenceCheckRefOf(finding);
+  if (checkRef !== null) {
     return (
       <MisconfigurationTechniquesCard
         tenantId={tenantId}
-        check={finding.misconfigurationCheck}
-        kind={finding.misconfigurationKind}
+        checkRef={checkRef}
         supportingAssetId={finding.supportingAssetId}
         categoryId={finding.assetCategoryId ?? UNCLASSIFIED_ASSET_CATEGORY}
         assetName={assetNameText({ name: finding.assetName, derivedName: finding.assetDerivedName }, t`Unnamed asset`)}

@@ -160,13 +160,13 @@ describe('the techniques a misconfiguration rule says its defect opens', () => {
 
     const rows = await scoped().getAssetMisconfigurationTechniques(assetId);
 
-    expect(rows.map((row) => `${row.techniqueExternalId} ${row.function} ${row.kind}`)).toEqual([
-      'T1020.001 renders_unusable no_hybrid_key_exchange',
-      'T1040 renders_unusable no_hybrid_key_exchange',
-      'T1557 prevent legacy_protocol',
-      'T1557 renders_unusable no_hybrid_key_exchange',
+    expect(rows.map((row) => `${row.techniqueExternalId} ${row.function} ${row.findingName}`)).toEqual([
+      'T1020.001 renders_unusable Hybrid key exchange',
+      'T1040 renders_unusable Hybrid key exchange',
+      'T1557 prevent Legacy protocols refused',
+      'T1557 renders_unusable Hybrid key exchange',
     ]);
-    expect(rows.find((row) => row.evidenceId === legacy)).toMatchObject({ check: 'tls-pqc', sources: ['openaev'] });
+    expect(rows.find((row) => row.evidenceId === legacy)).toMatchObject({ check: null, checkName: 'legacy protocols refused', sources: ['openaev'] });
     expect(new Set(rows.map((row) => row.evidenceId))).toEqual(new Set([legacy, hybrid]));
   });
 
@@ -177,8 +177,8 @@ describe('the techniques a misconfiguration rule says its defect opens', () => {
 
     const rows = await scoped().getAssetMisconfigurationTechniques(assetId);
 
-    expect(rows.map((row) => `${row.techniqueExternalId} ${row.function} ${row.kind}`)).toEqual(['T1557 prevent legacy_protocol']);
-    expect(rows[0]).toMatchObject({ evidenceId: legacy, check: 'tls-pqc' });
+    expect(rows.map((row) => `${row.techniqueExternalId} ${row.function} ${row.findingName}`)).toEqual(['T1557 prevent Legacy protocols refused']);
+    expect(rows[0]).toMatchObject({ evidenceId: legacy, check: null, checkName: 'legacy protocols refused' });
   });
 
   it('gives a pair two rules name once, on the asset and on the finding', async () => {
@@ -191,9 +191,9 @@ describe('the techniques a misconfiguration rule says its defect opens', () => {
     await scoped().updateMappingRule(rule.id, legacyRuleInput(ruleInput(rule, 'legacy_protocol', [{ techniqueExternalId: 'T1557', function: 'prevent' }, { techniqueExternalId: 'T1557', function: 'renders_unusable' }])));
     await misconfiguration(assetId, 'legacy_protocol');
 
-    expect(pairs(await scoped().getMisconfigurationTechniques({ check: 'tls-pqc', kind: 'legacy_protocol' }))).toEqual(['T1557 prevent', 'T1557 renders_unusable']);
+    expect(pairs(await scoped().getMisconfigurationTechniques({ checkName: 'legacy protocols refused' }))).toEqual(['T1557 prevent', 'T1557 renders_unusable']);
     expect(pairs(await scoped().getAssetMisconfigurationTechniques(assetId))).toEqual(['T1557 prevent', 'T1557 renders_unusable']);
-    expect(await scoped().getMisconfigurationTechniques({ check: 'tls-pqc', kind: 'unrecognised_line' })).toEqual([]);
+    expect(await scoped().getMisconfigurationTechniques({ check: 'tls-pqc', kind: 'unrecognised_line', detail: null })).toEqual([]);
   });
 
   it('never reads another tenant\'s misconfigurations or rules', async () => {

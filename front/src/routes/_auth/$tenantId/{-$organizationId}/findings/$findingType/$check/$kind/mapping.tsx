@@ -4,10 +4,10 @@ import { DefinitionMappingTab } from '../../../../../../../../features/definitio
 import { Route as UniqueMisconfigurationFindingRoute } from './route';
 
 const UniqueMisconfigurationFindingMappingTab = () => {
-  const { finding } = UniqueMisconfigurationFindingRoute.useLoaderData();
+  const { checkRef } = UniqueMisconfigurationFindingRoute.useLoaderData();
   return (
     <DefinitionMappingTab
-      address={{ type: 'misconfiguration', check: finding.check, kind: finding.kind, detail: finding.detail }}
+      address={{ type: 'misconfiguration', check: checkRef.check, kind: checkRef.kind, detail: checkRef.detail }}
       groupsExpectations={false}
     />
   );

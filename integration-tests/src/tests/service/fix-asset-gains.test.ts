@@ -19,6 +19,7 @@ import type { CheckRunInput } from '../../helpers/check-runs';
 import { recomputeAttackOutcomeMixtures } from '../../helpers/attack-outcome-mixtures';
 import { runAttackRun, seedAttackRunScenario } from '../../helpers/attack-run-scenario';
 import { createTenantWithAdmin } from '../../helpers/factories';
+import { tlsPqcCheckRef } from '../../helpers/finding-messages';
 import { db } from '../../setup/db';
 import { createTestServices, truncateAllTables } from '../../setup/test-context';
 import { recordCheckRuns } from '../../helpers/check-runs';
@@ -39,7 +40,7 @@ describe('what fixing an asset failing the post-quantum check is worth', { timeo
   const scoped = () => services.withOrigin(adminOrigin);
   const crownJewel = (index: number) => scenario.assetIdByName.get(`Crown jewel ${index}`)!;
   const leversOf = (supportingAssetIds: Array<string>, kind: 'no_hybrid_key_exchange' | 'legacy_protocol' | 'weak_certificate' | 'handshake_failed' = 'no_hybrid_key_exchange') =>
-    scoped().crqIndicators.getMisconfigurationFixLevers({ supportingAssetIds, checkName: 'tls-pqc', kind });
+    scoped().crqIndicators.getMisconfigurationFixLevers({ supportingAssetIds, ref: tlsPqcCheckRef(kind) });
 
   let connectorOrigin: EventOrigin;
   let connectorId: string;
@@ -151,7 +152,7 @@ describe('what fixing an asset failing the post-quantum check is worth', { timeo
 
     it('should count against the control a kind counts against with no lever per asset, and say when nothing attaches it', async () => {
       await recordVerdicts([[crownJewel(1), 'failed', ['legacy_protocol', 'weak_certificate']], [crownJewel(2), 'failed', ['legacy_protocol']]]);
-      for (const code of ['legacy_protocol_refused', 'certificate_not_weak']) {
+      for (const code of ['legacy protocols refused', 'certificate not weak']) {
         const [{ id: definitionId }] = await db.select({ id: findingDefinitions.id }).from(findingDefinitions)
           .where(and(eq(findingDefinitions.tenantId, tenantId), eq(findingDefinitions.identifier, code)));
         await scoped().controlPoints.removeMappingValue({ definitionId, capabilityId: pqcId, techniqueExternalId: null });

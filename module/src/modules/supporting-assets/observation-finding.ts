@@ -1,6 +1,7 @@
-import type { ExpectationFunction, ExpectationType, MisconfigurationCheck, MisconfigurationKind, ObservationSource, TlsPqcCheckKind } from './constants';
+import type { ExpectationFunction, ExpectationType, MisconfigurationCheck, MisconfigurationKind, ObservationSource } from './constants';
 import type { ValidObservationMessage } from './observation-message';
-import { RESERVED_FINDING_SOURCE_TYPES, TESTED_MISCONFIGURATION_CHECK, TLS_PQC_CHECK_CODES, TLS_PQC_CHECK_KINDS, UNRECOGNISED_LINE_KIND } from './constants';
+import { RESERVED_FINDING_SOURCE_TYPES, TESTED_MISCONFIGURATION_CHECK, UNRECOGNISED_LINE_KIND } from './constants';
+import { foldedCheckName } from './finding-definition';
 
 /** The columns a finding is keyed by, read from the message that observes it. */
 export interface FindingColumns {
@@ -20,6 +21,7 @@ export interface FindingColumns {
   attackFunction: ExpectationFunction | null,
   attackTechnique: string | null,
   attackProcedureId: string | null,
+  checkName: string | null,
 }
 
 /**
@@ -40,8 +42,6 @@ const WEAKNESS_CHECK_BY_SOURCE: Partial<Record<ObservationSource, { check: Misco
 
 const TESTED_FUNCTIONS: Readonly<Record<'prevent' | 'detect', ExpectationType>> = { prevent: 'prevention', detect: 'detection' };
 
-const TLS_PQC_KIND_BY_CODE = new Map<string, TlsPqcCheckKind>(TLS_PQC_CHECK_KINDS.map((kind) => [TLS_PQC_CHECK_CODES[kind], kind]));
-
 const none: FindingColumns = {
   cveId: null,
   mitreTechniqueId: null,
@@ -55,6 +55,7 @@ const none: FindingColumns = {
   attackFunction: null,
   attackTechnique: null,
   attackProcedureId: null,
+  checkName: null,
 };
 
 /** What an attack's cell keys its finding by: null when it names a technique ATT&CK does not hold, or neither a technique nor a known control. */
@@ -88,20 +89,12 @@ export const attackReferenceIdsOf = (messages: ReadonlyArray<ValidObservationMes
   controls: [...new Set(messages.flatMap((message) => (message.test?.control ? [message.test.control] : [])))],
 });
 
-const tlsPqcKindOf = (message: ValidObservationMessage): MisconfigurationKind | undefined => {
-  const code = message.subject.code?.trim() ?? '';
-  if (message.kind === 'misconfiguration') {
-    return code === UNRECOGNISED_LINE_KIND ? UNRECOGNISED_LINE_KIND : undefined;
-  }
-  return message.kind === 'compliance_check' ? TLS_PQC_KIND_BY_CODE.get(code) : undefined;
-};
-
 /**
- * The finding a message observes, from its kind, its sub-source and its subject: a CVE by its id, an
- * OpenAEV `tls-pqc` check by its code, a weakness by its name under the
- * check of its source, an external connector's by its code else its name, an attack by its cell, with
- * the campaign it was first played in. Null when the message names nothing the tenant holds or the
- * source can file.
+ * The finding a message observes, from its kind, its sub-source and its subject: a CVE by its id, a
+ * compliance check by its name whatever its source, the line OpenAEV's `tls-pqc` check does not
+ * recognise, a weakness by its name under the check of its source, an external connector's by its code
+ * else its name, an attack by its cell, with the campaign it was first played in. Null when the message
+ * names nothing the tenant holds or the source can file.
  */
 export const findingColumnsOf = (source: ObservationSource, message: ValidObservationMessage, references: MessageReferences): FindingColumns | null => {
   if (message.kind === 'attack_simulation') {
@@ -111,11 +104,14 @@ export const findingColumnsOf = (source: ObservationSource, message: ValidObserv
     const cveId = references.cveIds.get(message.subject.code?.trim() ?? '');
     return cveId === undefined ? null : { ...none, cveId };
   }
+  if (message.kind === 'compliance_check') {
+    const checkName = foldedCheckName(message.subject.name);
+    return checkName === null ? null : { ...none, checkName };
+  }
   if (source === 'openaev' && message.subSource === TESTED_MISCONFIGURATION_CHECK) {
-    const kind = tlsPqcKindOf(message);
-    return kind === undefined
-      ? null
-      : { ...none, misconfigurationCheck: TESTED_MISCONFIGURATION_CHECK, misconfigurationKind: kind };
+    return message.kind === 'misconfiguration' && message.subject.code?.trim() === UNRECOGNISED_LINE_KIND
+      ? { ...none, misconfigurationCheck: TESTED_MISCONFIGURATION_CHECK, misconfigurationKind: UNRECOGNISED_LINE_KIND }
+      : null;
   }
   if (message.kind === 'misconfiguration') {
     const weakness = WEAKNESS_CHECK_BY_SOURCE[source];

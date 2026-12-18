@@ -17,6 +17,10 @@ export interface UniqueFindingTableRow {
   misconfigurationCheck: MisconfigurationCheck | null,
   misconfigurationKind: MisconfigurationKind | null,
   misconfigurationDetail: string | null,
+  /** A compliance check's folded name, which its unique finding is addressed by. */
+  checkName: string | null,
+  /** A compliance check's name as its definition reads it. */
+  checkTitle: string | null,
   /** Null on a technique or misconfiguration group, whose findings carry no score, and on a CVE group pending a vector. */
   score: number | null,
   band: SeverityBand | null,
@@ -47,6 +51,8 @@ export interface UniqueFindingTableSource {
   misconfigurationCheck: MisconfigurationCheck | null,
   misconfigurationKind: MisconfigurationKind | null,
   misconfigurationDetail: string | null,
+  checkName: string | null,
+  checkTitle: string | null,
   score: number | null,
   band: SeverityBand | null,
   worstScore: number | null,
@@ -64,14 +70,14 @@ const kindOf = (group: UniqueFindingTableSource): UniqueFindingKind => {
   if (group.cveId !== null) {
     return 'cve';
   }
-  return group.misconfigurationKind === null ? 'technique' : 'misconfiguration';
+  return group.misconfigurationKind === null && group.checkName === null ? 'technique' : 'misconfiguration';
 };
 
 const nameOf = (group: UniqueFindingTableSource, kind: UniqueFindingKind): { name: string, detail: string | null } => {
   switch (kind) {
     case 'cve': return { name: group.cveId ?? '', detail: group.cveTitle };
     case 'technique': return { name: group.mitreTechniqueExternalId ?? '', detail: group.mitreTechniqueName };
-    case 'misconfiguration': return { name: group.misconfigurationKind ?? '', detail: group.misconfigurationCheck };
+    case 'misconfiguration': return { name: group.misconfigurationKind ?? group.checkTitle ?? '', detail: group.misconfigurationCheck };
   }
 };
 
@@ -87,6 +93,8 @@ export const toUniqueFindingTableRow = (group: UniqueFindingTableSource, now: Da
     misconfigurationCheck: group.misconfigurationCheck,
     misconfigurationKind: group.misconfigurationKind,
     misconfigurationDetail: group.misconfigurationDetail,
+    checkName: group.checkName,
+    checkTitle: group.checkTitle,
     score: group.score,
     band: group.band,
     worstScore: group.worstScore,

@@ -509,7 +509,7 @@ const readAssetResults = (
       return allExpired(checks, since ?? null)
         ? []
         : oneObservationPerFinding(decidingChecks(checks, since ?? null))
-          .map((check) => ({ capabilityId, evidenceId: check.evidenceId, kind: check.kind, isExposed: check.failed, observedAt: check.observedAt }));
+          .map((check) => ({ capabilityId, evidenceId: check.evidenceId, name: check.name, isExposed: check.failed, observedAt: check.observedAt }));
     }),
     defects: perControl.flatMap(([capabilityId, all]) => oneObservationPerFinding(all.filter((observation) => !observation.ages))
       .map((defect) => ({ capabilityId, evidenceId: defect.evidenceId, kind: defect.kind, changedAt: defect.observedAt }))),

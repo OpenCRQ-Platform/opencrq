@@ -1,7 +1,6 @@
 import type { SQL, SQLWrapper } from 'drizzle-orm';
 import { and, arrayOverlaps, asc, count, countDistinct, desc, eq, exists, inArray, isNotNull, isNull, lt, ne, not, notExists, or, sql } from 'drizzle-orm';
 import type { AssetCategory, SupportingAssetExposure } from '../supporting-assets/schema';
-import type { MisconfigurationCheck, MisconfigurationKind } from '../supporting-assets/constants';
 import type { SupportToPrimaryLinkRole } from '../asset-dependencies/link-roles';
 import type { ResolvedEstate } from '../organizations/estate-filter';
 import type { PrimaryUserRow } from './attack-run-door-estate';
@@ -13,10 +12,12 @@ import type { MeasuredAssetVerdict } from '../controls/capability/measured-cover
 import type { DecidingFinding } from '../control-points/check-runs';
 import type { MisconfigurationTarget } from './misconfiguration-counting';
 import type { OpenaevCheckName } from '../openaev-connector/schema';
+import type { CheckRef } from '../control-points/check-ref';
 import { UNKNOWN_LINK_ROLE } from '../asset-dependencies/link-roles';
 import {
   decidingMappingRow, definitionsDecidingControls, findAssetCheckVerdicts, findAssetFindingVerdicts, findCountedFindings, findMeasuredControls, findOffFamilyFindings, isOneOfDefinitions, measuringDefinitions,
 } from '../control-points/check-runs';
+import { isCheckNameRef } from '../control-points/check-ref';
 import { LATERAL_ON } from '../../db/lateral';
 import { isTestKind } from '../supporting-assets/finding-kind';
 import { defineRepository } from '../../registry';
@@ -1069,7 +1070,7 @@ export const crqIndicatorsRepository = defineRepository({
    * assets decides, each saying whether such a definition measures it.
    */
   findMisconfigurationTargetsOnAssets: async (
-    { db, views }, supportingAssetIds: ReadonlyArray<string>, check: MisconfigurationCheck, kind: MisconfigurationKind,
+    { db, views }, supportingAssetIds: ReadonlyArray<string>, ref: CheckRef,
   ): Promise<Array<MisconfigurationTarget>> => {
     if (supportingAssetIds.length === 0) {
       return [];
@@ -1080,8 +1081,9 @@ export const crqIndicatorsRepository = defineRepository({
       .from(views.assetEvidence)
       .where(and(
         inUuids(views.assetEvidence.supportingAssetId, [...supportingAssetIds]),
-        eq(views.assetEvidence.misconfigurationCheck, check),
-        eq(views.assetEvidence.misconfigurationKind, kind),
+        isCheckNameRef(ref)
+          ? eq(views.assetEvidence.checkName, ref.checkName)
+          : and(eq(views.assetEvidence.misconfigurationCheck, ref.check), eq(views.assetEvidence.misconfigurationKind, ref.kind)),
       ));
     // bounded-by: the controls of the catalogue
     return db
@@ -1340,15 +1342,18 @@ export const crqIndicatorsRepository = defineRepository({
         supportingAssetId: evidence.supportingAssetId,
         check: evidence.misconfigurationCheck,
         kind: evidence.misconfigurationKind,
+        checkName: evidence.checkName,
+        name: views.findingDefinitions.name,
       })
       .from(evidence)
+      .innerJoin(views.findingDefinitions, eq(views.findingDefinitions.id, evidence.definitionId))
       .where(and(
         inUuids(evidence.supportingAssetId, [...supportingAssetIds]),
         inArray(evidence.definitionId, measuringDefinitions({ db, views })),
         ne(evidence.currentState, 'dismissed'),
       ))
-      .orderBy(evidence.supportingAssetId, evidence.misconfigurationKind, evidence.id);
-    return rows.flatMap(({ check, kind, ...row }) => (check === null || kind === null ? [] : [{ ...row, check, kind }]));
+      .orderBy(evidence.supportingAssetId, evidence.misconfigurationKind, evidence.checkName, evidence.id);
+    return rows.filter((row) => row.checkName !== null || (row.check !== null && row.kind !== null));
   },
 
   /** The estate's counting observations of the findings the mapping decides the control or layer by, as its Findings tab lists them. */

@@ -248,16 +248,37 @@ export interface AssetFindingVerdict {
 }
 
 /**
+ * Whether one observation of a compliance check credits the control or layer `capabilityId`: each
+ * observation credits only what it declares, so two checks filed under one name never credit each
+ * other. It declares what its rules added when its message entered, and what its source declared
+ * unless a `replace` rule entered on it.
+ */
+export const observationCredits = (views: ReadContext['views'], observationId: SQLWrapper, capabilityId: SQLWrapper): SQL => {
+  const ruled = views.observationRuleEffects;
+  const declared = views.assetEvidenceSourceEffects;
+  return sql`(
+    exists (select 1 from ${ruled} where ${ruled.assetEvidenceSourceId} = ${observationId} and ${ruled.capabilityId} = ${capabilityId})
+    or (
+      exists (select 1 from ${declared} where ${declared.assetEvidenceSourceId} = ${observationId} and ${declared.capabilityId} = ${capabilityId})
+      and not exists (select 1 from ${ruled} where ${ruled.assetEvidenceSourceId} = ${observationId} and ${ruled.ruleMode} = 'replace')
+    )
+  )`;
+};
+
+/**
  * The open observations, those `observations` keeps, of the applicable and passed findings `where`
  * keeps on the assets `assetFilter` keeps: a resolved or set aside finding never counts, whatever its
- * open observations say. An expectation's observation counts by its result, a defect's fails.
+ * open observations say. An expectation's observation counts by its result, a defect's fails. With
+ * `creditedTo`, a compliance check's observation counts only when it credits that control or layer
+ * (`observationCredits`).
  */
 const findCountingObservations = async (
   { db, views }: ReadContext,
   where: SQL | undefined,
   observations: SQL | undefined,
   assetFilter: (supportingAssetId: PgColumn) => SQL | undefined,
-): Promise<Array<CountedFinding & { definitionId: string }>> => {
+  creditedTo?: SQLWrapper,
+): Promise<Array<CountedFinding & { definitionId: string, observationId: string }>> => {
   const evidence = views.assetEvidence;
   const definitions = views.findingDefinitions;
   const observation = views.assetEvidenceSources;
@@ -265,6 +286,7 @@ const findCountingObservations = async (
   // bounded-by: the open observations of the assets `assetFilter` keeps, of the findings of a definition the mapping decides a control by or of one check, a few per tested port of an asset
   return db
     .select({
+      observationId: observation.id,
       evidenceId: evidence.id,
       supportingAssetId: evidence.supportingAssetId,
       definitionId: definitions.id,
@@ -286,6 +308,7 @@ const findCountingObservations = async (
     .where(and(
       where,
       observations,
+      creditedTo === undefined ? undefined : sql`(${definitions.kind} <> 'compliance_check' or ${observationCredits(views, observation.id, creditedTo)})`,
       inArray(findingListState(views, definitions.kind), ['applicable', 'passed']),
       assetFilter(evidence.supportingAssetId),
     ));
@@ -311,7 +334,7 @@ export const findCountedFindings = async (
   return findCountingObservations(context, and(
     isOneOfDefinitions(evidence.definitionId, definitionsDecidingControls(context, sql`(${capability})`)),
     inArray(evidence.supportingAssetId, db.select({ id: views.supportingAssets.id }).from(views.supportingAssets).where(inArray(views.supportingAssets.categoryId, [...families]))),
-  ), undefined, assetFilter);
+  ), undefined, assetFilter, sql`(${capability})`);
 };
 
 /**
@@ -333,7 +356,7 @@ export const findOffFamilyFindings = async (
     families.length === 0
       ? undefined
       : notInArray(evidence.supportingAssetId, db.select({ id: views.supportingAssets.id }).from(views.supportingAssets).where(inArray(views.supportingAssets.categoryId, [...families]))),
-  ), undefined, assetFilter);
+  ), undefined, assetFilter, sql`(${capability})`);
 };
 
 /**
@@ -346,7 +369,9 @@ export const findAssetControlObservations = async (
 ): Promise<Array<CountedFinding & { capabilityId: string, capabilityExternalId: string, isCheck: boolean }>> => {
   const { db, views } = context;
   const mappings = views.findingDefinitionMappings;
-  const [observations, deciding] = await Promise.all([
+  const evidence = views.assetEvidence;
+  const sources = views.assetEvidenceSources;
+  const [observations, deciding, credited] = await Promise.all([
     findCountingObservations(
       context,
       isOneOfDefinitions(views.assetEvidence.definitionId, definitionsDecidingControls(context)),
@@ -368,9 +393,23 @@ export const findAssetControlObservations = async (
         inArray(mappings.definitionId, db.select({ id: views.assetEvidence.definitionId }).from(views.assetEvidence).where(eq(views.assetEvidence.supportingAssetId, supportingAssetId))),
         decidingMappingRow(views),
       )),
+    // bounded-by: the open observations of one asset's compliance checks, a control or two each
+    db
+      .selectDistinct({ observationId: sources.id, capabilityId: mappings.capabilityId })
+      .from(mappings)
+      .innerJoin(views.findingDefinitions, eq(views.findingDefinitions.id, mappings.definitionId))
+      .innerJoin(evidence, and(eq(evidence.definitionId, mappings.definitionId), eq(evidence.supportingAssetId, supportingAssetId)))
+      .innerJoin(sources, and(eq(sources.tenantId, evidence.tenantId), eq(sources.assetEvidenceId, evidence.id), eq(sources.status, 'open')))
+      .where(and(
+        eq(views.findingDefinitions.kind, 'compliance_check'),
+        decidingMappingRow(views),
+        observationCredits(views, sources.id, mappings.capabilityId),
+      )),
   ]);
   const controlsOf = Map.groupBy(deciding, (row) => row.definitionId);
-  return observations.flatMap(({ definitionId, ...observation }) => (controlsOf.get(definitionId) ?? [])
+  const credits = new Set(credited.map((row) => `${row.observationId}:${row.capabilityId}`));
+  return observations.flatMap(({ definitionId, observationId, ...observation }) => (controlsOf.get(definitionId) ?? [])
+    .filter(({ capabilityId, isCheck }) => !isCheck || credits.has(`${observationId}:${capabilityId}`))
     .map(({ capabilityId, capabilityExternalId, isCheck }) => ({ ...observation, capabilityId, capabilityExternalId, isCheck })));
 };
 

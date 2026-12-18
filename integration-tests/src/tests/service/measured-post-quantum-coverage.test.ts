@@ -175,15 +175,15 @@ describe('the measured post-quantum coverage of a scenario', () => {
     it('should name the finding behind each verdict, the applicable one of a failing asset', async () => {
       const pqc = await pqcOf(scenarioId);
 
-      expect(pqc.carriers.map((carrier) => [carrier.name, carrier.verdict, carrier.finding?.kind ?? null])).toEqual([
-        ['storage', 'failed', 'no_hybrid_key_exchange'],
-        ['portal', 'passed', 'no_hybrid_key_exchange'],
+      expect(pqc.carriers.map((carrier) => [carrier.name, carrier.verdict, carrier.finding?.name ?? null])).toEqual([
+        ['storage', 'failed', 'Hybrid key exchange'],
+        ['portal', 'passed', 'Hybrid key exchange'],
         ['archive', null, null],
         ['gateway', null, null],
       ]);
       const [failing] = await db.select({ id: assetEvidence.id }).from(assetEvidence).where(and(
         eq(assetEvidence.supportingAssetId, storage),
-        eq(assetEvidence.misconfigurationKind, 'no_hybrid_key_exchange'),
+        eq(assetEvidence.checkName, 'hybrid key exchange'),
       ));
       expect(pqc.carriers[0].finding?.evidenceId).toBe(failing.id);
     });
@@ -216,7 +216,7 @@ describe('the measured post-quantum coverage of a scenario', () => {
     it('should not count a finding a person set aside, for the layer, the asset or the tenant, as the layer\'s Findings tab lists it', async () => {
       const [failing] = await db.select({ id: assetEvidence.id }).from(assetEvidence).where(and(
         eq(assetEvidence.supportingAssetId, storage),
-        eq(assetEvidence.misconfigurationKind, 'no_hybrid_key_exchange'),
+        eq(assetEvidence.checkName, 'hybrid key exchange'),
       ));
       expect(await scoped().crqIndicators.getAssetControlVerdict({ supportingAssetId: storage, capabilityExternalId: 'DIT-PQC' })).toBe('failed');
 

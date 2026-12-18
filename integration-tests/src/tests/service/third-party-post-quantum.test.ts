@@ -97,7 +97,7 @@ describe('a third party\'s post-quantum readout', { timeout: 120_000 }, () => {
     await recordVerdict(crownJewel(1), 'skipped', new Date('2026-11-05T00:00:00Z'));
     await recordVerdict(crownJewel(2), 'passed', new Date('2026-11-02T00:00:00Z'));
     const [{ id: open }] = await db.select({ id: assetEvidence.id }).from(assetEvidence)
-      .where(and(eq(assetEvidence.supportingAssetId, crownJewel(1)), eq(assetEvidence.misconfigurationKind, 'no_hybrid_key_exchange')));
+      .where(and(eq(assetEvidence.supportingAssetId, crownJewel(1)), eq(assetEvidence.checkName, 'hybrid key exchange')));
 
     const readout = (await scoped().crqIndicators.getThirdPartyPostQuantum(thirdPartyId))!;
     const endpointOf = (index: number) => readout.endpoints.find((endpoint) => endpoint.id === crownJewel(index))!;
@@ -113,7 +113,7 @@ describe('a third party\'s post-quantum readout', { timeout: 120_000 }, () => {
       openaevAssetIsEndpoint: false,
       injectGone: false,
     }]);
-    expect(endpointOf(1).misconfigurations).toEqual([{ id: open, check: 'tls-pqc', kind: 'no_hybrid_key_exchange' }]);
+    expect(endpointOf(1).misconfigurations).toEqual([{ id: open, check: null, kind: null, checkName: 'hybrid key exchange', name: 'Hybrid key exchange' }]);
     expect(endpointOf(2).checks).toMatchObject([{ verdict: 'passed', counted: { verdict: 'passed' } }]);
     expect(endpointOf(3).checks).toEqual([]);
   });

@@ -1,7 +1,6 @@
 import { Chip } from '@filigran/design-system';
 import { plural, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
-import type { MisconfigurationCheck, MisconfigurationKind } from '@app/module/client';
 import { useNavigate } from '@tanstack/react-router';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import type { FunctionComponent, ReactElement } from 'react';
@@ -9,6 +8,7 @@ import { useState } from 'react';
 import type { ColumnDefWithOptionsHeader } from '../../../components/ui/data-table-types';
 import type { UniqueMisconfigurationAsset } from '../unique-misconfiguration-finding-utils';
 import type { MisconfigurationAssetStateFilter, MisconfigurationOperatorFilter } from '../unique-misconfiguration-finding-list-search';
+import type { CheckRef } from '../../finding-detail/check-ref';
 import type { FlawKind } from '../../finding-detail/dismissal-vocabulary';
 import { SectionCard } from '../../../components/shared';
 import { AssetName } from '../../../components/shared/asset-name';
@@ -21,7 +21,8 @@ import { formatDate, getAssetCategoryLabel } from '../../../utils';
 import { assetNameText } from '../../../utils/asset-name-utils';
 import { daysSince } from '../../../utils/date-utils';
 import { applicableStateLabel, dismissedStateFilterLabel } from '../../finding-detail/dismissal-vocabulary';
-import { misconfigurationFlawKind } from '../../finding-detail/misconfiguration-vocabulary';
+import { checkRefInput } from '../../finding-detail/check-ref';
+import { checkRefFlawKind } from '../../finding-detail/misconfiguration-vocabulary';
 import { EvidenceStateChip } from '../../finding-detail/ui/finding-chips';
 import { controlFilterIds } from '../../supporting-assets/supporting-asset-findings-list-search';
 import { MISCONFIGURATION_ASSET_STATE_FILTERS, MISCONFIGURATION_OPERATOR_FILTERS } from '../unique-misconfiguration-finding-list-search';
@@ -101,9 +102,7 @@ const stateLabel = (state: MisconfigurationAssetStateFilter, flawKind: FlawKind)
 };
 
 interface UniqueMisconfigurationAssetsProps {
-  check: MisconfigurationCheck,
-  kind: MisconfigurationKind,
-  detail: string | null,
+  checkRef: CheckRef,
   organizationId: string | null,
   state: MisconfigurationAssetStateFilter,
   operatedBy: MisconfigurationOperatorFilter,
@@ -114,9 +113,9 @@ interface UniqueMisconfigurationAssetsProps {
 
 /** Each asset the check covers, in the state of its worst port; a row opens that port's finding. */
 export const UniqueMisconfigurationAssets: FunctionComponent<UniqueMisconfigurationAssetsProps> = ({
-  check, kind, detail, organizationId, state, operatedBy, protectedBy, onFiltersChange,
+  checkRef, organizationId, state, operatedBy, protectedBy, onFiltersChange,
 }) => {
-  const flawKind = misconfigurationFlawKind(check, kind);
+  const flawKind = checkRefFlawKind(checkRef);
   const protectingControls = protectedBy === undefined ? null : controlFilterIds(protectedBy);
   const protectingLabel = protectingControls?.join(', ') ?? '';
   const trpc = useTRPC();
@@ -126,9 +125,7 @@ export const UniqueMisconfigurationAssets: FunctionComponent<UniqueMisconfigurat
 
   const { data, isLoading, isPlaceholderData, isFetching } = useQuery(trpc.findingScore.listUniqueMisconfigurationAssets.queryOptions(
     {
-      check,
-      kind,
-      detail,
+      ...checkRefInput(checkRef),
       organizationId,
       page,
       limit: pageSize,

@@ -1,7 +1,9 @@
 import { t } from '@lingui/core/macro';
 import type { FindingDefinitionKind, MisconfigurationCheck, MisconfigurationKind } from '@app/module/client';
-import { isTlsPqcCheckKind, TESTED_MISCONFIGURATION_CHECK, TLS_PQC_CHECK_NAMES, UNRECOGNISED_LINE_KIND } from '@app/module/client';
+import { isTlsPqcCheckKind, TLS_PQC_CHECK_NAMES } from '@app/module/client';
+import type { CheckRef } from './check-ref';
 import type { FlawKind } from './dismissal-vocabulary';
+import { isCheckNameRef } from './check-ref';
 
 export const misconfigurationKindLabel = (kind: MisconfigurationKind): string => {
   switch (kind) {
@@ -28,20 +30,32 @@ export const configurationCheckName = (kind: MisconfigurationKind): string =>
 /** A weakness an external connector posted, which no test OpenCRQ or OpenAEV runs stands behind. */
 export const isPostedWeakness = (check: MisconfigurationCheck): boolean => check === 'outside-weakness';
 
+export const isPostedCheckRef = (ref: CheckRef): boolean => !isCheckNameRef(ref) && isPostedWeakness(ref.check);
+
 export const configurationCheckLabel = (check?: MisconfigurationCheck): string =>
   (check !== undefined && isPostedWeakness(check) ? t`Reported weakness` : t`Configuration check`);
 
-/** As the backend files it: a `tls-pqc` check's own result is a compliance check, a line its connector does not recognise a misconfiguration. */
-export const checkFindingType = (check: MisconfigurationCheck, kind: MisconfigurationKind): Extract<FindingDefinitionKind, 'misconfiguration' | 'compliance_check'> =>
-  (check === TESTED_MISCONFIGURATION_CHECK && kind !== UNRECOGNISED_LINE_KIND ? 'compliance_check' : 'misconfiguration');
+/** A check named by its name is a compliance check, any other reference a misconfiguration. */
+export const checkRefFindingType = (ref: CheckRef): Extract<FindingDefinitionKind, 'misconfiguration' | 'compliance_check'> =>
+  (isCheckNameRef(ref) ? 'compliance_check' : 'misconfiguration');
 
-/** Only a check that tests can pass: one that reports defects alone, an unrecognised line among them, reads as a CVE does. */
-export const misconfigurationFlawKind = (check: MisconfigurationCheck, kind: MisconfigurationKind): FlawKind =>
-  (checkFindingType(check, kind) === 'compliance_check' ? 'technique' : 'cve');
+/** Only a check that tests can pass: one that reports defects alone reads as a CVE does. */
+export const checkRefFlawKind = (ref: CheckRef): FlawKind => (isCheckNameRef(ref) ? 'technique' : 'cve');
 
 /** A defect its kind alone does not name (an OpenAEV or XTM One weakness) is named by its detail, the injector's own words. */
 export const misconfigurationLabel = (kind: MisconfigurationKind, detail: string | null = null): string =>
   detail ?? configurationCheckName(kind);
+
+/**
+ * What a finding row calls its check: a compliance check carries no kind and is named by its definition,
+ * any other row by its wording, else by its kind.
+ */
+export const checkDisplayName = ({ checkTitle, kind, detail }: { checkTitle: string | null, kind: MisconfigurationKind | null, detail: string | null }): string =>
+  checkTitle ?? (kind === null ? (detail ?? '') : misconfigurationLabel(kind, detail));
+
+/** A defect named by its kind, or by its definition's name when it is a compliance check, which carries no kind. */
+export const defectLabel = ({ kind, name }: { kind: MisconfigurationKind | null, name: string }): string =>
+  (kind === null ? name : misconfigurationKindLabel(kind));
 
 /** Said of a misconfiguration no enabled rule counts against a control, which the engine therefore never reads. */
 export const noEngineEffectLabel = (): string => t`No effect on the engine`;

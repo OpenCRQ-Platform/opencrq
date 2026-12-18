@@ -14063,6 +14063,9 @@ msgstr "Obsolète"
 msgid "Standard"
 msgstr "Standard"
 
+msgid "Standards"
+msgstr "Normes"
+
 msgid "Start"
 msgstr "Commencer"
 

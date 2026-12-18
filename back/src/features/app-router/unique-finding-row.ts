@@ -14,6 +14,9 @@ export const UniqueFindingRowSchema = z.object({
   misconfigurationCheck: z.enum(MISCONFIGURATION_CHECK_VALUES).nullable(),
   misconfigurationKind: z.enum(MISCONFIGURATION_KIND_VALUES).nullable(),
   misconfigurationDetail: z.string().nullable(),
+  /** A compliance check's folded name, which its unique finding is addressed by, and its name as its definition reads it. */
+  checkName: z.string().nullable(),
+  checkTitle: z.string().nullable(),
   score: z.number().int().nullable(),
   band: z.enum(SEVERITY_BANDS).nullable(),
   worstScore: z.number().int().nullable(),

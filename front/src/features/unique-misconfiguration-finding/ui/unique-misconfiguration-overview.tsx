@@ -6,6 +6,7 @@ import { skipToken, useQuery } from '@tanstack/react-query';
 import type { FunctionComponent, ReactElement } from 'react';
 import { lazy, Suspense } from 'react';
 import type { ColumnDefWithOptionsHeader } from '../../../components/ui/data-table-types';
+import type { CheckRef } from '../../finding-detail/check-ref';
 import type { MisconfigurationTarget } from '../../finding-detail/misconfiguration-reading-utils';
 import type { CheckScenario, UniqueMisconfigurationFinding } from '../unique-misconfiguration-finding-utils';
 import { SectionCard } from '../../../components/shared';
@@ -14,7 +15,8 @@ import { EmptyValue } from '../../../components/ui/empty-value';
 import { useReaderTimeZone } from '../../../hooks';
 import { useTRPC } from '../../../lib';
 import { formatDate, formatDollar } from '../../../utils';
-import { checkFindingType, isPostedWeakness } from '../../finding-detail/misconfiguration-vocabulary';
+import { checkRefInput, isCheckNameRef } from '../../finding-detail/check-ref';
+import { checkRefFindingType, isPostedCheckRef } from '../../finding-detail/misconfiguration-vocabulary';
 import { ConfigurationCheckCard, DossierCardFooter, DossierCardGrid, dossierLinkClassName } from '../../finding-detail/ui/configuration-check-cards';
 import { DossierCard } from '../../finding-detail/ui/dossier-card';
 import { DossierField } from '../../finding-detail/ui/dossier-field';
@@ -98,11 +100,11 @@ const scenarioColumns = (): Array<ColumnDefWithOptionsHeader<CheckScenario, unkn
 ];
 
 /** The scenarios whose data the check's assets carry, by their loss: a check's page prices no fix of its own. */
-const ScenariosCard: FunctionComponent<{ finding: UniqueMisconfigurationFinding, organizationId: string | null }> = ({ finding, organizationId }) => {
+const ScenariosCard: FunctionComponent<{ checkRef: CheckRef, organizationId: string | null }> = ({ checkRef, organizationId }) => {
   const trpc = useTRPC();
   const { data, isLoading, isError } = useQuery(trpc.crqIndicators.getMisconfigurationFixLevers.queryOptions(
     // Only a measured control's check has a lever to read scenarios from: an OpenAEV weakness measures none.
-    finding.check === 'tls-pqc' ? { checkName: finding.check, kind: finding.kind, organizationId } : skipToken,
+    isCheckNameRef(checkRef) ? { checkName: checkRef.checkName, organizationId } : skipToken,
   ));
   const scenarios = data === undefined ? [] : scenariosOfLevers(data);
   return (
@@ -124,11 +126,11 @@ const ScenariosCard: FunctionComponent<{ finding: UniqueMisconfigurationFinding,
   );
 };
 
-const MonthlyTestsCard: FunctionComponent<{ finding: UniqueMisconfigurationFinding, organizationId: string | null }> = ({ finding, organizationId }) => {
+const MonthlyTestsCard: FunctionComponent<{ checkRef: CheckRef, organizationId: string | null }> = ({ checkRef, organizationId }) => {
   const trpc = useTRPC();
   const { timeZone, queryOptions, fallBackOn } = useReaderTimeZone();
   const { data, error } = useQuery(trpc.findingScore.getUniqueMisconfigurationMonthlyTests.queryOptions(
-    { check: finding.check, kind: finding.kind, detail: finding.detail, organizationId, timeZone },
+    { ...checkRefInput(checkRef), organizationId, timeZone },
     queryOptions,
   ));
   fallBackOn(error);
@@ -136,7 +138,7 @@ const MonthlyTestsCard: FunctionComponent<{ finding: UniqueMisconfigurationFindi
     <DossierCard label={t`Assets tested over 12 months`}>
       {data === undefined ? null : (
         <Suspense fallback={null}>
-          <LazyMonthlyTestsChart months={monthlyTestSeries(data, new Date())} type={checkFindingType(finding.check, finding.kind)} />
+          <LazyMonthlyTestsChart months={monthlyTestSeries(data, new Date())} type={checkRefFindingType(checkRef)} />
         </Suspense>
       )}
     </DossierCard>
@@ -147,25 +149,28 @@ interface UniqueMisconfigurationOverviewProps {
   tenantId: string,
   organizationId: string | null,
   finding: UniqueMisconfigurationFinding,
+  checkRef: CheckRef,
+  /** What the check is called: a compliance check's definition name, a misconfiguration's wording or kind. */
+  name: string,
 }
 
-export const UniqueMisconfigurationOverview: FunctionComponent<UniqueMisconfigurationOverviewProps> = ({ tenantId, organizationId, finding }) => {
+export const UniqueMisconfigurationOverview: FunctionComponent<UniqueMisconfigurationOverviewProps> = ({ tenantId, organizationId, finding, checkRef, name }) => {
   const trpc = useTRPC();
-  const { data: targets } = useQuery(trpc.measurementRules.getMisconfigurationTargets.queryOptions({ check: finding.check, kind: finding.kind, detail: finding.detail }));
-  const posted = isPostedWeakness(finding.check);
+  const { data: targets } = useQuery(trpc.measurementRules.getMisconfigurationTargets.queryOptions(checkRefInput(checkRef)));
+  const posted = isPostedCheckRef(checkRef);
 
   return (
     <div className="flex flex-col gap-5">
       {finding.descriptions.length > 0 && <FindingDescriptionCard description={null} descriptions={finding.descriptions} />}
-      <ScenariosCard finding={finding} organizationId={organizationId} />
+      <ScenariosCard checkRef={checkRef} organizationId={organizationId} />
       <div className="grid items-stretch gap-5 [grid-template-columns:repeat(auto-fit,minmax(30rem,1fr))]">
-        <ConfigurationCheckCard check={finding.check} kind={finding.kind} detail={finding.detail} linkToUnique={false}>
+        <ConfigurationCheckCard checkRef={checkRef} name={name} linkToUnique={false}>
           <DossierField label={t`First seen`}>{finding.firstSeenAt === null ? <EmptyValue /> : <span>{formatDate(finding.firstSeenAt)}</span>}</DossierField>
           <DossierField label={posted ? t`Last reported` : t`Last check`}>{finding.lastSeenAt === null ? <EmptyValue /> : <span>{formatDate(finding.lastSeenAt)}</span>}</DossierField>
         </ConfigurationCheckCard>
         <CountsAgainstCard tenantId={tenantId} targets={targets} />
       </div>
-      {!posted && <MonthlyTestsCard finding={finding} organizationId={organizationId} />}
+      {!posted && <MonthlyTestsCard checkRef={checkRef} organizationId={organizationId} />}
     </div>
   );
 };

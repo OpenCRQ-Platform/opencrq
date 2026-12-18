@@ -1,4 +1,4 @@
-import type { EventOrigin, MisconfigurationKind } from '@app/module';
+import type { EventOrigin, TlsPqcCheckKind } from '@app/module';
 import {
   assetEvidence,
   assetEvidenceSources,
@@ -25,7 +25,8 @@ import { recomputePrimaryAssetReach } from '../../helpers/primary-asset-reach';
 import { db } from '../../setup/db';
 import { createTestServices, truncateAllTables } from '../../setup/test-context';
 import { recordCheckRuns } from '../../helpers/check-runs';
-import { withDefinition } from '../../helpers/finding-definitions';
+import { withTlsPqcCheckDefinition } from '../../helpers/finding-definitions';
+import { tlsPqcFoldedName } from '../../helpers/finding-messages';
 
 const services = createTestServices(db);
 
@@ -62,13 +63,11 @@ describe('recommendations of a harvest now, decrypt later scenario', { timeout: 
   };
 
   // A run already holds the checks it failed: the finding is the same one.
-  const misconfiguration = async (supportingAssetId: string, kind: MisconfigurationKind) => {
-    await db.insert(assetEvidence).values(await withDefinition({
-      id: uuidv7(), tenantId, supportingAssetId, misconfigurationCheck: 'tls-pqc', misconfigurationKind: kind,
-    })).onConflictDoNothing();
+  const misconfiguration = async (supportingAssetId: string, kind: TlsPqcCheckKind) => {
+    await db.insert(assetEvidence).values(await withTlsPqcCheckDefinition({ id: uuidv7(), tenantId, supportingAssetId }, kind)).onConflictDoNothing();
     const [{ id }] = await db.select({ id: assetEvidence.id }).from(assetEvidence).where(and(
       eq(assetEvidence.supportingAssetId, supportingAssetId),
-      eq(assetEvidence.misconfigurationKind, kind),
+      eq(assetEvidence.checkName, tlsPqcFoldedName(kind)),
     ));
     await db.insert(assetEvidenceSources).values({
       id: uuidv7(), tenantId, assetEvidenceId: id, source: 'openaev', sourceFindingId: `tls-pqc:${id}`, status: 'open', observedAt: new Date(),
@@ -277,8 +276,8 @@ describe('recommendations of a harvest now, decrypt later scenario', { timeout: 
       const all = await list();
       expect(all.reachesThirdPartyAsset).toBe(true);
       const rows = new Map(all.items.map((row) => [row.id, row]));
-      expect(rows.get(own)).toMatchObject({ findingType: 'compliance_check', cveId: null, misconfigurationKind: 'no_hybrid_key_exchange', thirdParties: [] });
-      expect(rows.get(theirs)).toMatchObject({ misconfigurationKind: 'legacy_protocol', thirdParties: [{ id: thirdPartyId, name: 'Payroll Cloud' }] });
+      expect(rows.get(own)).toMatchObject({ findingType: 'compliance_check', cveId: null, misconfigurationKind: null, checkTitle: 'Hybrid key exchange', thirdParties: [] });
+      expect(rows.get(theirs)).toMatchObject({ misconfigurationKind: null, checkTitle: 'Legacy protocols refused', thirdParties: [{ id: thirdPartyId, name: 'Payroll Cloud' }] });
       const vulnerabilities = all.items.filter((row) => row.findingType === 'vulnerability');
       expect(all.summary.unscored).toBeGreaterThanOrEqual(2);
 

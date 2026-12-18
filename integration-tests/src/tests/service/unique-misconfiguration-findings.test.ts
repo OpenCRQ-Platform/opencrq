@@ -1,5 +1,5 @@
 import type { EventOrigin, IntegrationSource, MisconfigurationCheck, MisconfigurationKind } from '@app/module';
-import { assetEvidence, assetEvidenceHistory, assetEvidenceSources, assetEvidenceVerdicts, cve, findingScores, resolveSeverityBand, thirdPartyAssets, uniqueFindingScores } from '@app/module';
+import { assetEvidence, assetEvidenceHistory, assetEvidenceSources, assetEvidenceVerdicts, cve, findingScores, isTlsPqcCheckKind, resolveSeverityBand, thirdPartyAssets, uniqueFindingScores } from '@app/module';
 import { and, eq, isNotNull } from 'drizzle-orm';
 import { uuidv7 } from 'uuidv7';
 import { beforeEach, describe, expect, it } from 'vitest';
@@ -7,7 +7,8 @@ import { createTenantWithAdmin } from '../../helpers/factories';
 import { MAXIMAL_CVSS_VECTOR } from '../../helpers/finding-score-fixtures';
 import { db } from '../../setup/db';
 import { createTestServices, truncateAllTables } from '../../setup/test-context';
-import { withDefinitions } from '../../helpers/finding-definitions';
+import { withDefinitions, withTlsPqcCheckDefinition } from '../../helpers/finding-definitions';
+import { tlsPqcCheckRef, tlsPqcFoldedName } from '../../helpers/finding-messages';
 
 const services = createTestServices(db);
 
@@ -51,20 +52,16 @@ describe('Misconfigurations as unique findings', () => {
   ): Promise<string> => {
     const createdAt = options.createdAt ?? new Date();
     const port = options.port === undefined ? 443 : options.port;
-    const [filed] = await db.insert(assetEvidence).values(await withDefinitions([{
-      id: uuidv7(),
-      supportingAssetId,
-      tenantId,
-      misconfigurationCheck: options.check ?? 'tls-pqc',
-      misconfigurationKind: kind,
-      misconfigurationDetail: options.detail ?? null,
-      createdAt,
-      evaluatedAt: options.evaluatedAt ?? createdAt,
-    }])).onConflictDoNothing().returning({ id: assetEvidence.id });
+    const row = { id: uuidv7(), supportingAssetId, tenantId, createdAt, evaluatedAt: options.evaluatedAt ?? createdAt };
+    const identity = isTlsPqcCheckKind(kind) ? eq(assetEvidence.checkName, tlsPqcFoldedName(kind)) : eq(assetEvidence.misconfigurationKind, kind);
+    const [filed] = await db.insert(assetEvidence).values(isTlsPqcCheckKind(kind)
+      ? await withTlsPqcCheckDefinition(row, kind)
+      : (await withDefinitions([{ ...row, misconfigurationCheck: options.check ?? 'tls-pqc', misconfigurationKind: kind, misconfigurationDetail: options.detail ?? null }]))[0])
+      .onConflictDoNothing().returning({ id: assetEvidence.id });
     if (filed === undefined) {
       // A second port of a check the asset already holds is an observation of its finding.
       const [{ id }] = await db.select({ id: assetEvidence.id }).from(assetEvidence)
-        .where(and(eq(assetEvidence.supportingAssetId, supportingAssetId), eq(assetEvidence.misconfigurationKind, kind)));
+        .where(and(eq(assetEvidence.supportingAssetId, supportingAssetId), identity));
       await db.insert(assetEvidenceSources).values([{
         source: 'openaev', id: uuidv7(), tenantId, assetEvidenceId: id, connectorId: openaevConnectorId, sourceFindingId: `finding-${id}:${port}`,
         observedAt: createdAt, evaluatedAt: options.evaluatedAt ?? createdAt,
@@ -110,7 +107,7 @@ describe('Misconfigurations as unique findings', () => {
       sortDesc: true,
     });
 
-  const ref = { check: 'tls-pqc', kind: 'no_hybrid_key_exchange', detail: null, mappedToOrganizationId: null } as const;
+  const ref = { ...tlsPqcCheckRef('no_hybrid_key_exchange'), mappedToOrganizationId: null };
 
   beforeEach(async () => {
     await truncateAllTables(db);
@@ -145,10 +142,10 @@ describe('Misconfigurations as unique findings', () => {
     it('should store one group per test and kind whatever the port, with no score and no band', async () => {
       await recompute();
 
-      const rows = await db.select().from(uniqueFindingScores).where(isNotNull(uniqueFindingScores.misconfigurationKind));
+      const rows = await db.select().from(uniqueFindingScores).where(isNotNull(uniqueFindingScores.checkName));
       expect(rows).toHaveLength(2);
-      expect(rows.find((row) => row.misconfigurationKind === 'no_hybrid_key_exchange')).toMatchObject({
-        misconfigurationCheck: 'tls-pqc', cveId: null, mitreTechniqueId: null, score: null, band: null, affectedAssetCount: 3,
+      expect(rows.find((row) => row.checkName === 'hybrid key exchange')).toMatchObject({
+        misconfigurationCheck: null, misconfigurationKind: null, cveId: null, mitreTechniqueId: null, score: null, band: null, affectedAssetCount: 3,
       });
     });
 
@@ -157,9 +154,8 @@ describe('Misconfigurations as unique findings', () => {
 
       const all = await listUnique();
       expect(all.total).toBe(3);
-      expect(all.items.find((row) => row.misconfigurationKind === 'no_hybrid_key_exchange')).toMatchObject({
-        key: 'misconfiguration:tls-pqc:no_hybrid_key_exchange',
-        misconfigurationCheck: 'tls-pqc',
+      expect(all.items.find((row) => row.checkName === 'hybrid key exchange')).toMatchObject({
+        misconfigurationCheck: null,
         score: null,
         band: null,
         affectedAssetCount: 3,
@@ -170,7 +166,7 @@ describe('Misconfigurations as unique findings', () => {
 
       const expectations = await listUnique({ type: 'compliance_check' });
       expect(expectations.total).toBe(2);
-      expect(expectations.items.every((row) => row.misconfigurationKind !== null && row.type === 'compliance_check')).toBe(true);
+      expect(expectations.items.every((row) => row.checkName !== null && row.type === 'compliance_check')).toBe(true);
       expect((await listUnique({ type: 'misconfiguration' })).total).toBe(0);
       expect((await listUnique({ type: 'vulnerability' })).items.map((row) => row.cveId)).toEqual(['CVE-2026-1000']);
     });
@@ -178,8 +174,8 @@ describe('Misconfigurations as unique findings', () => {
     it('should find a misconfiguration group by the words of its kind and by its test', async () => {
       await recompute();
 
-      expect((await listUnique({ search: 'hybrid' })).items.map((row) => row.misconfigurationKind)).toEqual(['no_hybrid_key_exchange']);
-      expect((await listUnique({ search: 'tls-pqc' })).total).toBe(2);
+      expect((await listUnique({ search: 'hybrid' })).items.map((row) => row.checkName)).toEqual(['hybrid key exchange']);
+      expect((await listUnique({ search: 'legacy protocols' })).items.map((row) => row.checkName)).toEqual(['legacy protocols refused']);
       expect((await listUnique({ source: 'openaev' })).total).toBe(2);
     });
 
@@ -267,8 +263,9 @@ describe('Misconfigurations as unique findings', () => {
       const finding = await scoped().findingScore.getUniqueMisconfigurationFinding(ref);
 
       expect(finding).toMatchObject({
-        check: 'tls-pqc',
-        kind: 'no_hybrid_key_exchange',
+        check: null,
+        kind: null,
+        checkName: 'hybrid key exchange',
         affectedAssetCount: 3,
         passedAssetCount: 0,
         thirdPartyAssetCount: 1,
@@ -314,7 +311,7 @@ describe('Misconfigurations as unique findings', () => {
 
     it('should count the assets tested each month, failed when one run of the month reported the defect', async () => {
       const [{ id: gateway }] = await db.select({ id: assetEvidence.id }).from(assetEvidence)
-        .where(and(eq(assetEvidence.supportingAssetId, assetIds[0]), eq(assetEvidence.misconfigurationKind, 'no_hybrid_key_exchange')));
+        .where(and(eq(assetEvidence.supportingAssetId, assetIds[0]), eq(assetEvidence.checkName, 'hybrid key exchange')));
       const thisMonth = new Date();
       const lastMonth = new Date(Date.UTC(thisMonth.getUTCFullYear(), thisMonth.getUTCMonth() - 1, 15));
       await run(gateway, false, thisMonth);

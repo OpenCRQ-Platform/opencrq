@@ -2,19 +2,15 @@ import type { ObservationResult, ObservationStatus } from './constants';
 
 /**
  * Whether a finding is a test, of a kind that can pass, read off its columns: a technique a defence
- * was tested on or the cell of an attack, a `tls-pqc` check other than an unrecognised line, which is
- * a misconfiguration, or a check by its name.
+ * was tested on, the cell of an attack, or a check by its name.
  */
 export const findingIsTest = (finding: {
   mitreTechniqueId: string | null,
-  misconfigurationCheck?: string | null,
-  misconfigurationKind?: string | null,
   attackCapabilityId?: string | null,
   checkName?: string | null,
 }): boolean => finding.mitreTechniqueId !== null
   || (finding.attackCapabilityId ?? null) !== null
-  || (finding.checkName ?? null) !== null
-  || (finding.misconfigurationCheck === 'tls-pqc' && finding.misconfigurationKind !== 'unrecognised_line');
+  || (finding.checkName ?? null) !== null;
 
 export const observationResult = (expectation: boolean, exposed: boolean): ObservationResult | null => {
   if (!expectation) {

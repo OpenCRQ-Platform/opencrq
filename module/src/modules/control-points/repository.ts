@@ -5,12 +5,14 @@ import type { MappingRuleMode, MappingRuleTextMatch, MeasurementRuleTechnique, M
 import type { ExpectationFunction, FindingDefinitionKind, MisconfigurationCheck, MisconfigurationDefectKind, MisconfigurationKind, ObservationSource } from '../supporting-assets/constants';
 import type { MappingRuleCondition } from './mapping-rules';
 import type { CatalogueEdgeFunction } from '../controls/capability/constants';
+import type { CheckRef } from './check-ref';
 import { diffRows } from '../../db/row-diff';
 import { inUuids } from '../../db/uuid-array';
 import { isInvalidRegularExpression } from '../../db/pg-errors';
 import { defineRepository } from '../../registry';
 import { controlCapabilities } from '../controls/capability/schema';
-import { decidingMappingRow, findingsOpeningTechniques, misconfigurationDefinitionId } from './check-runs';
+import { definitionIdOfCheckRef, isCheckNameRef } from './check-ref';
+import { decidingMappingRow, findingsOpeningTechniques } from './check-runs';
 import { MAPPING_RULE_REPLACED_SOURCE_LIMIT, MAPPING_RULE_SOURCE_OPTION_LIMIT, MAPPING_RULES_LOCK_CLASS } from './constants';
 import { findingDefinitionMappingChanges, findingDefinitionMappingRemovals, measurementRules, measurementRuleTechniques } from './schema';
 
@@ -73,15 +75,16 @@ export const conditionOperands = (condition: MappingRuleCondition): ConditionOpe
 });
 
 /**
- * The definitions a condition targets, as `apply_mapping_rules` matches them. `observedBy` is whether
- * one observation of the definition, closed or not, comes from the condition's source and sub-source.
+ * The definitions a condition targets, as `matchMappingRules` matches a message: its code read as the
+ * code, else the identifier, which a compliance check files under its name. `observedBy` is whether one
+ * observation of the definition, closed or not, comes from the condition's source and sub-source.
  */
 const definitionMatches = (
-  definition: Record<'kind' | 'identifier' | 'name' | 'testsFamily' | 'testsFunction', SQLWrapper>,
+  definition: Record<'kind' | 'identifier' | 'code' | 'name' | 'testsFamily' | 'testsFunction', SQLWrapper>,
   condition: ConditionOperands,
   observedBy: SQL,
 ): SQL => sql`(${condition.kind}::text IS NULL OR ${definition.kind} = ${condition.kind})
-  AND public.mapping_rule_text_matches(${definition.identifier}, ${condition.codeMatch}::text, ${condition.codeValue}::text)
+  AND public.mapping_rule_text_matches(coalesce(${definition.code}, ${definition.identifier}), ${condition.codeMatch}::text, ${condition.codeValue}::text)
   AND public.mapping_rule_text_matches(${definition.name}, ${condition.nameMatch}::text, ${condition.nameValue}::text)
   AND (${condition.testsFamily}::text IS NULL OR ${definition.testsFamily} = ${condition.testsFamily})
   AND (${condition.testsFunction}::text IS NULL OR ${definition.testsFunction} = ${condition.testsFunction})
@@ -272,6 +275,7 @@ export const controlPointsRepository = defineRepository({
         check: min(evidence.misconfigurationCheck),
         misconfigurationKind: min(evidence.misconfigurationKind),
         detail: min(evidence.misconfigurationDetail),
+        checkName: min(evidence.checkName),
         assets: assetCount,
       })
       .from(evidence)
@@ -423,16 +427,16 @@ export const controlPointsRepository = defineRepository({
       .orderBy(asc(capability.position), asc(capability.externalId), asc(effects.techniqueExternalId), asc(sources.source));
   },
 
-  findMisconfigurationDefinitionIds: async (
-    { db, views }, finding: { check: MisconfigurationCheck, kind: MisconfigurationKind, detail: string | null },
-  ): Promise<Array<string>> => (await db
+  findMisconfigurationDefinitionIds: async ({ db, views }, finding: CheckRef): Promise<Array<string>> => (await db
     .selectDistinct({ id: views.assetEvidence.definitionId })
     .from(views.assetEvidence)
-    .where(and(
-      eq(views.assetEvidence.misconfigurationCheck, finding.check),
-      eq(views.assetEvidence.misconfigurationKind, finding.kind),
-      finding.detail === null ? isNull(views.assetEvidence.misconfigurationDetail) : eq(views.assetEvidence.misconfigurationDetail, finding.detail),
-    ))).map((row) => row.id),
+    .where(isCheckNameRef(finding)
+      ? eq(views.assetEvidence.checkName, finding.checkName)
+      : and(
+        eq(views.assetEvidence.misconfigurationCheck, finding.check),
+        eq(views.assetEvidence.misconfigurationKind, finding.kind),
+        finding.detail === null ? isNull(views.assetEvidence.misconfigurationDetail) : eq(views.assetEvidence.misconfigurationDetail, finding.detail),
+      ))).map((row) => row.id),
 
   /** The attacks testing one technique for one function, one per defence family. */
   findTechniqueDefinitionIds: async ({ db, views }, externalId: string, testsFunction: ExpectationFunction): Promise<Array<string>> => (await db
@@ -643,6 +647,7 @@ export const controlPointsRepository = defineRepository({
         evidenceId: evidence.id,
         check: sql<MisconfigurationCheck | null>`${evidence.misconfigurationCheck}`,
         kind: sql<MisconfigurationKind | null>`${evidence.misconfigurationKind}`,
+        checkName: evidence.checkName,
         findingName: definitions.name,
         findingKind: sql<Exclude<FindingDefinitionKind, 'vulnerability'>>`${definitions.kind}`,
         sources: sql<Array<string>>`(
@@ -664,7 +669,8 @@ export const controlPointsRepository = defineRepository({
       .orderBy(asc(mappings.techniqueExternalId), asc(mappings.function), asc(definitions.name), asc(evidence.id));
   },
 
-  findKindTechniques: async ({ db, views }, check: MisconfigurationCheck, kind: MisconfigurationDefectKind) => {
+  /** The techniques the deciding mapping of the definition `ref` names opens. Call `namesADefinition` first. */
+  findCheckTechniques: async ({ db, views }, ref: CheckRef) => {
     const mappings = views.findingDefinitionMappings;
     const techniques = views.mitreTechniques;
     return db
@@ -678,7 +684,7 @@ export const controlPointsRepository = defineRepository({
       .innerJoin(views.findingDefinitions, eq(views.findingDefinitions.id, mappings.definitionId))
       .innerJoin(techniques, eq(techniques.externalId, mappings.techniqueExternalId))
       .where(and(
-        eq(mappings.definitionId, misconfigurationDefinitionId(views, { check, kind, detail: null })),
+        eq(mappings.definitionId, definitionIdOfCheckRef(views, ref)),
         isNotNull(mappings.function),
         decidingMappingRow(views),
       ))
@@ -686,12 +692,11 @@ export const controlPointsRepository = defineRepository({
   },
 
   /**
-   * The rows deciding a control or layer in the mapping of the definition misconfigurations of this
-   * check, kind and detail are filed under, with what asserts each. `ref` must name a combination
-   * `finding_definition_of` files, which raises on any other.
+   * The rows deciding a control or layer in the mapping of the definition `ref` names, with what
+   * asserts each. Call `namesADefinition` first: `finding_definition_of` raises on what names none.
    */
   // bounded-by: the controls and layers one definition's mapping names, times the rules and sources asserting each
-  findMisconfigurationMapping: async ({ db, views }, ref: { check: MisconfigurationCheck, kind: MisconfigurationKind, detail: string | null }) => {
+  findMisconfigurationMapping: async ({ db, views }, ref: CheckRef) => {
     const mappings = views.findingDefinitionMappings;
     return db
       .select({
@@ -706,7 +711,7 @@ export const controlPointsRepository = defineRepository({
       .from(mappings)
       .innerJoin(views.findingDefinitions, eq(views.findingDefinitions.id, mappings.definitionId))
       .leftJoin(views.measurementRules, eq(views.measurementRules.id, mappings.ruleId))
-      .where(and(eq(mappings.definitionId, misconfigurationDefinitionId(views, ref)), decidingMappingRow(views)))
+      .where(and(eq(mappings.definitionId, definitionIdOfCheckRef(views, ref)), decidingMappingRow(views)))
       .orderBy(asc(mappings.origin), asc(mappings.ruleName), asc(mappings.source));
   },
 

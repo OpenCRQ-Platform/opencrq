@@ -16,7 +16,7 @@ import { OneLineChips } from '../../asset-dependencies/components/one-line-chips
 import { cellLinkClassName, stopRowClick } from '../../controls/capability/components/control-finding-cells';
 import { definitionKindLabel } from '../../definition-mapping/definition-mapping-vocabulary';
 import { SourceStack } from '../../integrations/components/source-stack';
-import { checkFindingType } from '../../finding-detail/misconfiguration-vocabulary';
+import { uniqueCheckLink } from '../../finding-detail/ui/unique-check-link';
 import { hasCondition, sourceSlugOf, uniqueFindingAddressOf } from '../measurement-rules-utils';
 import { ruleTimeoutMessage } from '../measurement-rule-refusals';
 
@@ -69,18 +69,7 @@ const UniqueFindingLink: FunctionComponent<{ row: PreviewedUniqueFinding }> = ({
         </Link>
       );
     case 'check':
-      return (
-        <Link
-          from={RULES_ROUTE}
-          to="/$tenantId/{-$organizationId}/findings/$findingType/$check/$kind/overview"
-          params={{ findingType: checkFindingType(address.check, address.kind), check: address.check, kind: address.kind }}
-          search={{ detail: address.detail ?? undefined }}
-          className={cellLinkClassName}
-          onClick={stopRowClick}
-        >
-          {name}
-        </Link>
-      );
+      return uniqueCheckLink(address.checkRef, { className: cellLinkClassName, onClick: stopRowClick }, name);
     case 'technique':
       return (
         <Link

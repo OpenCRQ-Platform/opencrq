@@ -5,7 +5,7 @@ import { uuidv7 } from 'uuidv7';
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { CheckRunInput } from '../../helpers/check-runs';
 import { recordCheckRuns } from '../../helpers/check-runs';
-import { cveMessage, fileObservations } from '../../helpers/finding-messages';
+import { cveMessage, fileObservations, tlsPqcKindOfCheckName } from '../../helpers/finding-messages';
 import { findingScoreFixtures } from '../../helpers/finding-score-fixtures';
 import { ruleInput } from '../../helpers/mapping-rules';
 import { createTrpcTestClient } from '../../helpers/trpc-client';
@@ -17,6 +17,10 @@ import { getTestServer } from '../../setup/test-server';
 const services = createTestServices(db);
 
 const daysAgo = (days: number): Date => new Date(Date.now() - days * 86_400_000);
+
+/** The kind a finding row reads as: a `tls-pqc` check is identified by its folded name. */
+const kindOf = (row: { misconfigurationKind?: string | null, kind?: string | null, checkName: string | null }): string | null =>
+  row.misconfigurationKind ?? row.kind ?? tlsPqcKindOfCheckName(row.checkName);
 
 const ALL_STATES = ['applicable', 'passed', 'resolved', 'set_aside'];
 
@@ -92,8 +96,8 @@ describe('Control findings (HTTP/tRPC)', () => {
 
     expect(res.status).toBe(200);
     const assetNames = new Map([[portal, 'portal'], [gateway, 'gateway'], [identity, 'directory']]);
-    const rows = res.json.result.data.items.map((item: { supportingAssetId: string, misconfigurationKind: string, listState: string, countsAgainst: Array<string> }) =>
-      [assetNames.get(item.supportingAssetId), item.misconfigurationKind, item.listState, item.countsAgainst.toSorted()]);
+    const rows = res.json.result.data.items.map((item: { supportingAssetId: string, misconfigurationKind: string | null, checkName: string | null, listState: string, countsAgainst: Array<string> }) =>
+      [assetNames.get(item.supportingAssetId), kindOf(item), item.listState, item.countsAgainst.toSorted()]);
     expect(rows.sort()).toEqual([
       // An identity is no family the control protects: its finding is listed and counts against nothing.
       ['directory', 'legacy_protocol', 'applicable', []],
@@ -108,13 +112,13 @@ describe('Control findings (HTTP/tRPC)', () => {
   it('should narrow to one layer and to the states checked', async () => {
     const res = await list({ countsAgainst: layerId, states: ['applicable'] });
 
-    expect(res.json.result.data.items.map((item: { misconfigurationKind: string }) => item.misconfigurationKind).toSorted()).toEqual(['legacy_protocol', 'legacy_protocol', 'no_hybrid_key_exchange', 'no_hybrid_key_exchange']);
+    expect(res.json.result.data.items.map(kindOf).toSorted()).toEqual(['legacy_protocol', 'legacy_protocol', 'no_hybrid_key_exchange', 'no_hybrid_key_exchange']);
     expect(res.json.result.data.total).toBe(4);
   });
 
   it('should list nothing against the control once a person removes it from the mapping of the kind', async () => {
     const [legacy] = await db.select({ id: findingDefinitions.id }).from(findingDefinitions)
-      .where(and(eq(findingDefinitions.tenantId, DEFAULT_TENANT_ID), eq(findingDefinitions.identifier, 'legacy_protocol_refused')));
+      .where(and(eq(findingDefinitions.tenantId, DEFAULT_TENANT_ID), eq(findingDefinitions.identifier, 'legacy protocols refused')));
     await scoped().controlPoints.removeMappingValue({ definitionId: legacy.id, capabilityId: ditId, techniqueExternalId: null });
 
     const res = await list({ countsAgainst: ditId });
@@ -126,17 +130,17 @@ describe('Control findings (HTTP/tRPC)', () => {
     const res = await unique({});
 
     expect(res.status).toBe(200);
-    expect(res.json.result.data.map((row: { kind: string, affectedAssetCount: number, passedAssetCount: number, sources: Array<string>, countsAgainst: Array<string> }) =>
-      [row.kind, row.affectedAssetCount, row.passedAssetCount, row.sources, row.countsAgainst.toSorted()])).toEqual([
-      ['legacy_protocol', 1, 0, ['openaev'], [ditId, layerId].toSorted()],
+    expect(res.json.result.data.map((row: { kind: string | null, checkName: string | null, affectedAssetCount: number, passedAssetCount: number, sources: Array<string>, countsAgainst: Array<string> }) =>
+      [kindOf(row), row.affectedAssetCount, row.passedAssetCount, row.sources, row.countsAgainst.toSorted()])).toEqual([
       ['no_hybrid_key_exchange', 1, 1, ['openaev'], [layerId]],
+      ['legacy_protocol', 1, 0, ['openaev'], [ditId, layerId].toSorted()],
     ]);
   });
 
   it('should keep a group only when one of its findings stands in a state checked', async () => {
     const res = await unique({ states: ['passed'] });
 
-    expect(res.json.result.data.map((row: { kind: string }) => row.kind)).toEqual(['no_hybrid_key_exchange']);
+    expect(res.json.result.data.map(kindOf)).toEqual(['no_hybrid_key_exchange']);
   });
 
   it('should mark an expectation tested before the tenant\'s validity as stale and no longer counting, as the engine then reads it', async () => {
@@ -171,9 +175,9 @@ describe('Control findings (HTTP/tRPC)', () => {
 
     const offFamily = all.json.result.data.items.filter((item: { supportingAssetId: string }) => item.supportingAssetId === identity);
     expect(offFamily.map((item: { countsAgainst: Array<string> }) => item.countsAgainst)).toEqual([[], []]);
-    expect(groups.json.result.data.map((row: { kind: string, affectedAssetCount: number, countsAgainst: Array<string> }) => [row.kind, row.affectedAssetCount, row.countsAgainst.length > 0])).toEqual([
-      ['legacy_protocol', 1, true],
+    expect(groups.json.result.data.map((row: { kind: string | null, checkName: string | null, affectedAssetCount: number, countsAgainst: Array<string> }) => [kindOf(row), row.affectedAssetCount, row.countsAgainst.length > 0])).toEqual([
       ['no_hybrid_key_exchange', 1, true],
+      ['legacy_protocol', 1, true],
     ]);
   });
 
@@ -212,7 +216,7 @@ describe('Control findings (HTTP/tRPC)', () => {
 
   it('should open, from a unique finding, exactly the assets its counts name', async () => {
     const assetsOf = (input: Record<string, unknown>) => client.query('findingScore.listUniqueMisconfigurationAssets', {
-      check: 'tls-pqc', kind: 'no_hybrid_key_exchange', protectedBy: ['DIT-PQC'], ...input,
+      checkName: 'hybrid key exchange', protectedBy: ['DIT-PQC'], ...input,
     }, { tenantId: DEFAULT_TENANT_ID });
     const [applicable, passed, everyFamily] = await Promise.all([
       assetsOf({ state: 'applicable' }),
@@ -227,7 +231,7 @@ describe('Control findings (HTTP/tRPC)', () => {
 
   it('should count and open as passed the assets every port of which passed, not those a person set aside', async () => {
     const applicable = (await list({ states: ['applicable'], countsAgainst: layerId })).json.result.data.items
-      .find((item: { misconfigurationKind: string }) => item.misconfigurationKind === 'no_hybrid_key_exchange');
+      .find((item: { misconfigurationKind: string | null, checkName: string | null }) => kindOf(item) === 'no_hybrid_key_exchange');
     await scoped().supportingAssets.dismissEvidence({
       evidenceId: applicable.evidenceId, dismissalType: 'risk_accepted', reasonCode: 'wont_fix', reason: 'Accepted', changedByUserId: adminId,
     });
@@ -235,13 +239,13 @@ describe('Control findings (HTTP/tRPC)', () => {
     const [groups, passed] = await Promise.all([
       unique({ countsAgainst: layerId }),
       client.query('findingScore.listUniqueMisconfigurationAssets', {
-        check: 'tls-pqc', kind: 'no_hybrid_key_exchange', protectedBy: ['DIT-PQC'], state: 'passed',
+        checkName: 'hybrid key exchange', protectedBy: ['DIT-PQC'], state: 'passed',
       }, { tenantId: DEFAULT_TENANT_ID }),
     ]);
 
-    expect(groups.json.result.data.map((row: { kind: string, affectedAssetCount: number, passedAssetCount: number }) => [row.kind, row.affectedAssetCount, row.passedAssetCount])).toEqual([
-      ['legacy_protocol', 1, 0],
+    expect(groups.json.result.data.map((row: { kind: string | null, checkName: string | null, affectedAssetCount: number, passedAssetCount: number }) => [kindOf(row), row.affectedAssetCount, row.passedAssetCount])).toEqual([
       ['no_hybrid_key_exchange', 0, 1],
+      ['legacy_protocol', 1, 0],
     ]);
     expect(passed.json.result.data.items.map((row: { supportingAssetId: string }) => row.supportingAssetId)).toEqual([gateway]);
   });

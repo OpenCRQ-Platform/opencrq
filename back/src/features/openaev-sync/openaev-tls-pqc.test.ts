@@ -304,7 +304,7 @@ describe('buildTlsPqcMessages', () => {
   });
   const states = (rows: ReturnType<typeof build>) => rows.map((row) => `${kindOf(row)}:${portOf(row) ?? ''}:${failed(row) ? 'failed' : 'passed'}`);
 
-  it('sends a failed check on the asset, under the tls-pqc sub-source, with its code, its port and a link to the inject that ran it', () => {
+  it('sends a failed check on the asset, under the tls-pqc sub-source, with its name, its code, its port, the layer it checks and a link to the inject that ran it', () => {
     const messages = build([finding('example.com:443: TLS 1.3 not supported [no TLS 1.3]', ['asset-a'], 'finding-7')]);
     expect(messages).toEqual([{
       version: '1.0',
@@ -320,8 +320,8 @@ describe('buildTlsPqcMessages', () => {
       kind: 'compliance_check',
       subject: { code: 'tls13_supported', name: 'TLS 1.3 supported' },
       result: 'fail',
+      compliance: { controls: [{ control: 'DIT-PQC', reach: 0.8 }] },
       effects: {
-        controls: [{ id: 'DIT-PQC', measures: { reach: 0.8 } }],
         degrades: [{ control: 'DIT-PQC', function: 'renders_unusable', technique: 'T1040' }, { control: 'DIT-PQC', function: 'renders_unusable', technique: 'T1557' }],
       },
     }]);

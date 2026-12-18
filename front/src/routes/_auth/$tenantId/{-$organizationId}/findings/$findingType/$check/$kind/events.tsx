@@ -5,12 +5,10 @@ import { Route as UniqueMisconfigurationFindingRoute } from './route';
 
 const UniqueMisconfigurationFindingEventsTab = () => {
   const { organizationId } = Route.useParams();
-  const { finding } = UniqueMisconfigurationFindingRoute.useLoaderData();
+  const { finding, checkRef } = UniqueMisconfigurationFindingRoute.useLoaderData();
   return (
     <UniqueMisconfigurationEvents
-      check={finding.check}
-      kind={finding.kind}
-      detail={finding.detail}
+      checkRef={checkRef}
       organizationId={organizationId ?? null}
       connectorName={finding.sources.at(0) ?? t`Connector`}
     />

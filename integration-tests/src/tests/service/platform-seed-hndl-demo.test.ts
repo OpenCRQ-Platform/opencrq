@@ -32,7 +32,6 @@ import {
   threatAnalyses,
   threatAnalysisOutcomeProbabilities,
   TLS_PQC_CHECK_KINDS,
-  tlsPqcCheckEffects,
   users,
 } from '@app/module';
 import { and, eq, inArray, isNotNull, sql } from 'drizzle-orm';
@@ -40,7 +39,7 @@ import { uuidv7 } from 'uuidv7';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { db } from '../../setup/db';
 import { createTestServices, truncateAllTables } from '../../setup/test-context';
-import { declaredControls } from '../../helpers/finding-messages';
+import { declaredControls, tlsPqcCheckEffects, tlsPqcKindOfCheckName } from '../../helpers/finding-messages';
 import { expectMappingDerived } from '../../helpers/mapping-derivation';
 
 const TEST_ADMIN_EMAIL = 'admin@test.com';
@@ -100,28 +99,28 @@ describe('Platform Seed - harvest now, decrypt later profile', { timeout: 120_00
   it('should record each run of the post-quantum check on every check of the ports it tested, two waves on some', async () => {
     const runs = await db.select({
       supportingAssetId: assetEvidence.supportingAssetId,
-      kind: assetEvidence.misconfigurationKind,
+      checkName: assetEvidence.checkName,
       isExposed: assetEvidenceVerdicts.isExposed,
     }).from(assetEvidenceVerdicts)
       .innerJoin(assetEvidence, eq(assetEvidence.id, assetEvidenceVerdicts.assetEvidenceId))
-      .where(and(eq(assetEvidence.tenantId, tenantId), eq(assetEvidence.misconfigurationCheck, 'tls-pqc')));
+      .where(and(eq(assetEvidence.tenantId, tenantId), isNotNull(assetEvidence.checkName)));
     expect(runs).toHaveLength(72);
     expect(new Set(runs.map((row) => row.supportingAssetId)).size).toBe(9);
-    expect(runs.filter((row) => row.kind === 'no_hybrid_key_exchange' && row.isExposed)).toHaveLength(6);
+    expect(runs.filter((row) => tlsPqcKindOfCheckName(row.checkName) === 'no_hybrid_key_exchange' && row.isExposed)).toHaveLength(6);
   });
 
   it('should hold every check of every tested port, passed or failed, a failure fixed by the later wave reading as passed', async () => {
-    const findings = await db.select({ kind: assetEvidence.misconfigurationKind, state: assetEvidence.currentState, origin: assetEvidenceSources.isExposed, subSource: assetEvidenceSources.subSource }).from(assetEvidence)
+    const findings = await db.select({ checkName: assetEvidence.checkName, state: assetEvidence.currentState, origin: assetEvidenceSources.isExposed, subSource: assetEvidenceSources.subSource }).from(assetEvidence)
       .innerJoin(assetEvidenceSources, eq(assetEvidenceSources.assetEvidenceId, assetEvidence.id))
-      .where(and(eq(assetEvidence.tenantId, tenantId), isNotNull(assetEvidence.misconfigurationKind)));
+      .where(and(eq(assetEvidence.tenantId, tenantId), isNotNull(assetEvidence.checkName)));
     expect(findings).toHaveLength(54);
     expect(findings.every((finding) => finding.subSource === 'tls-pqc')).toBe(true);
-    expect(new Set(findings.map((finding) => finding.kind))).toEqual(new Set(TLS_PQC_CHECK_KINDS));
+    expect(new Set(findings.map((finding) => tlsPqcKindOfCheckName(finding.checkName)))).toEqual(new Set(TLS_PQC_CHECK_KINDS));
     expect(findings.filter((finding) => finding.state === 'applicable')).toHaveLength(10);
     expect(findings.every((finding) => (finding.state === 'applicable') === finding.origin)).toBe(true);
     const history = await db.select({ origin: assetEvidenceHistory.origin }).from(assetEvidenceHistory)
       .innerJoin(assetEvidence, eq(assetEvidence.id, assetEvidenceHistory.assetEvidenceId))
-      .where(and(eq(assetEvidence.tenantId, tenantId), eq(assetEvidence.misconfigurationCheck, 'tls-pqc')));
+      .where(and(eq(assetEvidence.tenantId, tenantId), isNotNull(assetEvidence.checkName)));
     expect(history.some((row) => row.origin === 'no_longer_reported')).toBe(false);
   });
 
@@ -294,7 +293,7 @@ describe('Platform Seed - harvest now, decrypt later profile', { timeout: 120_00
       .from(effects)
       .innerJoin(assetEvidenceSources, eq(assetEvidenceSources.id, effects.assetEvidenceSourceId))
       .innerJoin(assetEvidence, eq(assetEvidence.id, assetEvidenceSources.assetEvidenceId))
-      .where(and(eq(effects.tenantId, tenantId), eq(assetEvidence.misconfigurationCheck, 'tls-pqc')));
+      .where(and(eq(effects.tenantId, tenantId), isNotNull(assetEvidence.checkName)));
     const held = checkEffects.filter((row) => row.techniqueExternalId !== null);
     expect(held.length).toBeGreaterThan(0);
     const dropTechniques = () => db.delete(effects).where(inArray(effects.id, held.map((row) => row.id)));
@@ -328,8 +327,7 @@ describe('Platform Seed - harvest now, decrypt later profile', { timeout: 120_00
         tenantId: findingDefinitions.tenantId,
         kind: findingDefinitions.kind,
         attackCapabilityId: findingDefinitions.attackCapabilityId,
-        check: assetEvidence.misconfigurationCheck,
-        misconfigurationKind: assetEvidence.misconfigurationKind,
+        checkName: assetEvidence.checkName,
       })
       .from(findingDefinitions)
       .innerJoin(assetEvidence, eq(assetEvidence.definitionId, findingDefinitions.id))
@@ -343,8 +341,8 @@ describe('Platform Seed - harvest now, decrypt later profile', { timeout: 120_00
       if (definition.kind !== 'attack_simulation' && definition.kind !== 'compliance_check') {
         return [];
       }
-      const checkKind = TLS_PQC_CHECK_KINDS.find((kind) => kind === definition.misconfigurationKind);
-      const declared = definition.check === 'tls-pqc' && checkKind !== undefined ? tlsPqcCheckEffects(checkKind)
+      const checkKind = tlsPqcKindOfCheckName(definition.checkName);
+      const declared = checkKind !== null ? tlsPqcCheckEffects(checkKind)
         : { degrades: definition.attackCapabilityId === null ? [] : [{ control: externalIdOf.get(definition.attackCapabilityId)! }] };
       return declaredControls(declared);
     };
@@ -366,12 +364,12 @@ describe('Platform Seed - harvest now, decrypt later profile', { timeout: 120_00
       return { controls: Object.fromEntries(controls), techniques: [...new Set(techniques)].sort() };
     };
 
-    expect(new Set(definitions.map((definition) => definition.check ?? 'technique'))).toEqual(new Set(['tls-pqc', 'technique']));
+    expect(new Set(definitions.map((definition) => definition.checkName === null ? 'technique' : 'tls-pqc'))).toEqual(new Set(['tls-pqc', 'technique']));
     for (const definition of definitions) {
       expect({ definition: definition.id, ...actualOf(definition.id) }).toEqual({ definition: definition.id, ...expectedOf(definition) });
     }
-    const checks = definitions.filter((definition) => definition.check === 'tls-pqc' && definition.kind === 'compliance_check');
-    expect(new Set(checks.map((definition) => definition.misconfigurationKind)).size).toBe(6);
+    const checks = definitions.filter((definition) => definition.checkName !== null && definition.kind === 'compliance_check');
+    expect(new Set(checks.map((definition) => definition.checkName)).size).toBe(6);
     expect(checks.map((definition) => actualOf(definition.id).controls[capabilityIdOf.get('DIT-PQC')!]))
       .toEqual(checks.map(() => ({ measures: true, reach: 0.8 })));
   });

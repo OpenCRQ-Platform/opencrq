@@ -2,7 +2,7 @@
 import { i18n } from '@lingui/core';
 import { createMemoryHistory, createRootRoute, createRoute, createRouter, Outlet, RouterProvider } from '@tanstack/react-router';
 import { cleanup, screen } from '@testing-library/react';
-import type { MisconfigurationKind } from '@app/module/client';
+import type { CheckRef } from '../check-ref';
 import type { ReactNode } from 'react';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { renderWithTrpc } from '../../../providers/trpc-test-harness';
@@ -26,8 +26,10 @@ const FINDING = {
   id: EVIDENCE_ID,
   supportingAssetId: ASSET_ID,
   cveId: null,
-  misconfigurationCheck: 'tls-pqc',
-  misconfigurationKind: 'no_hybrid_key_exchange',
+  misconfigurationCheck: null,
+  misconfigurationKind: null,
+  misconfigurationDetail: null,
+  checkName: 'hybrid key exchange',
   evaluatedAt: new Date('2026-12-06T10:00:00Z'),
   sourceScenarioId: null,
   assetName: 'Legacy Partner Portal',
@@ -52,13 +54,15 @@ const LAYER_TARGET = {
   measured: true,
 };
 
-const renderDossier = (answers: Record<string, unknown>, kind: MisconfigurationKind = 'no_hybrid_key_exchange') => {
+const CHECK_REF: CheckRef = { checkName: 'hybrid key exchange' };
+
+const renderDossier = (answers: Record<string, unknown>, checkRef: CheckRef = CHECK_REF) => {
   const rootRoute = createRootRoute({ component: Outlet });
   const findingRoute = createRoute({
     getParentRoute: () => rootRoute,
     path: '/$tenantId/{-$organizationId}/findings/$evidenceId',
     component: (): ReactNode => (
-      <MisconfigurationFindingDossier evidenceId={EVIDENCE_ID} tenantId={TENANT_ID} check="tls-pqc" kind={kind} />
+      <MisconfigurationFindingDossier evidenceId={EVIDENCE_ID} tenantId={TENANT_ID} checkRef={checkRef} />
     ),
   });
   const tab = (path: string) => createRoute({ getParentRoute: () => findingRoute, path, component: (): ReactNode => null });
@@ -69,6 +73,7 @@ const renderDossier = (answers: Record<string, unknown>, kind: MisconfigurationK
   return renderWithTrpc(<RouterProvider router={router} />, {
     answers: {
       'supportingAssets.getEvidenceDetail': FINDING,
+      'findingScore.getUniqueMisconfigurationFinding': { name: 'Hybrid key exchange' },
       'integrations.getConnectorsStatus': { openaev: { url: 'https://openaev.example' } },
       'measurementRules.getMisconfigurationTargets': [LAYER_TARGET],
       'findingScore.getOtherAssetsOfFinding': { impactedAssetCount: 5, passedAssetCount: 3 },
@@ -80,7 +85,7 @@ const renderDossier = (answers: Record<string, unknown>, kind: MisconfigurationK
 const hrefOf = (text: string): string | null | undefined => screen.getByText(text).closest('a')?.getAttribute('href');
 
 describe('MisconfigurationFindingDossier', () => {
-  it('should open on a tls-pqc check, an expectation, named by its untranslated identifier and its port, on its asset', async () => {
+  it('should open on a compliance check, named by its untranslated identifier and its port, on its asset', async () => {
     renderDossier({});
 
     expect(await screen.findByText('Compliance check finding')).toBeTruthy();
@@ -93,11 +98,13 @@ describe('MisconfigurationFindingDossier', () => {
     renderDossier({
       'supportingAssets.getEvidenceDetail': {
         ...FINDING,
+        misconfigurationCheck: 'tls-pqc',
         misconfigurationKind: 'unrecognised_line',
+        checkName: null,
         sources: [{ ...FINDING.sources[0], sourceFindingId: 'oaev-portal:tls-pqc:unrecognised_line:', reason: 'portal.example:443: hybrid key agreement missing' }],
       },
       'measurementRules.getMisconfigurationTargets': [],
-    }, 'unrecognised_line');
+    }, { check: 'tls-pqc', kind: 'unrecognised_line', detail: null });
 
     expect(await screen.findByText('No effect on the engine')).toBeTruthy();
     expect(screen.getByText('Misconfiguration finding')).toBeTruthy();
@@ -119,14 +126,14 @@ describe('MisconfigurationFindingDossier', () => {
 
     expect(await screen.findByText('other failed assets · 3 passed')).toBeTruthy();
     expect(screen.getByText('5')).toBeTruthy();
-    expect(hrefOf('other failed assets · 3 passed')).toBe(`/${TENANT_ID}/findings/compliance_check/tls-pqc/no_hybrid_key_exchange/overview`);
+    expect(hrefOf('other failed assets · 3 passed')).toBe(`/${TENANT_ID}/findings/compliance_check/hybrid%20key%20exchange/overview`);
   });
 
   it('should open the unique finding of a check failing on no other asset while others pass it', async () => {
     renderDossier({ 'findingScore.getOtherAssetsOfFinding': { impactedAssetCount: 0, passedAssetCount: 16 } });
 
     expect(await screen.findByText('other failed assets · 16 passed')).toBeTruthy();
-    expect(hrefOf('other failed assets · 16 passed')).toBe(`/${TENANT_ID}/findings/compliance_check/tls-pqc/no_hybrid_key_exchange/overview`);
+    expect(hrefOf('other failed assets · 16 passed')).toBe(`/${TENANT_ID}/findings/compliance_check/hybrid%20key%20exchange/overview`);
   });
 
   it('should name one other failed asset in the singular', async () => {

@@ -3,19 +3,19 @@ import { SECURITY_PLATFORM_FAMILY_CONTROLS } from '../controls/capability/data/s
 import { TLS_PQC_REACH } from '../controls/capability/measured-coverage';
 import { TLS_PQC_CHECK_KINDS } from './constants';
 import { observationMessageSchema } from './observation-message';
-import { defenceFamilyControls, tlsPqcCheckEffects } from './openaev-effects';
+import { defenceFamilyControls, tlsPqcCheckDeclaration } from './openaev-effects';
 
-describe('tlsPqcCheckEffects', () => {
-  it.each(TLS_PQC_CHECK_KINDS)('measures the post-quantum layer at the tls-pqc reach on %s, in a shape a message carries', (kind) => {
-    const effects = tlsPqcCheckEffects(kind);
+describe('tlsPqcCheckDeclaration', () => {
+  it.each(TLS_PQC_CHECK_KINDS)('checks the post-quantum layer alone at the tls-pqc reach on %s, in a shape a message carries', (kind) => {
+    const { compliance, effects } = tlsPqcCheckDeclaration(kind);
 
-    expect(observationMessageSchema.in.shape.effects.parse(effects)).toEqual(effects);
-    expect(effects.controls?.find((control) => control.id === 'DIT-PQC')?.measures).toEqual({ reach: TLS_PQC_REACH });
-    expect(effects.controls?.filter((control) => control.measures !== undefined)).toHaveLength(1);
+    expect(observationMessageSchema.in.shape.compliance.parse(compliance)).toEqual(compliance);
+    expect(effects === undefined ? undefined : observationMessageSchema.in.shape.effects.parse(effects)).toEqual(effects);
+    expect(compliance.controls).toEqual([{ control: 'DIT-PQC', reach: TLS_PQC_REACH }]);
   });
 
   it('lowers what each defect breaks, and nothing for a curve or a key only a quantum computer breaks', () => {
-    const touched = Object.fromEntries(TLS_PQC_CHECK_KINDS.map((kind) => [kind, (tlsPqcCheckEffects(kind).degrades ?? []).map((cell) => `${cell.control}:${cell.technique}:${cell.function}`)]));
+    const touched = Object.fromEntries(TLS_PQC_CHECK_KINDS.map((kind) => [kind, (tlsPqcCheckDeclaration(kind).effects?.degrades ?? []).map((cell) => `${cell.control}:${cell.technique}:${cell.function}`)]));
 
     expect(touched).toEqual({
       no_hybrid_key_exchange: ['DIT-PQC:T1040:renders_unusable', 'DIT-PQC:T1557:renders_unusable', 'DIT-PQC:T1020.001:renders_unusable'],

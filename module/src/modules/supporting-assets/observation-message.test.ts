@@ -60,6 +60,24 @@ describe('parseObservationMessage', () => {
     expect(refusal({ ...attack, kind: 'compliance_check', test: undefined, subject: { code: 'tls13_supported', name: 'TLS 1.3 supported' } })).toBeNull();
   });
 
+  it('takes what a compliance check checks and the standards it covers, and refuses them on any other kind', () => {
+    const check = { ...vulnerability, kind: 'compliance_check', result: 'pass', subject: { name: 'TLS 1.3 supported' } };
+    const compliance = { controls: [{ control: 'DIT-PQC', reach: 0.8 }, { control: 'DIT' }], standards: [{ name: 'CIS', id: '9.1.1', version: '1.0.0' }, { name: 'STIG', id: 'V-63399' }] };
+
+    expect(refusal({ ...check, compliance })).toBeNull();
+    expect(refusal({ ...check, compliance: { controls: [{ control: 'DIT-PQC', reach: 1.2 }] } })).toBe('invalid_message');
+    expect(refusal({ ...vulnerability, compliance })).toBe('invalid_message');
+    expect(refusal({ ...attack, compliance })).toBe('invalid_message');
+  });
+
+  it('refuses a compliance check named by its code alone: its name is what it is recognised by', () => {
+    const check = { ...vulnerability, kind: 'compliance_check', result: 'pass' };
+
+    expect(refusal({ ...check, subject: { code: 'tls13_supported' } })).toBe('subject_missing');
+    expect(refusal({ ...check, subject: { code: 'tls13_supported', name: '  ' } })).toBe('subject_missing');
+    expect(refusal({ ...check, subject: { name: 'TLS 1.3 supported' } })).toBeNull();
+  });
+
   it('files an expectation as an attack simulation when it says what it tests, and as a compliance check otherwise', () => {
     const kindOf = (message: unknown) => {
       const parsed = parseObservationMessage(message);
@@ -69,7 +87,7 @@ describe('parseObservationMessage', () => {
     expect(kindOf({ ...attack, kind: 'expectation' })).toBe('attack_simulation');
     expect(kindOf({ ...attack, kind: 'expectation', test: { function: 'detect' } })).toBe('tests_contradict_kind');
     expect(kindOf({ ...attack, kind: 'expectation', test: { control: 'WAF' } })).toBe('attack_simulation');
-    expect(kindOf({ ...attack, kind: 'expectation', test: undefined, subject: { code: 'tls13_supported' } })).toBe('compliance_check');
+    expect(kindOf({ ...attack, kind: 'expectation', test: undefined, subject: { code: 'tls13_supported', name: 'TLS 1.3 supported' } })).toBe('compliance_check');
     expect(kindOf({ ...attack, kind: 'expectation', result: null })).toBe('result_missing');
   });
 

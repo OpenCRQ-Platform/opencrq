@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ValidObservationMessage } from './observation-message';
-import { effectIdsOf, observationEffectsOf } from './observation-effects';
+import { effectIdsOf, observationEffectsOf, observationStandardsOf } from './observation-effects';
 import { observationMessageSchema } from './observation-message';
 
 const catalogue = {
@@ -13,9 +13,20 @@ const messageOf = (kind: 'compliance_check' | 'misconfiguration', effects: unkno
   id: 'obs-1',
   asset: { sourceAssetId: 'a-1' },
   kind,
-  subject: { code: 'hybrid_key_exchange' },
+  subject: { code: 'hybrid_key_exchange', name: 'Hybrid key exchange' },
   ...(kind === 'compliance_check' ? { result: 'fail' } : {}),
   effects,
+});
+
+const checkOf = (compliance: unknown, effects?: unknown): ValidObservationMessage => observationMessageSchema.parse({
+  version: '1.0',
+  id: 'obs-1',
+  asset: { sourceAssetId: 'a-1' },
+  kind: 'compliance_check',
+  subject: { name: 'Hybrid key exchange' },
+  result: 'pass',
+  compliance,
+  ...(effects === undefined ? {} : { effects }),
 });
 
 describe('observationEffectsOf', () => {
@@ -92,6 +103,40 @@ describe('observationEffectsOf', () => {
       degrades: [{ control: 'DIT', function: 'prevent', technique: 'T1557' }],
       techniques: [{ id: 'T1190', role: 'exploitation' }],
     }))).toEqual({ controls: ['DIT'], techniques: ['T1557', 'T1190'] });
+  });
+});
+
+describe('observationEffectsOf on a compliance check', () => {
+  it('writes each control the check checks as measured, at a reach of 1 when it names none', () => {
+    expect(observationEffectsOf(checkOf({ controls: [{ control: 'DIT-PQC', reach: 0.8 }, { control: 'PATCH' }] }), catalogue).rows).toEqual([
+      { capabilityId: 'cap-pqc', techniqueExternalId: null, function: null, measures: true, reach: 0.8 },
+      { capabilityId: 'cap-patch', techniqueExternalId: null, function: null, measures: true, reach: 1 },
+    ]);
+  });
+
+  it('keeps a control it checks measured when its failure also degrades it, and names an unknown control', () => {
+    const written = observationEffectsOf(checkOf(
+      { controls: [{ control: 'DIT-PQC', reach: 0.8 }, { control: 'NOPE' }] },
+      { degrades: [{ control: 'DIT-PQC', function: 'renders_unusable', technique: 'T1040' }] },
+    ), catalogue);
+
+    expect(written.rows).toEqual([
+      { capabilityId: 'cap-pqc', techniqueExternalId: null, function: null, measures: true, reach: 0.8 },
+      { capabilityId: 'cap-pqc', techniqueExternalId: 'T1040', function: 'renders_unusable', measures: false, reach: null },
+    ]);
+    expect(written.ignored.controls).toEqual(['NOPE']);
+    expect(effectIdsOf(checkOf({ controls: [{ control: 'DIT-PQC' }] })).controls).toEqual(['DIT-PQC']);
+  });
+
+  it('keeps each standard once, with no version when it names none', () => {
+    expect(observationStandardsOf(checkOf({ standards: [
+      { name: 'CIS', id: '9.1.1', version: '1.0.0' },
+      { name: 'STIG', id: 'V-63399', version: null },
+      { name: 'CIS', id: '9.1.1', version: '1.0.0' },
+    ] }))).toEqual([
+      { name: 'CIS', standardId: '9.1.1', version: '1.0.0' },
+      { name: 'STIG', standardId: 'V-63399', version: null },
+    ]);
   });
 });
 

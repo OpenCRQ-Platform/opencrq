@@ -5,8 +5,11 @@ import { daysSince, getExpectationTypeLabel } from '../../utils';
 export type FindingStaleTest = Omit<StaleTest, 'since'> & { since: string | Date };
 
 export interface FindingMisconfiguration {
-  check: MisconfigurationCheck,
-  kind: MisconfigurationKind,
+  /** Null on a compliance check, which no check and kind name. */
+  check: MisconfigurationCheck | null,
+  kind: MisconfigurationKind | null,
+  /** A compliance check's name as its definition reads it. */
+  title: string | null,
   /** The defect in the check's own words, where its kind alone does not name it (an OpenAEV weakness). */
   detail: string | null,
   /** Whether an enabled rule counts the kind against a control: otherwise the finding has no effect on the engine. */
@@ -55,6 +58,7 @@ export interface FindingTableSource {
   misconfigurationCheck: MisconfigurationCheck | null,
   misconfigurationKind: MisconfigurationKind | null,
   misconfigurationDetail?: string | null,
+  checkTitle?: string | null,
   misconfigurationCounted: boolean | null,
   misconfigurationLine: string | null,
   currentState: EvidenceState,
@@ -111,11 +115,12 @@ const findingDetail = (finding: FindingTableSource): string | null => {
 };
 
 const misconfigurationOf = (finding: FindingTableSource): FindingMisconfiguration | null =>
-  (finding.misconfigurationCheck === null || finding.misconfigurationKind === null
+  (finding.misconfigurationKind === null && (finding.checkTitle ?? null) === null
     ? null
     : {
       check: finding.misconfigurationCheck,
       kind: finding.misconfigurationKind,
+      title: finding.checkTitle ?? null,
       detail: finding.misconfigurationDetail ?? null,
       counted: finding.misconfigurationCounted ?? false,
       line: finding.misconfigurationLine,
@@ -123,7 +128,7 @@ const misconfigurationOf = (finding: FindingTableSource): FindingMisconfiguratio
 
 export const toFindingTableRow = (finding: FindingTableSource, now: Date = new Date()): FindingTableRow => ({
   id: finding.evidenceId,
-  name: finding.cveId ?? finding.mitreTechniqueExternalId ?? finding.misconfigurationCheck ?? '',
+  name: finding.cveId ?? finding.mitreTechniqueExternalId ?? finding.misconfigurationCheck ?? finding.checkTitle ?? '',
   detail: findingDetail(finding),
   kind: finding.type,
   misconfiguration: misconfigurationOf(finding),

@@ -741,6 +741,8 @@ export const supportingAssetsRouter = (procedure: TenantProcedure, securityProce
         campaign: z.string().nullable(),
         tags: z.array(z.string()),
         techniques: z.array(z.object({ techniqueExternalId: z.string(), role: z.enum(TECHNIQUE_ROLE_VALUES) })),
+        /** The recommendations of a standard a compliance check says it covers. */
+        standards: z.array(z.object({ name: z.string(), id: z.string(), version: z.string().nullable() })),
       })),
     }).nullable())
     .query(async ({ input, ctx: { services, origin } }) => {

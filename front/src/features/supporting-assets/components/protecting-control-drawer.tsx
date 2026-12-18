@@ -114,8 +114,12 @@ const Section: FunctionComponent<{ title: ReactNode, children: ReactNode }> = ({
   </section>
 );
 
-const resultLineName = (line: ResultLine): string =>
-  (line.misconfigurationKind === null ? t`Simulated attacks` : configurationCheckName(line.misconfigurationKind));
+const resultLineName = (line: ResultLine): string => {
+  if (line.checkName !== null) {
+    return line.checkName;
+  }
+  return line.misconfigurationKind === null ? t`Simulated attacks` : configurationCheckName(line.misconfigurationKind);
+};
 
 type ResultRow = ResultLine & { id: string };
 

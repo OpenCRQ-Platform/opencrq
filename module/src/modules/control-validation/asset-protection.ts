@@ -9,7 +9,7 @@ import type { DefinitionControl, ValidationEvidenceRow } from './engine';
 import { CAPABILITY_FUNCTIONS } from '../controls/capability/constants';
 import { DEFAULT_COVERAGE_BUCKET, DEFAULT_STRENGTH_RUNG } from '../controls/capability/scope-posture';
 import { isFreshMeasurement, resolveMeasuredResult } from '../finding-score/engine';
-import { TLS_PQC_CHECK_KINDS, UNCLASSIFIED_ASSET_CATEGORY } from '../supporting-assets/constants';
+import { TLS_PQC_CHECK_KINDS, TLS_PQC_CHECK_NAMES, UNCLASSIFIED_ASSET_CATEGORY } from '../supporting-assets/constants';
 import { EXPECTATION_TYPE_TO_FUNCTION } from './constants';
 import { indexDefinitionControls, indexScoredEdges, resolveCellTechniqueId } from './engine';
 
@@ -64,8 +64,8 @@ export interface AssetProtectionInput {
 export interface AssetCheckResult {
   capabilityId: string,
   evidenceId: string,
-  /** Null for a check whose definition files no misconfiguration kind. */
-  kind: MisconfigurationKind | null,
+  /** The check's name, as its definition reads it. */
+  name: string,
   isExposed: boolean,
   observedAt: Date,
 }
@@ -81,8 +81,10 @@ export interface AssetDefect {
 /** One kind of result counting for or against a control on the asset, as its drawer lists them. */
 export interface AssetResultLine {
   type: AssetResultLineType,
-  /** The check's or the defect's kind; null for the simulated attacks. */
+  /** The defect's kind; null for a check and for the simulated attacks. */
   misconfigurationKind: MisconfigurationKind | null,
+  /** The check's name; null for a defect and for the simulated attacks. */
+  checkName: string | null,
   /** Ports where the check failed, attacks let through, or defects. */
   failing: number,
   /** Null for a defect, which no run reports passed. */
@@ -363,24 +365,27 @@ export const deriveAssetProtection = (
 const latestOf = (dates: ReadonlyArray<Date>): Date | null =>
   (dates.length === 0 ? null : new Date(Math.max(...dates.map((date) => date.getTime()))));
 
-/** One line per kind of check, its ports folded, in the order its test runs them. */
+/** One line per check, its observations folded, the `tls-pqc` ones in the order their test runs them. */
 const checkLines = (
   checks: ReadonlyArray<AssetCheckResult>,
   sourcesOf: (evidenceIds: ReadonlyArray<string>) => Array<string>,
-): Array<AssetResultLine> => [...Map.groupBy(checks, (check) => check.kind)]
-  .sort(([a], [b]) => checkOrder(a) - checkOrder(b))
-  .map(([kind, ports]) => ({
+): Array<AssetResultLine> => [...Map.groupBy(checks, (check) => check.name)]
+  .sort(([a], [b]) => checkOrder(a) - checkOrder(b) || a.localeCompare(b))
+  .map(([name, ports]) => ({
     type: 'check',
-    misconfigurationKind: kind,
+    misconfigurationKind: null,
+    checkName: name,
     failing: ports.filter((port) => port.isExposed).length,
     passed: ports.filter((port) => !port.isExposed).length,
     lastResultAt: latestOf(ports.map((port) => port.observedAt)),
     sources: sourcesOf(ports.map((port) => port.evidenceId)),
   }));
 
-const checkOrder = (kind: MisconfigurationKind | null): number => {
-  const order = kind === null ? -1 : (TLS_PQC_CHECK_KINDS as ReadonlyArray<string>).indexOf(kind);
-  return order === -1 ? TLS_PQC_CHECK_KINDS.length : order;
+const TLS_PQC_CHECK_ORDER = TLS_PQC_CHECK_KINDS.map((kind) => TLS_PQC_CHECK_NAMES[kind]);
+
+const checkOrder = (name: string): number => {
+  const order = TLS_PQC_CHECK_ORDER.indexOf(name);
+  return order === -1 ? TLS_PQC_CHECK_ORDER.length : order;
 };
 
 const attacksLine = (testedHere: TechniqueTestScope, sources: Array<string>): AssetResultLine => {
@@ -389,6 +394,7 @@ const attacksLine = (testedHere: TechniqueTestScope, sources: Array<string>): As
   return {
     type: 'simulated-attacks',
     misconfigurationKind: null,
+    checkName: null,
     failing: tallies.reduce((sum, tally) => sum + tally.total, 0) - held,
     passed: held,
     lastResultAt: testedHere.lastRunAt,
@@ -404,6 +410,7 @@ const defectLines = (
   .map(([kind, found]) => ({
     type: 'defect',
     misconfigurationKind: kind,
+    checkName: null,
     failing: found.length,
     passed: null,
     lastResultAt: latestOf(found.map((defect) => defect.changedAt)),

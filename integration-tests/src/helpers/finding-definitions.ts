@@ -1,5 +1,5 @@
-import type { assetEvidence, DrizzleDB } from '@app/module';
-import { defenceFamilyControls } from '@app/module';
+import type { assetEvidence, DrizzleDB, TlsPqcCheckKind } from '@app/module';
+import { defenceFamilyControls, findingDefinitionIdentifier, TLS_PQC_CHECK_NAMES } from '@app/module';
 import { sql } from 'drizzle-orm';
 import { uuidv7 } from 'uuidv7';
 import { db as testDb } from '../setup/db';
@@ -80,4 +80,17 @@ export const withDefinitions = async <T extends FindingRow>(
     filed.push(await withDefinition(finding, db));
   }
   return filed;
+};
+
+/**
+ * A `tls-pqc` check to write straight into its table: filed as the database's rule files the check
+ * and kind, then stored as a compliance check, identified by its folded name alone.
+ */
+export const withTlsPqcCheckDefinition = async <T extends Omit<FindingRow, 'misconfigurationCheck' | 'misconfigurationKind' | 'checkName'>>(
+  finding: T,
+  kind: TlsPqcCheckKind,
+  db: Pick<DrizzleDB, 'execute'> = testDb,
+) => {
+  const filed = await withDefinition({ ...finding, misconfigurationCheck: 'tls-pqc' as const, misconfigurationKind: kind }, db);
+  return { ...filed, misconfigurationCheck: null, misconfigurationKind: null, checkName: findingDefinitionIdentifier(null, TLS_PQC_CHECK_NAMES[kind]) };
 };

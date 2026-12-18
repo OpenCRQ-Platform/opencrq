@@ -38,6 +38,7 @@ import { router } from '../../../trpc';
 import { CveGainSchema } from '../cve-gain';
 import { FailingFixLeverSchema } from '../failing-fix-lever';
 import { estateInput, resolveMappedOrganizationId } from '../estate';
+import { CHECK_REF_FIELDS, checkRefOf } from '../check-ref-input';
 import { pagedInput, pagedOutput } from '../pagination';
 import { withBadRequestOn, withNotFoundOn } from '../structured-error-conflict';
 import { countRiskScenarioEdit } from '../usage-telemetry/count-edit';
@@ -335,10 +336,13 @@ const ThirdPartyPostQuantumSchema = z.object({
       openaevAssetIsEndpoint: z.boolean(),
       injectGone: z.boolean(),
     })),
+    /** A misconfiguration by its check and kind, a compliance check by its name; `name` is its definition's. */
     misconfigurations: z.array(z.object({
       id: z.uuid(),
-      check: z.enum(MISCONFIGURATION_CHECK_VALUES),
-      kind: z.enum(MISCONFIGURATION_KIND_VALUES),
+      check: z.enum(MISCONFIGURATION_CHECK_VALUES).nullable(),
+      kind: z.enum(MISCONFIGURATION_KIND_VALUES).nullable(),
+      checkName: z.string().nullable(),
+      name: z.string(),
     })),
   })),
   scenarios: z.array(z.object({
@@ -701,19 +705,18 @@ export const crqIndicatorsRouter = (procedure: TenantProcedure, telemetry: Activ
     .output(z.enum(CONTROL_ASSET_VERDICTS).nullable())
     .query(async ({ input, ctx: { services, origin } }) =>
       await services.withOrigin(origin).crqIndicators.getAssetControlVerdict(input)),
-  // bounded-by: the assets one misconfiguration kind was found on, and the harvest scenarios whose data they carry
+  // bounded-by: the assets one misconfiguration kind or compliance check was found on, and the harvest scenarios whose data they carry
   getMisconfigurationFixLevers: procedure
-    .input(estateInput.extend({ checkName: z.enum(OPENAEV_CHECK_NAMES), kind: z.enum(MISCONFIGURATION_KIND_VALUES) }))
+    .input(estateInput.extend(CHECK_REF_FIELDS))
     .output(z.array(MisconfigurationFixLeverSchema))
     .query(async ({ input, ctx: { services, origin } }) => {
       const svc = services.withOrigin(origin);
+      const ref = checkRefOf(input);
       const supportingAssetIds = await svc.findingScore.getUniqueMisconfigurationAssetIds({
-        check: input.checkName,
-        kind: input.kind,
-        detail: null,
+        ...ref,
         mappedToOrganizationId: await resolveMappedOrganizationId(svc, input.organizationId),
       });
-      return svc.crqIndicators.getMisconfigurationFixLevers({ supportingAssetIds, checkName: input.checkName, kind: input.kind });
+      return svc.crqIndicators.getMisconfigurationFixLevers({ supportingAssetIds, ref });
     }),
   // bounded-by: the endpoints users pick for one third party, and the harvest scenarios whose data they carry
   getThirdPartyPostQuantum: procedure

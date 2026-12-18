@@ -7,7 +7,6 @@ import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import { DebouncedSearchField } from '../../../../../components/shared';
 import { DataPageLayout } from '../../../../../components/ui/data-page-layout';
-import { checkFindingType } from '../../../../../features/finding-detail/misconfiguration-vocabulary';
 import { UNIQUE_FINDINGS_LIST_SEARCH_DEFAULTS, uniqueFindingsListSearchSchema } from '../../../../../features/findings-home/unique-findings-list-search';
 import { FindingsListShell, FindingSourceFilter, FindingTypeFilter, toUniqueFindingTableRow, uniqueFindingsTableColumns } from '../../../../../features/findings-home';
 import { usePersistedPageSize, usePersistedSorting, useUrlListFilters } from '../../../../../hooks';
@@ -125,12 +124,20 @@ const UniqueFindingsList = () => {
           </div>
         )}
         onClickRow={(row) => {
-          const { kind, name, expectationType, misconfigurationCheck, misconfigurationKind, misconfigurationDetail, vulnerabilityToken } = row.original;
+          const { kind, name, expectationType, misconfigurationCheck, misconfigurationKind, misconfigurationDetail, checkName, vulnerabilityToken } = row.original;
+          if (checkName !== null) {
+            void navigate({
+              from: '/$tenantId/{-$organizationId}/findings/unique',
+              to: '/$tenantId/{-$organizationId}/findings/compliance_check/$checkName/overview',
+              params: { checkName },
+            });
+            return;
+          }
           if (misconfigurationCheck !== null && misconfigurationKind !== null) {
             void navigate({
               from: '/$tenantId/{-$organizationId}/findings/unique',
               to: '/$tenantId/{-$organizationId}/findings/$findingType/$check/$kind/overview',
-              params: { findingType: checkFindingType(misconfigurationCheck, misconfigurationKind), check: misconfigurationCheck, kind: misconfigurationKind },
+              params: { findingType: 'misconfiguration', check: misconfigurationCheck, kind: misconfigurationKind },
               search: { detail: misconfigurationDetail ?? undefined },
             });
             return;

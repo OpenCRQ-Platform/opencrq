@@ -1,11 +1,12 @@
 import { Icon, Paper, Text } from '@filigran/design-system';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
-import type { AssetCategory, CatalogueEdgeFunction, MisconfigurationCheck, MisconfigurationKind } from '@app/module/client';
+import type { AssetCategory, CatalogueEdgeFunction } from '@app/module/client';
 import { Link } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
 import type { FunctionComponent, ReactElement } from 'react';
 import { useState } from 'react';
+import type { CheckRef } from '../check-ref';
 import type { ColumnDefWithOptionsHeader } from '../../../components/ui/data-table-types';
 import type { HighlightedTechnique } from '../../../components/shared';
 import type { IconButtonGroupItem } from '../../../components/ui/icon-button-group';
@@ -17,6 +18,7 @@ import { useTRPC } from '../../../lib';
 import { edgeFunctionLabel } from '../../controls/capability/ui/function-badge';
 import { AssetTechniqueReadingDrawer } from '../../supporting-assets/components/asset-technique-reading-drawer';
 import { tacticNamesByTechnique } from '../attack-groups-utils';
+import { checkRefInput } from '../check-ref';
 import { DossierCardFooter, dossierLinkClassName } from './configuration-check-cards';
 import { MonoChip } from './mono-chip';
 import { SectionLabel } from './section-label';
@@ -48,8 +50,7 @@ const columns = (): Array<ColumnDefWithOptionsHeader<TechniqueRow, unknown>> => 
 
 interface MisconfigurationTechniquesCardProps {
   tenantId: string,
-  check: MisconfigurationCheck,
-  kind: MisconfigurationKind,
+  checkRef: CheckRef,
   supportingAssetId: string,
   categoryId: AssetCategory,
   assetName: string,
@@ -61,8 +62,7 @@ interface MisconfigurationTechniquesCardProps {
  */
 export const MisconfigurationTechniquesCard: FunctionComponent<MisconfigurationTechniquesCardProps> = ({
   tenantId,
-  check,
-  kind,
+  checkRef,
   supportingAssetId,
   categoryId,
   assetName,
@@ -70,7 +70,7 @@ export const MisconfigurationTechniquesCard: FunctionComponent<MisconfigurationT
   const trpc = useTRPC();
   const { view, setView } = usePersistedView<TechniquesView>('misconfiguration-finding-ttps', 'list', VIEWS);
   const [drawer, setDrawer] = useState<{ id: string, open: boolean } | null>(null);
-  const { data: techniques } = useQuery(trpc.measurementRules.getMisconfigurationTechniques.queryOptions({ check, kind }));
+  const { data: techniques } = useQuery(trpc.measurementRules.getMisconfigurationTechniques.queryOptions(checkRefInput(checkRef)));
   const { data: matrix } = useQuery(trpc.mitreAttack.getMatrix.queryOptions());
   const tactics = matrix === undefined ? new Map<string, Array<string>>() : tacticNamesByTechnique(matrix);
   const rows = (techniques ?? []).map((technique): TechniqueRow => ({

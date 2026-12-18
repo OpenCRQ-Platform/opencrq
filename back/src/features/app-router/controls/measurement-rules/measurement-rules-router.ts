@@ -30,12 +30,8 @@ import {
 import { z } from 'zod';
 import type { TenantProcedure, TenantSecurityProcedure } from '../../app-router-router';
 import { router } from '../../../../trpc';
+import { CHECK_REF_FIELDS, checkRefOf } from '../../check-ref-input';
 import { withBadRequestOn, withConflictOn, withNotFoundOn } from '../../structured-error-conflict';
-
-const MISCONFIGURATION_INPUT = z.object({
-  check: z.enum(MISCONFIGURATION_CHECK_VALUES),
-  kind: z.enum(MISCONFIGURATION_KIND_VALUES),
-});
 
 /** Exact ignores case and runs of spaces, a regular expression ignores case. */
 const TEXT_CONDITION_SCHEMA = z.object({
@@ -144,10 +140,11 @@ const RULE_PREVIEW_SCHEMA = z.object({
     name: z.string(),
     testsTechniques: z.array(z.string()).nullable(),
     testsFunction: z.enum(EXPECTATION_FUNCTION_VALUES).nullable(),
-    /** The check, kind and detail of a misconfiguration or of a checked expectation, which address its page. */
+    /** The check, kind and detail of a misconfiguration, or the folded name of a compliance check, which address its page. */
     check: z.enum(MISCONFIGURATION_CHECK_VALUES).nullable(),
     misconfigurationKind: z.enum(MISCONFIGURATION_KIND_VALUES).nullable(),
     detail: z.string().nullable(),
+    checkName: z.string().nullable(),
     sources: z.array(z.string()),
     subSources: z.array(z.string()),
     assets: z.number().int(),
@@ -173,6 +170,7 @@ const FINDING_MAPPING_ADDRESS = z.discriminatedUnion('type', [
     kind: z.enum(MISCONFIGURATION_KIND_VALUES),
     detail: z.string().min(1).max(MISCONFIGURATION_DETAIL_MAX_LENGTH).nullable(),
   }),
+  z.object({ type: z.literal('check'), checkName: z.string().min(1).max(MISCONFIGURATION_DETAIL_MAX_LENGTH) }),
   z.object({ type: z.literal('technique'), externalId: z.string().trim().min(1).max(32), expectationType: z.enum(EXPECTATION_TYPE_VALUES) }),
 ]);
 
@@ -302,9 +300,9 @@ export const measurementRulesRouter = (procedure: TenantProcedure, securityProce
 
   // bounded-by: the controls and layers one definition's mapping names
   getMisconfigurationTargets: procedure
-    .input(MISCONFIGURATION_INPUT.extend({ detail: z.string().min(1).max(MISCONFIGURATION_DETAIL_MAX_LENGTH).nullable() }))
+    .input(z.object(CHECK_REF_FIELDS))
     .output(z.array(MISCONFIGURATION_TARGET_SCHEMA))
-    .query(({ input, ctx: { services, origin } }) => services.withOrigin(origin).controlPoints.getMisconfigurationTargets(input)),
+    .query(({ input, ctx: { services, origin } }) => services.withOrigin(origin).controlPoints.getMisconfigurationTargets(checkRefOf(input))),
 
   // bounded-by: the catalogue edges of one control or layer
   getCapabilityTechniques: procedure
@@ -315,9 +313,9 @@ export const measurementRulesRouter = (procedure: TenantProcedure, securityProce
 
   // bounded-by: the catalogue edges of the controls and layers the enabled rules of one kind target
   getMisconfigurationTechniques: procedure
-    .input(MISCONFIGURATION_INPUT)
+    .input(z.object(CHECK_REF_FIELDS))
     .output(z.array(NAMED_TECHNIQUE_SCHEMA))
-    .query(({ input, ctx: { services, origin } }) => services.withOrigin(origin).controlPoints.getMisconfigurationTechniques(input)),
+    .query(({ input, ctx: { services, origin } }) => services.withOrigin(origin).controlPoints.getMisconfigurationTechniques(checkRefOf(input))),
 
   // bounded-by: the asset's applicable findings times the techniques the rules mapping their definitions name
   getAssetMisconfigurationTechniques: procedure
@@ -326,8 +324,9 @@ export const measurementRulesRouter = (procedure: TenantProcedure, securityProce
       evidenceId: z.uuid(),
       check: z.enum(MISCONFIGURATION_CHECK_VALUES).nullable(),
       kind: z.enum(MISCONFIGURATION_KIND_VALUES).nullable(),
+      checkName: z.string().nullable(),
       findingName: z.string(),
-      /** A failed `tls-pqc` check is a compliance check, a defect a misconfiguration. */
+      /** A failed check is a compliance check, a defect a misconfiguration. */
       findingKind: z.enum(['misconfiguration', 'attack_simulation', 'compliance_check']),
       /** The reporting connectors' own slugs. */
       sources: z.array(z.string()),

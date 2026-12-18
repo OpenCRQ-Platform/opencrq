@@ -48,6 +48,10 @@ export const observationMetadataParts = (
 export const observationMetadataLine = (parts: ReadonlyArray<ObservationMetadataPart>): string | null =>
   (parts.length === 0 ? null : parts.map(({ label, text }) => `${label}: ${text}`).join(', '));
 
+/** A standard a compliance check covers as `name id`, followed by its version when it has one. */
+export const standardText = ({ name, id, version }: { name: string, id: string, version: string | null }): string =>
+  `${name} ${id}${version === null ? '' : ` ${version}`}`;
+
 /** The slug `SourceStack` draws, null for a person or a deleted connector, which it has no mark for. */
 export const observationSourceSlug = (source: ObservationSource): string | null => {
   if (source === 'xtm_one') {

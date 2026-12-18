@@ -43,9 +43,12 @@ const toSortKey = (columnId: string | undefined): ScenarioFindingSortKey | undef
 const operatorLabel = (operatedBy: Exclude<ScenarioFindingOperatorFilter, 'all'>): string =>
   (operatedBy === 'own' ? t`Your assets` : t`Third parties`);
 
-const findingText = (finding: RiskScenarioFinding): string => (finding.misconfigurationKind === null
-  ? finding.cveId ?? ''
-  : misconfigurationLabel(finding.misconfigurationKind));
+const findingText = (finding: RiskScenarioFinding): string => {
+  if (finding.checkTitle !== null) {
+    return finding.checkTitle;
+  }
+  return finding.misconfigurationKind === null ? finding.cveId ?? '' : misconfigurationLabel(finding.misconfigurationKind);
+};
 
 interface RiskScenarioFindingsProps {
   riskScenarioId: string,
@@ -153,9 +156,9 @@ const RiskScenarioAllFindings: FunctionComponent<RiskScenarioFindingsProps> = ({
       header: t`Finding`,
       size: 280,
       cell: ({ row }): ReactElement => {
-        const { misconfigurationKind, cveId, cveTitle } = row.original;
-        if (misconfigurationKind !== null) {
-          return <span className="truncate">{misconfigurationLabel(misconfigurationKind)}</span>;
+        const { misconfigurationKind, checkTitle, cveId, cveTitle } = row.original;
+        if (checkTitle !== null || misconfigurationKind !== null) {
+          return <span className="truncate">{findingText(row.original)}</span>;
         }
         return (
           <span className="flex items-baseline gap-2 min-w-0">

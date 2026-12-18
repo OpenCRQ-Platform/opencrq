@@ -1025,6 +1025,30 @@ export const assetEvidenceSourceTechniques = pgTable('asset_evidence_source_tech
 defineSecurityPolicies(assetEvidenceSourceTechniques, tenantIsolationPolicy);
 
 /**
+ * The recommendations of a standard a check's last message says it covers, by the standard's name, the
+ * recommendation's id and the standard's version. Kept and shown: no computation reads them, since a
+ * new version of a standard renumbers its recommendations without changing the check.
+ */
+export const assetEvidenceSourceStandards = pgTable('asset_evidence_source_standards', {
+  id: uuid('id').primaryKey(),
+  tenantId: uuid('tenant_id').notNull().references(() => tenants.id, { onDelete: 'cascade' }),
+  assetEvidenceSourceId: uuid('asset_evidence_source_id').notNull(),
+  name: text('name').notNull(),
+  standardId: text('standard_id').notNull(),
+  version: text('version'),
+}, (table) => [
+  foreignKey({
+    name: 'asset_evidence_source_standards_source_fk',
+    columns: [table.assetEvidenceSourceId, table.tenantId],
+    foreignColumns: [assetEvidenceSources.id, assetEvidenceSources.tenantId],
+  }).onDelete('cascade'),
+  unique('asset_evidence_source_standards_uq').on(table.assetEvidenceSourceId, table.name, table.standardId, table.version).nullsNotDistinct(),
+  index('asset_evidence_source_standards_tenant_idx').on(table.tenantId),
+]);
+
+defineSecurityPolicies(assetEvidenceSourceStandards, tenantIsolationPolicy);
+
+/**
  * What the mapping rules enabled when an observation's last message entered added to it, one row per
  * control or layer and per technique opened through one, apart from what its source declared. A row
  * outlives its rule, whose id and name it keeps as they were.

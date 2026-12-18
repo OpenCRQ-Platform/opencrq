@@ -1,4 +1,4 @@
-import type { EventOrigin, ObservationMessage } from '@app/module';
+import type { CheckRef, EventOrigin, ObservationMessage } from '@app/module';
 import {
   assetEvidence,
   assetEvidenceSources,
@@ -18,7 +18,7 @@ import { z } from 'zod';
 import { createObservationsRouteDeps } from '@app/back/src/features/observations-api/observations-deps';
 import { OBSERVATIONS_PATH, registerObservationsRoutes } from '@app/back/src/features/observations-api/observations-routes';
 import { createTenantWithAdmin } from '../../helpers/factories';
-import { fileObservations, tlsPqcMessage, weaknessMessage } from '../../helpers/finding-messages';
+import { fileObservations, tlsPqcCheckRef, tlsPqcKindOfCheckName, tlsPqcMessage, weaknessMessage } from '../../helpers/finding-messages';
 import { ruleInput } from '../../helpers/mapping-rules';
 import { db } from '../../setup/db';
 import { createTestServices, repositoryContextOf, truncateAllTables } from '../../setup/test-context';
@@ -55,7 +55,7 @@ describe('A control\'s verdict on an asset, read from the mapping and the observ
   /** The asset's result for the control, as every reader of the verdict takes it, with the observation behind it. */
   const verdictOf = async (assetId: string, capabilityExternalId: string, freshSince: Date | null = null) =>
     (await crqIndicatorsRepository.findLatestCheckVerdictsOfAssets(context(), [assetId], capabilityExternalId, freshSince))
-      .map(({ verdict, expired, finding }) => ({ verdict, expired, kind: finding.kind }));
+      .map(({ verdict, expired, finding }) => ({ verdict, expired, kind: finding.kind ?? tlsPqcKindOfCheckName(finding.name) }));
 
   /** The estate's failing assets per control, as `control:assets`. */
   const failingCounts = async (freshSince: Date | null = null) => {
@@ -99,7 +99,7 @@ describe('A control\'s verdict on an asset, read from the mapping and the observ
     expect(await failingCounts()).toEqual(['DIT-PQC:1', 'OSH:1']);
 
     await admin().supportingAssets.dismissEvidence({
-      evidenceId: await evidenceOf(assetId, 'hybrid_key_exchange'), dismissalType: 'risk_accepted', reasonCode: 'wont_fix', reason: 'Accepted', changedByUserId: adminId,
+      evidenceId: await evidenceOf(assetId, 'hybrid key exchange'), dismissalType: 'risk_accepted', reasonCode: 'wont_fix', reason: 'Accepted', changedByUserId: adminId,
     });
     await openaev([{ ...weaknessMessage({ id: 'smb', assetId, observedAt: new Date(), name: 'SMB signing not required', fixed: true }), effects: { controls: [{ id: 'OSH' }] } }]);
 
@@ -242,14 +242,14 @@ describe('A control\'s verdict on an asset, read from the mapping and the observ
     const assetId = await asset();
     const smbMessage = (days: number) => ({ ...weaknessMessage({ id: 'smb', assetId, observedAt: daysAgo(days), name: 'SMB signing not required' }), effects: { controls: [{ id: 'OSH' as const }] } });
     await openaev([smbMessage(3), tlsPqcMessage({ id: 'hybrid', assetId, observedAt: daysAgo(1), kind: 'no_hybrid_key_exchange', port: 443, failed: true })]);
-    const targetsOf = async (check: 'openaev-weakness' | 'tls-pqc', kind: 'openaev_weakness' | 'no_hybrid_key_exchange', detail: string | null) =>
-      (await admin().controlPoints.getMisconfigurationTargets({ check, kind, detail }))
+    const targetsOf = async (ref: CheckRef) =>
+      (await admin().controlPoints.getMisconfigurationTargets(ref))
         .map((target) => ({ control: target.capability.externalId, measured: target.measured, origins: target.origins.map((origin) => origin.ruleName ?? origin.source) }));
-    const smb = () => targetsOf('openaev-weakness', 'openaev_weakness', 'SMB signing not required');
+    const smb = () => targetsOf({ check: 'openaev-weakness', kind: 'openaev_weakness', detail: 'SMB signing not required' });
 
     expect(await smb()).toEqual([{ control: 'OSH', measured: false, origins: ['openaev'] }]);
-    expect((await targetsOf('tls-pqc', 'no_hybrid_key_exchange', null)).find((target) => target.control === 'DIT-PQC')?.measured).toBe(true);
-    expect(await targetsOf('openaev-weakness', 'openaev_weakness', null)).toEqual([]);
+    expect((await targetsOf(tlsPqcCheckRef('no_hybrid_key_exchange'))).find((target) => target.control === 'DIT-PQC')?.measured).toBe(true);
+    expect(await targetsOf({ check: 'openaev-weakness', kind: 'openaev_weakness', detail: null })).toEqual([]);
 
     const { id } = await admin().controlPoints.createMappingRule(ruleInput(
       'SMB is a network matter', await capabilityIdOf('NDR'), { source: 'openaev', name: { match: 'exact', value: 'SMB signing not required' } }, { mode: 'replace' },

@@ -20,14 +20,15 @@ import { findingTypeLabel } from '../../../findings-home/ui/finding-type-filter'
 import { SourceStack } from '../../../integrations/components/source-stack';
 import { controlFindingsListSearchSchema } from '../control-findings-list-search';
 import { useControlFindingsQueryInput } from '../hooks/use-control-findings-query-input';
-import { checkFindingType } from '../../../finding-detail/misconfiguration-vocabulary';
+import { checkRefOf, isCheckNameRef } from '../../../finding-detail/check-ref';
+import { uniqueCheckLink } from '../../../finding-detail/ui/unique-check-link';
 import { controlMembersOf, controlUniqueFindingName, toControlUniqueFindingRow } from '../utils/control-finding-rows';
 import { cellLinkClassName, CountsAgainstCell, CountsAgainstFilter, stopRowClick } from './control-finding-cells';
 import { NoFindingCountsState } from './no-finding-counts-state';
 
 const TABLE_ID = 'control-unique-findings';
 
-const GroupLink: FunctionComponent<{ row: ControlUniqueFindingRow, page: 'overview' | 'assets', search?: Record<string, string | undefined>, className?: string, label?: string, children: ReactNode }> = ({
+const GroupLink: FunctionComponent<{ row: ControlUniqueFindingRow, page: 'overview' | 'assets', search?: { state?: 'applicable' | 'passed', protectedBy?: string }, className?: string, label?: string, children: ReactNode }> = ({
   row, page, search, className, label, children,
 }) => {
   const common = { from: '/$tenantId/{-$organizationId}/controls/$controlId' as const, className, 'aria-label': label, onClick: stopRowClick };
@@ -49,19 +50,11 @@ const GroupLink: FunctionComponent<{ row: ControlUniqueFindingRow, page: 'overvi
       </Link>
     );
   }
-  if (row.check === null || row.kind === null) {
+  const checkRef = checkRefOf(row);
+  if (checkRef === null) {
     return <span className={className}>{children}</span>;
   }
-  return (
-    <Link
-      {...common}
-      to={page === 'assets' ? '/$tenantId/{-$organizationId}/findings/$findingType/$check/$kind/assets' : '/$tenantId/{-$organizationId}/findings/$findingType/$check/$kind/overview'}
-      params={{ findingType: checkFindingType(row.check, row.kind), check: row.check, kind: row.kind }}
-      search={page === 'assets' ? search : { detail: row.detail ?? undefined }}
-    >
-      {children}
-    </Link>
-  );
+  return uniqueCheckLink(checkRef, { page, assetsSearch: search, className, label, onClick: stopRowClick }, children);
 };
 
 /** A misconfiguration's assets open on the families the control protects, the other types' on every one; nothing to open at zero. */
@@ -71,7 +64,7 @@ const AssetCountLink: FunctionComponent<{ row: ControlUniqueFindingRow, count: n
     <GroupLink
       row={row}
       page="assets"
-      search={{ detail: row.detail ?? undefined, state, protectedBy: protectedBy === '' ? undefined : protectedBy }}
+      search={{ state, protectedBy: protectedBy === '' ? undefined : protectedBy }}
       className={`${cellLinkClassName} tabular-nums`}
       label={label}
     >
@@ -99,7 +92,7 @@ export const ControlUniqueFindings: FunctionComponent<{ capability: ControlRef &
   }
 
   const rows = (data ?? []).map(toControlUniqueFindingRow);
-  const protectedByOf = (row: ControlUniqueFindingRow) => (row.check === null ? '' : members.filter((member) => row.countsAgainst.includes(member.id)).map((member) => member.externalId).join(','));
+  const protectedByOf = (row: ControlUniqueFindingRow) => (checkRefOf(row) === null ? '' : members.filter((member) => row.countsAgainst.includes(member.id)).map((member) => member.externalId).join(','));
 
   const columns: Array<ColumnDefWithOptionsHeader<ControlUniqueFindingRow, unknown>> = [
     {
@@ -206,18 +199,21 @@ export const ControlUniqueFindings: FunctionComponent<{ capability: ControlRef &
         </div>
       )}
       onClickRow={(row) => {
-        const { cveId, mitreTechniqueExternalId, expectationType, check, kind, detail } = row.original;
+        const { cveId, mitreTechniqueExternalId, expectationType } = row.original;
+        const checkRef = checkRefOf(row.original);
         const from = '/$tenantId/{-$organizationId}/controls/$controlId' as const;
         if (cveId !== null) {
           void navigate({ from, to: '/$tenantId/{-$organizationId}/findings/cve/$cveId/overview', params: { cveId } });
         } else if (mitreTechniqueExternalId !== null && expectationType !== null) {
           void navigate({ from, to: '/$tenantId/{-$organizationId}/findings/attack_simulation/$externalId/$expectationType/overview', params: { externalId: mitreTechniqueExternalId, expectationType } });
-        } else if (check !== null && kind !== null) {
+        } else if (checkRef !== null && isCheckNameRef(checkRef)) {
+          void navigate({ from, to: '/$tenantId/{-$organizationId}/findings/compliance_check/$checkName/overview', params: { checkName: checkRef.checkName } });
+        } else if (checkRef !== null) {
           void navigate({
             from,
             to: '/$tenantId/{-$organizationId}/findings/$findingType/$check/$kind/overview',
-            params: { findingType: checkFindingType(check, kind), check, kind },
-            search: { detail: detail ?? undefined },
+            params: { findingType: 'misconfiguration', check: checkRef.check, kind: checkRef.kind },
+            search: { detail: checkRef.detail ?? undefined },
           });
         }
       }}
