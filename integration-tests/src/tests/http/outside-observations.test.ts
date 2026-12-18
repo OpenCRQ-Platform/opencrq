@@ -404,4 +404,46 @@ describe('Observations posted by an outside source (HTTP)', () => {
 
     expect(page).toMatchObject({ affectedAssetCount: 1, sources: ['acme'] });
   });
+
+  it('keeps the techniques an observation names with their role, apart from the mapping, and lists them with its tags', async () => {
+    const { plainToken } = await register('acme');
+    const message = {
+      ...cve('m-1'),
+      tags: ['dmz'],
+      effects: {
+        degrades: [{ control: 'PATCH', function: 'prevent' as const, technique: 'T1190' }],
+        techniques: [{ id: 'T1190', role: 'exploitation' as const }, { id: 'T1059', role: 'primary_impact' as const }],
+      },
+    };
+
+    expect((await post(plainToken, { messages: [message] })).json()).toEqual({ answers: [{ id: 'm-1', outcome: 'accepted' }] });
+    const [{ evidenceId }] = await db.select({ evidenceId: assetEvidence.id }).from(assetEvidence).where(eq(assetEvidence.supportingAssetId, assetId));
+    const listed = await services.withOrigin(adminOrigin).supportingAssets.listEvidenceObservations(evidenceId);
+
+    expect(listed?.observations.map(({ tags, techniques }) => ({ tags, techniques }))).toEqual([{
+      tags: ['dmz'],
+      techniques: [{ techniqueExternalId: 'T1059', role: 'primary_impact' }, { techniqueExternalId: 'T1190', role: 'exploitation' }],
+    }]);
+    expect((await db.select({ technique: findingDefinitionMappings.techniqueExternalId, role: findingDefinitionMappings.techniqueRole })
+      .from(findingDefinitionMappings)).sort((a, b) => (a.technique ?? '').localeCompare(b.technique ?? ''))).toEqual([
+      { technique: null, role: null },
+      { technique: 'T1190', role: null },
+    ]);
+  });
+
+  it('gives a finding the tags of its open observations, and its unique finding those of its findings', async () => {
+    const acme = await register('acme');
+    const beta = await register('beta');
+    const otherAssetId = uuidv7();
+    await services.withOrigin(adminOrigin).supportingAssets.createSupportingAsset({ id: otherAssetId, name: 'pay-gw-02', exposure: 'unknown', categoryId: 'host' });
+    await post(acme.plainToken, { messages: [{ ...cve('m-1'), tags: ['dmz', 'pci'] }, { ...cve('m-2', { assetId: otherAssetId }), tags: ['tier0'] }] });
+    await post(beta.plainToken, { messages: [{ ...cve('b-1'), tags: ['legacy'] }] });
+    await post(beta.plainToken, { messages: [{ ...cveMessage({ id: 'b-1', assetId, observedAt: new Date(), cve: CVE_ID, fixed: true }), tags: ['legacy'] }] });
+    const [{ evidenceId }] = await db.select({ evidenceId: assetEvidence.id }).from(assetEvidence).where(eq(assetEvidence.supportingAssetId, assetId));
+    await services.withOrigin(adminOrigin).findingScore.recomputeFindingScores();
+
+    expect((await services.withOrigin(adminOrigin).supportingAssets.getEvidenceDetail(evidenceId))?.tags).toEqual(['dmz', 'pci']);
+    expect((await services.withOrigin(adminOrigin).findingScore.getUniqueCveFinding({ cveId: CVE_ID, mappedToOrganizationId: null }))?.tags)
+      .toEqual(['dmz', 'pci', 'tier0']);
+  });
 });

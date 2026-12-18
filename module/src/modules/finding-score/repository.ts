@@ -850,6 +850,18 @@ const reportedSourcesWhere = async ({ db, views }: Pick<RepositoryContext, 'db' 
   return uniqueNames(rows.flatMap((row) => [row.source, row.subSource].filter((name): name is string => name !== null))).sort();
 };
 
+/** The tags of the findings `where` admits: those of their open observations, each once, in order. */
+const reportedTagsWhere = async ({ db, views }: Pick<RepositoryContext, 'db' | 'views'>, where: SQL | undefined): Promise<Array<string>> => {
+  const rows = await db
+    .selectDistinct({ tag: sql<string>`unnest(${views.assetEvidenceSources.tags})` })
+    .from(views.assetEvidenceSources)
+    .innerJoin(views.assetEvidence, eq(views.assetEvidence.id, views.assetEvidenceSources.assetEvidenceId))
+    .leftJoin(views.findingScores, eq(views.findingScores.assetEvidenceId, views.assetEvidence.id))
+    .where(and(where, eq(views.assetEvidenceSources.status, 'open')))
+    .orderBy(sql`1`);
+  return rows.map(({ tag }) => tag);
+};
+
 /**
  * Every source that reports a finding, as an array on the row. One canonical finding can carry
  * several reporting connectors (CAP-3); a scalar subquery avoids grouping the whole projection
@@ -2739,7 +2751,7 @@ export const findingScoreRepository = defineRepository({
       ofDefinitions(views, await techniqueDefinitionIds({ db, views }, { externalId: technique.externalId, expectationType: params.expectationType })),
       uniqueFindingMemberWhere({ db, views }, params.mappedToOrganizationId),
     );
-    const [[figures], tactics, platforms, sources] = await Promise.all([
+    const [[figures], tactics, platforms, sources, tags] = await Promise.all([
       db
         .select({
           affectedAssetCount: countDistinct(views.assetEvidence.supportingAssetId),
@@ -2764,6 +2776,7 @@ export const findingScoreRepository = defineRepository({
         .where(and(memberWhere, isNotNull(views.supportingAssetMachineProperties.platform)))
         .orderBy(asc(views.supportingAssetMachineProperties.platform)),
       reportedSourcesWhere({ db, views }, memberWhere),
+      reportedTagsWhere({ db, views }, memberWhere),
     ]);
 
     return {
@@ -2775,6 +2788,7 @@ export const findingScoreRepository = defineRepository({
       affectedAssetCount: figures?.affectedAssetCount ?? 0,
       platforms: platforms.flatMap((row) => (row.platform === null ? [] : [row.platform])),
       sources,
+      tags,
       firstSeenAt: figures?.firstSeenAt ?? null,
       lastSeenAt: figures?.lastSeenAt ?? null,
     };
@@ -2798,7 +2812,7 @@ export const findingScoreRepository = defineRepository({
       .from(views.thirdPartyAssets)
       .where(eq(views.thirdPartyAssets.supportingAssetId, views.assetEvidence.supportingAssetId)));
     const perAsset = worstMisconfigurationPerAsset({ db, views }, { ...params, operatedBy: 'all' });
-    const [[figures], ports, sources, [passed], descriptions] = await Promise.all([
+    const [[figures], ports, sources, [passed], descriptions, tags] = await Promise.all([
       db
         .select({
           affectedAssetCount: countDistinct(views.assetEvidence.supportingAssetId),
@@ -2824,6 +2838,9 @@ export const findingScoreRepository = defineRepository({
         .where(eq(views.supportingAssets.id, views.assetEvidence.supportingAssetId))))),
       db.select({ value: count() }).from(perAsset).where(eq(perAsset.passed, true)),
       definitionDescriptions({ db, views }, params.definitionId),
+      reportedTagsWhere({ db, views }, and(memberWhere, exists(db.select({ one: sql`1` })
+        .from(views.supportingAssets)
+        .where(eq(views.supportingAssets.id, views.assetEvidence.supportingAssetId))))),
     ]);
     return {
       check: params.check,
@@ -2835,6 +2852,7 @@ export const findingScoreRepository = defineRepository({
       thirdPartyAssetCount: figures?.thirdPartyAssetCount ?? 0,
       ports: ports.flatMap((row) => (row.port === null ? [] : [row.port])),
       sources,
+      tags,
       descriptions,
       firstSeenAt: figures?.firstSeenAt ?? null,
       lastSeenAt: figures?.lastSeenAt ?? null,
@@ -2982,6 +3000,12 @@ export const findingScoreRepository = defineRepository({
 
   findUniqueCveFindingSources: async ({ db, views }, params: { cveId: string, mappedToOrganizationId: string | null }): Promise<Array<string>> =>
     reportedSourcesWhere({ db, views }, and(
+      uniqueFindingMemberWhere({ db, views }, params.mappedToOrganizationId),
+      ofCve({ db, views }, params.cveId),
+    )),
+
+  findUniqueCveFindingTags: async ({ db, views }, params: { cveId: string, mappedToOrganizationId: string | null }): Promise<Array<string>> =>
+    reportedTagsWhere({ db, views }, and(
       uniqueFindingMemberWhere({ db, views }, params.mappedToOrganizationId),
       ofCve({ db, views }, params.cveId),
     )),

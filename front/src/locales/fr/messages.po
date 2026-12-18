@@ -6486,6 +6486,10 @@ msgstr "L'exploitabilité, {exploitability}, et l'impact, {impact}, donnent {sco
 msgid "Exploitability, <0/>, and impact, <1/>, give {score}."
 msgstr "L'exploitabilité, <0/>, et l'impact, <1/>, donnent {score}."
 
+msgctxt "technique role"
+msgid "exploitation"
+msgstr "exploitation"
+
 msgid "Exploitation"
 msgstr "Exploitation"
 
@@ -11701,6 +11705,10 @@ msgstr "Actifs primaires affichés sur le graphe"
 msgid "Primary assets, in equal parts"
 msgstr "Actifs primaires, à parts égales"
 
+msgctxt "technique role"
+msgid "primary impact"
+msgstr "impact principal"
+
 msgid "Primary impact"
 msgstr "Impact principal"
 
@@ -13202,6 +13210,10 @@ msgstr "Recherche dans XTM One…"
 
 msgid "Seasonal peak uplift"
 msgstr "Majoration de pic saisonnier"
+
+msgctxt "technique role"
+msgid "secondary impact"
+msgstr "impact secondaire"
 
 msgid "Secondary impact"
 msgstr "Impact secondaire"

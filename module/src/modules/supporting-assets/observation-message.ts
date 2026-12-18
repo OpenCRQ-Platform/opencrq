@@ -13,6 +13,7 @@ import {
   OBSERVATION_SOURCE_ASSET_ID_MAX_BYTES,
   OBSERVATION_STATUS_VALUES,
   REPORTED_CWE_IDS_MAX,
+  TECHNIQUE_ROLE_VALUES,
 } from './constants';
 
 export const OBSERVATION_MESSAGE_VERSION = '1.0';
@@ -37,6 +38,7 @@ const LIST_MAX_LENGTH = 64;
 const textValue = () => z.string().refine((value) => !value.includes('\u0000'));
 const text = (max = OBSERVATION_TEXT_MAX_LENGTH) => textValue().max(max).nullable().optional();
 const techniqueId = z.string().regex(OBSERVATION_TECHNIQUE_ID);
+const controlId = textValue().min(1).max(64);
 const cweId = z.string().regex(OBSERVATION_CWE_ID);
 const softwareText = textValue().max(OBSERVATION_SOFTWARE_TEXT_MAX_LENGTH);
 
@@ -122,12 +124,21 @@ export const observationMessageSchema = z.strictObject({
     defenceFamily: text(OBSERVATION_DEFENCE_FAMILY_MAX_LENGTH),
   }).optional(),
   effects: z.strictObject({
+    degrades: z.array(z.strictObject({
+      control: controlId,
+      function: z.enum(CATALOGUE_EDGE_FUNCTIONS).nullable().optional(),
+      technique: techniqueId.nullable().optional(),
+    }).refine((cell) => (cell.technique ?? null) === null || (cell.function ?? null) !== null)).max(LIST_MAX_LENGTH).optional(),
+    techniques: z.array(z.strictObject({ id: techniqueId, role: z.enum(TECHNIQUE_ROLE_VALUES) })).max(LIST_MAX_LENGTH).optional(),
+    /**
+     * The reach of a test, and the shape `degrades` replaces: a control's `techniques` are read as the
+     * cells it lists, so a sender of that shape is not broken.
+     */
     controls: z.array(z.strictObject({
-      id: textValue().min(1).max(64),
+      id: controlId,
       techniques: z.array(z.strictObject({ id: techniqueId, function: z.enum(CATALOGUE_EDGE_FUNCTIONS) })).max(LIST_MAX_LENGTH).optional(),
       measures: z.strictObject({ reach: z.number().min(0).max(1) }).optional(),
     })).max(LIST_MAX_LENGTH).optional(),
-    techniques: z.array(z.strictObject({ id: techniqueId })).max(LIST_MAX_LENGTH).optional(),
   }).optional(),
   scope: scope.optional(),
   location: z.strictObject({
@@ -219,8 +230,7 @@ type ObservationAcceptedNote = 'tests_differ';
 
 /**
  * The ids of a message's `effects` written nowhere: a control or layer the catalogue does not hold,
- * with the techniques under it, a technique ATT&CK does not hold, and a technique with no control,
- * which a mapping has no place for.
+ * with the cells under it, and a technique ATT&CK does not hold.
  */
 export interface IgnoredEffects {
   controls: Array<string>,

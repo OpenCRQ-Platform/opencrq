@@ -257,6 +257,7 @@ export interface UniqueCveFinding {
   nvdRecordMissing: boolean,
   affectedAssetCount: number,
   sources: Array<string>,
+  tags: Array<string>,
   descriptions: Array<DefinitionDescription>,
   firstSeenAt: Date | null,
   /** Read from the members as they stand, which the stored score catches up with at the next run. */
@@ -2221,10 +2222,11 @@ export const findingScoreService = defineService(
     if (row === undefined) {
       return undefined;
     }
-    const [sources, levels, descriptions] = await Promise.all([
+    const [sources, levels, descriptions, tags] = await Promise.all([
       repo.findUniqueCveFindingSources(params),
       repo.findUniqueCveFindingLevels(params),
       repo.findUniqueCveFindingDescriptions(row.cveRef),
+      repo.findUniqueCveFindingTags(params),
     ]);
     const score = row.uniqueScore === null ? null : truncateScore(row.uniqueScore);
     const worstScore = row.worstScore === null ? null : truncateScore(row.worstScore);
@@ -2241,6 +2243,7 @@ export const findingScoreService = defineService(
       nvdRecordMissing: row.nvdRecordMissing,
       affectedAssetCount: row.affectedAssetCount ?? 0,
       sources,
+      tags,
       descriptions,
       firstSeenAt: row.firstSeenAt,
       composition: explainUniqueScore(levels),

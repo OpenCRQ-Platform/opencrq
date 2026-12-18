@@ -57,6 +57,8 @@ const observation = (id: string, overrides: Partial<Observation> = {}): Observat
   externalReference: null,
   runId: null,
   injectId: null,
+  tags: [],
+  techniques: [],
   openaevTenantId: null,
   ...overrides,
 });

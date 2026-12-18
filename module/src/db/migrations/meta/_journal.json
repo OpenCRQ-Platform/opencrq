@@ -608,6 +608,13 @@
       "when": 1797526586613,
       "tag": "0086_test_kinds_and_their_identity",
       "breakpoints": true
+    },
+    {
+      "idx": 87,
+      "version": "7",
+      "when": 1797582022765,
+      "tag": "0087_observation_techniques_and_their_role",
+      "breakpoints": true
     }
   ],
   "version": "7",

@@ -1,6 +1,6 @@
 import { Chip, Icon } from '@filigran/design-system';
 import { t } from '@lingui/core/macro';
-import type { ObservationResult, ObservationSource, ObservationStatus } from '@app/module/client';
+import type { ObservationResult, ObservationSource, ObservationStatus, TechniqueRole } from '@app/module/client';
 import { isTestFindingKind } from '@app/module/client';
 import type { TRPCRouter } from '@app/back/src/types/trpc-router';
 import type { inferRouterOutputs } from '@trpc/server';
@@ -30,7 +30,7 @@ import {
 
 type EvidenceObservations = NonNullable<inferRouterOutputs<TRPCRouter>['supportingAssets']['listEvidenceObservations']>;
 type Observation = EvidenceObservations['observations'][number];
-type ObservationRow = Observation & { where: string | null, link: string | null };
+type ObservationRow = Observation & { where: string | null, link: string | null, tagsText: string | null, techniquesText: string | null };
 
 const statusLabel = (status: ObservationStatus): string => {
   switch (status) {
@@ -41,6 +41,16 @@ const statusLabel = (status: ObservationStatus): string => {
     case 'retired': return t({ message: 'Retired', context: 'observation status' });
   }
 };
+
+const techniqueRoleLabel = (role: TechniqueRole): string => {
+  switch (role) {
+    case 'exploitation': return t({ message: 'exploitation', context: 'technique role' });
+    case 'primary_impact': return t({ message: 'primary impact', context: 'technique role' });
+    case 'secondary_impact': return t({ message: 'secondary impact', context: 'technique role' });
+  }
+};
+
+const listText = (values: ReadonlyArray<string>): string | null => (values.length === 0 ? null : values.join(', '));
 
 const resultLabel = (result: ObservationResult): string =>
   (result === 'fail' ? t({ message: 'Failed', context: 'observation result' }) : t({ message: 'Passed', context: 'observation result' }));
@@ -120,6 +130,22 @@ const observationColumns = (): Array<ColumnDefWithOptionsHeader<ObservationRow, 
     cell: ({ row }) => valueCell(row.original.scope, isClosedObservation(row.original.status)),
   },
   {
+    id: 'tags',
+    accessorFn: (row) => row.tagsText ?? undefined,
+    sortUndefined: 'last',
+    header: t`Tags`,
+    size: 180,
+    cell: ({ row }) => valueCell(row.original.tagsText, isClosedObservation(row.original.status)),
+  },
+  {
+    id: 'techniques',
+    accessorFn: (row) => row.techniquesText ?? undefined,
+    sortUndefined: 'last',
+    header: t`Techniques`,
+    size: 240,
+    cell: ({ row }) => valueCell(row.original.techniquesText, isClosedObservation(row.original.status)),
+  },
+  {
     id: 'result',
     accessorFn: (row) => observationResultRank(row.result),
     header: t`Result`,
@@ -187,6 +213,8 @@ export const FindingObservationsTable: FunctionComponent<FindingObservationsTabl
   const rows: Array<ObservationRow> = (data?.observations ?? []).map((observation) => ({
     ...observation,
     where: observationWhere(observation),
+    tagsText: listText(observation.tags),
+    techniquesText: listText(observation.techniques.map(({ techniqueExternalId, role }) => `${techniqueExternalId} (${techniqueRoleLabel(role)})`)),
     link: testLinkOf(buildLinks({
       connectorSource: observation.source,
       sourceSimulationId: observation.runId,
@@ -224,7 +252,7 @@ export const FindingObservationsTable: FunctionComponent<FindingObservationsTabl
           isLoading={isLoading}
           initialPageSize={10}
           fixedColumnWidths
-          search={{ placeholder: t`Search observations...`, texts: (row) => [row.where, row.scope] }}
+          search={{ placeholder: t`Search observations...`, texts: (row) => [row.where, row.scope, row.tagsText, row.techniquesText] }}
         />
       </div>
     </TooltipHintProvider>

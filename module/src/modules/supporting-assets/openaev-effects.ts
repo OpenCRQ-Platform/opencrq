@@ -26,20 +26,16 @@ const TLS_PQC_CHECK_DEFECTS: Readonly<Record<TlsPqcCheckKind, { control: string,
   key_below_transition_floor: null,
 };
 
-/** What OpenAEV declares a `tls-pqc` check touches: every check measures the post-quantum layer, a defect also lowers what it breaks. */
+/** What OpenAEV declares a `tls-pqc` check touches: every check measures the post-quantum layer, a defect also degrades what it breaks. */
 export const tlsPqcCheckEffects = (kind: TlsPqcCheckKind): ObservationEffects => {
-  const measured = { id: POST_QUANTUM_LAYER, measures: { reach: TLS_PQC_REACH } };
+  const measured = { controls: [{ id: POST_QUANTUM_LAYER, measures: { reach: TLS_PQC_REACH } }] };
   const defect = TLS_PQC_CHECK_DEFECTS[kind];
-  if (defect === null) {
-    return { controls: [measured] };
-  }
-  const techniques = defect.techniques.map((technique) => ({ ...technique }));
-  return defect.control === POST_QUANTUM_LAYER
-    ? { controls: [{ ...measured, techniques }] }
-    : { controls: [measured, { id: defect.control, techniques }] };
+  return defect === null
+    ? measured
+    : { ...measured, degrades: defect.techniques.map((technique) => ({ control: defect.control, function: technique.function, technique: technique.id })) };
 };
 
 /** What OpenAEV declares a technique test of a defence family votes on: every control the family implements. */
 export const defenceFamilyEffects = (family: string): ObservationEffects => ({
-  controls: (Object.hasOwn(SECURITY_PLATFORM_FAMILY_CONTROLS, family) ? SECURITY_PLATFORM_FAMILY_CONTROLS[family] : []).map((id) => ({ id })),
+  degrades: (Object.hasOwn(SECURITY_PLATFORM_FAMILY_CONTROLS, family) ? SECURITY_PLATFORM_FAMILY_CONTROLS[family] : []).map((control) => ({ control })),
 });
