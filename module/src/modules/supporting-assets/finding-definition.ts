@@ -28,7 +28,6 @@ export interface FiledDefinition {
   description: string | null,
   testsTechniques: Array<string> | null,
   testsFunction: ExpectationFunction | null,
-  testsFamily: string | null,
   attackCapabilityId: string | null,
   attackFunction: ExpectationFunction | null,
   attackTechnique: string | null,
@@ -36,7 +35,7 @@ export interface FiledDefinition {
   attackProcedureName: string | null,
 }
 
-export type DefinitionTests = Pick<FiledDefinition, 'testsTechniques' | 'testsFunction' | 'testsFamily'>;
+export type DefinitionTests = Pick<FiledDefinition, 'testsTechniques' | 'testsFunction'>;
 
 /** A check's name as its definition files it, which its findings carry as their `check_name`. */
 export const foldedCheckName = (name: string | null | undefined): string | null => findingDefinitionIdentifier(null, name);
@@ -82,7 +81,6 @@ export const mappingSubjectOfMessage = (message: ValidObservationMessage): Mappi
     identifier,
     code: code ?? identifier,
     name: message.kind === 'attack_simulation' ? identifier : message.subject.name?.trim() || code || identifier,
-    testsFamily: null,
     testsFunction: message.test?.function ?? null,
     subSource: message.subSource ?? null,
   };
@@ -94,7 +92,6 @@ export interface MappingSubject {
   /** What a rule's code condition reads: the code, else the identifier, as the definition's code column then its identifier hold it. */
   code: string | null,
   name: string | null,
-  testsFamily: string | null,
   testsFunction: ExpectationFunction | null,
   subSource: string | null,
 }
@@ -125,7 +122,6 @@ export const findingDefinitionOfMessage = (
     description: message.subject.description ?? null,
     testsTechniques: cell?.technique ? [cell.technique] : null,
     testsFunction: cell?.function ?? null,
-    testsFamily: null,
     attackCapabilityId: cell === null ? null : finding.attackCapabilityId ?? null,
     attackFunction: cell?.function ?? null,
     attackTechnique: cell?.technique ?? null,
@@ -136,5 +132,4 @@ export const findingDefinitionOfMessage = (
 
 export const definitionTestsDiffer = (held: DefinitionTests, sent: DefinitionTests): boolean =>
   held.testsFunction !== sent.testsFunction
-  || held.testsFamily !== sent.testsFamily
   || (held.testsTechniques ?? []).join(',') !== (sent.testsTechniques ?? []).join(',');

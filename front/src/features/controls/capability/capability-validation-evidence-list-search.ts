@@ -15,8 +15,6 @@ export const capabilityValidationEvidenceListSearchSchema = z.object({
   technique: z.string().regex(TECHNIQUE_EXTERNAL_ID_PATTERN).optional().catch(undefined),
   function: z.enum(EVIDENCE_FUNCTION_FILTERS).catch('all').default('all'),
   result: z.enum(EVIDENCE_RESULT_FILTERS).catch('all').default('all'),
-  /** A platform family's integration key; one the control has not falls back to every family on screen. */
-  family: z.string().min(1).max(256).optional().catch(undefined),
 });
 
 export type CapabilityValidationEvidenceListSearch = z.infer<typeof capabilityValidationEvidenceListSearchSchema>;

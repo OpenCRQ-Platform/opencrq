@@ -122,6 +122,10 @@ msgstr "{0, plural, one {# campagne} other {# campagnes}}"
 msgid "{0, plural, one {# citation} other {# citations}}"
 msgstr "{0, plural, one {# citation} other {# citations}}"
 
+#. placeholder {0}: platforms.length
+msgid "{0, plural, one {# control} other {# controls}}"
+msgstr "{0, plural, one {# contrôle} other {# contrôles}}"
+
 #. placeholder {0}: highlights.critical.length
 msgid "{0, plural, one {# critical} other {# critical}}"
 msgstr "{0, plural, one {# critique} other {# critiques}}"
@@ -186,10 +190,6 @@ msgstr "{0, plural, one {# autre scénario} other {# autres scénarios}}"
 #. placeholder {0}: ordered.length
 msgid "{0, plural, one {# pending change} other {# pending changes}}"
 msgstr "{0, plural, one {# changement en attente} other {# changements en attente}}"
-
-#. placeholder {0}: platforms.length
-msgid "{0, plural, one {# platform} other {# platforms}}"
-msgstr "{0, plural, one {# plateforme} other {# plateformes}}"
 
 #. placeholder {0}: ordered.length
 msgid "{0, plural, one {# primary asset · sorted with the linked first} other {# primary assets · sorted with the linked first}}"
@@ -262,6 +262,10 @@ msgstr "{0, plural, one {Actif signalé par # source} other {Actif signalé par 
 #. placeholder {0}: dimensions.length
 msgid "{0, plural, one {carries} other {carry}}"
 msgstr "{0, plural, one {concerne} other {concernent}}"
+
+#. placeholder {0}: shown.securityPlatformTypes.length
+msgid "{0, plural, one {Control tested} other {Controls tested}}"
+msgstr "{0, plural, one {Contrôle testé} other {Contrôles testés}}"
 
 #. placeholder {0}: reportingFindingSources.length
 msgid "{0, plural, one {Findings reported by # source} other {Findings reported by # sources}}"
@@ -346,10 +350,6 @@ msgstr "{0, plural, one {L'autre compte pour moins d'un actif.} other {Les # aut
 #. placeholder {0}: measured.assets
 msgid "{0, plural, one {The scenario's # supporting asset} other {The scenario's # supporting assets}}"
 msgstr "{0, plural, one {Le # actif support du scénario} other {Les # actifs support du scénario}}"
-
-#. placeholder {0}: shown.securityPlatformTypes.length
-msgid "{0, plural, one {Through its platform} other {Through its platforms}}"
-msgstr "{0, plural, one {Par sa plateforme} other {Par ses plateformes}}"
 
 msgid "{accessLinkCount, plural, one {XTM One could not email # person who already has an XTM One account. Send them this link instead.} other {XTM One could not email # people who already have an XTM One account. Send them this link instead.}}"
 msgstr "{accessLinkCount, plural, one {XTM One n'a pas pu envoyer d'e-mail à # personne qui a déjà un compte XTM One. Envoyez-lui plutôt ce lien.} other {XTM One n'a pas pu envoyer d'e-mail à # personnes qui ont déjà un compte XTM One. Envoyez-leur plutôt ce lien.}}"
@@ -890,9 +890,6 @@ msgstr "{estateTotal, plural, one {# actif dans le parc} other {# actifs dans le
 msgid "{estateTotal, plural, one {Measured over every asset of the tenant, # today. The choice of a whole company, or of an entity that shares its estate.} other {Measured over every asset of the tenant, # today. The choice of a whole company, or of an entity that shares its estate.}}"
 msgstr "{estateTotal, plural, one {Mesuré sur tous les actifs du tenant, # aujourd'hui. Le choix d'une entreprise entière, ou d'une entité qui partage son parc.} other {Mesuré sur tous les actifs du tenant, # aujourd'hui. Le choix d'une entreprise entière, ou d'une entité qui partage son parc.}}"
 
-msgid "{expectationType} of {techniqueId} on {scenarioName}"
-msgstr "{expectationType} de {techniqueId} sur {scenarioName}"
-
 msgid "{exposedAssetCount, plural, one {# asset} other {# assets}}"
 msgstr "{exposedAssetCount, plural, one {# actif} other {# actifs}}"
 
@@ -970,6 +967,9 @@ msgstr "{fromModeName} → {toModeName}"
 
 msgid "{fromMonth} to {toMonth}"
 msgstr "{fromMonth} à {toMonth}"
+
+msgid "{functionLabel} of {techniqueId} on {scenarioName}"
+msgstr "{functionLabel} de {techniqueId} sur {scenarioName}"
 
 msgid "{gaining} / {listed} techniques"
 msgstr "{gaining} / {listed} techniques"
@@ -2147,8 +2147,8 @@ msgstr "Une attaque détectée coûte les trois quarts d'une attaque non détect
 msgid "A different grandeur from the annual exposure above: it is drawn against its own total and never compared against it."
 msgstr "Une grandeur différente de la perte annuelle attendue ci-dessus : elle se compare à son propre total et jamais à celle-là."
 
-msgid "A finding is one result, not one asset: an asset tested on several security platforms or in several scenarios counts once per result. And the traffic runs one way: a finding corroborates that a defense misses the technique, it is never an input to the loss simulation."
-msgstr "Un finding est un résultat, pas un actif : un actif testé sur plusieurs plateformes de sécurité ou dans plusieurs scénarios compte une fois par résultat. Enfin le sens de lecture est unique : un finding corrobore qu'une défense manque la technique, il n'est jamais une entrée de la simulation de pertes."
+msgid "A finding is one result, not one asset: an asset tested on several controls or in several scenarios counts once per result. And the traffic runs one way: a finding corroborates that a defense misses the technique, it is never an input to the loss simulation."
+msgstr "Un finding est un résultat, pas un actif : un actif testé sur plusieurs contrôles ou dans plusieurs scénarios compte une fois par résultat. Enfin le sens de lecture est unique : un finding corrobore qu'une défense manque la technique, il n'est jamais une entrée de la simulation de pertes."
 
 msgid "A finding is what an integration reports about your estate: a vulnerability on an asset, a check that did not hold, a control someone assessed. Connect one and its findings land here."
 msgstr "Un finding est ce qu'une intégration rapporte de votre parc : une vulnérabilité sur un actif, un contrôle technique qui n'a pas tenu, un contrôle évalué. Connectez-en une et ses findings arrivent ici."
@@ -2850,9 +2850,6 @@ msgstr "Toutes les issues d'attaque"
 msgid "All owners"
 msgstr "Tous les propriétaires"
 
-msgid "All platform families"
-msgstr "Toutes les familles de plateformes"
-
 msgid "All relationships"
 msgstr "Toutes les relations"
 
@@ -3134,9 +3131,6 @@ msgstr "Tout connecteur"
 
 msgid "Any data identifying people: customers, employees, patients, users, including special categories such as health or biometrics and non-card financial identifiers."
 msgstr "Toute donnée identifiant des personnes : clients, employés, patients, utilisateurs, y compris les catégories particulières comme la santé ou la biométrie et les identifiants financiers hors carte."
-
-msgid "Any family"
-msgstr "Toute famille"
 
 msgid "Any function"
 msgstr "Toute fonction"
@@ -3673,14 +3667,17 @@ msgstr "Vecteur d'attaque"
 msgid "Attacker mixture"
 msgstr "Mélange d'attaquants"
 
+msgid "Attacks across the estate"
+msgstr "Les attaques sur le parc"
+
 msgid "Attacks blocked"
 msgstr "Attaques bloquées"
 
 msgid "Attacks evicted"
 msgstr "Attaques évincées"
 
-msgid "Attacks OpenAEV simulated on the techniques this control covers, read from the security platforms that implement it. “Prevented 1/2”: one attack in two was blocked. The fleet gathers every asset of the scope."
-msgstr "Attaques simulées par OpenAEV sur les techniques que ce contrôle couvre, lues auprès des plateformes de sécurité qui l'implémentent. « Bloqué 1/2 » : une attaque sur deux a été bloquée. Le parc réunit tous les actifs du périmètre."
+msgid "Attacks OpenAEV simulated on the techniques this control covers, read from the tests that ran against it. “Prevented 1/2”: one attack in two was blocked. The fleet gathers every asset of the scope."
+msgstr "Attaques simulées par OpenAEV sur les techniques que ce contrôle couvre, lues dans les tests qui ont visé ce contrôle. « Bloqué 1/2 » : une attaque sur deux a été bloquée. Le parc réunit tous les actifs du périmètre."
 
 msgid "Attacks the run could not score"
 msgstr "Attaques que la simulation n'a pas pu évaluer"
@@ -4923,8 +4920,8 @@ msgstr "Compte pour"
 msgid "Counts for nothing while set aside"
 msgstr "Ne compte pour rien tant qu'elle est mise de côté"
 
-msgid "Counts the latest result of every security platform that tested this technique across the estate, whatever its age, as the CVE finding's controls tab does."
-msgstr "Compte le dernier résultat de chaque plateforme de sécurité qui a testé cette technique sur le parc, quel que soit son âge, comme le fait l'onglet des contrôles d'un finding de CVE."
+msgid "Counts the latest result of every control tested on this technique across the estate, whatever its age, as the CVE finding's controls tab does."
+msgstr "Compte le dernier résultat de chaque contrôle testé sur cette technique sur le parc, quel que soit son âge, comme le fait l'onglet des contrôles d'un finding de CVE."
 
 msgid "Coverage"
 msgstr "Couverture"
@@ -5445,12 +5442,6 @@ msgstr "Défaut vu"
 
 msgid "Defects"
 msgstr "Défauts"
-
-msgid "Defence family"
-msgstr "Famille de défense"
-
-msgid "Defence family tested"
-msgstr "Famille de défense testée"
 
 msgid "Defense sources"
 msgstr "Sources de défenses"
@@ -6421,12 +6412,6 @@ msgstr "Tout déplier"
 msgid "Expand section"
 msgstr "Déplier la section"
 
-msgid "Expectation"
-msgstr "Attente"
-
-msgid "Expectations across the estate"
-msgstr "Les attentes sur le parc"
-
 msgid "Expected"
 msgstr "Attendu"
 
@@ -6653,9 +6638,6 @@ msgstr "Faux positif"
 msgid "Family"
 msgstr "Famille"
 
-msgid "Family tested"
-msgstr "Famille testée"
-
 msgid "federation services"
 msgstr "services de fédération"
 
@@ -6730,9 +6712,6 @@ msgstr "Filtrer par issue d'attaque"
 
 msgid "Filter by overall level"
 msgstr "Filtrer par niveau global"
-
-msgid "Filter by platform family"
-msgstr "Filtrer par famille de plateformes"
 
 msgid "Filter by presence on your estate"
 msgstr "Filtrer par présence dans votre parc"
@@ -7031,8 +7010,8 @@ msgstr "Suivre dans Intégrations"
 msgid "Follows the category's own winning source, dropped if a hand-set category no longer places it there. Reported — {reported}"
 msgstr "Suit la source retenue pour la catégorie ; abandonnée si une catégorie définie manuellement ne l'inclut plus. Signalé — {reported}"
 
-msgid "For an attack simulation: the defence family and the function"
-msgstr "Pour une simulation d'attaque : la famille de défense et la fonction"
+msgid "For an attack simulation: the function tested"
+msgstr "Pour une simulation d'attaque : la fonction testée"
 
 msgid "Forever"
 msgstr "Pour toujours"
@@ -9481,11 +9460,11 @@ msgstr "Aucun contrôle protégeant la famille de cet actif ne se dresse contre 
 msgid "No control recommendation yet. Run simulations to compute what-if reductions."
 msgstr "Aucune recommandation de contrôle pour l'instant. Lancez des simulations pour calculer les réductions potentielles."
 
-msgid "No control these platforms are read into covers this technique for this expectation, so these results change no risk figure."
-msgstr "Aucun contrôle dans lequel ces plateformes sont lues ne couvre cette technique pour cette attente, ces résultats ne changent donc aucun chiffre de risque."
+msgid "No control these tests are read into covers this technique for this function, so these results change no risk figure."
+msgstr "Aucun contrôle dans lequel ces tests sont lus ne couvre cette technique pour cette fonction, ces résultats ne changent donc aucun chiffre de risque."
 
-msgid "No control this test counts for covers this technique for this expectation, so the result changes no risk figure."
-msgstr "Aucun contrôle pour lequel ce test compte ne couvre cette technique pour cette attente : le résultat ne change aucun chiffre de risque."
+msgid "No control this test counts for covers this technique for this function, so the result changes no risk figure."
+msgstr "Aucun contrôle pour lequel ce test compte ne couvre cette technique pour cette fonction : le résultat ne change aucun chiffre de risque."
 
 msgid "No country found"
 msgstr "Aucun pays trouvé"
@@ -10516,14 +10495,14 @@ msgstr "Rien n'a été daté sur cette CVE sur la fenêtre affichée. La citatio
 msgid "Nothing you can do here. Ask an administrator to add the credentials."
 msgstr "Rien à faire de votre côté. Demandez à un administrateur d'ajouter les identifiants."
 
+msgid "Nothing: no control these tests name covers this technique, so these results change no risk figure."
+msgstr "Rien : aucun contrôle nommé par ces tests ne couvre cette technique, ces résultats ne changent donc aucun chiffre de risque."
+
 msgid "Nothing: no measurement rule counts this check against a control, so it changes no risk figure."
 msgstr "Rien : aucune règle de mesure ne compte cette vérification contre un contrôle, elle ne change donc aucun chiffre de risque."
 
 msgid "Nothing: the control {securityPlatformType} does not count this result, so it changes no risk figure."
 msgstr "Rien : le contrôle {securityPlatformType} ne compte pas ce résultat, qui ne change donc aucun chiffre de risque."
-
-msgid "Nothing: the security platforms of the affected assets are read into no control, so these results change no risk figure."
-msgstr "Rien : les plateformes de sécurité des actifs touchés ne sont lues dans aucun contrôle, ces résultats ne changent donc aucun chiffre de risque."
 
 msgid "Nothing: the test named no control, so its result counts nowhere until a rule files it."
 msgstr "Rien : le test ne nomme aucun contrôle, son résultat ne compte donc nulle part tant qu'une règle ne le classe pas."
@@ -11502,9 +11481,6 @@ msgstr "Capacités de la plateforme"
 
 msgid "Platform connected"
 msgstr "Plateforme connectée"
-
-msgid "Platform family"
-msgstr "Famille de plateforme"
 
 msgid "Platform group created successfully."
 msgstr "Groupe de plateforme créé avec succès."
@@ -13273,9 +13249,6 @@ msgstr "Orchestration, automatisation et réponse de sécurité : playbooks"
 
 msgid "Security platform"
 msgstr "Plateforme de sécurité"
-
-msgid "Security platform families"
-msgstr "Familles de plateformes de sécurité"
 
 msgid "See all assessments"
 msgstr "Voir toutes les évaluations"
@@ -15577,8 +15550,8 @@ msgstr "Le test n'a de nouveau pas pu trancher : le finding reste indéterminé,
 msgid "The test could not tell: the finding is undetermined, to check."
 msgstr "Le test n'a pas pu trancher : le finding est indéterminé, à vérifier."
 
-msgid "The test's expectations"
-msgstr "Les attentes du test"
+msgid "The test's attacks"
+msgstr "Les attaques du test"
 
 msgid "The third party's endpoints are theirs to fix, not yours. Each gain is the annual loss the scenario would lose if the third party fixed every one of its endpoints failing the post-quantum TLS check. The request lists those endpoints and their defects, without any figure of yours, to paste in an email."
 msgstr "Les points d'accès du tiers sont à lui de corriger, pas à vous. Chaque gain est la perte annuelle que le scénario perdrait si le tiers corrigeait chacun de ses points d'accès en échec au contrôle TLS post-quantique. La demande liste ces points d'accès et leurs défauts, sans aucun de vos chiffres, à coller dans un e-mail."

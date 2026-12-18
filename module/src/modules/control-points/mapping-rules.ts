@@ -17,7 +17,6 @@ export interface MappingRuleCondition {
   readonly kind: FindingDefinitionKind | null,
   readonly code: MappingRuleText | null,
   readonly name: MappingRuleText | null,
-  readonly testsFamily: string | null,
   readonly testsFunction: ExpectationFunction | null,
 }
 
@@ -27,12 +26,11 @@ export const EMPTY_MAPPING_RULE_CONDITION: MappingRuleCondition = {
   kind: null,
   code: null,
   name: null,
-  testsFamily: null,
   testsFunction: null,
 };
 
 export const hasMappingRuleCondition = (condition: MappingRuleCondition): boolean =>
-  [condition.source, condition.subSource, condition.kind, condition.code, condition.name, condition.testsFamily, condition.testsFunction]
+  [condition.source, condition.subSource, condition.kind, condition.code, condition.name, condition.testsFunction]
     .some((value) => value !== null);
 
 /**
@@ -82,7 +80,7 @@ export const conditionOfLegacyPair = ({ check, kind }: LegacyPair): MappingRuleC
  * reports a `tls-pqc` check, so naming it or its tool narrows nothing.
  */
 export const legacyPairOf = (condition: MappingRuleCondition): LegacyPair | null => {
-  if (condition.testsFamily !== null || condition.testsFunction !== null || condition.name !== null
+  if (condition.testsFunction !== null || condition.name !== null
     || condition.kind !== 'compliance_check' || condition.code?.match !== 'exact'
     || (condition.source !== null && condition.source !== 'openaev')
     || (condition.subSource !== null && condition.subSource !== TESTED_MISCONFIGURATION_CHECK)) {

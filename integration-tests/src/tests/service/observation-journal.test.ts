@@ -13,7 +13,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createObservationsRouteDeps } from '@app/back/src/features/observations-api/observations-deps';
 import { OBSERVATIONS_PATH, registerObservationsRoutes } from '@app/back/src/features/observations-api/observations-routes';
 import { createTenantUser, createTenantWithAdmin } from '../../helpers/factories';
-import { cveMessage, fileObservations, techniqueMessage } from '../../helpers/finding-messages';
+import { cveMessage, fileObservations, techniqueMessage, tlsPqcMessage } from '../../helpers/finding-messages';
 import { expectMappingDerived } from '../../helpers/mapping-derivation';
 import { db, pool } from '../../setup/db';
 import { createTestServices, truncateAllTables } from '../../setup/test-context';
@@ -200,7 +200,7 @@ describe('The journal of what an observation said', () => {
 
     it('should write a line for the status of a closing message, of a closing statement and of a reopening', async () => {
       const technique = (observedAt: Date, status: 'open' | 'retired' = 'open') =>
-        ({ ...techniqueMessage({ id: 'test-1', assetId, observedAt, technique: 'T1003', tested: 'detect', family: 'EDR', scenario: 'scn-1' }), status });
+        ({ ...techniqueMessage({ id: 'test-1', assetId, observedAt, technique: 'T1003', tested: 'detect', platformType: 'EDR', scenario: 'scn-1' }), status });
       // A statement closes what was last received before it: the dates follow the clock of the sync.
       const later = (minutes: number) => new Date(Math.ceil(Date.now() / 60_000) * 60_000 + minutes * 60_000);
       await send(technique(at(1)));
@@ -300,10 +300,10 @@ describe('The journal of what an observation said', () => {
       const capabilityOf = async (externalId: string) => (await db.select({ id: controlCapabilities.id }).from(controlCapabilities).where(eq(controlCapabilities.externalId, externalId)))[0].id;
       const [osh, ndr] = [await capabilityOf('OSH'), await capabilityOf('NDR')];
       const effect = (capabilityId: string, reach: number | null) => ({ capabilityId, techniqueExternalId: null, function: null, measures: reach !== null, reach });
-      const test = (observedAt: Date, effects: ObservationMessage['effects']): ObservationMessage =>
-        ({ ...techniqueMessage({ id: 'test-1', assetId, observedAt, technique: 'T1003', tested: 'detect', scenario: 'scn-1' }), effects });
-      const widened = { controls: [{ id: 'OSH', measures: { reach: 0.8 } }, { id: 'NDR' }] };
-      await send(test(at(1), { controls: [{ id: 'OSH', measures: { reach: 0.5 } }] }));
+      const test = (observedAt: Date, declaration: Pick<ObservationMessage, 'effects' | 'compliance'>): ObservationMessage =>
+        ({ ...tlsPqcMessage({ id: 'test-1', assetId, observedAt, kind: 'no_tls13', port: null, failed: true }), effects: declaration.effects, compliance: declaration.compliance });
+      const widened = { compliance: { controls: [{ control: 'OSH', reach: 0.8 }] }, effects: { degrades: [{ control: 'NDR' }] } };
+      await send(test(at(1), { compliance: { controls: [{ control: 'OSH', reach: 0.5 }] } }));
       const observation = await observationOf('test-1');
 
       await send(test(at(2), widened));
@@ -392,7 +392,7 @@ describe('The journal of what an observation said', () => {
 
   describe('a second sync of unchanged data', () => {
     it('should write no line from a connector, sent again as it was or dated later', async () => {
-      const messages = [cveMessage({ id: 'vuln-1', assetId, observedAt: at(1), cve: CVE_ID }), techniqueMessage({ id: 'test-1', assetId, observedAt: at(1), technique: 'T1003', tested: 'detect', family: 'EDR', scenario: 'scn-1' })];
+      const messages = [cveMessage({ id: 'vuln-1', assetId, observedAt: at(1), cve: CVE_ID }), techniqueMessage({ id: 'test-1', assetId, observedAt: at(1), technique: 'T1003', tested: 'detect', platformType: 'EDR', scenario: 'scn-1' })];
       expect(await linesWrittenBy(() => send(...messages))).toBe(2);
 
       expect(await linesWrittenBy(() => send(...messages))).toBe(0);
@@ -555,7 +555,7 @@ describe('The journal of what an observation said', () => {
       await send({
         ...cveMessage({ id: 'vuln-1', assetId: duplicateId, observedAt: at(1), cve: CVE_ID, software: [{ vendor: 'openssl', name: 'openssl', version: '3.0.1' }] }),
         metadata: [portMetadata(8443)],
-        effects: { controls: [{ id: 'OSH' }] },
+        effects: { degrades: [{ control: 'OSH' }] },
       });
       await send(cveMessage({ id: 'vuln-1', assetId: survivorId, observedAt: at(2), cve: CVE_ID, severity: { level: 'high' } }));
       await send(cveMessage({ id: 'vuln-1', assetId: survivorId, observedAt: at(3), cve: CVE_ID, severity: { level: 'high', cvss: 9.8 } }));

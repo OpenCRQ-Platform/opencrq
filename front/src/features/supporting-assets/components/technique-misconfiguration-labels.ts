@@ -24,12 +24,12 @@ export const misconfigurationsValue = (misconfigurations: ReadonlyArray<Techniqu
 };
 
 /** The one failed compliance check opening the technique by its check, or how many do. */
-export const expectationsValue = (expectations: ReadonlyArray<TechniqueMisconfiguration>): string => {
-  const count = openingFindingCount(expectations);
+export const checksValue = (checks: ReadonlyArray<TechniqueMisconfiguration>): string => {
+  const count = openingFindingCount(checks);
   if (count === 0) {
     return t`No failed compliance check`;
   }
   return count === 1
-    ? (expectations[0].kind === null ? expectations[0].findingName : configurationCheckName(expectations[0].kind))
+    ? (checks[0].kind === null ? checks[0].findingName : configurationCheckName(checks[0].kind))
     : plural(count, { one: '# failed compliance check', other: '# failed compliance checks' });
 };

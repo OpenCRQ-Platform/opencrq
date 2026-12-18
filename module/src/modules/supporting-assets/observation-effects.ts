@@ -2,7 +2,6 @@ import type { CatalogueEdgeFunction } from '../controls/capability/constants';
 import type { MappingRuleMode } from '../control-points/constants';
 import type { TechniqueRole } from './constants';
 import type { IgnoredEffects, ValidObservationMessage } from './observation-message';
-import { isTestFindingKind } from './constants';
 
 /** One row of `asset_evidence_source_effects`: a control or layer, or one technique opened through it. */
 export interface ObservationEffectRow {
@@ -53,31 +52,18 @@ interface DegradedCell {
 }
 
 /**
- * The cells a message says a defect or a failure weakens, from `degrades` and from the controls of
- * the shape it replaces. A function without a technique has no row to hold it, so the cell weakens
- * its control whole.
+ * The cells a message says a defect or a failure weakens. A function without a technique has no row
+ * to hold it, so the cell weakens its control whole.
  */
-const degradedCellsOf = (message: ValidObservationMessage): Array<DegradedCell> => {
-  const effects = message.effects;
-  return [
-    ...(effects?.degrades ?? []).map((cell) => ({ control: cell.control, function: cell.function ?? null, technique: cell.technique ?? null })),
-    ...(effects?.controls ?? []).flatMap((control) => [
-      { control: control.id, function: null, technique: null },
-      ...(control.techniques ?? []).map((technique) => ({ control: control.id, function: technique.function, technique: technique.id })),
-    ]),
-  ];
-};
+const degradedCellsOf = (message: ValidObservationMessage): Array<DegradedCell> =>
+  (message.effects?.degrades ?? []).map((cell) => ({ control: cell.control, function: cell.function ?? null, technique: cell.technique ?? null }));
 
 /**
- * The controls a test says a pass credits, each with what one pass proves of its asset: a check's
- * `compliance.controls`, at a reach of 1 when it names none, and a test's controls in the shape they
- * replace.
+ * The controls a check says a pass credits, each with what one pass proves of its asset, at a reach
+ * of 1 when it names none.
  */
-const checkedControlsOf = (message: ValidObservationMessage): Array<{ control: string, reach: number }> => [
-  ...(message.compliance?.controls ?? []).map(({ control, reach }) => ({ control, reach: reach ?? 1 })),
-  ...(isTestFindingKind(message.kind) ? message.effects?.controls ?? [] : [])
-    .flatMap((control) => (control.measures === undefined ? [] : [{ control: control.id, reach: control.measures.reach }])),
-];
+const checkedControlsOf = (message: ValidObservationMessage): Array<{ control: string, reach: number }> =>
+  (message.compliance?.controls ?? []).map(({ control, reach }) => ({ control, reach: reach ?? 1 }));
 
 /** The catalogue ids a message's `effects` and `compliance` name, to resolve in one read per batch. */
 export const effectIdsOf = (message: ValidObservationMessage): { controls: Array<string>, techniques: Array<string> } => {

@@ -85,7 +85,7 @@ describe('findingColumnsOf', () => {
       });
     });
 
-    it('is filed under its control alone, with no expectation type, when its cell names no technique', () => {
+    it('is filed under its control alone, with no function, when its cell names no technique', () => {
       expect(findingColumnsOf(attack({ control: 'EDR', function: 'prevent' }), references)).toEqual({
         ...none,
         securityPlatformType: 'EDR',

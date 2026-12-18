@@ -268,13 +268,10 @@ describe('A retirement pass overlapping another connector\'s sync', () => {
   it('should lock findings in the order a sync sorts its batch', async () => {
     const assetId = await asset();
     const cves = [await insertCve(), await insertCve()];
-    const technique = (externalId: string, platformType: string | null, scenarioId: string | null) => {
-      const message = techniqueMessage({
-        id: `${externalId}:${platformType}:${scenarioId}`, assetId, observedAt: new Date(), technique: externalId, tested: 'detect', family: platformType ?? '',
-        ...(scenarioId === null ? {} : { scenario: scenarioId }),
-      });
-      return platformType === null ? { ...message, tests: { ...message.tests, defenceFamily: null } } : message;
-    };
+    const technique = (externalId: string, platformType: string | null, scenarioId: string | null) => techniqueMessage({
+      id: `${externalId}:${platformType}:${scenarioId}`, assetId, observedAt: new Date(), technique: externalId, tested: 'detect', platformType: platformType ?? '',
+      ...(scenarioId === null ? {} : { scenario: scenarioId }),
+    });
     // Mixed case, punctuation and nulls: where a collation's order and a byte order part. A
     // character past U+FFFF against one below it: where UTF-16 and UTF-8 orders part.
     const messages = [

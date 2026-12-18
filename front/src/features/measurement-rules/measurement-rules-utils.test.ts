@@ -19,13 +19,13 @@ import {
   sourceSlugOf,
   subSourceOptionsOf,
   targetLabel,
-  targetsExpectations,
+  targetsAttacks,
   textConditionDisplay,
   toggleRuleTechnique,
   uniqueFindingAddressOf,
 } from './measurement-rules-utils';
 
-const NO_CONDITION: MeasurementRule['condition'] = { source: null, subSource: null, kind: null, code: null, name: null, testsFamily: null, testsFunction: null };
+const NO_CONDITION: MeasurementRule['condition'] = { source: null, subSource: null, kind: null, code: null, name: null, testsFunction: null };
 
 const control = (overrides: Partial<MeasurementRule['controls'][number]> = {}): MeasurementRule['controls'][number] => ({
   ruleId: '00000000-0000-4000-8000-000000000003',
@@ -99,7 +99,7 @@ describe('draftOf', () => {
 });
 
 describe('conditionKeysOf', () => {
-  it('lists the rows a rule holds in the order they are offered, the family or the function as one row', () => {
+  it('lists the rows a rule holds in the order they are offered, the function as one row', () => {
     expect(conditionKeysOf({ ...NO_CONDITION, testsFunction: 'detect', source: 'openaev', kind: 'attack_simulation' })).toEqual(['source', 'kind', 'tests']);
   });
 });
@@ -127,7 +127,6 @@ const BLANK_DRAFT = {
   code: '',
   nameMatch: 'exact' as const,
   nameValue: '',
-  testsFamily: null,
   testsFunction: null,
 };
 
@@ -142,9 +141,9 @@ describe('conditionOfDraft', () => {
       .toEqual({ ...NO_CONDITION, source: 'openaev', code: { match: 'regex', value: '^smb' } });
   });
 
-  it('sets the type to expectation when the rule names what it tests', () => {
-    expect(conditionOfDraft({ ...BLANK_DRAFT, conditions: ['kind', 'tests'], kind: 'vulnerability', testsFamily: 'EDR' }))
-      .toEqual({ ...NO_CONDITION, kind: 'attack_simulation', testsFamily: 'EDR' });
+  it('sets the type to attack when the rule names what it tests', () => {
+    expect(conditionOfDraft({ ...BLANK_DRAFT, conditions: ['kind', 'tests'], kind: 'vulnerability', testsFunction: 'prevent' }))
+      .toEqual({ ...NO_CONDITION, kind: 'attack_simulation', testsFunction: 'prevent' });
   });
 
   it('tells a draft with no condition from one with any', () => {
@@ -153,11 +152,11 @@ describe('conditionOfDraft', () => {
   });
 });
 
-describe('targetsExpectations', () => {
-  it('reads a rule on expectations from its type or from what it tests', () => {
-    expect(targetsExpectations({ ...NO_CONDITION, kind: 'attack_simulation' })).toBe(true);
-    expect(targetsExpectations({ ...NO_CONDITION, testsFunction: 'prevent' })).toBe(true);
-    expect(targetsExpectations({ ...NO_CONDITION, kind: 'vulnerability' })).toBe(false);
+describe('targetsAttacks', () => {
+  it('reads a rule on attacks from its type or from what it tests', () => {
+    expect(targetsAttacks({ ...NO_CONDITION, kind: 'attack_simulation' })).toBe(true);
+    expect(targetsAttacks({ ...NO_CONDITION, testsFunction: 'prevent' })).toBe(true);
+    expect(targetsAttacks({ ...NO_CONDITION, kind: 'vulnerability' })).toBe(false);
   });
 });
 

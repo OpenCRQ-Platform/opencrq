@@ -8,7 +8,7 @@ const UniqueMisconfigurationFindingMappingTab = () => {
   return (
     <DefinitionMappingTab
       address={{ type: 'misconfiguration', check: checkRef.check, kind: checkRef.kind, detail: checkRef.detail }}
-      groupsExpectations={false}
+      groupsAttacks={false}
     />
   );
 };

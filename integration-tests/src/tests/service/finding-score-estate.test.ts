@@ -351,7 +351,7 @@ describe('Finding Score Service', () => {
       expect(page.items.map((finding) => finding.sourceCount)).toEqual([0, 0, 1, 1]);
     });
 
-    it('should narrow on the state, the technique and its expectation, and the search', async () => {
+    it('should narrow on the state, the technique and its function, and the search', async () => {
       const ids = async (overrides: Parameters<typeof listAsset>[1]) => {
         const page = await listAsset(assetId, overrides);
         expect(page.total).toBe(page.items.length);

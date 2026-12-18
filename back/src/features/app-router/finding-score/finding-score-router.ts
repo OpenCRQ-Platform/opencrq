@@ -489,7 +489,7 @@ const ControlFindingsInput = estateInput.extend({
 
 /**
  * One group of a control's unique findings: a misconfiguration by check, kind and wording, a
- * vulnerability by its CVE, an expectation by its technique. The fields of the other types are null.
+ * vulnerability by its CVE, an attack by its technique. The fields of the other types are null.
  */
 const ControlUniqueFindingRowSchema = z.object({
   type: z.enum(FINDING_DEFINITION_KIND_VALUES),
@@ -748,11 +748,11 @@ const OpenFindingFiguresSchema = z.object({
 
 const TechniqueTestTallySchema = z.object({ held: z.number().int(), total: z.number().int() }).nullable();
 
-const TechniqueTestExpectationSchema = z.object({ current: TechniqueTestTallySchema, previous: TechniqueTestTallySchema });
+const TechniqueAttackTestSchema = z.object({ current: TechniqueTestTallySchema, previous: TechniqueTestTallySchema });
 
 const TechniqueTestPostureSchema = z.object({
   testedAssetCount: z.number().int(),
-  expectations: z.object({ prevention: TechniqueTestExpectationSchema, detection: TechniqueTestExpectationSchema }),
+  attacks: z.object({ prevention: TechniqueAttackTestSchema, detection: TechniqueAttackTestSchema }),
 });
 
 export const findingScoreRouter = (procedure: TenantProcedure) => router({

@@ -41,7 +41,6 @@ export interface MeasurementRuleRow {
   codeValue: string | null,
   nameMatch: MappingRuleTextMatch | null,
   nameValue: string | null,
-  testsFamily: string | null,
   testsFunction: ExpectationFunction | null,
   mode: MappingRuleMode,
   measures: boolean,
@@ -58,7 +57,7 @@ export interface MappingValueRef {
 type Operand = SQLWrapper | string | null;
 
 type ConditionOperands = Record<
-  'source' | 'subSource' | 'kind' | 'codeMatch' | 'codeValue' | 'nameMatch' | 'nameValue' | 'testsFamily' | 'testsFunction',
+  'source' | 'subSource' | 'kind' | 'codeMatch' | 'codeValue' | 'nameMatch' | 'nameValue' | 'testsFunction',
   Operand
 >;
 
@@ -70,7 +69,6 @@ export const conditionOperands = (condition: MappingRuleCondition): ConditionOpe
   codeValue: condition.code?.value ?? null,
   nameMatch: condition.name?.match ?? null,
   nameValue: condition.name?.value ?? null,
-  testsFamily: condition.testsFamily,
   testsFunction: condition.testsFunction,
 });
 
@@ -80,17 +78,16 @@ export const conditionOperands = (condition: MappingRuleCondition): ConditionOpe
  * observation of the definition, closed or not, comes from the condition's source and sub-source.
  */
 const definitionMatches = (
-  definition: Record<'kind' | 'identifier' | 'code' | 'name' | 'testsFamily' | 'testsFunction', SQLWrapper>,
+  definition: Record<'kind' | 'identifier' | 'code' | 'name' | 'testsFunction', SQLWrapper>,
   condition: ConditionOperands,
   observedBy: SQL,
 ): SQL => sql`(${condition.kind}::text IS NULL OR ${definition.kind} = ${condition.kind})
   AND public.mapping_rule_text_matches(coalesce(${definition.code}, ${definition.identifier}), ${condition.codeMatch}::text, ${condition.codeValue}::text)
   AND public.mapping_rule_text_matches(${definition.name}, ${condition.nameMatch}::text, ${condition.nameValue}::text)
-  AND (${condition.testsFamily}::text IS NULL OR ${definition.testsFamily} = ${condition.testsFamily})
   AND (${condition.testsFunction}::text IS NULL OR ${definition.testsFunction} = ${condition.testsFunction})
   AND ((${condition.source}::text IS NULL AND ${condition.subSource}::text IS NULL) OR ${observedBy})`;
 
-const ruleOperands = (rules: Record<'source' | 'subSource' | 'definitionKind' | 'codeMatch' | 'codeValue' | 'nameMatch' | 'nameValue' | 'testsFamily' | 'testsFunction', SQLWrapper>): ConditionOperands => ({
+const ruleOperands = (rules: Record<'source' | 'subSource' | 'definitionKind' | 'codeMatch' | 'codeValue' | 'nameMatch' | 'nameValue' | 'testsFunction', SQLWrapper>): ConditionOperands => ({
   source: rules.source,
   subSource: rules.subSource,
   kind: rules.definitionKind,
@@ -98,7 +95,6 @@ const ruleOperands = (rules: Record<'source' | 'subSource' | 'definitionKind' | 
   codeValue: rules.codeValue,
   nameMatch: rules.nameMatch,
   nameValue: rules.nameValue,
-  testsFamily: rules.testsFamily,
   testsFunction: rules.testsFunction,
 });
 
@@ -127,7 +123,6 @@ export const controlPointsRepository = defineRepository({
       codeValue: views.measurementRules.codeValue,
       nameMatch: views.measurementRules.nameMatch,
       nameValue: views.measurementRules.nameValue,
-      testsFamily: views.measurementRules.testsFamily,
       testsFunction: views.measurementRules.testsFunction,
       mode: views.measurementRules.mode,
       measures: views.measurementRules.measures,
@@ -462,7 +457,6 @@ export const controlPointsRepository = defineRepository({
         name: definitions.name,
         testsTechniques: definitions.testsTechniques,
         testsFunction: definitions.testsFunction,
-        testsFamily: definitions.testsFamily,
         attackCapabilityId: definitions.attackCapabilityId,
         assets: countDistinct(views.assetEvidence.supportingAssetId),
       })
@@ -470,8 +464,8 @@ export const controlPointsRepository = defineRepository({
       .leftJoin(views.assetEvidence, eq(views.assetEvidence.definitionId, definitions.id))
       .where(inArray(definitions.id, [...ids]))
       .groupBy(definitions.id, definitions.kind, definitions.identifier, definitions.code, definitions.name,
-        definitions.testsTechniques, definitions.testsFunction, definitions.testsFamily, definitions.attackCapabilityId)
-      .orderBy(asc(definitions.testsFamily), asc(definitions.identifier));
+        definitions.testsTechniques, definitions.testsFunction, definitions.attackCapabilityId)
+      .orderBy(asc(definitions.identifier));
   },
 
   /** Every value of the definitions' mappings, one row per origin asserting it. */
@@ -576,11 +570,6 @@ export const controlPointsRepository = defineRepository({
       .innerJoin(views.mitreTactics, eq(views.mitreTactics.id, views.mitreTechniqueTactics.tacticId))
       .where(inArray(views.mitreTechniques.externalId, [...externalIds]))
       .orderBy(asc(views.mitreTechniques.externalId), asc(views.mitreTactics.order))),
-
-  findDefenceFamilies: async ({ db, views }) => db
-    .select({ platformTypeKey: views.securityPlatformFamilies.platformTypeKey, name: views.securityPlatformFamilies.name })
-    .from(views.securityPlatformFamilies)
-    .orderBy(asc(views.securityPlatformFamilies.platformTypeKey)),
 
   findRuleTechniques: async ({ db, views }) => db
     .select({

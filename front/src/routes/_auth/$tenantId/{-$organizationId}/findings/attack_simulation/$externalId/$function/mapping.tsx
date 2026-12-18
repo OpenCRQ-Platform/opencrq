@@ -8,12 +8,12 @@ const UniqueTechniqueFindingMappingTab = () => {
   return (
     <DefinitionMappingTab
       address={{ type: 'technique', externalId: finding.externalId, expectationType: finding.expectationType }}
-      groupsExpectations
+      groupsAttacks
     />
   );
 };
 
-export const Route = createFileRoute('/_auth/$tenantId/{-$organizationId}/findings/attack_simulation/$externalId/$expectationType/mapping')({
+export const Route = createFileRoute('/_auth/$tenantId/{-$organizationId}/findings/attack_simulation/$externalId/$function/mapping')({
   loader: () => ({ crumb: t`Mapping` }),
   component: UniqueTechniqueFindingMappingTab,
 });

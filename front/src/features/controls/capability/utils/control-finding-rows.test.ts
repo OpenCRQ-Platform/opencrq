@@ -24,7 +24,7 @@ describe('controlUniqueFindingName', () => {
     expect(controlUniqueFindingName({ ...NONE, kind: null, detail: null, checkTitle: 'Hybrid key exchange' })).toBe('Hybrid key exchange');
   });
 
-  it('names a vulnerability by its CVE and an expectation by its technique', () => {
+  it('names a vulnerability by its CVE and an attack by its technique', () => {
     expect(controlUniqueFindingName({ ...NONE, kind: null, detail: null, cveId: 'CVE-2024-3400' })).toBe('CVE-2024-3400');
     expect(controlUniqueFindingName({ ...NONE, kind: null, detail: null, mitreTechniqueExternalId: 'T1040', mitreTechniqueName: 'Network Sniffing' })).toBe('T1040 Network Sniffing');
   });

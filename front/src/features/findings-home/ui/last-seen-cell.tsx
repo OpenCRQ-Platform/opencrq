@@ -37,7 +37,7 @@ export const LastSeenCell: FunctionComponent<{ lastEvaluatedAt: string | Date | 
   if (staleTest == null) {
     return lastEvaluatedAt === null ? <EmptyValue /> : <span className="text-default-secondary">{formatDate(lastEvaluatedAt)}</span>;
   }
-  // The server ages an expectation never tested from its first sighting.
+  // The server ages an attack never tested from its first sighting.
   const neverTested = lastEvaluatedAt === null;
   const hint = neverTested ? neverTestedHint(staleTest) : lastTestedHint(staleTest);
   return (

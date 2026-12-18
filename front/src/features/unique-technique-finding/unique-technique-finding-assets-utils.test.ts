@@ -42,7 +42,7 @@ const source = (overrides: Partial<UniqueTechniqueFindingAssetSource>): UniqueTe
 });
 
 describe('toUniqueTechniqueFindingAssetRow', () => {
-  it('should keep the finding row and carry the asset criticality, platforms and expectation results beside it', () => {
+  it('should keep the finding row and carry the asset criticality, platforms and attack results beside it', () => {
     const row = toUniqueTechniqueFindingAssetRow(source({}), { prevention: 'held', detection: 'got_through' });
 
     expect(row).toMatchObject({

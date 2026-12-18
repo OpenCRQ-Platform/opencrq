@@ -486,7 +486,7 @@ describe('Asset protecting controls', () => {
       expect(dit?.results).toEqual([expect.objectContaining({ type: 'defect', misconfigurationKind: 'reported_weakness', failing: 1, passed: null })]);
     });
 
-    it('should tally each finding by its definition on a mixed asset: an expectation testing a defence, one testing none, a misconfiguration', async () => {
+    it('should tally each finding by its definition on a mixed asset: an attack testing a defence, one testing none, a misconfiguration', async () => {
       await weaknessRuleOnDit();
       await insertMeasuredResult('applicable', { technique: 'T1110' });
       await runCheck({ misconfigurationKinds: ['legacy_protocol'] });

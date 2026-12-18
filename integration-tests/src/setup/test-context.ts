@@ -26,8 +26,6 @@ export const PLATFORM_REFERENCE_TABLES = [
   'control_capability_edges',
   'control_capability_crosswalk',
   'control_capability_protected_families',
-  'security_platform_families',
-  'security_platform_family_controls',
   'cwe_weaknesses',
   'cwe_technique_links',
   'compliance_frameworks',

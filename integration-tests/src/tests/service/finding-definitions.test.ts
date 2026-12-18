@@ -9,7 +9,6 @@ import {
   findingDefinitionMappingChanges,
   findingDefinitionMappingRemovals,
   findingDefinitions,
-  fitDefenceFamily,
   isTlsPqcCheckKind,
   mitreTechniques,
   supportingAssetsRepository,
@@ -82,7 +81,7 @@ describe('Finding definitions', () => {
     }
     if (finding.technique !== undefined) {
       const { expectationType, platform, scenario } = finding.technique;
-      const message = techniqueMessage({ ...fixture, technique: 'T1003', tested: expectationType === 'detection' ? 'detect' : 'prevent', family: platform ?? undefined, scenario });
+      const message = techniqueMessage({ ...fixture, technique: 'T1003', tested: expectationType === 'detection' ? 'detect' : 'prevent', platformType: platform ?? undefined, scenario });
       return message;
     }
     const { check, kind, port, detail } = finding.misconfiguration!;
@@ -139,7 +138,7 @@ describe('Finding definitions', () => {
     expect((await definitionsOfFindings(second)).map((row) => row.definitionId)).toEqual([cveId]);
   });
 
-  it('should file each tls-pqc check under an expectation named as the screens name it, and an unrecognised line under a misconfiguration', async () => {
+  it('should file each tls-pqc check under a compliance check named as the screens name it, and an unrecognised line under a misconfiguration', async () => {
     const assetId = await asset();
 
     await sync([...TLS_PQC_CHECK_KINDS, 'unrecognised_line' as const].map((kind) => observed(assetId, { misconfiguration: { check: 'tls-pqc', kind, port: 443 } })));
@@ -254,7 +253,7 @@ describe('Finding definitions', () => {
   it.each([
     { expectationType: 'detection' as const, testsFunction: 'detect' as const },
     { expectationType: 'prevention' as const, testsFunction: 'prevent' as const },
-  ])('should file a technique test naming no control for $expectationType under its cell, its technique\'s name and what it tests', async ({ testsFunction }) => {
+  ])('should file a technique test naming no control for $function under its cell, its technique\'s name and what it tests', async ({ testsFunction }) => {
     const assetId = await asset();
     const [technique] = await db.select({ name: mitreTechniques.name }).from(mitreTechniques).where(eq(mitreTechniques.id, TECHNIQUE_T1003));
 
@@ -318,17 +317,6 @@ describe('Finding definitions', () => {
       order by p.n`);
 
     expect(folded.rows.map((row) => row.identifier)).toEqual(pairs.map(({ code, name }) => findingDefinitionIdentifier(code, name)));
-  });
-
-  it('should cut a long defence family in the database as the service cuts it', async () => {
-    const families = ['EDR', 'x'.repeat(256), 'x'.repeat(257), LONG_FAMILY, `${'y'.repeat(246)}🛡🛡${'z'.repeat(20)}`, `${'é'.repeat(200)}${'🛡'.repeat(60)}`];
-
-    const fitted = await db.execute<{ family: string }>(sql`
-      select fit_defence_family(p.family) as family
-      from jsonb_to_recordset(${JSON.stringify(families.map((family, n) => ({ family, n })))}::jsonb) as p(family text, n int)
-      order by p.n`);
-
-    expect(fitted.rows.map((row) => row.family)).toEqual(families.map(fitDefenceFamily));
   });
 
   it('should merge, as the migration that dropped the namespace did, three definitions folding to one key and the values a person removed from them', async () => {

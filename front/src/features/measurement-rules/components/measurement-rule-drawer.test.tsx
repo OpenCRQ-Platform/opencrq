@@ -55,7 +55,7 @@ const SAVED: MeasurementRule = {
   id: '00000000-0000-4000-8000-000000000001',
   name: 'Quantum-vulnerable key exchange',
   enabled: true,
-  condition: { source: null, subSource: null, kind: 'misconfiguration', code: { match: 'exact', value: 'tls_classical_kex' }, name: null, testsFamily: null, testsFunction: null },
+  condition: { source: null, subSource: null, kind: 'misconfiguration', code: { match: 'exact', value: 'tls_classical_kex' }, name: null, testsFunction: null },
   mode: 'add',
   matchCount: 2,
   controls: [{
@@ -123,7 +123,7 @@ describe('MeasurementRuleDrawer, its conditions', () => {
     expect(screen.getByText(EMPTY_HINT)).toBeTruthy();
   });
 
-  it('shows the type as expectation when asked what a rule tests, and removes what it tests with the type', async () => {
+  it('shows the type as attack when asked what a rule tests, and removes what it tests with the type', async () => {
     renderDrawer();
     await addCondition('What it tests');
     expect(screen.getByRole('group', { name: 'What it tests' })).toBeTruthy();

@@ -1,5 +1,4 @@
 import type { CatalogueEdgeFunction } from '../controls/capability/constants';
-import { SECURITY_PLATFORM_FAMILY_CONTROLS } from '../controls/capability/data/security-platform-families';
 
 /**
  * Who reads a rule. A `misconfiguration` rule is also read by the engine through its check and kind,
@@ -66,8 +65,6 @@ export const MAPPING_CHANGE_CAUSE_VALUES = [
   'rule_no_longer_applies',
 ] as const;
 export type MappingChangeCause = (typeof MAPPING_CHANGE_CAUSE_VALUES)[number];
-
-export const DEFENCE_FAMILY_VALUES = Object.keys(SECURITY_PLATFORM_FAMILY_CONTROLS);
 
 /** A technique a misconfiguration opens on its asset, through one function of its rule's control or layer. */
 export interface MeasurementRuleTechnique {

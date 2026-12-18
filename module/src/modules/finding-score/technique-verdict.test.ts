@@ -160,11 +160,11 @@ describe('techniquePertinence', () => {
     expect(techniquePertinence('host', carried, 't1595', { vulnerable: false, misconfigured: true })).toBe('misconfiguration');
   });
 
-  it('should name a failed expectation as the door only when no misconfiguration opens the technique too', () => {
-    expect(techniquePertinence('host', carried, 't1595', { vulnerable: false, misconfigured: true, failedExpectationOnly: true })).toBe('failed_expectation');
-    expect(techniquePertinence('host', carried, 't1595', { vulnerable: false, misconfigured: true, failedExpectationOnly: false })).toBe('misconfiguration');
-    expect(techniquePertinence('host', carried, 't1595', { vulnerable: true, misconfigured: true, failedExpectationOnly: true })).toBe('vulnerability');
-    expect(techniquePertinence('host', carried, 't1210', { vulnerable: false, misconfigured: true, failedExpectationOnly: true })).toBe('category');
+  it('should name a failed test as the door only when no misconfiguration opens the technique too', () => {
+    expect(techniquePertinence('host', carried, 't1595', { vulnerable: false, misconfigured: true, failedTestOnly: true })).toBe('failed_test');
+    expect(techniquePertinence('host', carried, 't1595', { vulnerable: false, misconfigured: true, failedTestOnly: false })).toBe('misconfiguration');
+    expect(techniquePertinence('host', carried, 't1595', { vulnerable: true, misconfigured: true, failedTestOnly: true })).toBe('vulnerability');
+    expect(techniquePertinence('host', carried, 't1210', { vulnerable: false, misconfigured: true, failedTestOnly: true })).toBe('category');
   });
 
   it('should carry every technique on an unclassified asset, whose category lists none', () => {

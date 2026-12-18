@@ -51,8 +51,6 @@ const conditionHeader = (column: RuleConditionColumn): string => {
       return t`Code`;
     case 'name':
       return t`Finding name`;
-    case 'testsFamily':
-      return t`Family tested`;
     case 'testsFunction':
       return t`Function tested`;
   }
@@ -63,7 +61,6 @@ interface RulesTableProps {
   isLoading: boolean,
   storageKey: string,
   canEdit: boolean,
-  familyName: (key: string) => string,
   setEnabled: (rule: MeasurementRule, enabled: boolean) => void,
   enabling: boolean,
   onOpen: (rule: MeasurementRule) => void,
@@ -72,7 +69,7 @@ interface RulesTableProps {
 }
 
 /** One card's rules: a condition column only where one of its rules holds the condition. */
-const RulesTable: FunctionComponent<RulesTableProps> = ({ rules, isLoading, storageKey, canEdit, familyName, setEnabled, enabling, onOpen, onDelete, emptyState }) => {
+const RulesTable: FunctionComponent<RulesTableProps> = ({ rules, isLoading, storageKey, canEdit, setEnabled, enabling, onOpen, onDelete, emptyState }) => {
   const conditionText = (rule: MeasurementRule, column: RuleConditionColumn): string | null => {
     const { condition } = rule;
     switch (column) {
@@ -85,8 +82,6 @@ const RulesTable: FunctionComponent<RulesTableProps> = ({ rules, isLoading, stor
         const text = condition[column];
         return text === null ? null : textConditionDisplay(text);
       }
-      case 'testsFamily':
-        return condition.testsFamily === null ? null : familyName(condition.testsFamily);
       case 'testsFunction':
         return condition.testsFunction === null ? null : testsFunctionLabel(condition.testsFunction);
       case 'subSource':
@@ -245,8 +240,6 @@ export const MeasurementRulesDataTable: FunctionComponent = () => {
   };
 
   const allTargets = options?.targets ?? [];
-  const families = new Map((options?.families ?? []).map((family) => [family.platformTypeKey, family.name]));
-  const familyName = (key: string) => families.get(key) ?? key;
   const allRules = rules ?? [];
   const { countsAgainst } = filters;
   // A control no rule counts against yet is still a choice: the list then says nothing counts against it.
@@ -271,7 +264,6 @@ export const MeasurementRulesDataTable: FunctionComponent = () => {
   const tableProps = {
     isLoading,
     canEdit,
-    familyName,
     setEnabled: (rule: MeasurementRule, enabled: boolean) => setEnabled.mutate({ id: rule.id, enabled }),
     enabling: setEnabled.isPending,
     onOpen: (rule: MeasurementRule) => setEditor({ rule }),

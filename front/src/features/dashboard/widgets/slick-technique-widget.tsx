@@ -72,7 +72,7 @@ export const SlickTechniqueWidget: FunctionComponent<SlickTechniqueWidgetProps> 
           }
           caveat={
             <Trans>
-              A finding is one result, not one asset: an asset tested on several security platforms
+              A finding is one result, not one asset: an asset tested on several controls
               or in several scenarios counts once per result. And the traffic runs one way: a
               finding corroborates that a defense misses the technique, it is never an input to the
               loss simulation.

@@ -3,9 +3,9 @@ import type { inferRouterOutputs } from '@trpc/server';
 
 type RouterOutputs = inferRouterOutputs<TRPCRouter>;
 export type UniqueTechniqueFindingReading = NonNullable<RouterOutputs['controlValidation']['getUniqueTechniqueFindingReading']>;
-export type EstateExpectation = UniqueTechniqueFindingReading['expectations'][number];
+export type EstateAttack = UniqueTechniqueFindingReading['attacks'][number];
 export type UniqueTechniqueControl = UniqueTechniqueFindingReading['controls'][number];
 export type UniqueTechniqueEvent = RouterOutputs['findingScore']['listUniqueTechniqueEvents']['items'][number];
 
-export const currentEstateExpectationOf = (reading: UniqueTechniqueFindingReading): EstateExpectation | null =>
-  reading.expectations.find((expectation) => expectation.current) ?? null;
+export const currentEstateAttackOf = (reading: UniqueTechniqueFindingReading): EstateAttack | null =>
+  reading.attacks.find((attack) => attack.current) ?? null;

@@ -23,10 +23,10 @@ export interface TechniqueTestTally {
 
 export interface TechniqueTestPosture {
   testedAssetCount: number,
-  expectations: Record<ExpectationType, { current: TechniqueTestTally | null, previous: TechniqueTestTally | null }>,
+  attacks: Record<ExpectationType, { current: TechniqueTestTally | null, previous: TechniqueTestTally | null }>,
 }
 
-export const expectationTally = (
+export const attackTally = (
   rows: ReadonlyArray<{ expectationType: ExpectationType | null, held: number, total: number }>,
   expectationType: ExpectationType,
 ): TechniqueTestTally | null => {

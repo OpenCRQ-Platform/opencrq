@@ -267,7 +267,7 @@ describe('recommendations of a harvest now, decrypt later scenario', { timeout: 
     const list = (query: { type?: 'all' | 'vulnerability' | 'misconfiguration' | 'attack_simulation' | 'compliance_check', operatedBy?: 'all' | 'own' | 'third-party' } = {}) =>
       scoped().riskScenarios.listFindingsForRiskScenario(scenario.riskScenarioId, { page: 1, limit: 50, sortDesc: true, states: null, severity: 'all', ...query });
 
-    it('should list the tls-pqc expectations beside the vulnerabilities, unscored, with the third party operating the asset', async () => {
+    it('should list the tls-pqc checks beside the vulnerabilities, unscored, with the third party operating the asset', async () => {
       const thirdPartyId = await payrollCloud();
       const own = await misconfiguration(crownJewel(1), 'no_hybrid_key_exchange');
       const theirs = await misconfiguration(crownJewel(2), 'legacy_protocol');
@@ -281,10 +281,10 @@ describe('recommendations of a harvest now, decrypt later scenario', { timeout: 
       const vulnerabilities = all.items.filter((row) => row.findingType === 'vulnerability');
       expect(all.summary.unscored).toBeGreaterThanOrEqual(2);
 
-      const expectations = await list({ type: 'compliance_check' });
-      expect(expectations.items.map((row) => row.id)).toEqual(expect.arrayContaining([own, theirs]));
-      expect(expectations.items.every((row) => row.findingType === 'compliance_check' && row.cveId === null)).toBe(true);
-      expect(expectations.summary).toMatchObject({ unscored: expectations.summary.total, unfiltered: all.summary.unfiltered });
+      const checks = await list({ type: 'compliance_check' });
+      expect(checks.items.map((row) => row.id)).toEqual(expect.arrayContaining([own, theirs]));
+      expect(checks.items.every((row) => row.findingType === 'compliance_check' && row.cveId === null)).toBe(true);
+      expect(checks.summary).toMatchObject({ unscored: checks.summary.total, unfiltered: all.summary.unfiltered });
       expect((await list({ type: 'misconfiguration' })).items.map((row) => row.id)).not.toContain(own);
       expect((await list({ type: 'vulnerability' })).items.map((row) => row.id).toSorted()).toEqual(vulnerabilities.map((row) => row.id).toSorted());
       expect((await list({ type: 'compliance_check', operatedBy: 'third-party' })).items.map((row) => row.id)).toContain(theirs);

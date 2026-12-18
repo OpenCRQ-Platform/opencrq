@@ -209,25 +209,25 @@ describe('SupportingAssetTtps', () => {
     expect(screen.queryByRole('button', { name: /^Exposed/ })).toBeNull();
   });
 
-  it('should draw the verdict, ID, technique, pertinence, vulnerability, misconfiguration, expectation, prevention and detection columns, in that order', async () => {
-    expect(columnIds(await renderTab(NO_SCORES))).toEqual(['verdict', 'externalId', 'name', 'pertinence', 'vulnerability', 'misconfiguration', 'expectation', 'prevention', 'detection']);
+  it('should draw the verdict, ID, technique, pertinence, vulnerability, misconfiguration, complianceCheck, prevention and detection columns, in that order', async () => {
+    expect(columnIds(await renderTab(NO_SCORES))).toEqual(['verdict', 'externalId', 'name', 'pertinence', 'vulnerability', 'misconfiguration', 'complianceCheck', 'prevention', 'detection']);
   });
 
-  describe('a failed expectation', () => {
+  describe('a failed compliance check', () => {
     const failedCheck = (mitreTechniqueId: string, techniqueExternalId: string) => ({
       ...opened(mitreTechniqueId, techniqueExternalId, 'prevent', 'tls13'),
       kind: 'no_tls13',
       findingKind: 'compliance_check',
     });
 
-    it('should read Expectation on its own cell and column, and leave the misconfiguration reading alone', async () => {
+    it('should read the compliance check on its own cell and column, and leave the misconfiguration reading alone', async () => {
       const props = await renderTab(NO_SCORES, NO_TESTS, [failedCheck('t1078', 'T1078')]);
       const readings = props?.highlightedTechniques.find((technique) => technique.id === 't1078')?.readings;
 
       expect(verdicts(props)).toMatchObject({ t1078: 'open_untested' });
       expect(readings?.[1]).toMatchObject({ label: 'Misconfiguration: none opens it here', figure: '' });
       expect(readings?.[2]).toMatchObject({ label: 'Compliance check: 1 fails here', figure: '1', color: 'var(--color-feedback-error-tertiary)' });
-      renderCell(props!, 'expectation', 't1078');
+      renderCell(props!, 'complianceCheck', 't1078');
       renderCell(props!, 'misconfiguration', 't1078');
       expect(screen.getByText('TLS 1.3 supported')).toBeTruthy();
       expect(screen.getByText('No misconfiguration')).toBeTruthy();
@@ -242,15 +242,15 @@ describe('SupportingAssetTtps', () => {
       expect(props?.data.find((row) => row.id === 't1595')).toMatchObject({ inCategory: true, pertinence: 'misconfiguration' });
     });
 
-    it('should name a failed expectation as the door of a technique only it opens, and a misconfiguration where both do', async () => {
-      const failedExpectation = (mitreTechniqueId: string, externalId: string, evidenceId: string) => ({ ...opened(mitreTechniqueId, externalId, 'prevent', evidenceId), kind: 'no_tls13', findingKind: 'compliance_check' });
-      const props = await renderTab(NO_SCORES, TESTS, [failedExpectation('t1595', 'T1595', 'check')]);
+    it('should name a failed compliance check as the door of a technique only it opens, and a misconfiguration where both do', async () => {
+      const failedCheck = (mitreTechniqueId: string, externalId: string, evidenceId: string) => ({ ...opened(mitreTechniqueId, externalId, 'prevent', evidenceId), kind: 'no_tls13', findingKind: 'compliance_check' });
+      const props = await renderTab(NO_SCORES, TESTS, [failedCheck('t1595', 'T1595', 'check')]);
 
       expect(verdicts(props)).toMatchObject({ t1595: 'exposed' });
-      expect(props?.data.find((row) => row.id === 't1595')).toMatchObject({ inCategory: true, pertinence: 'failed_expectation' });
+      expect(props?.data.find((row) => row.id === 't1595')).toMatchObject({ inCategory: true, pertinence: 'failed_test' });
       cleanup();
 
-      const both = await renderTab(NO_SCORES, TESTS, [failedExpectation('t1595', 'T1595', 'check'), opened('t1595', 'T1595', 'prevent')]);
+      const both = await renderTab(NO_SCORES, TESTS, [failedCheck('t1595', 'T1595', 'check'), opened('t1595', 'T1595', 'prevent')]);
       expect(both?.data.find((row) => row.id === 't1595')).toMatchObject({ inCategory: true, pertinence: 'misconfiguration' });
     });
 

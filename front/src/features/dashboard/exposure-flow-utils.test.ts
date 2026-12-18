@@ -31,7 +31,7 @@ const scenario = (overrides: Partial<FlowScenarioInput> = {}): FlowScenarioInput
     { techniqueId: 'tech-a', value: 3 },
     { techniqueId: 'tech-b', value: 1 },
   ],
-  driverExpectations: [
+  driverMeans: [
     { driverId: 'driver-1', name: 'Interruption', expected: 300 },
     { driverId: 'driver-2', name: 'Response', expected: 100 },
   ],
@@ -129,7 +129,7 @@ describe('buildExposureFlow', () => {
   });
 
   it('should route scenarios without loss estimates to a visible unallocated driver', () => {
-    const flow = buildExposureFlow([scenario({ driverExpectations: [] })], { techniqueLabels: labels });
+    const flow = buildExposureFlow([scenario({ driverMeans: [] })], { techniqueLabels: labels });
 
     expect(flow.unallocatedScenarioCount).toBe(1);
     expect(flow.nodes.find((node) => node.id === UNALLOCATED_DRIVER_ID)?.value).toBeCloseTo(1000, 6);
@@ -195,7 +195,7 @@ describe('buildExposureFlow', () => {
       name: `Driver ${index}`,
       expected: 12 - index,
     }));
-    const flow = buildExposureFlow([scenario({ driverExpectations: many })], {
+    const flow = buildExposureFlow([scenario({ driverMeans: many })], {
       techniqueLabels: labels,
       maxDrivers: 4,
     });
@@ -318,7 +318,7 @@ describe('reachableNodeIds', () => {
         outcomeName: 'Ransomware',
         groups: [{ key: 'group-2', name: 'LockBit', share: 1 }],
         techniques: [{ techniqueId: 'tech-b', value: 1 }],
-        driverExpectations: [{ driverId: 'driver-3', name: 'Legal', expected: 10 }],
+        driverMeans: [{ driverId: 'driver-3', name: 'Legal', expected: 10 }],
       }),
     ], { techniqueLabels: labels });
 
@@ -344,7 +344,7 @@ describe('node entity ids', () => {
 
   it('should expose no entity for a residual bucket', () => {
     const flow = buildExposureFlow([
-      scenario({ driverExpectations: [] }),
+      scenario({ driverMeans: [] }),
       ...Array.from({ length: 8 }, (_, index) => scenario({
         scenarioId: `tail-${index}`,
         groups: [{ key: `tail-group-${index}`, name: `Tail ${index}`, share: 1 }],

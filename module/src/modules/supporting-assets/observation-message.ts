@@ -1,14 +1,13 @@
 import { z } from 'zod';
 import type { ExpectationFunction, FindingDefinitionKind, ObservationStatus } from './constants';
 import { CATALOGUE_EDGE_FUNCTIONS } from '../controls/capability/constants';
-import { SECURITY_PLATFORM_FAMILY_CONTROLS } from '../controls/capability/data/security-platform-families';
 import {
   EXPECTATION_FUNCTION_VALUES,
   FINDING_DEFINITION_DESCRIPTION_MAX_LENGTH,
+  FINDING_DEFINITION_KIND_VALUES,
   isTestFindingKind,
   MISCONFIGURATION_DETAIL_MAX_LENGTH,
   OBSERVATION_CVSS_MAX,
-  OBSERVATION_KIND_VALUES,
   OBSERVATION_METADATA_LABEL_MAX_LENGTH,
   OBSERVATION_METADATA_MAX,
   OBSERVATION_METADATA_TYPES,
@@ -28,7 +27,6 @@ const CVE_CODE = /^CVE-\d{4}-\d+$/;
 export const OBSERVATION_TEXT_MAX_LENGTH = 2048;
 export const OBSERVATION_SHORT_TEXT_MAX_LENGTH = 64;
 export const OBSERVATION_CAMPAIGN_ID_MAX_LENGTH = 256;
-export const OBSERVATION_DEFENCE_FAMILY_MAX_LENGTH = 256;
 export const OBSERVATION_STANDARD_TEXT_MAX_LENGTH = 256;
 export const OBSERVATION_VERSION_MAX_LENGTH = 256;
 export const OBSERVATION_SOFTWARE_MAX = 256;
@@ -88,12 +86,6 @@ const observedAsset = z.union([
 
 const scope = textValue().max(OBSERVATION_TEXT_MAX_LENGTH);
 
-interface TestsSent {
-  techniques?: ReadonlyArray<string>,
-  function?: ExpectationFunction | null,
-  defenceFamily?: string | null,
-}
-
 /**
  * The cell an attack tests: a control, then a function and a technique, a technique needing its
  * function. The control may be missing, and the test then counts nowhere until a rule files it.
@@ -113,38 +105,12 @@ interface CellSent {
   procedure?: { id: string, name: string } | null,
 }
 
-const namesWhatItTests = (tests: TestsSent | undefined): boolean =>
-  (tests?.techniques?.length ?? 0) > 0 || (tests?.function ?? null) !== null || (tests?.defenceFamily ?? null) !== null;
-
 const namesACell = (test: CellSent | undefined): boolean =>
   (test?.control ?? null) !== null || (test?.function ?? null) !== null || (test?.technique ?? null) !== null;
 
-/**
- * The cell a message tests. `tests` is the shape `test` replaces: its first technique, its function,
- * and the first control the family table gives its defence family.
- */
-const cellOf = (test: CellSent | undefined, tests: TestsSent | undefined): AttackCell | null => {
-  if (namesACell(test)) {
-    return { control: test?.control ?? null, function: test?.function ?? null, technique: test?.technique ?? null, procedure: test?.procedure ? { id: test.procedure.id, name: test.procedure.name.trim() } : null };
-  }
-  if (!namesWhatItTests(tests)) {
-    return null;
-  }
-  const family = tests?.defenceFamily ?? null;
-  const [control] = family !== null && Object.hasOwn(SECURITY_PLATFORM_FAMILY_CONTROLS, family) ? SECURITY_PLATFORM_FAMILY_CONTROLS[family] ?? [] : [];
-  const fn = tests?.function ?? null;
-  return { control: control ?? null, function: fn, technique: fn === null ? null : tests?.techniques?.[0] ?? null, procedure: null };
-};
-
-const fileKind = (
-  kind: (typeof OBSERVATION_KIND_VALUES)[number],
-  test: AttackCell | null,
-): FindingDefinitionKind => {
-  if (kind !== 'expectation') {
-    return kind;
-  }
-  return test !== null ? 'attack_simulation' : 'compliance_check';
-};
+const cellOf = (test: CellSent | undefined): AttackCell | null => (namesACell(test)
+  ? { control: test?.control ?? null, function: test?.function ?? null, technique: test?.technique ?? null, procedure: test?.procedure ? { id: test.procedure.id, name: test.procedure.name.trim() } : null }
+  : null);
 
 /**
  * A field the schema does not know is refused at every level, so a field that exists for one source
@@ -156,7 +122,7 @@ export const observationMessageSchema = z.strictObject({
   observedAt: z.union([z.date(), z.iso.datetime({ offset: true }).transform((value) => new Date(value))]).nullable().optional(),
   status: z.enum(OBSERVATION_STATUS_VALUES).default('open'),
   asset: observedAsset,
-  kind: z.enum(OBSERVATION_KIND_VALUES),
+  kind: z.enum(FINDING_DEFINITION_KIND_VALUES),
   subSource: z.string().max(64).regex(/^[a-z0-9._-]+$/).nullable().optional(),
   // An attack is named after its cell, so it may send none.
   subject: z.strictObject({
@@ -176,11 +142,6 @@ export const observationMessageSchema = z.strictObject({
     }).nullable().optional(),
   }).refine((cell) => ((cell.technique ?? null) === null || (cell.function ?? null) !== null)
     && ((cell.procedure ?? null) === null || (cell.technique ?? null) !== null)).nullable().optional(),
-  tests: z.strictObject({
-    techniques: z.array(techniqueId).max(LIST_MAX_LENGTH).optional(),
-    function: z.enum(EXPECTATION_FUNCTION_VALUES).nullable().optional(),
-    defenceFamily: text(OBSERVATION_DEFENCE_FAMILY_MAX_LENGTH),
-  }).optional(),
   effects: z.strictObject({
     degrades: z.array(z.strictObject({
       control: controlId,
@@ -188,16 +149,6 @@ export const observationMessageSchema = z.strictObject({
       technique: techniqueId.nullable().optional(),
     }).refine((cell) => (cell.technique ?? null) === null || (cell.function ?? null) !== null)).max(LIST_MAX_LENGTH).optional(),
     techniques: z.array(z.strictObject({ id: techniqueId, role: z.enum(TECHNIQUE_ROLE_VALUES) })).max(LIST_MAX_LENGTH).optional(),
-    /**
-     * The shape `degrades` and `compliance.controls` replace: a control's `techniques` are read as the
-     * cells it lists and its `measures` as a control the check checks, so a sender of that shape is not
-     * broken.
-     */
-    controls: z.array(z.strictObject({
-      id: controlId,
-      techniques: z.array(z.strictObject({ id: techniqueId, function: z.enum(CATALOGUE_EDGE_FUNCTIONS) })).max(LIST_MAX_LENGTH).optional(),
-      measures: z.strictObject({ reach: z.number().min(0).max(1) }).optional(),
-    })).max(LIST_MAX_LENGTH).optional(),
   }).optional(),
   compliance: z.strictObject({
     controls: z.array(z.strictObject({
@@ -239,11 +190,7 @@ export const observationMessageSchema = z.strictObject({
   remediation: text(),
   tags: z.array(textValue().min(1).max(LIST_MAX_LENGTH)).max(LIST_MAX_LENGTH).optional(),
 })
-  .refine((message) => !(namesACell(message.test ?? undefined) && namesWhatItTests(message.tests)))
-  .transform(({ kind, test, tests, ...message }) => {
-    const cell = cellOf(test ?? undefined, tests);
-    return { ...message, test: cell, kind: fileKind(kind, cell) };
-  });
+  .transform(({ test, ...message }) => ({ ...message, test: cellOf(test ?? undefined) }));
 
 /**
  * What one source says about one observation, as it sends it. The tenant, the source and its

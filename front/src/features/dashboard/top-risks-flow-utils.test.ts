@@ -26,7 +26,7 @@ const scenario = (overrides: Partial<TopRisksScenarioInput> = {}): TopRisksScena
   aleP90: 3000,
   lefMean: 0.2,
   primaryAssets: [{ id: 'pa-core', name: 'Core banking' }],
-  categoryExpectations: [
+  categoryMeans: [
     { categoryId: 'c-bi', categoryName: 'Business Interruption', expected: 300 },
     { categoryId: 'c-ri', categoryName: 'Response & Investigation', expected: 100 },
   ],
@@ -56,7 +56,7 @@ describe('buildTopRisksFlow', () => {
     const flow = buildTopRisksFlow([
       scenario(),
       scenario({ scenarioId: 's2', outcomeId: 'o-dte', outcomeName: 'Data Theft Extortion', ale: 500, primaryAssets: [{ id: 'pa-core', name: 'Core banking' }, { id: 'pa-cust', name: 'Customer data' }] }),
-      scenario({ scenarioId: 's3', ale: 250, primaryAssets: [], categoryExpectations: [] }),
+      scenario({ scenarioId: 's3', ale: 250, primaryAssets: [], categoryMeans: [] }),
     ]);
 
     expect(flow.total).toBe(1750);
@@ -80,7 +80,7 @@ describe('buildTopRisksFlow', () => {
 
   it('should split a scenario across loss categories in proportion to its loss estimates', () => {
     const flow = buildTopRisksFlow([scenario({
-      categoryExpectations: [
+      categoryMeans: [
         { categoryId: 'c-bi', categoryName: 'Business Interruption', expected: 200 },
         { categoryId: 'c-ri', categoryName: 'Response & Investigation', expected: 100 },
         { categoryId: 'c-bi', categoryName: 'Business Interruption', expected: 100 },
@@ -92,7 +92,7 @@ describe('buildTopRisksFlow', () => {
   });
 
   it('should send a scenario without loss estimates to the unallocated category', () => {
-    const flow = buildTopRisksFlow([scenario({ categoryExpectations: [] })]);
+    const flow = buildTopRisksFlow([scenario({ categoryMeans: [] })]);
 
     expect(node(flow, UNALLOCATED_CATEGORY_ID)).toMatchObject({ value: 1000, residualKind: 'unallocated-category' });
   });

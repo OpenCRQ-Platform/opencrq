@@ -9,10 +9,8 @@ export const validationCellKey = (techniqueId: string, fn: CapabilityFunction): 
 
 export interface CapabilityValidation {
   /**
-   * Whether validation exists for this control at all: the tenant has a simulation connector and
-   * the control is within simulation reach. `undefined` while the connector status is unknown, but
-   * an out-of-reach control reads `false` immediately, since its reachability is known
-   * synchronously.
+   * Whether validation exists for this control at all: the tenant has a simulation connector.
+   * `undefined` while the connector status is unknown.
    *
    * This is what decides that a surface exists: the Validation tab, and the route behind it. It must
    * not wait on the derivation, or a tab would appear a second after the page it belongs to.
@@ -57,18 +55,14 @@ export const useOpenaevConnector = (): OpenaevConnector => {
 /**
  * What the simulations proved about one control.
  *
- * `isReachable` is the control's `isSimulationReachable` verdict: a control no security platform
- * family implements can never receive a result, so every validation surface stays absent for it
- * rather than stating an untestable gap as `Never tested`.
- *
  * One query serves the Overview and both function tabs: TanStack Query caches it across
  * the tabs of a control, so the page issues a single validation read however many surfaces consume
  * it. Inside a scope it measures that scope's own assets.
  */
-export const useCapabilityValidation = (capabilityId: string, isReachable: boolean): CapabilityValidation => {
+export const useCapabilityValidation = (capabilityId: string): CapabilityValidation => {
   const trpc = useTRPC();
   const { isConfigured } = useOpenaevConnector();
-  const isAvailable = isReachable ? isConfigured : false;
+  const isAvailable = isConfigured;
   const { organizationId } = useParams({ strict: false });
   const { data, isSuccess } = useQuery(trpc.controlValidation.getControlValidation.queryOptions(
     { capabilityId, organizationId },

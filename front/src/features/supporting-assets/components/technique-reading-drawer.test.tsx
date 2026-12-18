@@ -216,7 +216,7 @@ describe('the prevention and detection sections', () => {
     expect(dialog.textContent).toContain('Fleet: prevented 412/1380');
   });
 
-  it('lists one row per platform family, whose ratios add up to the section', async () => {
+  it('lists one row per control tested, whose ratios add up to the section', async () => {
     const dialog = await openDrawer(CELL, [READER], TESTED);
     const rows = within(dialog).getAllByRole('row').slice(1);
     expect(rows.map((row) => within(row).getAllByRole('cell')[0].textContent)).toEqual(['NDR', 'EDR', 'XDR']);

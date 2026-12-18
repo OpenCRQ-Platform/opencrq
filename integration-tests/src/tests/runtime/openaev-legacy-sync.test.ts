@@ -38,7 +38,7 @@ const daysAgo = (days: number): Date => new Date(Date.now() - days * DAY_MS);
 
 const OAEV_TENANT = 'oaev-main';
 
-/** The label an evidence is read back under: technique, expectation type, platform type and scenario, or the CVE identifier. */
+/** The label an evidence is read back under: technique, function, control and scenario, or the CVE identifier. */
 const attackLabel = (technique: string, platformType = 'EDR', scenarioId = 'scn-1', expectationType = 'detection') =>
   `${technique}/${expectationType}/${platformType}/${scenarioId}`;
 

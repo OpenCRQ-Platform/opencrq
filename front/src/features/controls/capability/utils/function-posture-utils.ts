@@ -1,32 +1,19 @@
 import type { CapabilityFunction } from '@app/module/client';
-import type { CapabilityDetail, CapabilityEdge } from '../types/capability';
+import type { CapabilityEdge } from '../types/capability';
 import type { ValidationCell } from '../types/validation';
 import type { ProvenPosture } from './validation-summary-utils';
 import { coveredTechniquesForFunction } from './technique-matrix-utils';
 import { summariseProvenPosture } from './validation-summary-utils';
 
 /**
- * Expectations the control carries on one function: the techniques it still covers, tenant
+ * Attacks the control carries on one function: the techniques it still covers, tenant
  * additions included and tenant removals excluded. This is the denominator of the proof coverage,
  * and it is counted from the edges the page already holds rather than asked of the backend.
  */
-export const creditedExpectations = (
+export const creditedAttacks = (
   edges: Array<CapabilityEdge>,
   capabilityFunction: CapabilityFunction,
 ): number => coveredTechniquesForFunction(edges, capabilityFunction).length;
-
-/**
- * Whether a simulation can ever say anything about this control.
- *
- * The derivation attributes a result through the security-platform-family junction, so a control no
- * family implements can never receive one. It is not untested, it is untestable, and a proof
- * coverage of zero on it would read as a gap someone could go and close. The controls list counts
- * the same controls as out of simulation reach, so the rule is named once here rather than restated
- * at each surface that has to tell the two apart.
- */
-export const isSimulationReachable = (
-  capability: Pick<CapabilityDetail, 'securityPlatformFamilies'>,
-): boolean => capability.securityPlatformFamilies.length > 0;
 
 /**
  * Proven posture is stated per function or not at all: the two questions a control answers, whether
@@ -38,7 +25,7 @@ export const posturePerFunction = (
   capabilityFunction: CapabilityFunction,
 ): ProvenPosture => summariseProvenPosture(
   cells.filter((cell) => cell.function === capabilityFunction),
-  creditedExpectations(edges, capabilityFunction),
+  creditedAttacks(edges, capabilityFunction),
 );
 
 /**

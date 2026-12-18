@@ -18,11 +18,11 @@ import {
   ASSET_CATEGORY_VALUES,
   ASSET_SUBCATEGORY_VALUES,
   CLOUD_PROVIDER_VALUES,
-  defenceFamilyControls,
   ENDPOINT_ARCH_VALUES,
   isMdeExecutor,
   OBSERVATION_MESSAGE_VERSION,
   OBSERVATION_TECHNIQUE_ID,
+  openaevPlatformTypeControls,
   TLS_PQC_INJECTOR_TYPE,
 } from '@app/module';
 import type { OpenaevObject } from '@app/utils';
@@ -608,7 +608,7 @@ export const buildAttackMessages = (params: {
       const verb = expectationType === 'prevention'
         ? (isExposed ? 'Not prevented' : 'Prevented')
         : (isExposed ? 'Not detected' : 'Detected');
-      const controls = defenceFamilyControls(securityPlatformType);
+      const controls = openaevPlatformTypeControls(securityPlatformType);
       for (const control of controls.length === 0 ? [null] : controls) {
         messages.push(techniqueTestMessage({
           id: expectationObservationId({

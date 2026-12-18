@@ -55,7 +55,7 @@ describe('Definition mapping', () => {
   };
 
   const techniqueTested = (supportingAssetId: string, tested: 'detect' | 'prevent', platform: string): ObservationMessage =>
-    techniqueMessage({ id: uuidv7(), assetId: supportingAssetId, observedAt: new Date(), technique: 'T1003', tested, family: platform, scenario: 'scenario-a' });
+    techniqueMessage({ id: uuidv7(), assetId: supportingAssetId, observedAt: new Date(), technique: 'T1003', tested, platformType: platform, scenario: 'scenario-a' });
 
   const syncMisconfiguration = async (supportingAssetId: string, check: MisconfigurationCheck, kind: MisconfigurationKind, detail: string | null = null) => {
     if (check === 'reported-weakness') {
@@ -311,7 +311,7 @@ describe('Definition mapping', () => {
     const at = (minutes: number) => new Date(Date.UTC(2026, 11, 1, 0, minutes));
     const weakness = (id: string, assetId: string, minutes: number, extra: Partial<ObservationMessage> = {}): ObservationMessage =>
       ({ ...weaknessMessage({ id, assetId, observedAt: at(minutes), name: smb }), ...extra });
-    const effects = (controls: NonNullable<ObservationMessage['effects']>['controls']): Partial<ObservationMessage> => ({ effects: { controls } });
+    const effects = (degrades: NonNullable<ObservationMessage['effects']>['degrades']): Partial<ObservationMessage> => ({ effects: { degrades } });
     const smbAddress = { type: 'misconfiguration' as const, check: 'reported-weakness' as const, kind: 'reported_weakness' as const, detail: smb };
     const apply = (messages: ReadonlyArray<ObservationMessage>) => services.withOrigin(connectorOrigin).supportingAssets.applyObservations(connectorId, messages);
     const sourceValues = async (definitionId: string) => (await db
@@ -325,8 +325,9 @@ describe('Definition mapping', () => {
       const assetId = await asset();
 
       const [applied] = await apply([weakness('obs-1', assetId, 1, effects([
-        { id: 'OSH', techniques: [{ id: 'T1021.002', function: 'prevent' }, { id: 'T9999', function: 'prevent' }] },
-        { id: 'NOT-A-CONTROL' },
+        { control: 'OSH', function: 'prevent', technique: 'T1021.002' },
+        { control: 'OSH', function: 'prevent', technique: 'T9999' },
+        { control: 'NOT-A-CONTROL' },
       ]))]);
 
       expect(applied.answer).toEqual({ outcome: 'accepted', ignoredEffects: { controls: ['NOT-A-CONTROL'], techniques: ['T9999'] } });
@@ -344,7 +345,7 @@ describe('Definition mapping', () => {
 
     it('should keep a value while one open observation of its source carries it, and let it fall when none does', async () => {
       const [first, second] = [await asset(), await asset()];
-      const osh = effects([{ id: 'OSH' }]);
+      const osh = effects([{ control: 'OSH' }]);
       await fileObservations(services.withOrigin(connectorOrigin), connectorId, [weakness('obs-a', first, 1, osh), weakness('obs-b', second, 1, osh)]);
       const definitionId = await definitionOf('smb signing not required');
 
@@ -354,7 +355,7 @@ describe('Definition mapping', () => {
       await fileObservations(services.withOrigin(connectorOrigin), connectorId, [weakness('obs-a', first, 2)]);
       expect(await db.select().from(assetEvidenceSourceEffects)).toHaveLength(1);
       expect(await sourceValues(definitionId)).toEqual(['openaev:OSH:']);
-      await fileObservations(services.withOrigin(connectorOrigin), connectorId, [weakness('obs-a', first, 3, effects([{ id: 'NDR' }]))]);
+      await fileObservations(services.withOrigin(connectorOrigin), connectorId, [weakness('obs-a', first, 3, effects([{ control: 'NDR' }]))]);
       expect(await sourceValues(definitionId)).toEqual(['openaev:NDR:', 'openaev:OSH:']);
       await fileObservations(services.withOrigin(connectorOrigin), connectorId, [weakness('obs-a', first, 4, { status: 'withdrawn' })]);
       expect(await sourceValues(definitionId)).toEqual(['openaev:OSH:']);
@@ -369,7 +370,7 @@ describe('Definition mapping', () => {
     it('should keep a rule\'s value on a definition when the source\'s latest message names no effects, the source\'s values falling as changed', async () => {
       const assetId = await asset();
       await fileObservations(services.withOrigin(connectorOrigin), connectorId, [
-        weakness('obs-1', assetId, 1, effects([{ id: 'OSH', techniques: [{ id: 'T1021.002', function: 'prevent' }] }])),
+        weakness('obs-1', assetId, 1, effects([{ control: 'OSH', function: 'prevent', technique: 'T1021.002' }])),
       ]);
       await scoped().createMappingRule(ruleInput('SMB', await capabilityIdOf('NDR'), { name: { match: 'regex', value: '^smb' } }));
 
@@ -387,13 +388,13 @@ describe('Definition mapping', () => {
 
     it('should keep a value a person removed out when its source asserts it again, until a restore', async () => {
       const assetId = await asset();
-      await fileObservations(services.withOrigin(connectorOrigin), connectorId, [weakness('obs-1', assetId, 1, effects([{ id: 'OSH' }]))]);
+      await fileObservations(services.withOrigin(connectorOrigin), connectorId, [weakness('obs-1', assetId, 1, effects([{ control: 'OSH' }]))]);
       const definitionId = await definitionOf('smb signing not required');
       const value = { definitionId, capabilityId: await capabilityIdOf('OSH'), techniqueExternalId: null };
 
       await scoped().removeMappingValue(value);
       await fileObservations(services.withOrigin(connectorOrigin), connectorId, [weakness('obs-1', assetId, 2, { status: 'fixed' })]);
-      await fileObservations(services.withOrigin(connectorOrigin), connectorId, [weakness('obs-1', assetId, 3, effects([{ id: 'OSH' }]))]);
+      await fileObservations(services.withOrigin(connectorOrigin), connectorId, [weakness('obs-1', assetId, 3, effects([{ control: 'OSH' }]))]);
       expect((await scoped().getFindingMapping(smbAddress)).controls.map((control) => [control.externalId, control.removed])).toEqual([['OSH', true]]);
 
       await scoped().restoreMappingValue(value);

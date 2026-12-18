@@ -152,8 +152,8 @@ const TopControlsTable: FunctionComponent<{ organizationId?: string }> = ({ orga
   );
 };
 
-const expectationLabel = (expectation: Vulnerability['expectationType']): string | null => {
-  switch (expectation) {
+const functionLabel = (fn: Vulnerability['expectationType']): string | null => {
+  switch (fn) {
     case 'prevention': return t`Prevention`;
     case 'detection': return t`Detection`;
     case null: return null;
@@ -169,11 +169,11 @@ const VulnerabilityName: FunctionComponent<{ vulnerability: Vulnerability }> = (
       </span>
     );
   }
-  const expectation = expectationLabel(vulnerability.expectationType);
+  const label = functionLabel(vulnerability.expectationType);
   return (
     <span className="flex min-w-0 items-center gap-2">
       <span className="truncate font-medium">{vulnerability.mitreTechniqueExternalId} {vulnerability.mitreTechniqueName}</span>
-      {expectation !== null && <Chip label={expectation} />}
+      {label !== null && <Chip label={label} />}
     </span>
   );
 };

@@ -32,7 +32,6 @@ const UNMAPPED = {
     name: SMB,
     testsTechniques: null,
     testsFunction: null,
-    testsFamily: null,
     assets: 1,
   }],
   replacedBy: [],
@@ -44,7 +43,7 @@ const UNMAPPED = {
 describe('DefinitionMappingTab', () => {
   it('should say nothing false on an unmapped finding a rule already targets, which its source has not sent again', async () => {
     renderWithTrpc(
-      <DefinitionMappingTab address={{ type: 'misconfiguration', check: 'reported-weakness', kind: 'reported_weakness', detail: SMB }} groupsExpectations={false} />,
+      <DefinitionMappingTab address={{ type: 'misconfiguration', check: 'reported-weakness', kind: 'reported_weakness', detail: SMB }} groupsAttacks={false} />,
       { answers: { 'measurementRules.getFindingMapping': UNMAPPED, 'capabilities.hasManageSecurity': true } },
     );
 

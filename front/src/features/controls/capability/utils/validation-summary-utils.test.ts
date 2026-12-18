@@ -150,7 +150,7 @@ describe('summariseProvenPosture', () => {
     expect(posture.coverageRate).toBe(0);
   });
 
-  it('dates the posture on its most recent expectation, whatever order the cells arrive in', () => {
+  it('dates the posture on its most recent attack, whatever order the cells arrive in', () => {
     const posture = summariseProvenPosture([
       cell(0, 1, 1, '2026-08-11T00:00:00.000Z'),
       cell(1, 1, 1, '2026-08-16T00:00:00.000Z'),
@@ -160,7 +160,7 @@ describe('summariseProvenPosture', () => {
     expect(posture.latestProofAt).toEqual(new Date('2026-08-16T00:00:00.000Z'));
   });
 
-  it('ignores an undated expectation rather than letting it erase the date of the others', () => {
+  it('ignores an undated attack rather than letting it erase the date of the others', () => {
     const posture = summariseProvenPosture([
       cell(0, 1, 1, null),
       cell(1, 1, 1, '2026-08-16T00:00:00.000Z'),
@@ -187,7 +187,7 @@ describe('formatBoundedRate', () => {
     expect(formatBoundedRate(0)).toBe('0%');
   });
 
-  it('never rounds a rate up to a clean sweep while an expectation was missed', () => {
+  it('never rounds a rate up to a clean sweep while an attack was missed', () => {
     expect(formatBoundedRate(501 / 502)).toBe('>99%');
   });
 

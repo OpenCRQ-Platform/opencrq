@@ -28,7 +28,7 @@ export interface ProvenPosture {
   /** Techniques the catalogue credits the control with, tenant removals excluded. */
   credited: number,
   coverageRate: number,
-  /** Latest measurement across the counted expectations; null when none carried a date. */
+  /** Latest measurement across the counted attacks; null when none carried a date. */
   latestProofAt: Date | null,
 }
 
@@ -43,7 +43,7 @@ const latestOf = (cells: ReadonlyArray<ValidationCell>): Date | null =>
     return latest === null || at.getTime() > latest.getTime() ? at : latest;
   }, null);
 
-/** Share of the scenarios that held on one expectation. Scenarios vote, not assets. */
+/** Share of the scenarios that held on one attack. Scenarios vote, not assets. */
 export const cellSuccessRate = (cell: Pick<ValidationCell, 'validatedVotes' | 'totalVotes'>): number =>
   share(cell.validatedVotes, cell.totalVotes);
 

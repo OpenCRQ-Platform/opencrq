@@ -39,7 +39,7 @@ const OAEV_TENANT = 'oaev-main';
 const OLD_START = new Date('2026-09-01T00:00:00.000Z');
 const NEW_START = new Date('2026-09-10T00:00:00.000Z');
 
-/** The label a finding is read back under: technique, expectation type, platform type and scenario. */
+/** The label a finding is read back under: technique, function, control and scenario. */
 const attackLabel = (technique: string, platformType = 'EDR', scenarioId = 'scn-1', expectationType = 'detection') =>
   `${technique}/${expectationType}/${platformType}/${scenarioId}`;
 

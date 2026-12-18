@@ -80,7 +80,7 @@ describe('the chips', () => {
   const passed = { status: 'open', result: 'pass' } as const;
   const retired = { status: 'retired', result: 'pass' } as const;
 
-  it('offer Failed and Passed on an expectation only', () => {
+  it('offer Failed and Passed on an attack only', () => {
     expect(observationChipsOf(true)).toEqual(['all', 'open', 'closed', 'fail', 'warning', 'pass']);
     expect(observationChipsOf(false)).toEqual(['all', 'open', 'closed']);
   });

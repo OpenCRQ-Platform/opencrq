@@ -106,7 +106,7 @@ describe('Dashboard estate figure endpoints (HTTP/tRPC)', () => {
       expect(res.status).toBe(200);
       expect(res.json.result.data).toEqual({
         testedAssetCount: 1,
-        expectations: {
+        attacks: {
           prevention: { current: { held: 1, total: 1 }, previous: null },
           detection: { current: null, previous: null },
         },
@@ -118,7 +118,7 @@ describe('Dashboard estate figure endpoints (HTTP/tRPC)', () => {
 
       expect(res.json.result.data).toEqual({
         testedAssetCount: 0,
-        expectations: {
+        attacks: {
           prevention: { current: null, previous: null },
           detection: { current: null, previous: null },
         },

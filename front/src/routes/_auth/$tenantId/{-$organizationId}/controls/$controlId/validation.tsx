@@ -6,16 +6,14 @@ import {
   capabilityValidationEvidenceListSearchSchema,
 } from '../../../../../../features/controls/capability/capability-validation-evidence-list-search';
 import { useCapabilityValidation } from '../../../../../../features/controls/capability/hooks/use-capability-validation';
-import { isSimulationReachable } from '../../../../../../features/controls/capability/utils/function-posture-utils';
 import { Route as ControlRoute } from './route';
 
 const CapabilityValidationPage = () => {
   const { capability } = ControlRoute.useLoaderData();
-  const { isAvailable } = useCapabilityValidation(capability.id, isSimulationReachable(capability));
+  const { isAvailable } = useCapabilityValidation(capability.id);
 
-  // The tab that leads here is absent without a simulation connector, and for a control out of
-  // simulation reach, so a bookmarked URL must not resurrect the page: there would be nothing to
-  // list, and the read would run for nothing.
+  // The tab that leads here is absent without a simulation connector, so a bookmarked URL must not
+  // resurrect the page: there would be nothing to list, and the read would run for nothing.
   if (isAvailable === false) {
     return <Navigate from="/$tenantId/{-$organizationId}/controls/$controlId" to="overview" replace />;
   }
@@ -24,10 +22,7 @@ const CapabilityValidationPage = () => {
   }
 
   return (
-    <CapabilityValidationEvidence
-      capabilityId={capability.id}
-      securityPlatformFamilies={capability.securityPlatformFamilies}
-    />
+    <CapabilityValidationEvidence capabilityId={capability.id} />
   );
 };
 

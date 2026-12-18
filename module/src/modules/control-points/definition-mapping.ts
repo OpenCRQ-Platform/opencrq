@@ -16,7 +16,6 @@ export interface MappingDefinition {
   name: string,
   testsTechniques: Array<string> | null,
   testsFunction: ExpectationFunction | null,
-  testsFamily: string | null,
   /** The control an attack's cell tests, null on any other kind. */
   attackCapabilityId: string | null,
   /** The assets its findings sit on. */
@@ -95,7 +94,7 @@ export interface MappedControl extends MappedValue {
   /** The control a mapped layer belongs to, null on a control. */
   layerOf: string | null,
   effect: MappingEffect,
-  /** The share of the asset a pass speaks for, set only where the expectation measures. */
+  /** The share of the asset a pass speaks for, set only where the attack measures. */
   reach: number | null,
 }
 

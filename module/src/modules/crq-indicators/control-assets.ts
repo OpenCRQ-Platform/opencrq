@@ -88,7 +88,7 @@ export interface CountedCheck {
   evidenceId: string,
   isExposed: boolean,
   observedAt: Date,
-  /** An expectation's result ages against the validity; a defect stands while its observation is open. */
+  /** An attack's result ages against the validity; a defect stands while its observation is open. */
   ages: boolean,
 }
 

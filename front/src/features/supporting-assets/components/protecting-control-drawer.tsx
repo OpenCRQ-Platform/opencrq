@@ -235,7 +235,7 @@ const OpenAevResultsTitle: FunctionComponent = () => (
       </TooltipTrigger>
       <TooltipContent side="top" className="max-w-75">
         <Trans>
-          Attacks OpenAEV simulated on the techniques this control covers, read from the security platforms that implement it.
+          Attacks OpenAEV simulated on the techniques this control covers, read from the tests that ran against it.
           “Prevented 1/2”: one attack in two was blocked. The fleet gathers every asset of the scope.
         </Trans>
       </TooltipContent>

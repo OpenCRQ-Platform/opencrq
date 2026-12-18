@@ -93,7 +93,7 @@ describe('A control\'s verdict on an asset, read from the mapping and the observ
     const assetId = await asset();
     await openaev([
       tlsPqcMessage({ id: 'hybrid-443', assetId, observedAt: daysAgo(1), kind: 'no_hybrid_key_exchange', port: 443, failed: true }),
-      { ...weaknessMessage({ id: 'smb', assetId, observedAt: daysAgo(1), name: 'SMB signing not required' }), effects: { controls: [{ id: 'OSH' }] } },
+      { ...weaknessMessage({ id: 'smb', assetId, observedAt: daysAgo(1), name: 'SMB signing not required' }), effects: { degrades: [{ control: 'OSH' }] } },
     ]);
     expect(await verdictOf(assetId, 'DIT-PQC')).toEqual([{ verdict: 'failed', expired: false, kind: 'no_hybrid_key_exchange' }]);
     expect(await failingCounts()).toEqual(['DIT-PQC:1', 'OSH:1']);
@@ -101,7 +101,7 @@ describe('A control\'s verdict on an asset, read from the mapping and the observ
     await admin().supportingAssets.dismissEvidence({
       evidenceId: await evidenceOf(assetId, 'hybrid key exchange'), dismissalType: 'risk_accepted', reasonCode: 'wont_fix', reason: 'Accepted', changedByUserId: adminId,
     });
-    await openaev([{ ...weaknessMessage({ id: 'smb', assetId, observedAt: new Date(), name: 'SMB signing not required', fixed: true }), effects: { controls: [{ id: 'OSH' }] } }]);
+    await openaev([{ ...weaknessMessage({ id: 'smb', assetId, observedAt: new Date(), name: 'SMB signing not required', fixed: true }), effects: { degrades: [{ control: 'OSH' }] } }]);
 
     expect(await verdictOf(assetId, 'DIT-PQC')).toEqual([]);
     expect(await verdictOf(assetId, 'OSH')).toEqual([]);
@@ -109,13 +109,13 @@ describe('A control\'s verdict on an asset, read from the mapping and the observ
     expect(await admin().crqIndicators.getAssetControlVerdict({ supportingAssetId: assetId, capabilityExternalId: 'DIT-PQC' })).toBe('untested');
   });
 
-  it('should age each observation of an expectation on its own against the window, a defect never, and nothing without a window', async () => {
+  it('should age each observation of an attack on its own against the window, a defect never, and nothing without a window', async () => {
     const [mixed, stale] = [await asset(), await asset()];
     await openaev([
       tlsPqcMessage({ id: 'mixed-hybrid', assetId: mixed, observedAt: daysAgo(40), kind: 'no_hybrid_key_exchange', port: 443, failed: true }),
       tlsPqcMessage({ id: 'mixed-tls13', assetId: mixed, observedAt: daysAgo(1), kind: 'no_tls13', port: 443, failed: false }),
       tlsPqcMessage({ id: 'stale-hybrid', assetId: stale, observedAt: daysAgo(40), kind: 'no_hybrid_key_exchange', port: 443, failed: true }),
-      { ...weaknessMessage({ id: 'smb', assetId: stale, observedAt: daysAgo(400), name: 'SMB signing not required' }), effects: { controls: [{ id: 'OSH' }] } },
+      { ...weaknessMessage({ id: 'smb', assetId: stale, observedAt: daysAgo(400), name: 'SMB signing not required' }), effects: { degrades: [{ control: 'OSH' }] } },
     ]);
     const verdict = (supportingAssetId: string) => admin().crqIndicators.getAssetControlVerdict({ supportingAssetId, capabilityExternalId: 'DIT-PQC' });
 
@@ -127,11 +127,11 @@ describe('A control\'s verdict on an asset, read from the mapping and the observ
     expect([await verdict(mixed), await verdict(stale)]).toEqual(['failed', 'failed']);
   });
 
-  it('should drop from the engine count and from the asset\'s protection a failing expectation past the window, never a defect', async () => {
+  it('should drop from the engine count and from the asset\'s protection a failing attack past the window, never a defect', async () => {
     const stale = await asset();
     await openaev([
       tlsPqcMessage({ id: 'stale-hybrid', assetId: stale, observedAt: daysAgo(40), kind: 'no_hybrid_key_exchange', port: 443, failed: true }),
-      { ...weaknessMessage({ id: 'smb', assetId: stale, observedAt: daysAgo(400), name: 'SMB signing not required' }), effects: { controls: [{ id: 'OSH' }] } },
+      { ...weaknessMessage({ id: 'smb', assetId: stale, observedAt: daysAgo(400), name: 'SMB signing not required' }), effects: { degrades: [{ control: 'OSH' }] } },
     ]);
 
     expect(await failingCounts(daysAgo(30))).toEqual(['OSH:1']);
@@ -164,7 +164,7 @@ describe('A control\'s verdict on an asset, read from the mapping and the observ
       url: OBSERVATIONS_PATH,
       headers: { 'content-type': 'application/json', authorization: `Bearer ${plainToken}` },
       payload: JSON.stringify({ messages: [{
-        version: OBSERVATION_MESSAGE_VERSION, id: 'w-1', observedAt, asset: { assetId }, kind: 'misconfiguration', subject: { code: 'SMB-SIGNING-OFF' }, status, effects: { controls: [{ id: 'OSH' }] },
+        version: OBSERVATION_MESSAGE_VERSION, id: 'w-1', observedAt, asset: { assetId }, kind: 'misconfiguration', subject: { code: 'SMB-SIGNING-OFF' }, status, effects: { degrades: [{ control: 'OSH' }] },
       }] }),
     })).json()).answers;
 
@@ -180,7 +180,7 @@ describe('A control\'s verdict on an asset, read from the mapping and the observ
 
   it('should move the control a replace rule names in place of the source\'s from the next message, and bring the source\'s back with the message after its disabling', async () => {
     const assetId = await asset();
-    const smb = (days: number) => openaev([{ ...weaknessMessage({ id: 'smb', assetId, observedAt: daysAgo(days), name: 'SMB signing not required' }), effects: { controls: [{ id: 'OSH' }] } }]);
+    const smb = (days: number) => openaev([{ ...weaknessMessage({ id: 'smb', assetId, observedAt: daysAgo(days), name: 'SMB signing not required' }), effects: { degrades: [{ control: 'OSH' }] } }]);
     await smb(3);
     expect(await failingCounts()).toEqual(['OSH:1']);
 
@@ -200,7 +200,7 @@ describe('A control\'s verdict on an asset, read from the mapping and the observ
     expect(await verdictOf(assetId, 'NDR')).toEqual([]);
   });
 
-  it('should count a rule on a source, a sub-source, a code or a name as it counts one on what an expectation tests', async () => {
+  it('should count a rule on a source, a sub-source, a code or a name as it counts one on what an attack tests', async () => {
     const [named, coded, nuclei, checked] = [await asset(), await asset(), await asset(), await asset()];
     const rule = async (name: string, externalId: string, parts: Parameters<typeof ruleInput>[2]) =>
       admin().controlPoints.createMappingRule(ruleInput(name, await capabilityIdOf(externalId), parts));
@@ -226,8 +226,8 @@ describe('A control\'s verdict on an asset, read from the mapping and the observ
   it('should count once on the asset\'s protection a finding two source findings observe, the failing observation winning', async () => {
     const assetId = await asset();
     await openaev([
-      { ...weaknessMessage({ id: 'smb-a', assetId, observedAt: daysAgo(2), name: 'SMB signing not required' }), effects: { controls: [{ id: 'OSH' }] } },
-      { ...weaknessMessage({ id: 'smb-b', assetId, observedAt: daysAgo(1), name: 'SMB signing not required' }), effects: { controls: [{ id: 'OSH' }] } },
+      { ...weaknessMessage({ id: 'smb-a', assetId, observedAt: daysAgo(2), name: 'SMB signing not required' }), effects: { degrades: [{ control: 'OSH' }] } },
+      { ...weaknessMessage({ id: 'smb-b', assetId, observedAt: daysAgo(1), name: 'SMB signing not required' }), effects: { degrades: [{ control: 'OSH' }] } },
       tlsPqcMessage({ id: 'hybrid-a', assetId, observedAt: daysAgo(2), kind: 'no_hybrid_key_exchange', port: 443, failed: true }),
       tlsPqcMessage({ id: 'hybrid-b', assetId, observedAt: daysAgo(1), kind: 'no_hybrid_key_exchange', port: 443, failed: false }),
     ]);
@@ -240,7 +240,7 @@ describe('A control\'s verdict on an asset, read from the mapping and the observ
 
   it('should list what a misconfiguration counts against from its definition\'s mapping, a replace rule taking the source\'s place', async () => {
     const assetId = await asset();
-    const smbMessage = (days: number) => ({ ...weaknessMessage({ id: 'smb', assetId, observedAt: daysAgo(days), name: 'SMB signing not required' }), effects: { controls: [{ id: 'OSH' as const }] } });
+    const smbMessage = (days: number) => ({ ...weaknessMessage({ id: 'smb', assetId, observedAt: daysAgo(days), name: 'SMB signing not required' }), effects: { degrades: [{ control: 'OSH' as const }] } });
     await openaev([smbMessage(3), tlsPqcMessage({ id: 'hybrid', assetId, observedAt: daysAgo(1), kind: 'no_hybrid_key_exchange', port: 443, failed: true })]);
     const targetsOf = async (ref: CheckRef) =>
       (await admin().controlPoints.getMisconfigurationTargets(ref))
@@ -264,7 +264,7 @@ describe('A control\'s verdict on an asset, read from the mapping and the observ
 
   it('should read only its own tenant\'s mapping, observations and counts where another tenant holds the same definition and mapping', async () => {
     const assetId = await asset();
-    await openaev([{ ...weaknessMessage({ id: 'smb', assetId, observedAt: daysAgo(1), name: 'SMB signing not required' }), effects: { controls: [{ id: 'OSH' }] } }]);
+    await openaev([{ ...weaknessMessage({ id: 'smb', assetId, observedAt: daysAgo(1), name: 'SMB signing not required' }), effects: { degrades: [{ control: 'OSH' }] } }]);
     const own = { tenantId, origin: adminOrigin, assetId };
 
     const other = await createTenantWithAdmin(services);
@@ -277,7 +277,7 @@ describe('A control\'s verdict on an asset, read from the mapping and the observ
     const otherConnector: EventOrigin = { type: 'connector', serviceAccountId: otherBot, tenantId: other.tenantId };
     const otherConnectorId = (await services.withOrigin(otherConnector).integrationSettings.getConnectorId('openaev'))!;
     await fileObservations(services.withOrigin(otherConnector), otherConnectorId, [
-      { ...weaknessMessage({ id: 'smb', assetId: otherAssetId, observedAt: daysAgo(1), name: 'SMB signing not required' }), effects: { controls: [{ id: 'OSH' }] } },
+      { ...weaknessMessage({ id: 'smb', assetId: otherAssetId, observedAt: daysAgo(1), name: 'SMB signing not required' }), effects: { degrades: [{ control: 'OSH' }] } },
     ]);
 
     const definitionsOf = async (origin: EventOrigin) => (await definitionsDecidingControls(repositoryContextOf(db, origin))).map((row) => row.id);

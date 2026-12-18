@@ -88,8 +88,6 @@ const LINE: ValidationEvidenceLine = {
   assetCounts: { validated: 120, contradicted: 0 },
 };
 
-const FAMILIES = [{ id: 'family-edr', platformTypeKey: 'EDR', name: 'Endpoint detection' }];
-
 const TECHNIQUES = [{ externalId: 'T1027', name: 'Obfuscated Files or Information' }, { externalId: 'T1055', name: 'Process Injection' }];
 
 const answer = (items: Array<ValidationEvidenceLine>, unfilteredTotal = items.length) => ({ items, total: items.length, unfilteredTotal });
@@ -97,7 +95,7 @@ const answer = (items: Array<ValidationEvidenceLine>, unfilteredTotal = items.le
 const LINES_PATH = 'controlValidation.listControlValidationEvidence';
 
 const evidence = () => (
-  <CapabilityValidationEvidence capabilityId="00000000-0000-0000-0000-0000000000c1" securityPlatformFamilies={FAMILIES} />
+  <CapabilityValidationEvidence capabilityId="00000000-0000-0000-0000-0000000000c1" />
 );
 
 const renderEvidence = (lines: unknown = answer([LINE])) => {
@@ -152,17 +150,17 @@ describe('CapabilityValidationEvidence', () => {
   });
 
   it('should ask the server for the lines the address filters on', async () => {
-    search = { technique: 'T1055', function: 'detect', result: 'contradicted', family: 'EDR' };
+    search = { technique: 'T1055', function: 'detect', result: 'contradicted' };
     const { askedInput } = renderEvidence();
 
-    await waitFor(() => expect(askedInput()).toMatchObject({ technique: 'T1055', function: 'detect', result: 'contradicted', securityPlatformType: 'EDR', page: 1 }));
+    await waitFor(() => expect(askedInput()).toMatchObject({ technique: 'T1055', function: 'detect', result: 'contradicted', page: 1 }));
   });
 
   it('should ask for every line when the address filters on nothing, or on values it cannot hold', async () => {
-    search = { technique: '00000000-0000-0000-0000-0000000000a1', function: 'bogus', result: 'bogus', family: 'XDR' };
+    search = { technique: '00000000-0000-0000-0000-0000000000a1', function: 'bogus', result: 'bogus' };
     const { askedInput } = renderEvidence();
 
-    await waitFor(() => expect(askedInput()).toMatchObject({ technique: undefined, function: undefined, result: undefined, securityPlatformType: undefined }));
+    await waitFor(() => expect(askedInput()).toMatchObject({ technique: undefined, function: undefined, result: undefined }));
   });
 
   it('should offer the techniques of the lines by name, and write the one picked into the address', async () => {

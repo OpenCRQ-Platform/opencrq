@@ -6,19 +6,19 @@ import { Link } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
 import type { FunctionComponent, ReactElement, ReactNode } from 'react';
 import type { ColumnDefWithOptionsHeader } from '../../../components/ui/data-table-types';
-import type { ExpectationControl, ExpectationFindingReading, TestExpectation } from '../expectation-reading-utils';
+import type { AttackControl, AttackFindingReading, AttackTest } from '../attack-reading-utils';
 import { DataPageLayout } from '../../../components/ui/data-page-layout';
 import { EmptyValue } from '../../../components/ui/empty-value';
 import { useTRPC } from '../../../lib';
 import { formatDate, getExpectationTypeLabel } from '../../../utils';
-import { countedControlOf } from '../expectation-reading-utils';
-import { estateReadingLabel, expectationEffectLabel, expectationResultLabel } from '../expectation-vocabulary';
+import { countedControlOf } from '../attack-reading-utils';
+import { attackEffectLabel, attackResultLabel, estateReadingLabel } from '../attack-vocabulary';
 import { testLinkOf } from '../misconfiguration-reading-utils';
 import { DossierCard } from './dossier-card';
 import { EstateReadingLabel } from './estate-reading-hint';
 import { DossierField } from './dossier-field';
 
-const COLUMN_SIZES = { current: 132, expectation: 200, here: 180, estate: 180, platform: 200 };
+const COLUMN_SIZES = { current: 132, function: 200, here: 180, estate: 180, platform: 200 };
 
 const linkClassName = 'inline-flex items-center gap-1.5 text-filigran-brand-primary underline-offset-4 hover:underline';
 
@@ -28,12 +28,12 @@ const CardFooterLink: FunctionComponent<{ children: ReactNode }> = ({ children }
 
 const RESULT_SEVERITY: Record<'held' | 'got_through', ChipSeverity> = { held: 'low', got_through: 'critical' };
 
-const EFFECT_SEVERITY: Partial<Record<ExpectationControl['effect'], ChipSeverity>> = { lowers: 'critical', upholds: 'low' };
+const EFFECT_SEVERITY: Partial<Record<AttackControl['effect'], ChipSeverity>> = { lowers: 'critical', upholds: 'low' };
 
 /** A table row is keyed by `id`. */
-type ExpectationRow = TestExpectation & { id: string };
+type AttackRow = AttackTest & { id: string };
 
-const expectationColumns = (tenantId: string): Array<ColumnDefWithOptionsHeader<ExpectationRow, unknown>> => [
+const attackColumns = (tenantId: string): Array<ColumnDefWithOptionsHeader<AttackRow, unknown>> => [
   {
     id: 'current',
     header: () => <span className="sr-only">{t`This finding`}</span>,
@@ -44,10 +44,10 @@ const expectationColumns = (tenantId: string): Array<ColumnDefWithOptionsHeader<
     cell: ({ row }): ReactElement | null => (row.original.current ? <Chip label={t`This finding`} /> : null),
   },
   {
-    id: 'expectation',
+    id: 'function',
     accessorFn: (row) => row.expectationType,
-    header: t`Expectation`,
-    size: COLUMN_SIZES.expectation,
+    header: t`Function`,
+    size: COLUMN_SIZES.function,
     cell: ({ row }): ReactElement => {
       const { evidenceId, expectationType, current } = row.original;
       const label = getExpectationTypeLabel(expectationType);
@@ -71,7 +71,7 @@ const expectationColumns = (tenantId: string): Array<ColumnDefWithOptionsHeader<
     size: COLUMN_SIZES.here,
     cell: ({ row }): ReactElement => {
       const { expectationType, result } = row.original;
-      const label = expectationResultLabel(expectationType, result?.verdict ?? null);
+      const label = attackResultLabel(expectationType, result?.verdict ?? null);
       return result === null
         ? <span className="text-default-secondary">{label}</span>
         : <Chip severity={RESULT_SEVERITY[result.verdict]} label={label} />;
@@ -100,16 +100,16 @@ const expectationColumns = (tenantId: string): Array<ColumnDefWithOptionsHeader<
   },
 ];
 
-interface TestExpectationsCardProps {
+interface AttackTestsCardProps {
   tenantId: string,
-  expectations: Array<TestExpectation>,
+  attacks: Array<AttackTest>,
   testName: string | null,
   lastRun: Date | string | null,
   testLink: string | null,
 }
 
-const TestExpectationsCard: FunctionComponent<TestExpectationsCardProps> = ({ tenantId, expectations, testName, lastRun, testLink }) => (
-  <DossierCard label={t`The test's expectations`}>
+const AttackTestsCard: FunctionComponent<AttackTestsCardProps> = ({ tenantId, attacks, testName, lastRun, testLink }) => (
+  <DossierCard label={t`The test's attacks`}>
     {(testName !== null || lastRun !== null) && (
       <div className="flex flex-wrap items-center gap-2">
         {testName !== null && <Chip label={testName} />}
@@ -117,9 +117,9 @@ const TestExpectationsCard: FunctionComponent<TestExpectationsCardProps> = ({ te
       </div>
     )}
     <DataPageLayout
-      data={expectations.map((expectation) => ({ ...expectation, id: expectation.evidenceId }))}
-      columns={expectationColumns(tenantId)}
-      storageKey="expectation-finding-expectations"
+      data={attacks.map((attack) => ({ ...attack, id: attack.evidenceId }))}
+      columns={attackColumns(tenantId)}
+      storageKey="attack-finding-attacks"
       enableSorting={false}
       hideToolbar
       hidePagination
@@ -137,12 +137,12 @@ const TestExpectationsCard: FunctionComponent<TestExpectationsCardProps> = ({ te
   </DossierCard>
 );
 
-const controlChipLabel = (control: Pick<ExpectationControl, 'externalId' | 'name'>): string => `${control.externalId} ${control.name}`;
+const controlChipLabel = (control: Pick<AttackControl, 'externalId' | 'name'>): string => `${control.externalId} ${control.name}`;
 
 const CountsAgainstCard: FunctionComponent<{
   tenantId: string,
   securityPlatformType: string | null,
-  controls: ExpectationFindingReading['controls'],
+  controls: AttackFindingReading['controls'],
 }> = ({ tenantId, securityPlatformType, controls }) => {
   const label = t`What it counts against`;
   const counted = countedControlOf(controls);
@@ -165,7 +165,7 @@ const CountsAgainstCard: FunctionComponent<{
         <DossierField label={t`Control`} className="col-span-2"><Chip label={controlChipLabel(shown)} /></DossierField>
         {securityPlatformType && <DossierField label={t`Control tested`}><Chip label={securityPlatformType} /></DossierField>}
         <DossierField label={t`On this asset`}>
-          <Chip severity={EFFECT_SEVERITY[shown.effect]} label={expectationEffectLabel(shown.effect)} />
+          <Chip severity={EFFECT_SEVERITY[shown.effect]} label={attackEffectLabel(shown.effect)} />
         </DossierField>
         {others.length > 0 && (
           <DossierField label={t`Also read into`} className="col-span-2">
@@ -175,7 +175,7 @@ const CountsAgainstCard: FunctionComponent<{
       </div>
       {counted === null && (
         <Text variant="content-compact" className="text-default-secondary">
-          <Trans>No control this test counts for covers this technique for this expectation, so the result changes no risk figure.</Trans>
+          <Trans>No control this test counts for covers this technique for this function, so the result changes no risk figure.</Trans>
         </Text>
       )}
       <CardFooterLink>
@@ -187,16 +187,16 @@ const CountsAgainstCard: FunctionComponent<{
   );
 };
 
-interface ExpectationOverviewProps {
+interface AttackOverviewProps {
   evidenceId: string,
   tenantId: string,
   organizationId: string | null,
 }
 
-export const ExpectationOverview: FunctionComponent<ExpectationOverviewProps> = ({ evidenceId, tenantId, organizationId }) => {
+export const AttackOverview: FunctionComponent<AttackOverviewProps> = ({ evidenceId, tenantId, organizationId }) => {
   const trpc = useTRPC();
   const { data: finding } = useQuery(trpc.supportingAssets.getEvidenceDetail.queryOptions({ evidenceId }));
-  const { data: reading } = useQuery(trpc.controlValidation.getExpectationFindingReading.queryOptions({ evidenceId, organizationId }));
+  const { data: reading } = useQuery(trpc.controlValidation.getAttackFindingReading.queryOptions({ evidenceId, organizationId }));
 
   if (!finding || !reading) {
     return null;
@@ -205,9 +205,9 @@ export const ExpectationOverview: FunctionComponent<ExpectationOverviewProps> = 
 
   return (
     <div className="flex flex-col gap-5">
-      <TestExpectationsCard
+      <AttackTestsCard
         tenantId={tenantId}
-        expectations={reading.expectations}
+        attacks={reading.attacks}
         testName={finding.sourceScenarioName}
         // The latest of every test the finding's sources sent, which the sync advances on each of them.
         lastRun={finding.evaluatedAt}

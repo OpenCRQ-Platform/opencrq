@@ -49,7 +49,6 @@ describe('findingDefinitionOfMessage', () => {
         description: 'Public read.',
         testsTechniques: null,
         testsFunction: null,
-        testsFamily: null,
         attackCapabilityId: null,
         attackFunction: null,
         attackTechnique: null,
@@ -68,7 +67,6 @@ describe('findingDefinitionOfMessage', () => {
         name: 'PowerShell',
         testsTechniques: ['T1059.001'],
         testsFunction: 'prevent',
-        testsFamily: null,
         attackCapabilityId: 'capability-1',
         attackFunction: 'prevent',
         attackTechnique: 'T1059.001',
@@ -137,12 +135,12 @@ describe('attackCellIdentifier', () => {
 });
 
 describe('definitionTestsDiffer', () => {
-  const tests = { testsTechniques: ['T1059.001'], testsFunction: 'prevent' as const, testsFamily: 'EDR' };
+  const tests = { testsTechniques: ['T1059.001'], testsFunction: 'prevent' as const };
 
-  it('compares the techniques, the function and the family', () => {
+  it('compares the techniques and the function', () => {
     expect(definitionTestsDiffer(tests, { ...tests, testsTechniques: ['T1059.001'] })).toBe(false);
-    expect(definitionTestsDiffer(tests, { ...tests, testsFamily: 'NDR' })).toBe(true);
+    expect(definitionTestsDiffer(tests, { ...tests, testsFunction: 'detect' })).toBe(true);
     expect(definitionTestsDiffer(tests, { ...tests, testsTechniques: ['T1059.001', 'T1078'] })).toBe(true);
-    expect(definitionTestsDiffer({ testsTechniques: null, testsFunction: null, testsFamily: null }, { testsTechniques: null, testsFunction: null, testsFamily: null })).toBe(false);
+    expect(definitionTestsDiffer({ testsTechniques: null, testsFunction: null }, { testsTechniques: null, testsFunction: null })).toBe(false);
   });
 });

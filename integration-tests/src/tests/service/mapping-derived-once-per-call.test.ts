@@ -55,7 +55,7 @@ describe('The mapping of a definition derived once per call', () => {
 
   const send = (...messages: Array<ObservationMessage>) => fileObservations(services.withOrigin(connectorOrigin), connectorId, messages);
 
-  const effects = (...controls: Array<string>): Partial<ObservationMessage> => ({ effects: { controls: controls.map((id) => ({ id })) } });
+  const effects = (...controls: Array<string>): Partial<ObservationMessage> => ({ effects: { degrades: controls.map((control) => ({ control })) } });
 
   const mapping = async () => (await db
     .select({ origin: findingDefinitionMappings.origin, source: findingDefinitionMappings.source, name: findingDefinitionMappings.ruleName, mode: findingDefinitionMappings.ruleMode, control: controlCapabilities.externalId })

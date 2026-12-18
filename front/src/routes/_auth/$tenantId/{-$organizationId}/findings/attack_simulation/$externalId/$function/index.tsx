@@ -1,0 +1,7 @@
+import { createFileRoute, redirect } from '@tanstack/react-router';
+
+export const Route = createFileRoute('/_auth/$tenantId/{-$organizationId}/findings/attack_simulation/$externalId/$function/')({
+  loader: () => {
+    throw redirect({ from: '/$tenantId/{-$organizationId}/findings/attack_simulation/$externalId/$function', to: 'overview' });
+  },
+});

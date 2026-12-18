@@ -609,7 +609,7 @@ describe('Control Validation Service', () => {
       expect(pastTheEnd).toEqual({ items: [], total: 1, unfilteredTotal: 2 });
     });
 
-    it('keeps the lines of one function, one result and one platform family, alone or together', async () => {
+    it('keeps the lines of one function and one result, alone or together', async () => {
       const held = await createAsset('Held workstation');
       const breached = await createAsset('Breached workstation');
       await insertMeasuredResult('dismissed', { supportingAssetId: held });
@@ -620,7 +620,7 @@ describe('Control Validation Service', () => {
       });
       const read = services.withOrigin(adminOrigin).controlValidation;
       await votesForEdr();
-      const filteredOn = async (filters: { function?: 'prevent' | 'detect', result?: 'validated' | 'contradicted', securityPlatformType?: string }) => {
+      const filteredOn = async (filters: { function?: 'prevent' | 'detect', result?: 'validated' | 'contradicted' }) => {
         const page = await read.listControlValidationEvidence(edrCapabilityId, undefined, { page: 1, limit: 50, sortBy: 'scenario', sortDesc: false, ...filters });
         return { total: page.total, unfilteredTotal: page.unfilteredTotal, lines: page.items.map((line) => `${line.techniqueExternalId} ${line.function} ${line.securityPlatformType}`) };
       };
@@ -629,8 +629,7 @@ describe('Control Validation Service', () => {
       expect(await filteredOn({ function: 'prevent' })).toEqual({ total: 1, unfilteredTotal: 3, lines: ['T1027 prevent EDR'] });
       expect(await filteredOn({ result: 'contradicted' })).toEqual({ total: 2, unfilteredTotal: 3, lines: ['T1003 detect SIEM', 'T1027 prevent EDR'] });
       expect(await filteredOn({ result: 'validated' })).toEqual({ total: 1, unfilteredTotal: 3, lines: ['T1003 detect EDR'] });
-      expect(await filteredOn({ securityPlatformType: 'SIEM' })).toEqual({ total: 1, unfilteredTotal: 3, lines: ['T1003 detect SIEM'] });
-      expect(await filteredOn({ function: 'detect', result: 'contradicted', securityPlatformType: 'EDR' })).toEqual({ total: 0, unfilteredTotal: 3, lines: [] });
+      expect(await filteredOn({ function: 'detect', result: 'contradicted' })).toEqual({ total: 1, unfilteredTotal: 3, lines: ['T1003 detect SIEM'] });
     });
 
     it('names the techniques the control\'s lines are filed on, and the parent of a sub-technique it scores on its own', async () => {

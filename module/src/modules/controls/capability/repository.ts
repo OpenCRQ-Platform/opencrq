@@ -345,7 +345,7 @@ export const controlCapabilityRepository = defineRepository({
       .limit(1)
       .then((rows) => toProvenance(rows.at(0)));
 
-    const [assessment, provenance, derivedProvenance, sources, rungs, catalogueEdges, overrides, crosswalk, securityPlatformFamilies, protectedFamilies, rendersUnusable] = await Promise.all([
+    const [assessment, provenance, derivedProvenance, sources, rungs, catalogueEdges, overrides, crosswalk, protectedFamilies, rendersUnusable] = await Promise.all([
       tenantId
         ? db
           .select({
@@ -421,16 +421,6 @@ export const controlCapabilityRepository = defineRepository({
         .from(views.controlCapabilityCrosswalk)
         .where(eq(views.controlCapabilityCrosswalk.capabilityId, id))
         .orderBy(asc(views.controlCapabilityCrosswalk.framework)),
-      db
-        .select({
-          id: views.securityPlatformFamilies.id,
-          name: views.securityPlatformFamilies.name,
-          platformTypeKey: views.securityPlatformFamilies.platformTypeKey,
-        })
-        .from(views.securityPlatformFamilyControls)
-        .innerJoin(views.securityPlatformFamilies, eq(views.securityPlatformFamilies.id, views.securityPlatformFamilyControls.familyId))
-        .where(eq(views.securityPlatformFamilyControls.capabilityId, id))
-        .orderBy(...orderByFolded(views.securityPlatformFamilies.nameFolded, views.securityPlatformFamilies.name, false)),
       // Catalogue reference, the same for every tenant, so the read carries no tenant scoping.
       db
         .select({ categoryId: views.controlCapabilityProtectedFamilies.categoryId })
@@ -547,7 +537,6 @@ export const controlCapabilityRepository = defineRepository({
       rungs,
       edges,
       crosswalk,
-      securityPlatformFamilies,
       protectedFamilies: protectedFamilies.map((row) => row.categoryId),
       rendersUnusable,
       parent,

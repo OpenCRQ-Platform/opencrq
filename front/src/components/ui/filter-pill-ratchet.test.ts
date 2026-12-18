@@ -13,7 +13,7 @@ const PENDING: Record<string, number> = {
   'features/asset-dependencies/components/supporting-asset-candidates.tsx': 2,
   'features/compliance-assessments/components/compliance-assessments-page.tsx': 1,
   'features/controls/capability/components/capabilities-data-table.tsx': 1,
-  'features/controls/capability/components/capability-validation-evidence.tsx': 3,
+  'features/controls/capability/components/capability-validation-evidence.tsx': 2,
   'features/jobs/components/runs-page.tsx': 1,
   'features/mitre-attack/components/related-techniques-table.tsx': 1,
   'features/primary-assets/components/primary-assets-data-table.tsx': 2,

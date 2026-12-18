@@ -11,7 +11,7 @@ import {
 } from '../../modules/mitre-attack/data/mitre-techniques';
 import { SupportingAsset_CoreBanking } from './ids';
 
-export interface AcmeExpectationFindingSpec {
+export interface AcmeAttackFindingSpec {
   assetId: string,
   techniqueId: string,
   expectationType: ExpectationType,
@@ -30,7 +30,7 @@ interface HostRun {
   held: boolean,
   createdDaysAgo: number,
   /**
-   * The run's test when it shares one with a run of the other expectation type: one OpenAEV inject
+   * The run's test when it shares one with a run of the other function: one OpenAEV inject
    * expects both a prevention and a detection. A shared test never holds two runs of one type, which
    * would merge their votes.
    */
@@ -68,7 +68,7 @@ const HOST_RUNS: Array<HostRun> = [
   { techniqueId: TECHNIQUE_T1055, scenarioName: 'Process injection simulation', expectationType: 'detection', securityPlatformType: 'EDR', held: true, createdDaysAgo: 8, test: 'process-injection-edr' },
 ];
 
-const hostRunSpec = (run: HostRun, index: number): AcmeExpectationFindingSpec => {
+const hostRunSpec = (run: HostRun, index: number): AcmeAttackFindingSpec => {
   const key = `openaev-cbs-${run.test ?? String(index + 1).padStart(3, '0')}`;
   return {
     assetId: SupportingAsset_CoreBanking,
@@ -86,7 +86,7 @@ const hostRunSpec = (run: HostRun, index: number): AcmeExpectationFindingSpec =>
  * Every result sits on Core Banking, Acme's one host in OpenAEV's inventory: a connector files a test
  * on the endpoint its agent ran on, and the per-host reading counts hosts alone.
  */
-export const ACME_EXPECTATION_FINDING_SPECS: Array<AcmeExpectationFindingSpec> = [
+export const ACME_ATTACK_FINDING_SPECS: Array<AcmeAttackFindingSpec> = [
   {
     assetId: SupportingAsset_CoreBanking,
     techniqueId: TECHNIQUE_T1078,

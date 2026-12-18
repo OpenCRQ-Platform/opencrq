@@ -27,8 +27,8 @@ export const exposureOf = (observation: { status: ObservationStatus, result?: Ob
 };
 
 /** A test's result from its exposure, `exposureOf` read backwards: null is a `warning`. */
-export const observationResult = (expectation: boolean, exposed: boolean | null): ObservationResult | null => {
-  if (!expectation) {
+export const observationResult = (test: boolean, exposed: boolean | null): ObservationResult | null => {
+  if (!test) {
     return null;
   }
   if (exposed === null) {
@@ -42,7 +42,7 @@ export const observationResult = (expectation: boolean, exposed: boolean | null)
  * the source-closing trigger on `integration_settings` apply the same rule in SQL.
  */
 export const observationStatus = (observation: {
-  expectation: boolean,
+  test: boolean,
   withdrawn: boolean,
   exposed: boolean,
   reporting: boolean,
@@ -51,7 +51,7 @@ export const observationStatus = (observation: {
     return 'withdrawn';
   }
   if (!observation.reporting) {
-    return observation.expectation ? 'retired' : 'not_reported';
+    return observation.test ? 'retired' : 'not_reported';
   }
-  return observation.expectation || observation.exposed ? 'open' : 'fixed';
+  return observation.test || observation.exposed ? 'open' : 'fixed';
 };

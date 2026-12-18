@@ -34,16 +34,16 @@ const ratedVerdictLabel = (capabilityFunction: CapabilityFunction, held: boolean
 
 interface ValidationStateBadgeProps {
   capabilityFunction: CapabilityFunction,
-  /** Share of the scenarios that held; null when nothing has tested the expectation. */
+  /** Share of the scenarios that held; null when nothing has tested the attack. */
   successRate: number | null,
   /** Off when the surface prints the rate beside the badge, so the figure is never stated twice. */
   withRate?: boolean,
 }
 
 /**
- * What the simulations proved about one expectation.
+ * What the simulations proved about one attack.
  *
- * The verdict follows the tone, not the first miss: an expectation missed under the threshold keeps
+ * The verdict follows the tone, not the first miss: an attack missed under the threshold keeps
  * its positive word and lets the rate account for the amber.
  */
 export const ValidationStateBadge: FunctionComponent<ValidationStateBadgeProps> = ({

@@ -9,7 +9,7 @@ import { SourceStack } from '../../integrations/components/source-stack';
 import { AssetName } from '../../../components/shared/asset-name';
 import { EmptyValue } from '../../../components/ui/empty-value';
 import { EvidenceStateChip } from '../../finding-detail';
-import { expectationResultLabel } from '../../finding-detail/expectation-vocabulary';
+import { attackResultLabel } from '../../finding-detail/attack-vocabulary';
 import { formatDate, getAssetCategoryLabel, getAssetCriticalityLabel, getEndpointPlatformLabel } from '../../../utils';
 import { assetNameText } from '../../../utils/asset-name-utils';
 
@@ -29,7 +29,7 @@ const resultColumn = (expectationType: ExpectationType, header: string): Column 
       return <EmptyValue />;
     }
     const verdict = results[expectationType];
-    const label = expectationResultLabel(expectationType, verdict);
+    const label = attackResultLabel(expectationType, verdict);
     return verdict === null
       ? <span className="text-default-secondary">{label}</span>
       : <Chip severity={RESULT_SEVERITY[verdict]} label={label} />;

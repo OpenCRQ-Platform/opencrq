@@ -370,7 +370,7 @@ describe('Supporting Assets Service', () => {
       await services.withOrigin(adminOrigin).integrationSettings.configureIntegration('openaev', serviceAccountId);
       const connectorId = (await services.withOrigin(adminOrigin).integrationSettings.getConnectorId('openaev'))!;
       await fileObservations(services.withOrigin(adminOrigin), connectorId, [techniqueMessage({
-        id: 'finding-1', assetId, observedAt: new Date(), technique: 'T1003', tested: 'detect', family: 'SIEM',
+        id: 'finding-1', assetId, observedAt: new Date(), technique: 'T1003', tested: 'detect', platformType: 'SIEM',
       })]);
       const [finding] = await findingsOf(adminOrigin, assetId);
       const otherTenantId = await createTenant(services, adminUserId);
@@ -478,7 +478,7 @@ describe('Supporting Assets Service', () => {
 
         const connectorId = await openaevConnector(adminOrigin);
         await fileObservations(services.withOrigin(adminOrigin), connectorId, [techniqueMessage({
-          id: 'finding-1', assetId, observedAt: new Date(), technique: 'T1003', tested: 'detect', family: 'SIEM',
+          id: 'finding-1', assetId, observedAt: new Date(), technique: 'T1003', tested: 'detect', platformType: 'SIEM',
         })]);
         const reported = (await findingsOf(adminOrigin, assetId)).find((finding) => finding.evidenceId !== evidenceId)!;
         const before = await findingRows();
@@ -622,11 +622,11 @@ describe('Supporting Assets Service', () => {
 
       await fileObservations(services.withOrigin(adminOrigin), connectorId, [
         techniqueMessage({
-          id: 'finding-1', assetId, observedAt: new Date(), technique: 'T1003', tested: 'detect', family: 'SIEM',
+          id: 'finding-1', assetId, observedAt: new Date(), technique: 'T1003', tested: 'detect', platformType: 'SIEM',
           scenario: 'scenario-1',
         }),
         techniqueMessage({
-          id: 'f2', assetId, observedAt: new Date(), technique: 'T1003', tested: 'detect', family: 'SIEM',
+          id: 'f2', assetId, observedAt: new Date(), technique: 'T1003', tested: 'detect', platformType: 'SIEM',
           scenario: 'scenario-1', passed: true,
         }),
       ]);
@@ -658,7 +658,7 @@ describe('Supporting Assets Service', () => {
           observedAt: evaluatedAt,
           technique: 'T1003',
           tested: 'detect',
-          family: 'SIEM',
+          platformType: 'SIEM',
           scenario: 'scenario-1',
           passed: !row.isExposed,
         })));
@@ -694,11 +694,11 @@ describe('Supporting Assets Service', () => {
       // naive "last occurrence wins" would keep `older` instead.
       await fileObservations(services.withOrigin(adminOrigin), connectorId, [
         techniqueMessage({
-          id: 'finding-newer', assetId, observedAt: newer, technique: 'T1003', tested: 'detect', family: 'SIEM',
+          id: 'finding-newer', assetId, observedAt: newer, technique: 'T1003', tested: 'detect', platformType: 'SIEM',
           scenario: 'scenario-1', passed: false,
         }),
         techniqueMessage({
-          id: 'finding-older', assetId, observedAt: older, technique: 'T1003', tested: 'detect', family: 'SIEM',
+          id: 'finding-older', assetId, observedAt: older, technique: 'T1003', tested: 'detect', platformType: 'SIEM',
           scenario: 'scenario-1', passed: false,
         }),
       ]);
@@ -716,7 +716,7 @@ describe('Supporting Assets Service', () => {
         evaluatedAt: string,
         extra: { reason?: string } = {},
       ) => techniqueMessage({
-        id: 'scenario-scenario-1', assetId, observedAt: new Date(evaluatedAt), technique: 'T1003', tested: 'detect', family: 'SIEM', scenario: 'scenario-1',
+        id: 'scenario-scenario-1', assetId, observedAt: new Date(evaluatedAt), technique: 'T1003', tested: 'detect', platformType: 'SIEM', scenario: 'scenario-1',
         passed: !isExposed,
         evidence: extra.reason,
       });
@@ -827,7 +827,7 @@ describe('Supporting Assets Service', () => {
         const recorded = createTestServices(drizzle(pool, { schema, logger: { logQuery: (query) => statements.push(query) } }));
         const referenceWrites = () => statements.filter((query) => query.startsWith('update "asset_evidence" set "source_scenario_id"')).length;
         const unreferenced = (isExposed: boolean, evaluatedAt: string) => techniqueMessage({
-          id: 'unreferenced', assetId, observedAt: new Date(evaluatedAt), technique: 'T1003', tested: 'detect', family: 'SIEM', passed: !isExposed,
+          id: 'unreferenced', assetId, observedAt: new Date(evaluatedAt), technique: 'T1003', tested: 'detect', platformType: 'SIEM', passed: !isExposed,
         });
 
         await fileObservations(recorded.withOrigin(adminOrigin), connectorId, [unreferenced(true, '2026-01-01T00:00:00Z')]);
@@ -945,7 +945,7 @@ describe('Supporting Assets Service', () => {
       let connectorId: string;
 
       const observation = (sourceFindingId: string, isExposed: boolean, evaluatedAt: string, scenario?: string) => techniqueMessage({
-        id: sourceFindingId, assetId, observedAt: new Date(evaluatedAt), technique: 'T1003', tested: 'detect', family: 'SIEM', passed: !isExposed,
+        id: sourceFindingId, assetId, observedAt: new Date(evaluatedAt), technique: 'T1003', tested: 'detect', platformType: 'SIEM', passed: !isExposed,
         ...(scenario === undefined ? {} : { scenario }),
       });
 
@@ -1055,7 +1055,7 @@ describe('Supporting Assets Service', () => {
       let connectorId: string;
 
       const observation = (isExposed: boolean, options: { observedAt?: string, reason?: string } = {}) => techniqueMessage({
-        id: 'scenario-1', assetId, observedAt: new Date(options.observedAt ?? '2026-01-10T00:00:00Z'), technique: 'T1003', tested: 'detect', family: 'SIEM',
+        id: 'scenario-1', assetId, observedAt: new Date(options.observedAt ?? '2026-01-10T00:00:00Z'), technique: 'T1003', tested: 'detect', platformType: 'SIEM',
         passed: !isExposed, evidence: options.reason,
       });
 
@@ -1134,7 +1134,7 @@ describe('Supporting Assets Service', () => {
 
       await expect(
         services.withOrigin({ type: 'platform', userId: adminUserId }).supportingAssets.applyObservations(connectorId, [
-          techniqueMessage({ id: 'missing-tenant', assetId, observedAt: new Date(), technique: 'T1003', tested: 'detect', family: 'SIEM' }),
+          techniqueMessage({ id: 'missing-tenant', assetId, observedAt: new Date(), technique: 'T1003', tested: 'detect', platformType: 'SIEM' }),
         ]),
       ).rejects.toThrow('A connector sends observations under its registration');
       expect(await findingsOf(adminOrigin, assetId)).toHaveLength(0);
@@ -1157,7 +1157,7 @@ describe('Supporting Assets Service', () => {
       const reason = 'Reported by Microsoft Defender';
 
       await fileObservations(services.withOrigin(adminOrigin), connectorId, [techniqueMessage({
-        id: 'finding-with-reason', assetId, observedAt: new Date('2026-01-01T00:00:00Z'), technique: 'T1003', tested: 'detect', family: 'SIEM',
+        id: 'finding-with-reason', assetId, observedAt: new Date('2026-01-01T00:00:00Z'), technique: 'T1003', tested: 'detect', platformType: 'SIEM',
         passed: true, evidence: reason,
       })]);
 

@@ -838,7 +838,7 @@ connector and the platform seed declare in each message what it touches, through
 function (`tlsPqcCheckDeclaration`, `supporting-assets/openaev-effects.ts`), and the platform writes an attack's cell control itself: no
 hybrid key exchange and no TLS 1.3 (which rules out a hybrid key exchange) against `DIT-PQC`, legacy
 protocol and weak certificate against `DIT`, every `tls-pqc` check checking `DIT-PQC` in its
-`compliance.controls`, so the six checks all decide the layer, and a technique test the control of its cell, one message per control its defence family stands for (`defenceFamilyControls`).
+`compliance.controls`, so the six checks all decide the layer, and a technique test the control of its cell, one message per control its OpenAEV platform type stands for (`openaevPlatformTypeControls`).
 A compliance check is filed under its name whatever its source, one finding
 per asset with one observation per port, passed or failed (`buildTlsPqcMessages`); a failed handshake
 and a port not checked are no checks and leave the port's checks as they were, and a
@@ -875,7 +875,7 @@ Patch management (`PATCH`) reads OpenAEV's vulnerability scans, never asset by a
 measurement counts for its coverage and its clean share when a vulnerability scanner reported it
 (`VULNERABILITY_SCANNER_PLATFORM_TYPE`), whatever scenario ran it, and no check wrote a verdict on its
 asset in the same simulation (`countScanCoverage`): the post-quantum check registers as a vulnerability
-scanner too, and its VULNERABILITY expectation never reads as a patch scan.
+scanner too, and its OpenAEV VULNERABILITY expectation never reads as a patch scan.
 
 **The per-asset score.** With `d = min(coefficient(bucket), cap)` the declared share of an asset and
 `r` the reach of a pass, read from the mapping: one definition's is the lowest a rule gives it, else the
@@ -1002,7 +1002,7 @@ from the latest run; the primary assets are never changed.
 
 The capability derivation job counts the rows (`controlValidation.measureTechniqueTestResults`),
 daily and after each sync, outside its write transaction. The counting happens in Postgres
-(`countTechniqueTests`: tests, held tests and distinct hosts per control, expectation type, technique
+(`countTechniqueTests`: tests, held tests and distinct hosts per control, function, technique
 and grain), never on the tests loaded one by one, which on the large estate are some 400,000 rows.
 `N` is every `host` asset of the scope's estate, through `estateFilter`, whatever its `last_seen_at`
 and whichever sources report it, a lab VM only OpenAEV knows included. A test is one observation
@@ -1024,9 +1024,9 @@ parent technique, the only one the engine prices. With a validation validity win
 (`measuredValidityDays`), an observation last seen before it casts no vote; without one, a scenario no
 longer run keeps its last result, with no age weight. Every other reader of these results counts the
 same standing set: the fleet folds and their host count (`findFleetCoverage`, which carries the
-definition, so one that does not vote for the control adds no host), a technique's expectation
-tallies (`findExpectationEstateTallies`) and the findings missing an expectation
-(`findMissingExpectationPlatforms`). The proven posture's replay (`evidenceAsOf`,
+definition, so one that does not vote for the control adds no host), a technique's attack
+tallies (`findAttackEstateTallies`) and the findings missing an attack
+(`findMissingTestedControls`). The proven posture's replay (`evidenceAsOf`,
 `proven-posture-history.ts`) counts a finding on a past day only if it stood then, by its history's
 `state_changed_at`, with an observation open that day, closed at its `observed_at` or `withdrawn_at`,
 and seen within the window ending that day. It replays one test per scenario, as the present reads

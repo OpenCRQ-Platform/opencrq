@@ -1,5 +1,5 @@
 import type { ObservationMessage } from '@app/module';
-import { defenceFamilyControls } from '@app/module';
+import { openaevPlatformTypeControls } from '@app/module';
 import type { InjectExpectationOutput, InjectExpectationResult, OpenaevCveRawRow, RelatedFindingOutput } from './openaev-legacy-types';
 import type { OpenaevLinker } from '../openaev-mapping-utils';
 import type { Procedure } from '../openaev-procedures';
@@ -230,7 +230,7 @@ export const buildExpectationMessages = (params: {
         const verb = expectationType === 'prevention'
           ? (isExposed ? 'Not prevented' : 'Prevented')
           : (isExposed ? 'Not detected' : 'Detected');
-        const controls = defenceFamilyControls(securityPlatformType);
+        const controls = openaevPlatformTypeControls(securityPlatformType);
         for (const control of controls.length === 0 ? [null] : controls) {
           messages.push(techniqueTestMessage({
             id: expectationObservationId({

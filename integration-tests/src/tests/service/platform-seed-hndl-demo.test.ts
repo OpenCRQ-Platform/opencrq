@@ -32,6 +32,7 @@ import {
   threatAnalyses,
   threatAnalysisOutcomeProbabilities,
   TLS_PQC_CHECK_KINDS,
+  tlsPqcCheckDeclaration,
   users,
 } from '@app/module';
 import { and, eq, inArray, isNotNull, sql } from 'drizzle-orm';
@@ -39,7 +40,7 @@ import { uuidv7 } from 'uuidv7';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { db } from '../../setup/db';
 import { createTestServices, truncateAllTables } from '../../setup/test-context';
-import { declaredControls, tlsPqcCheckEffects, tlsPqcKindOfCheckName } from '../../helpers/finding-messages';
+import { declaredControls, tlsPqcKindOfCheckName } from '../../helpers/finding-messages';
 import { expectMappingDerived } from '../../helpers/mapping-derivation';
 
 const TEST_ADMIN_EMAIL = 'admin@test.com';
@@ -342,8 +343,8 @@ describe('Platform Seed - harvest now, decrypt later profile', { timeout: 120_00
         return [];
       }
       const checkKind = tlsPqcKindOfCheckName(definition.checkName);
-      const declared = checkKind !== null ? tlsPqcCheckEffects(checkKind)
-        : { degrades: definition.attackCapabilityId === null ? [] : [{ control: externalIdOf.get(definition.attackCapabilityId)! }] };
+      const declared = checkKind !== null ? tlsPqcCheckDeclaration(checkKind)
+        : { effects: { degrades: definition.attackCapabilityId === null ? [] : [{ control: externalIdOf.get(definition.attackCapabilityId)! }] } };
       return declaredControls(declared);
     };
     const expectedOf = (definition: (typeof definitions)[number]) => {

@@ -4,7 +4,7 @@ import type { FunctionComponent } from 'react';
 import { TooltipHint, TooltipHintProvider } from '../../../components/shared';
 
 const estateReadingHint = (): string =>
-  t`Counts the latest result of every security platform that tested this technique across the estate, whatever its age, as the CVE finding's controls tab does.`;
+  t`Counts the latest result of every control tested on this technique across the estate, whatever its age, as the CVE finding's controls tab does.`;
 
 /** A label of the estate's reading, saying on hover what it counts. */
 export const EstateReadingLabel: FunctionComponent<{ label: string }> = ({ label }) => (

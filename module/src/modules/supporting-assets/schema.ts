@@ -738,7 +738,7 @@ export const assetEvidence = pgTable('asset_evidence', {
   // below and stay: a count of one flaw's findings reads them, and is dearer on the wider ones.
   index('asset_evidence_cve_idx').on(table.cveId).where(sql`${table.cveId} IS NOT NULL`),
   index('asset_evidence_technique_tenant_idx').on(table.mitreTechniqueId, table.tenantId).where(sql`${table.mitreTechniqueId} IS NOT NULL`),
-  // A unique finding's members are looked up by its technique and expectation type, which the unique key above leads with the asset.
+  // A unique finding's members are looked up by its technique and function, which the unique key above leads with the asset.
   index('asset_evidence_technique_expectation_idx').on(table.mitreTechniqueId, table.expectationType),
   // The affected-assets pages cut a page of one flaw's findings in the order of its state or of its
   // last change. The id closes each key, so a backward scan serves the descending order too.

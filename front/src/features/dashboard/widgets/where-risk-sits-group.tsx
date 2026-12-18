@@ -40,7 +40,7 @@ const TopRisksCard: FunctionComponent<{ organizationId?: string }> = ({ organiza
     aleP90: scenario.aleP90,
     lefMean: scenario.lefMean,
     primaryAssets: scenario.primaryAssets,
-    categoryExpectations: scenario.driverExpectations.map((driver) => ({
+    categoryMeans: scenario.driverMeans.map((driver) => ({
       categoryId: driver.lossCategoryId,
       categoryName: driver.lossCategoryName,
       expected: computePert(driver.minValue, driver.likelyValue, driver.maxValue),

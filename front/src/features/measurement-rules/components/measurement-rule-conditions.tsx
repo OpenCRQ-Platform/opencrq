@@ -41,7 +41,7 @@ const conditionDescription = (key: RuleConditionKey): string => {
     case 'name':
       return t`Exact, or a regular expression`;
     case 'tests':
-      return t`For an attack simulation: the defence family and the function`;
+      return t`For an attack simulation: the function tested`;
   }
 };
 
@@ -106,13 +106,12 @@ const TextCondition: FunctionComponent<TextConditionProps> = ({ control, matchNa
 interface MeasurementRuleConditionsProps {
   control: Control<RuleFormValues>,
   setValue: UseFormSetValue<RuleFormValues>,
-  families: ReadonlyArray<{ platformTypeKey: string, name: string }>,
   sources: MappingRuleSources | undefined,
   error: string | undefined,
 }
 
 /** The When section: one row per condition, added from a menu and each removed on its own. */
-export const MeasurementRuleConditions: FunctionComponent<MeasurementRuleConditionsProps> = ({ control, setValue, families, sources, error }) => {
+export const MeasurementRuleConditions: FunctionComponent<MeasurementRuleConditionsProps> = ({ control, setValue, sources, error }) => {
   const shown = useWatch({ control, name: 'conditions' });
   const source = useWatch({ control, name: 'source' });
   const subSource = useWatch({ control, name: 'subSource' });
@@ -153,7 +152,6 @@ export const MeasurementRuleConditions: FunctionComponent<MeasurementRuleConditi
         setValue('nameMatch', 'exact', dirty);
         break;
       case 'tests':
-        setValue('testsFamily', null, dirty);
         setValue('testsFunction', null, dirty);
         break;
     }
@@ -164,7 +162,6 @@ export const MeasurementRuleConditions: FunctionComponent<MeasurementRuleConditi
   const sourceOptions = withCurrent(sourceOptionsOf(sources), source).map((value) => ({ value, label: ruleSourceName(value) }));
   const subSourceOptions = withCurrent(subSourceOptionsOf(sources, shown.includes('source') ? source : null), subSource).map((value) => ({ value, label: value }));
   const kindOptions = FINDING_DEFINITION_KIND_VALUES.map((value) => ({ value, label: definitionKindLabel(value) }));
-  const familyOptions = families.map((family) => ({ value: family.platformTypeKey, label: family.name }));
   const functionOptions = EXPECTATION_FUNCTION_VALUES.map((value) => ({ value, label: testsFunctionLabel(value) }));
 
   const fieldOf = (key: RuleConditionKey): ReactNode => {
@@ -245,34 +242,19 @@ export const MeasurementRuleConditions: FunctionComponent<MeasurementRuleConditi
         return <TextCondition control={control} matchName="nameMatch" valueName="nameValue" label={t`Finding name`} />;
       case 'tests':
         return (
-          <div className="grid grid-cols-[repeat(2,minmax(0,1fr))] gap-4">
-            <Controller
-              control={control}
-              name="testsFamily"
-              render={({ field }) => (
-                <SingleSelectField
-                  options={familyOptions}
-                  value={field.value}
-                  onChange={field.onChange}
-                  label={t`Defence family tested`}
-                  placeholder={t`Any family`}
-                />
-              )}
-            />
-            <Controller
-              control={control}
-              name="testsFunction"
-              render={({ field }) => (
-                <SingleSelectField
-                  options={functionOptions}
-                  value={field.value}
-                  onChange={(next) => field.onChange(oneOf(EXPECTATION_FUNCTION_VALUES, next))}
-                  label={t`Function tested`}
-                  placeholder={t`Any function`}
-                />
-              )}
-            />
-          </div>
+          <Controller
+            control={control}
+            name="testsFunction"
+            render={({ field }) => (
+              <SingleSelectField
+                options={functionOptions}
+                value={field.value}
+                onChange={(next) => field.onChange(oneOf(EXPECTATION_FUNCTION_VALUES, next))}
+                label={t`Function tested`}
+                placeholder={t`Any function`}
+              />
+            )}
+          />
         );
     }
   };

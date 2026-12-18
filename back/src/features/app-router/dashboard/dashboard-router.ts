@@ -285,7 +285,7 @@ const ExposureFlowSchema = z.object({
       name: z.string(),
       value: z.number(),
     })),
-    driverExpectations: z.array(z.object({
+    driverMeans: z.array(z.object({
       driverId: z.uuid(),
       name: z.string(),
       lossCategoryId: z.uuid(),

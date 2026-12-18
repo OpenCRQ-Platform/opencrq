@@ -10,7 +10,7 @@ import { actorNodeId } from './exposure-flow-utils';
  * `dashboard.getExposureFlow` does the join server-side: latest run per scenario, its group and
  * technique scores, and the scenario's loss estimates, all batched by scope. What is left here is
  * the two things that genuinely belong on the client, because they are presentation rather than
- * data: the PERT expectation over each driver's three bounds, and the per-actor average of the
+ * data: the PERT mean over each driver's three bounds, and the per-actor average of the
  * vulnerability the engine already persisted.
  *
  * This replaces a 2N+2 fan-out (`getRunWithScores` and `getScenarioLossEstimates` once per
@@ -108,7 +108,7 @@ export const useExposureFlowData = (organizationId?: string): ExposureFlowData =
       })),
       // The three bounds arrive whole or not at all: the aggregate drops any partly-filled row,
       // because the engine treats a missing bound as no estimate and so must the split.
-      driverExpectations: scenario.driverExpectations.map((driver) => ({
+      driverMeans: scenario.driverMeans.map((driver) => ({
         driverId: driver.driverId,
         name: driver.name,
         expected: computePert(driver.minValue, driver.likelyValue, driver.maxValue),

@@ -1,8 +1,8 @@
 import {
+  ATTACK_EFFECTS,
   CAPABILITY_FUNCTIONS,
   COVERAGE_BUCKETS,
   EVIDENCE_LINE_SORT_KEYS,
-  EXPECTATION_EFFECTS,
   EXPECTATION_TYPE_VALUES,
   PHISHING_STAGE_NAMES,
   RiskScopeNotFoundError,
@@ -19,8 +19,6 @@ import { withNotFoundOn } from '../structured-error-conflict';
 // Closed vocabularies are restated here: the select-schema helper widens union text columns back
 // to `string`.
 const PROVEN_VERDICTS = ['validated', 'contradicted'] as const;
-
-const SECURITY_PLATFORM_TYPE_MAX_LENGTH = 256;
 
 const ValidationCellSchema = z.object({
   techniqueId: z.uuid(),
@@ -134,16 +132,16 @@ const TechniqueCoverageReadingSchema = techniqueTestReadingSchema({
 
 const MEASURED_VERDICTS = ['got_through', 'held'] as const;
 
-const ExpectationControlSchema = z.object({
+const AttackControlSchema = z.object({
   capabilityId: z.uuid(),
   externalId: z.string(),
   name: z.string(),
-  effect: z.enum(EXPECTATION_EFFECTS),
+  effect: z.enum(ATTACK_EFFECTS),
 });
 
-const ExpectationFindingReadingSchema = z.object({
-  // bounded-by: one row per expectation type and security platform family a test ran on the technique
-  expectations: z.array(z.object({
+const AttackFindingReadingSchema = z.object({
+  // bounded-by: one row per function and control tested on the technique
+  attacks: z.array(z.object({
     evidenceId: z.uuid(),
     expectationType: z.enum(EXPECTATION_TYPE_VALUES),
     securityPlatformType: z.string().nullable(),
@@ -152,24 +150,24 @@ const ExpectationFindingReadingSchema = z.object({
     estate: z.object({ held: z.number().int(), total: z.number().int() }).nullable(),
   })),
   resultsDisagree: z.boolean(),
-  // bounded-by: the controls one security platform family implements
-  controls: z.array(ExpectationControlSchema),
+  // bounded-by: the controls one control tested implements
+  controls: z.array(AttackControlSchema),
 });
 
 const UniqueTechniqueFindingReadingSchema = z.object({
   // bounded-by: EXPECTATION_TYPE_VALUES, one row each
-  expectations: z.array(z.object({
+  attacks: z.array(z.object({
     expectationType: z.enum(EXPECTATION_TYPE_VALUES),
     current: z.boolean(),
     estate: z.object({ held: z.number().int(), total: z.number().int() }).nullable(),
     missingAssetCount: z.number().int(),
-    // bounded-by: the security platform families that ran the expectation on the technique
+    // bounded-by: the controls tested that ran the attack on the technique
     securityPlatformTypes: z.array(z.string()),
     lastTestAt: z.date().nullable(),
   })),
-  // bounded-by: the controls the security platform families of the missing findings implement
-  controls: z.array(ExpectationControlSchema.extend({
-    // bounded-by: the security platform families of the missing findings
+  // bounded-by: the controls the tested controls of the missing findings implement
+  controls: z.array(AttackControlSchema.extend({
+    // bounded-by: the controls tested of the missing findings
     securityPlatformTypes: z.array(z.string()),
   })),
 });
@@ -186,7 +184,7 @@ export const controlValidationRouter = (procedure: TenantProcedure) => router({
       services.withOrigin(origin).controlValidation.getUniqueTechniqueFindingReading(input))),
 
   // bounded-by: the input's findings, one page of a findings table, one row each
-  getTestExpectationResults: procedure
+  getAttackTestResults: procedure
     .input(z.object({ evidenceIds: z.array(z.uuid()).max(MAX_PAGE_LIMIT) }))
     .output(z.array(z.object({
       evidenceId: z.uuid(),
@@ -194,13 +192,13 @@ export const controlValidationRouter = (procedure: TenantProcedure) => router({
       detection: z.enum(MEASURED_VERDICTS).nullable(),
     })))
     .query(({ input, ctx: { services, origin } }) =>
-      services.withOrigin(origin).controlValidation.getTestExpectationResults(input.evidenceIds)),
+      services.withOrigin(origin).controlValidation.getAttackTestResults(input.evidenceIds)),
 
-  getExpectationFindingReading: procedure
+  getAttackFindingReading: procedure
     .input(z.object({ evidenceId: z.uuid(), organizationId: z.uuid().nullish() }))
-    .output(ExpectationFindingReadingSchema.nullable())
+    .output(AttackFindingReadingSchema.nullable())
     .query(({ input, ctx: { services, origin } }) => withNotFoundOn(RiskScopeNotFoundError, () =>
-      services.withOrigin(origin).controlValidation.getExpectationFindingReading(input.evidenceId, input.organizationId))),
+      services.withOrigin(origin).controlValidation.getAttackFindingReading(input.evidenceId, input.organizationId))),
 
   // bounded-by: one row per control covering or tested on the technique and CAPABILITY_FUNCTIONS value
   getTechniqueTestReadings: procedure
@@ -247,7 +245,6 @@ export const controlValidationRouter = (procedure: TenantProcedure) => router({
       technique: z.string().regex(TECHNIQUE_EXTERNAL_ID_PATTERN).optional(),
       function: z.enum(CAPABILITY_FUNCTIONS).optional(),
       result: z.enum(PROVEN_VERDICTS).optional(),
-      securityPlatformType: z.string().min(1).max(SECURITY_PLATFORM_TYPE_MAX_LENGTH).optional(),
     }))
     .output(pagedOutput(ValidationEvidenceLineSummarySchema).extend({ unfilteredTotal: z.number().int() }))
     .query(({ input: { capabilityId, organizationId, ...query }, ctx: { services, origin } }) => withNotFoundOn(RiskScopeNotFoundError, async () => ({

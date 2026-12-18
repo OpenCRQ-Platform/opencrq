@@ -70,7 +70,7 @@ export const findingsOpeningTechniques = (views: ReadContext['views'], finding: 
 });
 
 /**
- * A mapping row, with its definition joined, through which an expectation testing a defence votes on
+ * A mapping row, with its definition joined, through which an attack testing a defence votes on
  * the tested efficacy of the control it names: `effectOf`'s `votes`.
  */
 const votingMappingRow = (views: ReadContext['views']): SQL => sql`(
@@ -165,7 +165,7 @@ export const measuringDefinitions = ({ db, views }: ReadContext) => db
   .innerJoin(views.findingDefinitions, eq(views.findingDefinitions.id, views.findingDefinitionMappings.definitionId))
   .where(measuringMappingRow(views));
 
-/** A control or layer a mapping says an expectation measures, with what one pass proves of an asset. */
+/** A control or layer a mapping says an attack measures, with what one pass proves of an asset. */
 export interface MeasuredControl {
   capabilityId: string,
   capabilityExternalId: string,
@@ -174,7 +174,7 @@ export interface MeasuredControl {
 
 /**
  * The controls and layers the tenant's mapping, written from open observations alone, says an
- * expectation measures. One definition's reach is the lowest a rule gives it, else the lowest a
+ * attack measures. One definition's reach is the lowest a rule gives it, else the lowest a
  * source gives, as its Mapping tab reads it; a control's is the largest of its definitions', what a
  * pass by its widest test proves.
  */
@@ -206,7 +206,7 @@ export const findMeasuredControls = async ({ db, views }: ReadContext): Promise<
 };
 
 /**
- * The observations of one asset its result is read from: an expectation's while seen at or after
+ * The observations of one asset its result is read from: an attack's while seen at or after
  * `freshSince`, so an observation no run reaches any more never decides the asset, and a defect's always,
  * since it stands until its source says it is gone. All of them when none is, which their reader
  * then reads as expired.
@@ -234,7 +234,7 @@ export interface CountedFinding {
   failed: boolean,
   /** The observation's Last seen, which the tenant's validity of a test result applies to. */
   observedAt: Date,
-  /** An expectation's result ages against that validity; a defect stands while its observation is open. */
+  /** An attack's result ages against that validity; a defect stands while its observation is open. */
   ages: boolean,
 }
 
@@ -279,7 +279,7 @@ export const observationCredits = (views: ReadContext['views'], observationId: S
 /**
  * The open observations, those `observations` keeps, of the applicable and passed findings `where`
  * keeps on the assets `assetFilter` keeps: a resolved or set aside finding never counts, whatever its
- * open observations say. An expectation's observation counts by its result, a defect's fails. With
+ * open observations say. An attack's observation counts by its result, a defect's fails. With
  * `creditedTo`, a compliance check's observation counts only when it credits that control or layer
  * (`observationCredits`).
  */
@@ -293,7 +293,7 @@ const findCountingObservations = async (
   const evidence = views.assetEvidence;
   const definitions = views.findingDefinitions;
   const observation = views.assetEvidenceSources;
-  const isExpectation = isTestKind(definitions.kind);
+  const isTest = isTestKind(definitions.kind);
   // bounded-by: the open observations of the assets `assetFilter` keeps, of the findings of a definition the mapping decides a control by or of one check, a few per tested port of an asset
   return db
     .select({
@@ -304,9 +304,9 @@ const findCountingObservations = async (
       name: definitions.name,
       check: evidence.misconfigurationCheck,
       kind: evidence.misconfigurationKind,
-      failed: sql<boolean>`case when ${isExpectation} then ${observation.result} = 'fail' else true end`,
+      failed: sql<boolean>`case when ${isTest} then ${observation.result} = 'fail' else true end`,
       observedAt: sql<Date>`coalesce(${observation.lastSeenAt}, ${observation.observedAt})`.mapWith(observation.observedAt),
-      ages: sql<boolean>`${isExpectation}`,
+      ages: sql<boolean>`${isTest}`,
     })
     .from(evidence)
     .innerJoin(definitions, eq(definitions.id, evidence.definitionId))
@@ -314,7 +314,7 @@ const findCountingObservations = async (
       eq(observation.tenantId, evidence.tenantId),
       eq(observation.assetEvidenceId, evidence.id),
       eq(observation.status, 'open'),
-      sql`(not ${isExpectation} or ${observation.result} in ('pass', 'fail'))`,
+      sql`(not ${isTest} or ${observation.result} in ('pass', 'fail'))`,
     ))
     .where(and(
       where,

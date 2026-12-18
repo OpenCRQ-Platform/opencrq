@@ -87,7 +87,7 @@ describe('decidingChecks and allExpired', () => {
     expect(allExpired(checks, null)).toBe(false);
   });
 
-  it('ages each expectation observation on its own', () => {
+  it('ages each attack observation on its own', () => {
     const old = finding('old', 'a', true, day(1));
     const recent = finding('recent', 'a', false, day(5));
 

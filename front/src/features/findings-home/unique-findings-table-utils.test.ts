@@ -38,7 +38,7 @@ describe('toUniqueFindingTableRow', () => {
     expect(row).toMatchObject({ name: 'CVE-2023-4966', detail: 'Citrix Bleed', kind: 'cve', vulnerabilityToken: 'CVE-2023-4966' });
   });
 
-  it('should name a technique group by its external id and open the list on it and its expectation', () => {
+  it('should name a technique group by its external id and open the list on it and its function', () => {
     const row = toUniqueFindingTableRow(group({ mitreTechniqueExternalId: 'T1059', mitreTechniqueName: 'Command and Scripting Interpreter', expectationType: 'detection' }), NOW);
 
     expect(row).toMatchObject({ name: 'T1059', detail: 'Command and Scripting Interpreter', kind: 'technique', vulnerabilityToken: 'T1059:detection' });

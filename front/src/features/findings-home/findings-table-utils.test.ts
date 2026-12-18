@@ -55,7 +55,7 @@ describe('toFindingTableRow', () => {
     expect(toFindingTableRow(source({ misconfigurationCheck: 'tls-pqc', misconfigurationKind: 'unrecognised_line' })).kind).toBe('misconfiguration');
   });
 
-  it('should keep the stale reading of an expectation the server computed', () => {
+  it('should keep the stale reading of an attack the server computed', () => {
     const staleTest = { since: new Date('2026-09-10T12:00:00Z'), days: 94, afterDays: 35, counts: true };
     expect(toFindingTableRow(source({ type: 'attack_simulation', staleTest })).staleTest).toEqual(staleTest);
   });

@@ -3,7 +3,7 @@ import type { CoverageBucket, StrengthRung } from './constants';
 /** The catalogue capability recurring vulnerability scans evidence (opencrq #332). */
 export const SCAN_EVIDENCED_CAPABILITY_EXTERNAL_ID = 'PATCH';
 
-/** The security platform type a vulnerability scanner reports its VULNERABILITY expectations under. */
+/** The control tested a vulnerability scanner reports its vulnerability scans under. */
 export const VULNERABILITY_SCANNER_PLATFORM_TYPE = 'VULNERABILITY_SCANNER';
 
 /** The source a scan reading is listed under on an assessment. */

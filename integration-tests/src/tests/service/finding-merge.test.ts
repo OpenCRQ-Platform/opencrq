@@ -581,7 +581,7 @@ describe('a port or a scenario reported on a finding', () => {
 
   it('adds a second scenario as an observation of the finding the first scenario made, in one batch as in two', async () => {
     const test = (scenario: string, observedAt: Date) => techniqueMessage({
-      id: `oaev-asset:T1003:prevention:EDR:${scenario}`, assetId, observedAt, technique: 'T1003', tested: 'prevent', family: 'EDR', scenario,
+      id: `oaev-asset:T1003:prevention:EDR:${scenario}`, assetId, observedAt, technique: 'T1003', tested: 'prevent', platformType: 'EDR', scenario,
     });
     await fileObservations(services.withOrigin(openaev.origin), openaev.id, [test('scenario-a', at(1))]);
     await fileObservations(services.withOrigin(openaev.origin), openaev.id, [test('scenario-b', at(2)), test('scenario-c', at(2))]);

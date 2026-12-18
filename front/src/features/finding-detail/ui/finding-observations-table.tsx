@@ -265,7 +265,7 @@ interface FindingObservationsTableProps {
 
 /** One row per observation, one datum per cell, whatever the finding's type. */
 export const FindingObservationsTable: FunctionComponent<FindingObservationsTableProps> = ({ data, isLoading, chip, onChipChange }) => {
-  const expectation = isTestFindingKind(data?.findingKind);
+  const attack = isTestFindingKind(data?.findingKind);
   const rows: Array<ObservationRow> = (data?.observations ?? []).map((observation) => {
     const parts = observationMetadataParts(observation.metadata, { yes: t`Yes`, no: t`No`, formatDate });
     return {
@@ -278,7 +278,7 @@ export const FindingObservationsTable: FunctionComponent<FindingObservationsTabl
       link: sourceLinkOf(observation.link),
     };
   }).sort(byObservationReading);
-  const chips = observationChipsOf(expectation);
+  const chips = observationChipsOf(attack);
   // A link naming a chip this finding's type has not opens the whole list.
   const activeChip = chips.includes(chip) ? chip : 'all';
   const shown = rows.filter((row) => matchesObservationChip(row, activeChip));

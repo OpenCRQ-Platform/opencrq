@@ -3,7 +3,7 @@ import type { ObservationMessage } from '../../modules/supporting-assets/observa
 import { cve } from '../../modules/cve/schema';
 import { mitreTechniques } from '../../modules/mitre-attack/schema';
 import { assetEvidence, supportingAssetSources } from '../../modules/supporting-assets/schema';
-import { ACME_EXPECTATION_FINDING_SPECS } from '../data/acme-expectation-findings';
+import { ACME_ATTACK_FINDING_SPECS } from '../data/acme-attack-findings';
 import { ACME_FINDING_SPECS } from '../data/acme-findings';
 import {
   assetFindingId,
@@ -152,7 +152,7 @@ registerPlatformSeed('asset-findings', async ({ db, services, now }) => {
   });
 
   // A test OpenAEV ran keeps its verdict until a later run passes it; the last sync reads it again.
-  for (const spec of ACME_EXPECTATION_FINDING_SPECS) {
+  for (const spec of ACME_ATTACK_FINDING_SPECS) {
     const createdAt = daysAgo(now, spec.createdDaysAgo);
     const verdict = (observedAt: Date, failed: boolean) => seededTechniqueTestMessages([{
       openaevAssetId: sourceAssetIdOf.get(`${IntegrationSetting_AcmeOpenaev}:${spec.assetId}`) ?? spec.assetId,

@@ -3,7 +3,7 @@ import type { CapabilityEdgeInput, CapabilityStateInput, ScenarioNodeInput } fro
 import { STRENGTH_BY_RUNG, SUSCEPTIBILITY_GAMMA } from './constants';
 import { buildResistanceEdgeIndex, computeTechniqueResistance, edgeEfficacy, explainTechniqueResistance, noisyOr } from './susceptibility-engine';
 
-// Synthetic MFA-like fixtures (decoupled from the DB / generated seed). The expectations are
+// Synthetic MFA-like fixtures (decoupled from the DB / generated seed). The attacks are
 // written against the rung ladder rather than its numbers, so this file keeps guarding the formula
 // when the ladder's level moves.
 const L1 = STRENGTH_BY_RUNG.L1;

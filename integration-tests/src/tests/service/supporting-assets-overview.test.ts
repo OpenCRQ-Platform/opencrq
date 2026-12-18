@@ -367,8 +367,8 @@ describe('Supporting Assets Service', () => {
       connectorId = (await services.withOrigin(adminOrigin).integrationSettings.getConnectorId('openaev'))!;
 
       await fileObservations(services.withOrigin(adminOrigin), connectorId, [
-        techniqueMessage({ id: 'finding-1', assetId: assetAId, observedAt: new Date(), technique: 'T1003', tested: 'detect', family: 'SIEM' }),
-        techniqueMessage({ id: 'finding-2', assetId: assetBId, observedAt: new Date(), technique: 'T1003', tested: 'prevent', family: 'EDR', passed: true }),
+        techniqueMessage({ id: 'finding-1', assetId: assetAId, observedAt: new Date(), technique: 'T1003', tested: 'detect', platformType: 'SIEM' }),
+        techniqueMessage({ id: 'finding-2', assetId: assetBId, observedAt: new Date(), technique: 'T1003', tested: 'prevent', platformType: 'EDR', passed: true }),
       ]);
     });
 

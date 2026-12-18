@@ -65,19 +65,6 @@ export const CapabilityOverviewContent: FunctionComponent<CapabilityOverviewCont
                 </div>
               )}
           </CardField>
-          {/* Platform reference data: which security tooling implements this control. Read-only,
-              it is the join ingested platform instances will resolve on. */}
-          <CardField title={t`Security platform families`}>
-            {capability.securityPlatformFamilies.length === 0
-              ? <span className="text-default-secondary">{t`None`}</span>
-              : (
-                <div className="flex flex-wrap gap-2">
-                  {capability.securityPlatformFamilies.map((family) => (
-                    <Chip key={family.id} label={family.name} />
-                  ))}
-                </div>
-              )}
-          </CardField>
         </SectionCard>
 
         <SectionCard title={t`Definition`} className="w-1/2" cardClassName="flex-1">

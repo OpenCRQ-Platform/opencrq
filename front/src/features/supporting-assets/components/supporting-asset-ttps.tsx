@@ -21,7 +21,7 @@ import { MonoChip } from '../../finding-detail/ui/mono-chip';
 import { feedbackFigureColor, feedbackFillColor, ScoreGaugeMark, severityBandFigureColor, severityBandFillColor } from '../../finding-score';
 import { supportingAssetTtpsListSearchSchema } from '../supporting-asset-ttps-list-search';
 import { TechniqueFunctionFilter } from './technique-function-filter';
-import { expectationsValue, misconfigurationsValue } from './technique-misconfiguration-labels';
+import { checksValue, misconfigurationsValue } from './technique-misconfiguration-labels';
 import { TechniqueReadingDrawer } from './technique-reading-drawer';
 import { gaugeLabel } from './technique-score-labels';
 import { holdingFindingOf, ratePercent } from './technique-scores-utils';
@@ -94,13 +94,13 @@ const misconfigurationReading = (misconfigurations: ReadonlyArray<TechniqueMisco
 };
 
 /** As the misconfiguration reading, for the compliance checks that failed: the figure is how many fail here. */
-const expectationReading = (expectations: ReadonlyArray<TechniqueMisconfiguration>, kept: ReadonlyArray<CatalogueEdgeFunction>): CellReading => {
+const complianceCheckReading = (checks: ReadonlyArray<TechniqueMisconfiguration>, kept: ReadonlyArray<CatalogueEdgeFunction>): CellReading => {
   const icon = <Icon name="list-checks" size={READING_ICON_SIZE} />;
-  const count = openingFindingCount(expectations);
+  const count = openingFindingCount(checks);
   if (count === 0) {
     return { icon, color: NO_DATA_COLOR, figure: '', label: t`Compliance check: none fails here` };
   }
-  if (countedMisconfigurations(expectations, kept).length === 0) {
+  if (countedMisconfigurations(checks, kept).length === 0) {
     return { icon, color: NO_DATA_COLOR, figure: String(count), label: t`Compliance check: not counted by the filter` };
   }
   return {
@@ -150,7 +150,7 @@ const nameColumn = (): ColumnDefWithOptionsHeader<DrawerTechnique, unknown> => (
   cell: ({ row }) => <CutText value={row.original.name} />,
 });
 
-const PERTINENCE_RANK = { category: 0, vulnerability: 1, misconfiguration: 2, failed_expectation: 3 } as const;
+const PERTINENCE_RANK = { category: 0, vulnerability: 1, misconfiguration: 2, failed_test: 3 } as const;
 
 const pertinenceColumn = (categoryLabel: string): ColumnDefWithOptionsHeader<DrawerTechnique, unknown> => ({
   id: 'pertinence',
@@ -200,8 +200,8 @@ const misconfigurationColumn = (): ColumnDefWithOptionsHeader<DrawerTechnique, u
   },
 });
 
-const expectationColumn = (): ColumnDefWithOptionsHeader<DrawerTechnique, unknown> => ({
-  id: 'expectation',
+const complianceCheckColumn = (): ColumnDefWithOptionsHeader<DrawerTechnique, unknown> => ({
+  id: 'complianceCheck',
   accessorFn: (row) => {
     const count = openingFindingCount(ofFindingKind(row.misconfigurations, 'compliance_check'));
     return count === 0 ? undefined : count;
@@ -210,10 +210,10 @@ const expectationColumn = (): ColumnDefWithOptionsHeader<DrawerTechnique, unknow
   header: t`Compliance check`,
   size: 220,
   cell: ({ row }) => {
-    const expectations = ofFindingKind(row.original.misconfigurations, 'compliance_check');
-    return expectations.length === 0
+    const checks = ofFindingKind(row.original.misconfigurations, 'compliance_check');
+    return checks.length === 0
       ? <span className="text-default-secondary"><Trans>No failed compliance check</Trans></span>
-      : <CutText value={expectationsValue(expectations)} />;
+      : <CutText value={checksValue(checks)} />;
   },
 });
 
@@ -250,7 +250,7 @@ export const SupportingAssetTtps: FunctionComponent<SupportingAssetTtpsProps> = 
     pertinenceColumn(categoryLabel),
     vulnerabilityColumn(findingsById),
     misconfigurationColumn(),
-    expectationColumn(),
+    complianceCheckColumn(),
     testColumn('prevention', preventionCounted),
     testColumn('detection', detectionCounted),
   ];
@@ -267,7 +267,7 @@ export const SupportingAssetTtps: FunctionComponent<SupportingAssetTtpsProps> = 
       readings: [
         vulnerabilityReading(technique.scores),
         misconfigurationReading(ofFindingKind(technique.misconfigurations, 'misconfiguration'), kept),
-        expectationReading(ofFindingKind(technique.misconfigurations, 'compliance_check'), kept),
+        complianceCheckReading(ofFindingKind(technique.misconfigurations, 'compliance_check'), kept),
         testReading('prevention', technique.tests.prevention, preventionCounted),
         testReading('detection', technique.tests.detection, detectionCounted),
       ],

@@ -295,7 +295,7 @@ const TestSection: FunctionComponent<{
               from="/$tenantId/{-$organizationId}"
               to="assets/$supportingAssetId/findings"
               params={{ supportingAssetId }}
-              search={{ state: formatFindingListStates(FINDING_LIST_STATES), technique: techniqueExternalId, expectation: type }}
+              search={{ state: formatFindingListStates(FINDING_LIST_STATES), technique: techniqueExternalId, function: type }}
               className="self-start font-content-compact text-content-compact text-filigran-brand-primary underline-offset-4 hover:underline"
             >
               {viewResultsText(here.total)}

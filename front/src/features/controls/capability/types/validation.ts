@@ -23,7 +23,7 @@ export type ValidationSummary = {
   latestProofAt: string | Date | null,
 }
 
-/** One (technique cell, scenario, platform family, function) group of simulation results, its assets counted. */
+/** One (technique cell, scenario, control tested, function) group of simulation results, its assets counted. */
 export type ValidationEvidenceLine = {
   techniqueId: string,
   techniqueExternalId: string,

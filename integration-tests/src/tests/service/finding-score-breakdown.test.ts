@@ -175,14 +175,14 @@ describe('Finding Score Service', () => {
 
       const breakdown = await breakdownOf(evidenceId);
 
-      // One expectation that flipped, not two: the tally reads where it stands, and the date is
+      // One attack that flipped, not two: the tally reads where it stands, and the date is
       // the later of what the platform stated and when it last spoke.
       expect(breakdown.columns.validation?.prevention).toEqual({ held: 1, total: 1 });
       expect(breakdown.columns.validation?.lastRunAt).toBeInstanceOf(Date);
       expect(breakdown.columns.validation?.lastRunAt?.getTime()).toBe(lastRunAt.getTime());
     });
 
-    it('should tally the expectations tried, not the times their verdict changed', async () => {
+    it('should tally the attacks tried, not the times their verdict changed', async () => {
       const assetId = await exposedWebApplication('Twice tested web application');
       const evidenceId = await cveReachingT1190(assetId);
       const flipping = await attachTechnique(assetId, daysAgo(9), undefined, { mitreTechniqueId: TECHNIQUE_T1190 });

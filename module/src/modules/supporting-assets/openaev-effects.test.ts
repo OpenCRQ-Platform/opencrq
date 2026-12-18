@@ -1,9 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { SECURITY_PLATFORM_FAMILY_CONTROLS } from '../controls/capability/data/security-platform-families';
 import { TLS_PQC_REACH } from '../controls/capability/measured-coverage';
 import { TLS_PQC_CHECK_KINDS } from './constants';
 import { observationMessageSchema } from './observation-message';
-import { defenceFamilyControls, tlsPqcCheckDeclaration } from './openaev-effects';
+import { tlsPqcCheckDeclaration } from './openaev-effects';
 
 describe('tlsPqcCheckDeclaration', () => {
   it.each(TLS_PQC_CHECK_KINDS)('checks the post-quantum layer alone at the tls-pqc reach on %s, in a shape a message carries', (kind) => {
@@ -25,21 +24,5 @@ describe('tlsPqcCheckDeclaration', () => {
       ca_on_p256: [],
       key_below_transition_floor: [],
     });
-  });
-});
-
-describe('defenceFamilyControls', () => {
-  it.each(Object.entries(SECURITY_PLATFORM_FAMILY_CONTROLS))('gives the controls %s implements', (family, controls) => {
-    expect(defenceFamilyControls(family)).toEqual(controls);
-  });
-
-  it('gives no control for a family the catalogue does not name', () => {
-    expect(defenceFamilyControls('toString')).toEqual([]);
-  });
-
-  it('gives a single control to an EDR and to a SOAR, and the three of an XDR', () => {
-    expect(defenceFamilyControls('EDR')).toEqual(['EDR']);
-    expect(defenceFamilyControls('SOAR')).toEqual(['SOC']);
-    expect(defenceFamilyControls('XDR')).toEqual(['EDR', 'NDR', 'SEG']);
   });
 });

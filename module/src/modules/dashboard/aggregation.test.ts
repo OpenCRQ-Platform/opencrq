@@ -254,10 +254,10 @@ describe('buildExposureFlowAggregate', () => {
     expect(result.scenarios).toHaveLength(1);
     expect(result.scenarios[0]).toMatchObject({ scenarioId: 's1', outcomeId: 'outcome-1', ale: 1200, aleP10: 300, aleP90: 2500, lefMean: 0.4 });
     expect(result.scenarios[0].primaryAssets).toEqual([{ id: 'pa1', name: 'Payments' }, { id: 'pa2', name: 'Ledger' }]);
-    expect(result.scenarios[0].driverExpectations[0]).toMatchObject({ lossCategoryId: 'c1', lossCategoryName: 'Business Interruption' });
+    expect(result.scenarios[0].driverMeans[0]).toMatchObject({ lossCategoryId: 'c1', lossCategoryName: 'Business Interruption' });
     expect(result.scenarios[0].groups[0]).toMatchObject({ key: 'g1', share: 0.6, vulnerabilityMean: 0.4 });
     expect(result.scenarios[0].techniques[0]).toMatchObject({ techniqueId: 't1', externalId: 'T1078', value: 3 });
-    expect(result.scenarios[0].driverExpectations[0]).toMatchObject({ driverId: 'd1', minValue: 1, maxValue: 3 });
+    expect(result.scenarios[0].driverMeans[0]).toMatchObject({ driverId: 'd1', minValue: 1, maxValue: 3 });
     expect(result.totals).toEqual({ aleMean: 1200 });
   });
 
@@ -306,7 +306,7 @@ describe('buildExposureFlowAggregate', () => {
       [],
     );
 
-    expect(result.scenarios[0].driverExpectations.map((driver) => driver.driverId)).toEqual(['d2']);
+    expect(result.scenarios[0].driverMeans.map((driver) => driver.driverId)).toEqual(['d2']);
   });
 
   it('should keep each run attached to its own scenario', () => {

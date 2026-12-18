@@ -31,7 +31,7 @@ type Repo = InferRepository<typeof controlPointsRepository>;
 /** One control or layer a rule names, with what the rule says of it. */
 export interface MappingRuleControl {
   capabilityId: string,
-  /** The targeted expectations' passes speak for `reach` of their asset; null unless `measures`. */
+  /** The targeted attacks' passes speak for `reach` of their asset; null unless `measures`. */
   measures: boolean,
   reach: number | null,
   /** Among the catalogue edges of `capabilityId`, none allowed. Left out, a new control names none and a kept one keeps its own. */
@@ -91,7 +91,6 @@ const conditionOfRow = (rule: MeasurementRuleRow): MappingRuleCondition => ({
   kind: rule.definitionKind,
   code: rule.codeMatch === null || rule.codeValue === null ? null : { match: rule.codeMatch, value: rule.codeValue },
   name: rule.nameMatch === null || rule.nameValue === null ? null : { match: rule.nameMatch, value: rule.nameValue },
-  testsFamily: rule.testsFamily,
   testsFunction: rule.testsFunction,
 });
 
@@ -112,7 +111,6 @@ const normalisedCondition = (condition: MappingRuleCondition): MappingRuleCondit
   subSource: trimmedOrNull(condition.subSource),
   code: trimmedText(condition.code),
   name: trimmedText(condition.name),
-  testsFamily: trimmedOrNull(condition.testsFamily),
 });
 
 /** Refused when PostgreSQL cannot compile one of its expressions, before any rule is written. */
@@ -136,7 +134,7 @@ const checkMappingRuleInput = async (repo: Repo, input: MappingRuleInput, ruleGr
   if (!hasMappingRuleCondition(condition)) {
     throw new MeasurementRuleRefusedError('A rule needs at least one condition');
   }
-  if (!isTestFindingKind(condition.kind) && (condition.testsFamily !== null || condition.testsFunction !== null || input.controls.some((control) => control.measures))) {
+  if (!isTestFindingKind(condition.kind) && (condition.testsFunction !== null || input.controls.some((control) => control.measures))) {
     throw new MeasurementRuleRefusedError('Only an attack simulation or a compliance check tests a defence or measures');
   }
   if (input.controls.length === 0) {
@@ -175,7 +173,6 @@ const ruleColumnsOf = (input: MappingRuleInput, control: MappingRuleControl) => 
     codeValue: condition.code?.value ?? null,
     nameMatch: condition.name?.match ?? null,
     nameValue: condition.name?.value ?? null,
-    testsFamily: condition.testsFamily,
     testsFunction: condition.testsFunction,
     mode: input.mode,
     measures: control.measures,
@@ -287,11 +284,10 @@ export const controlPointsService = defineService('controlPoints', controlPoints
   },
 
   getMeasurementRuleOptions: async ({ repo }) => {
-    const [capabilities, families] = await Promise.all([repo.findCapabilities(), repo.findDefenceFamilies()]);
+    const capabilities = await repo.findCapabilities();
     const names = new Map(capabilities.map((capability) => [capability.id, capability.name]));
     return {
       targets: capabilities.map((capability) => ({ ...capability, parentName: capability.parentId === null ? null : names.get(capability.parentId) ?? null })),
-      families,
     };
   },
 

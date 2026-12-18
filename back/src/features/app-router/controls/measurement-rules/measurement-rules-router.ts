@@ -48,7 +48,6 @@ const CONDITION_SCHEMA = z.object({
   /** Read on the definition's identifier. */
   code: TEXT_CONDITION_SCHEMA.nullable(),
   name: TEXT_CONDITION_SCHEMA.nullable(),
-  testsFamily: z.string().trim().min(1).max(64).nullable(),
   testsFunction: z.enum(EXPECTATION_FUNCTION_VALUES).nullable(),
 });
 
@@ -91,7 +90,6 @@ const RULE_ROW_SCHEMA = z.object({
     kind: z.enum(FINDING_DEFINITION_KIND_VALUES).nullable(),
     code: TEXT_CONDITION_ROW_SCHEMA.nullable(),
     name: TEXT_CONDITION_ROW_SCHEMA.nullable(),
-    testsFamily: z.string().nullable(),
     testsFunction: z.enum(EXPECTATION_FUNCTION_VALUES).nullable(),
   }),
   mode: z.enum(MAPPING_RULE_MODES),
@@ -123,7 +121,6 @@ const TARGET_SCHEMA = z.object({
 
 const OPTIONS_SCHEMA = z.object({
   targets: z.array(TARGET_SCHEMA),
-  families: z.array(z.object({ platformTypeKey: z.string(), name: z.string() })),
 });
 
 const CAPABILITY_REF_SCHEMA = z.object({ id: z.uuid(), externalId: z.string(), name: z.string() });
@@ -217,7 +214,6 @@ const FINDING_MAPPING_SCHEMA = z.object({
     name: z.string(),
     testsTechniques: z.array(z.string()).nullable(),
     testsFunction: z.enum(EXPECTATION_FUNCTION_VALUES).nullable(),
-    testsFamily: z.string().nullable(),
     assets: z.number().int(),
   })),
   replacedBy: z.array(z.object({ ruleId: z.uuid().nullable(), ruleName: z.string() })),

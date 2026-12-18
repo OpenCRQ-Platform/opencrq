@@ -76,7 +76,7 @@ import { explainUniqueFindingEvents } from './unique-finding-events';
 import { explainPostureHistory } from './posture-cause';
 import { resolveFindingTrendWindow } from './trend-window';
 import { foldUniqueFindingsPanel } from './unique-findings-panel';
-import { AGED_FINDING_DAYS, daysBefore, expectationTally, TECHNIQUE_POSTURE_CHANGE_DAYS } from './estate-figures';
+import { AGED_FINDING_DAYS, attackTally, daysBefore, TECHNIQUE_POSTURE_CHANGE_DAYS } from './estate-figures';
 import { resolveSeverityBand, SEVERITY_BANDS, truncateScore } from './bands';
 import { mapInYieldedChunks } from './yield-chunks';
 import { hiddenTechniqueVerdicts, listedTechniqueIds, withCarriedParents } from './technique-verdict';
@@ -207,7 +207,7 @@ export interface ScoredFindingPage {
 
 export interface UniqueFindingPage {
   items: Array<{
-    /** Stable across pages and requests: the CVE, the technique and its expectation, or the misconfiguration's check, kind and wording. */
+    /** Stable across pages and requests: the CVE, the technique and its function, or the misconfiguration's check, kind and wording. */
     key: string,
     type: FindingDefinitionKind,
     cveId: string | null,
@@ -443,7 +443,7 @@ export interface TestTally {
   total: number,
 }
 
-/** What the platform's expectation runs observed on one technique, at both scopes. */
+/** What the platform's attack runs observed on one technique, at both scopes. */
 export interface TechniqueTestRecord {
   mitreTechniqueId: string,
   externalId: string,
@@ -473,7 +473,7 @@ export interface TechniqueTestPlatform extends TestTally {
 export interface TechniqueTestSection {
   here: TestTally | null,
   fleet: TestTally | null,
-  /** One row per platform family, whose tallies add up to `here`. */
+  /** One row per control tested, whose tallies add up to `here`. */
   platforms: Array<TechniqueTestPlatform>,
 }
 
@@ -504,7 +504,7 @@ export interface FindingScoreColumns {
     attackComplexity: string | null,
   },
   /**
-   * What the platform's expectation runs observed on the techniques in reach, on this asset.
+   * What the platform's attack runs observed on the techniques in reach, on this asset.
    * Null when no technique in reach was ever run here, which the surface states in words.
    *
    * It is never fed by the finding's own verdicts: on a CVE finding they come from the
@@ -1334,8 +1334,8 @@ const readTestScope = (runs: Array<TestRun>, techniqueId: string): TechniqueTest
   };
 };
 
-/** The function a capability edge carries, read against the expectation the platform runs. */
-const EXPECTATION_OF_FUNCTION: Record<CapabilityFunction, ExpectationType> = {
+/** The function a capability edge carries, read against the attack the platform runs. */
+const ATTACK_OF_FUNCTION: Record<CapabilityFunction, ExpectationType> = {
   prevent: 'prevention',
   detect: 'detection',
 };
@@ -1710,9 +1710,9 @@ const assembleColumns = async (
       scoredHere: credited.scoredCapabilityIds.has(capabilityId),
       standsOn,
       knockedDownHere: standsOn.some((entry) => entry.functions.some((fn) => {
-        const expectation = EXPECTATION_OF_FUNCTION[fn];
+        const attack = ATTACK_OF_FUNCTION[fn];
         return [...(platformsByCapability.get(capabilityId) ?? [])]
-          .some((platform) => letThroughKeys.has(`${entry.mitreTechniqueId}|${expectation}|${platform}`));
+          .some((platform) => letThroughKeys.has(`${entry.mitreTechniqueId}|${attack}|${platform}`));
       })),
     };
   }).sort((a, b) => a.externalId.localeCompare(b.externalId));
@@ -2056,7 +2056,7 @@ export const findingScoreService = defineService(
 
   /**
    * The findings of `listMisconfigurationKindFindings` grouped: a misconfiguration by definition, check,
-   * kind and wording, a vulnerability by its CVE, an expectation by its technique.
+   * kind and wording, a vulnerability by its CVE, an attack by its technique.
    * `counting` says on which families each definition counts for the members, so that a group read
    * only on other families says it counts for nothing.
    */
@@ -2406,9 +2406,9 @@ export const findingScoreService = defineService(
     ]);
     return {
       testedAssetCount,
-      expectations: {
-        prevention: { current: expectationTally(current, 'prevention'), previous: expectationTally(previous, 'prevention') },
-        detection: { current: expectationTally(current, 'detection'), previous: expectationTally(previous, 'detection') },
+      attacks: {
+        prevention: { current: attackTally(current, 'prevention'), previous: attackTally(previous, 'prevention') },
+        detection: { current: attackTally(current, 'detection'), previous: attackTally(previous, 'detection') },
       },
     };
   },
@@ -2617,7 +2617,7 @@ export const findingScoreService = defineService(
 
   /**
    * What a finding's header counts beside its asset, for every kind: the other assets of the estate
-   * holding its definition, applicable or an accepted risk, and for an expectation those it passes
+   * holding its definition, applicable or an accepted risk, and for an attack those it passes
    * on. Null for a finding the caller cannot read.
    */
   getOtherAssetsOfFinding: async (

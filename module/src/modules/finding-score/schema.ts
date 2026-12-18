@@ -150,7 +150,7 @@ export const assetTechniqueScores = pgTable('asset_technique_scores', {
 defineSecurityPolicies(assetTechniqueScores, tenantIsolationPolicy);
 
 /**
- * One row per unique finding (a CVE, a technique with its expectation, or a misconfiguration by its
+ * One row per unique finding (a CVE, a technique with its function, or a misconfiguration by its
  * check and kind) and per estate: the whole tenant under a null `organization_id`,
  * and each organization over the assets mapped to it. A group's score depends on which assets it
  * spans, so a scope cannot be read off the tenant's row. Written in the transaction that writes the

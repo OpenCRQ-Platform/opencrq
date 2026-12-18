@@ -278,7 +278,7 @@ export const FIRST_PARTY = [
     reason: 'Demo tenant data authored in this repository.',
     files: [
       'module/src/platform-seed/data/acme-cves.ts',
-      'module/src/platform-seed/data/acme-expectation-findings.ts',
+      'module/src/platform-seed/data/acme-attack-findings.ts',
       'module/src/platform-seed/data/acme-findings.ts',
       'module/src/platform-seed/data/acme-threat-bundle.ts',
       'module/src/platform-seed/data/acme-threat-outcome-probabilities.ts',
@@ -333,8 +333,6 @@ export const FIRST_PARTY = [
       `${MODULES}/controls/capability/data/control-family-protection-seed.ts`,
       `${MODULES}/controls/capability/data/control-family-protection.ts`,
       `${MODULES}/controls/capability/data/index.ts`,
-      `${MODULES}/controls/capability/data/security-platform-families-seed.ts`,
-      `${MODULES}/controls/capability/data/security-platform-families.ts`,
       `${MODULES}/countries/data/countries-seed.ts`,
       `${MODULES}/countries/data/index.ts`,
       `${MODULES}/cwe/data/cwe-link-rows.ts`,

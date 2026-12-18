@@ -1029,14 +1029,14 @@ export const crqIndicatorsRepository = defineRepository({
   /**
    * Per control or layer and asset family, the estate's assets one of whose counting findings fails
    * it: an open observation of a definition its mapping decides it by, that failed and, for an
-   * expectation, was seen at or after `freshSince`. Each asset once.
+   * attack, was seen at or after `freshSince`. Each asset once.
    */
   findMisconfiguredAssetCounts: async ({ db, views }, tenantId: string, estate: ResolvedEstate, freshSince: Date | null) => {
     const evidence = views.assetEvidence;
     const definitions = views.findingDefinitions;
     const observation = views.assetEvidenceSources;
     const mappings = views.findingDefinitionMappings;
-    const isExpectation = isTestKind(definitions.kind);
+    const isTest = isTestKind(definitions.kind);
     const observedAt = sql`coalesce(${observation.lastSeenAt}, ${observation.observedAt})`;
     // bounded-by: the controls of the catalogue times the asset families
     return db
@@ -1059,8 +1059,8 @@ export const crqIndicatorsRepository = defineRepository({
         isOneOfDefinitions(evidence.definitionId, definitionsDecidingControls({ db, views })),
         inArray(findingListState(views, definitions.kind), [...STANDING_TEST_LIST_STATES]),
         freshSince === null
-          ? sql`(not ${isExpectation} or ${observation.result} = 'fail')`
-          : sql`(not ${isExpectation} or (${observation.result} = 'fail' and ${observedAt} >= ${freshSince}))`,
+          ? sql`(not ${isTest} or ${observation.result} = 'fail')`
+          : sql`(not ${isTest} or (${observation.result} = 'fail' and ${observedAt} >= ${freshSince}))`,
         estateFilter({ db, views }, estate, evidence.supportingAssetId),
       ))
       .groupBy(mappings.capabilityId, views.supportingAssets.categoryId);
@@ -1101,7 +1101,7 @@ export const crqIndicatorsRepository = defineRepository({
       .orderBy(asc(views.controlCapabilities.externalId));
   },
 
-  /** The controls and layers the mapping says an expectation measures, with the reach of a pass. */
+  /** The controls and layers the mapping says an attack measures, with the reach of a pass. */
   findMeasuredControls: async ({ db, views }) => findMeasuredControls({ db, views }),
 
   /** The estate's assets per family. */

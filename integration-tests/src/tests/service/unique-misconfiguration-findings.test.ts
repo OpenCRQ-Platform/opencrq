@@ -164,9 +164,9 @@ describe('Misconfigurations as unique findings', () => {
       // A group with no score sorts after every scored one.
       expect(all.items.at(0)?.cveId).toBe('CVE-2026-1000');
 
-      const expectations = await listUnique({ type: 'compliance_check' });
-      expect(expectations.total).toBe(2);
-      expect(expectations.items.every((row) => row.checkName !== null && row.type === 'compliance_check')).toBe(true);
+      const checks = await listUnique({ type: 'compliance_check' });
+      expect(checks.total).toBe(2);
+      expect(checks.items.every((row) => row.checkName !== null && row.type === 'compliance_check')).toBe(true);
       expect((await listUnique({ type: 'misconfiguration' })).total).toBe(0);
       expect((await listUnique({ type: 'vulnerability' })).items.map((row) => row.cveId)).toEqual(['CVE-2026-1000']);
     });

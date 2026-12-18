@@ -77,7 +77,7 @@ describe('getFindingTitle', () => {
     })).toBe('CVE-2023-4863');
   });
 
-  it('leaves a technique-expectation finding on its scenario wording', () => {
+  it('leaves a technique-attack finding on its scenario wording', () => {
     expect(getFindingTitle(TECHNIQUE_FINDING)).toBe('Prevention of T1003 on Credential harvesting');
     // An asset name reaching this branch changes nothing: the scenario is what the pair reads as.
     expect(getFindingTitle({ ...TECHNIQUE_FINDING, assetName: 'wks-fin-042' }))

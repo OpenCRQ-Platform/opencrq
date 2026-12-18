@@ -13,7 +13,7 @@ describe('loggedVerdicts', () => {
     expect(loggedVerdicts([technique(1, false)], undefined)).toEqual([technique(1, false)]);
   });
 
-  it('logs every new run of a technique expectation and of a check, whatever its result', () => {
+  it('logs every new run of a technique attack and of a check, whatever its result', () => {
     expect(loggedVerdicts([technique(2, false)], { isExposed: false, evaluatedAt: day(1) })).toEqual([technique(2, false)]);
     expect(loggedVerdicts([check(2, true)], { isExposed: true, evaluatedAt: day(1) })).toEqual([check(2, true)]);
   });

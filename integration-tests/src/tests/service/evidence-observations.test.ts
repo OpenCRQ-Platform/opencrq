@@ -68,7 +68,7 @@ describe('evidence observations', () => {
 
   const techniqueReport = (isExposed: boolean, observedAt: Date, id = `${OPENAEV_ASSET}:${TECHNIQUE}:prevention:EDR:${SCENARIO}`) =>
     fileObservations(services.withOrigin(openaev.origin), openaev.id, [
-      techniqueMessage({ id, assetId, observedAt, technique: TECHNIQUE, tested: 'prevent', family: 'EDR', scenario: SCENARIO, passed: !isExposed }),
+      techniqueMessage({ id, assetId, observedAt, technique: TECHNIQUE, tested: 'prevent', platformType: 'EDR', scenario: SCENARIO, passed: !isExposed }),
     ]);
 
   const tlsPqcReport = (observedAt: Date) => fileObservations(services.withOrigin(openaev.origin), openaev.id, [
@@ -126,7 +126,7 @@ describe('evidence observations', () => {
     [{ id: cveRowId }] = await db.select({ id: cve.id }).from(cve).where(and(eq(cve.tenantId, tenantId), eq(cve.cveId, CVE_ID)));
   });
 
-  it('stores a status, a time of observation, a scope and a source on every write, and a result on an expectation only', async () => {
+  it('stores a status, a time of observation, a scope and a source on every write, and a result on a test only', async () => {
     const evaluatedAt = new Date('2026-11-02T10:00:00Z');
     await defenderReport(evaluatedAt);
     await techniqueReport(false, evaluatedAt);
@@ -395,7 +395,7 @@ describe('evidence observations', () => {
 
   it('inserts no observation and changes no finding state when each source replays its sync on migrated data', async () => {
     const evaluatedAt = new Date('2026-11-02T10:00:00Z');
-    // Written as the previous code wrote them: Defender keyed on the asset, an expectation on its scenario alone, XTM One unscoped.
+    // Written as the previous code wrote them: Defender keyed on the asset, an attack on its scenario alone, XTM One unscoped.
     await defenderReport(evaluatedAt, `${assetId}:${CVE_ID}`);
     await techniqueReport(true, evaluatedAt, `scenario-${SCENARIO}`);
     await tlsPqcReport(evaluatedAt);

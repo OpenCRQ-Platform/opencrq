@@ -32,15 +32,15 @@ const searchOf = (router: Awaited<ReturnType<typeof at>>) => router.state.matche
 
 describe('capabilityValidationEvidenceListSearchSchema', () => {
   it('should read every filter from the address', async () => {
-    const router = await at('/validation?technique=T1055.012&function=detect&result=contradicted&family=EDR');
+    const router = await at('/validation?technique=T1055.012&function=detect&result=contradicted');
 
-    expect(searchOf(router)).toEqual({ technique: 'T1055.012', function: 'detect', result: 'contradicted', family: 'EDR' });
+    expect(searchOf(router)).toEqual({ technique: 'T1055.012', function: 'detect', result: 'contradicted' });
   });
 
   it('should fall back to no filter for values the schema rejects, without throwing', async () => {
-    const router = await at('/validation?technique=0195a3b2-0000-7000-8000-000000000000&function=bogus&result=bogus&family=');
+    const router = await at('/validation?technique=0195a3b2-0000-7000-8000-000000000000&function=bogus&result=bogus');
 
-    expect(searchOf(router)).toEqual({ technique: undefined, function: 'all', result: 'all', family: undefined });
+    expect(searchOf(router)).toEqual({ technique: undefined, function: 'all', result: 'all' });
   });
 
   it('should keep default values out of the address', async () => {

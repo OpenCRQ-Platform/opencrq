@@ -168,7 +168,7 @@ describe('the purge of the findings nobody observes', () => {
 
     // A technique test retired long ago: a test is never purged here.
     await fileObservations(services.withOrigin(openaev.origin), openaev.id, [techniqueMessage({
-      id: `${SILENT}:T1003`, assetId: assets.get(SILENT)!, observedAt: new Date(), technique: 'T1003', tested: 'prevent', family: 'EDR', scenario: SCENARIO, passed: false,
+      id: `${SILENT}:T1003`, assetId: assets.get(SILENT)!, observedAt: new Date(), technique: 'T1003', tested: 'prevent', platformType: 'EDR', scenario: SCENARIO, passed: false,
     })]);
     await services.withOrigin(openaev.origin).supportingAssets.applyStatement({
       connectorId: openaev.id, pairs: [{ supportingAssetId: assets.get(SILENT)!, campaignId: SCENARIO }], asOf: new Date(), reason: 'No longer reported',
@@ -469,7 +469,7 @@ describe('the walk of the purge', () => {
     expect((await tenant.purge({ silentSince: silentFor(400) })).findings).toBe(1);
   });
 
-  it('should keep a check filed as an expectation, passed, closed and silent for longer than the delay', async () => {
+  it('should keep a compliance check, passed, closed and silent for longer than the delay', async () => {
     const tenant = await newTenant();
     const scope = 'tls-pqc:app-01:443';
     await fileObservations(services.withOrigin(tenant.openaev.origin), tenant.openaev.id, [
@@ -533,7 +533,7 @@ describe('the walk of the purge', () => {
       properties: { family: 'machine', hostname: 'app-02.corp.example' },
     }])).get('app-02')!;
     await fileObservations(services.withOrigin(tenant.openaev.origin), tenant.openaev.id, [tenant.assetId, second].map((assetId) => ({
-      ...weaknessMessage({ id: `${assetId}:smb`, assetId, observedAt: new Date(), name: 'SMB signing not required' }), effects: { controls: [{ id: 'OSH' }] },
+      ...weaknessMessage({ id: `${assetId}:smb`, assetId, observedAt: new Date(), name: 'SMB signing not required' }), effects: { degrades: [{ control: 'OSH' }] },
     })));
     await tenant.walk(tenant.openaev);
     await db.update(assetEvidenceSources).set({ lastReportedAt: daysAgo(500), observedAt: daysAgo(500) })
@@ -608,7 +608,7 @@ describe('what goes with a purged finding', () => {
       cveMessage({ id: 'app-01:CVE-2026-94002', assetId: tenant.assetId, observedAt: new Date(), cve: 'CVE-2026-94002' }),
     ]);
     await fileObservations(services.withOrigin(tenant.openaev.origin), tenant.openaev.id, [
-      { ...weaknessMessage({ id: 'app-01:smb', assetId: tenant.assetId, observedAt: new Date(), name: 'SMB signing not required' }), effects: { controls: [{ id: 'OSH' }] } },
+      { ...weaknessMessage({ id: 'app-01:smb', assetId: tenant.assetId, observedAt: new Date(), name: 'SMB signing not required' }), effects: { degrades: [{ control: 'OSH' }] } },
     ]);
     const idOf = async (code: string) => (await db.select({ id: assetEvidence.id }).from(assetEvidence)
       .innerJoin(findingDefinitions, eq(findingDefinitions.id, assetEvidence.definitionId))

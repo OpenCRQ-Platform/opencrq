@@ -569,7 +569,7 @@ export interface FoldCount { folded: number, differing: number }
 
 const uuidArray = (ids: ReadonlyArray<string>): SQL => sql`${sql.param(ids)}::uuid[]`;
 
-/** An expectation is never purged here: a test outlives its sources by another rule than a defect. */
+/** An attack is never purged here: a test outlives its sources by another rule than a defect. */
 const PURGEABLE_DEFINITION_KINDS = ['vulnerability', 'misconfiguration'] as const satisfies ReadonlyArray<FindingDefinitionKind>;
 
 /**
@@ -3038,11 +3038,10 @@ export const supportingAssetsRepository = defineRepository({
       ${sql.param(subjects.map((s) => s.kind))}::text[],
       ${sql.param(subjects.map((s) => s.code))}::text[],
       ${sql.param(subjects.map((s) => s.name))}::text[],
-      ${sql.param(subjects.map((s) => s.testsFamily))}::text[],
       ${sql.param(subjects.map((s) => s.testsFunction))}::text[],
       ${sql.param(subjects.map((s) => s.subSource))}::text[],
       ${sql.param(subjects.map((s) => s.source))}::text[]
-    ) as rule_subject(subject_index, subject_kind, subject_code, subject_name, subject_tests_family, subject_tests_function, subject_sub_source, subject_source)`;
+    ) as rule_subject(subject_index, subject_kind, subject_code, subject_name, subject_tests_function, subject_sub_source, subject_source)`;
     const rows = await db
       .select({
         index: sql<number>`subject_index`,
@@ -3058,7 +3057,6 @@ export const supportingAssetsRepository = defineRepository({
         AND (${rules.definitionKind} IS NULL OR ${rules.definitionKind} = subject_kind)
         AND public.mapping_rule_text_matches(subject_code, ${rules.codeMatch}, ${rules.codeValue})
         AND public.mapping_rule_text_matches(subject_name, ${rules.nameMatch}, ${rules.nameValue})
-        AND (${rules.testsFamily} IS NULL OR ${rules.testsFamily} = subject_tests_family)
         AND (${rules.testsFunction} IS NULL OR ${rules.testsFunction} = subject_tests_function)
         AND (${rules.source} IS NULL OR ${rules.source} = subject_source)
         AND (${rules.subSource} IS NULL OR ${rules.subSource} = subject_sub_source)`);
@@ -3401,7 +3399,7 @@ export const supportingAssetsRepository = defineRepository({
       .groupBy(views.assetEvidenceSources.scope),
   /**
    * The sources of this connector in each key's campaign whose finding is the key's (asset,
-   * technique, expectation type) and carries one of the key's security platform types.
+   * technique, function) and carries one of the key's tested controls.
    */
   findEvidenceSourceIdsMatchingKeys: async (
     { db, views },
@@ -3675,7 +3673,6 @@ export const supportingAssetsRepository = defineRepository({
           identifier: views.findingDefinitions.identifier,
           testsTechniques: views.findingDefinitions.testsTechniques,
           testsFunction: views.findingDefinitions.testsFunction,
-          testsFamily: views.findingDefinitions.testsFamily,
         })
         .from(views.findingDefinitions)
         .where(and(

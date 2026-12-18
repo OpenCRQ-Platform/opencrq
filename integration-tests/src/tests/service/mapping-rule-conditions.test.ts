@@ -65,7 +65,7 @@ describe('Mapping rules on what a source says', () => {
     ]);
   };
 
-  const effects = (...controls: Array<string>): Partial<ObservationMessage> => ({ effects: { controls: controls.map((id) => ({ id })) } });
+  const effects = (...controls: Array<string>): Partial<ObservationMessage> => ({ effects: { degrades: controls.map((control) => ({ control })) } });
 
   const xtmOne = async (externalId: string, supportingAssetId: string, weakness: string, status: 'open' | 'fixed' = 'open') =>
     services.withOrigin(adminOrigin).supportingAssets.upsertPushedEvidence([
@@ -357,7 +357,7 @@ describe('Mapping rules on what a source says', () => {
     const technique = () => {
       minute += 1;
       return fileObservations(services.withOrigin(connectorOrigin), connectorId, [{
-        ...techniqueMessage({ id: 'test-1', assetId, observedAt: new Date(Date.UTC(2026, 11, 1, 0, minute)), technique: 'T1027', tested: 'prevent', family: 'EDR' }),
+        ...techniqueMessage({ id: 'test-1', assetId, observedAt: new Date(Date.UTC(2026, 11, 1, 0, minute)), technique: 'T1027', tested: 'prevent', platformType: 'EDR' }),
         ...effects(),
       }]);
     };
@@ -458,13 +458,13 @@ describe('Mapping rules on what a source says', () => {
     const assetId = await asset();
     const ndr = await capabilityIdOf('NDR');
     await scoped().createMappingRule(ruleInput('Nuclei says network', ndr, { subSource: 'nuclei' }, { mode: 'replace' }));
-    await openaev('obs-1', assetId, SMB, { subSource: 'nuclei', effects: { controls: [{ id: 'OSH' }] } });
+    await openaev('obs-1', assetId, SMB, { subSource: 'nuclei', effects: { degrades: [{ control: 'OSH' }] } });
     const definitionId = await definitionOf('smb signing not required');
     expect(await valuesOf(definitionId)).toEqual(['rule:NDR']);
 
-    await openaev('obs-1', assetId, SMB, { subSource: 'nmap', effects: { controls: [{ id: 'OSH' }] } });
+    await openaev('obs-1', assetId, SMB, { subSource: 'nmap', effects: { degrades: [{ control: 'OSH' }] } });
     expect(await valuesOf(definitionId)).toEqual(['openaev:OSH']);
-    await openaev('obs-1', assetId, SMB, { subSource: 'nuclei', effects: { controls: [{ id: 'OSH' }] } });
+    await openaev('obs-1', assetId, SMB, { subSource: 'nuclei', effects: { degrades: [{ control: 'OSH' }] } });
     expect(await valuesOf(definitionId)).toEqual(['rule:NDR']);
     const changes = await changesOf(definitionId);
     expect(changes).toHaveLength(5);

@@ -149,23 +149,13 @@ const RowMenu: FunctionComponent<RowMenuProps & { canEdit: boolean }> = ({ ruleI
   );
 };
 
-const expectationColumns = <Row extends { definitionId: string }>(definitions: ReadonlyMap<string, Definition>): Array<ColumnDefWithOptionsHeader<Row, unknown>> => [
+const attackColumns = <Row extends { definitionId: string }>(definitions: ReadonlyMap<string, Definition>): Array<ColumnDefWithOptionsHeader<Row, unknown>> => [
   {
-    id: 'expectation',
+    id: 'attack',
     accessorFn: (row) => definitions.get(row.definitionId)?.name ?? '',
-    header: t`Expectation`,
+    header: t`Attack`,
     size: 180,
     cell: ({ row }): ReactElement => <CutText value={definitions.get(row.original.definitionId)?.name ?? ''} />,
-  },
-  {
-    id: 'family',
-    accessorFn: (row) => definitions.get(row.definitionId)?.testsFamily ?? '',
-    header: t`Defence family`,
-    size: 130,
-    cell: ({ row }): ReactElement => {
-      const family = definitions.get(row.original.definitionId)?.testsFamily ?? null;
-      return family === null ? <EmptyValue /> : <span>{family}</span>;
-    },
   },
 ];
 
@@ -179,11 +169,11 @@ const lastAssertedColumn = <Row extends { lastAssertedAt: Date | string, replace
 
 interface DefinitionMappingTabProps {
   address: FindingMappingAddress,
-  /** A unique technique finding groups one expectation per defence family, listed first and named on each control. */
-  groupsExpectations: boolean,
+  /** A unique technique finding groups one attack per control it tests, listed first and named on each control. */
+  groupsAttacks: boolean,
 }
 
-export const DefinitionMappingTab: FunctionComponent<DefinitionMappingTabProps> = ({ address, groupsExpectations }) => {
+export const DefinitionMappingTab: FunctionComponent<DefinitionMappingTabProps> = ({ address, groupsAttacks }) => {
   const trpc = useTRPC();
   const navigate = useNavigate();
   const { data: hasManageSecurity } = useQuery(trpc.capabilities.hasManageSecurity.queryOptions());
@@ -210,7 +200,7 @@ export const DefinitionMappingTab: FunctionComponent<DefinitionMappingTabProps> 
   });
 
   const controlColumns: Array<ColumnDefWithOptionsHeader<ControlRow, unknown>> = [
-    ...(groupsExpectations ? expectationColumns<ControlRow>(definitions) : []),
+    ...(groupsAttacks ? attackColumns<ControlRow>(definitions) : []),
     {
       id: 'externalId',
       accessorKey: 'externalId',
@@ -221,7 +211,7 @@ export const DefinitionMappingTab: FunctionComponent<DefinitionMappingTabProps> 
     {
       id: 'name',
       accessorKey: 'name',
-      header: groupsExpectations ? t`Control` : t`Control or layer`,
+      header: groupsAttacks ? t`Control` : t`Control or layer`,
       size: 220,
       cell: ({ row }): ReactElement => <Greyed value={row.original}><CutText value={row.original.name} /></Greyed>,
     },
@@ -239,7 +229,7 @@ export const DefinitionMappingTab: FunctionComponent<DefinitionMappingTabProps> 
       size: 190,
       cell: ({ row }): ReactElement => <Greyed value={row.original}><CutText value={mappingEffectLabel(row.original.effect, row.original.layerOf !== null)} /></Greyed>,
     },
-    ...(groupsExpectations ? [] : [{
+    ...(groupsAttacks ? [] : [{
       id: 'reach',
       accessorFn: (row: ControlRow) => row.reach ?? -1,
       header: t`Reach of a pass`,
@@ -282,7 +272,7 @@ export const DefinitionMappingTab: FunctionComponent<DefinitionMappingTabProps> 
   ];
 
   const techniqueColumns: Array<ColumnDefWithOptionsHeader<TechniqueRow, unknown>> = [
-    ...(groupsExpectations ? expectationColumns<TechniqueRow>(definitions) : []),
+    ...(groupsAttacks ? attackColumns<TechniqueRow>(definitions) : []),
     {
       id: 'techniqueExternalId',
       accessorKey: 'techniqueExternalId',
@@ -418,14 +408,14 @@ export const DefinitionMappingTab: FunctionComponent<DefinitionMappingTabProps> 
   return (
     <TooltipHintProvider>
       <div className="flex flex-col gap-6">
-        {groupsExpectations && (
+        {groupsAttacks && (
           <SectionCard title={t`What it tests`}>
             <DataPageLayout
               data={mapping?.definitions ?? []}
               isLoading={isLoading}
-              storageKey="definition-mapping.expectations"
+              storageKey="definition-mapping.attacks"
               columns={[
-                { id: 'name', accessorKey: 'name', header: t`Expectation`, size: 200, cell: ({ row }): ReactElement => <CutText value={row.original.name} /> },
+                { id: 'name', accessorKey: 'name', header: t`Attack`, size: 200, cell: ({ row }): ReactElement => <CutText value={row.original.name} /> },
                 {
                   id: 'technique',
                   accessorFn: (row) => (row.testsTechniques ?? []).join(', '),
@@ -439,13 +429,6 @@ export const DefinitionMappingTab: FunctionComponent<DefinitionMappingTabProps> 
                   header: t`Function`,
                   size: 110,
                   cell: ({ row }): ReactElement => (row.original.testsFunction === null ? <EmptyValue /> : <span>{testsFunctionLabel(row.original.testsFunction)}</span>),
-                },
-                {
-                  id: 'family',
-                  accessorFn: (row) => row.testsFamily ?? '',
-                  header: t`Defence family`,
-                  size: 140,
-                  cell: ({ row }): ReactElement => (row.original.testsFamily === null ? <EmptyValue /> : <span>{row.original.testsFamily}</span>),
                 },
                 { id: 'assets', accessorKey: 'assets', header: t`Assets`, size: 90, cell: ({ row }): ReactElement => <span>{row.original.assets}</span> },
               ]}
@@ -503,12 +486,12 @@ export const DefinitionMappingTab: FunctionComponent<DefinitionMappingTabProps> 
                 </Link>
               </div>
               {(shownControls.length > 0 || isLoading) && (
-                <SectionCard title={groupsExpectations ? t`Controls` : t`Controls and layers`}>
+                <SectionCard title={groupsAttacks ? t`Controls` : t`Controls and layers`}>
                   <DataPageLayout
                     data={shownControls}
                     columns={controlColumns}
                     isLoading={isLoading}
-                    storageKey={groupsExpectations ? 'definition-mapping.technique-controls' : 'definition-mapping.controls'}
+                    storageKey={groupsAttacks ? 'definition-mapping.technique-controls' : 'definition-mapping.controls'}
                     initialSorting={[{ id: 'externalId', desc: false }]}
                   />
                 </SectionCard>

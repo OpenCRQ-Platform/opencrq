@@ -437,7 +437,7 @@ describe('Dashboard Service', () => {
       const a1 = flow.scenarios.find((scenario) => scenario.scenarioId === scenarioA1Id)!;
       expect(a1).toMatchObject({ ale: 100_000, aleP10: 50_000, aleP90: 200_000, lefMean: 0.4 });
       expect(a1.primaryAssets).toEqual([{ id: ledgerId, name: 'Ledger' }, { id: paymentsId, name: 'Payments' }]);
-      expect(a1.driverExpectations).toEqual([expect.objectContaining({
+      expect(a1.driverMeans).toEqual([expect.objectContaining({
         driverId: driver.id,
         lossCategoryId: driver.categoryId,
         lossCategoryName: driver.categoryName,

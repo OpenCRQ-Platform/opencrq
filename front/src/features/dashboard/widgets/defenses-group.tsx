@@ -154,7 +154,7 @@ const ScoreChangeChip: FunctionComponent<{ change: number | null }> = ({ change 
   );
 };
 
-const ExpectationTile: FunctionComponent<{ label: string, current: TestTally | null, previous: TestTally | null, detail: (tally: TestTally) => ReactNode }> = ({
+const AttackTile: FunctionComponent<{ label: string, current: TestTally | null, previous: TestTally | null, detail: (tally: TestTally) => ReactNode }> = ({
   label,
   current,
   previous,
@@ -216,16 +216,16 @@ const OpenAevPostureCard: FunctionComponent<{ organizationId?: string }> = ({ or
             <Text as="span" variant="title-xl" className="tabular-nums">{formatNumber(data.testedAssetCount)}</Text>
             <Text as="p" variant="content-compact" className="text-default-secondary"><Trans>With an OpenAEV result</Trans></Text>
           </Paper>
-          <ExpectationTile
+          <AttackTile
             label={t`Prevention`}
-            current={data.expectations.prevention.current}
-            previous={data.expectations.prevention.previous}
+            current={data.attacks.prevention.current}
+            previous={data.attacks.prevention.previous}
             detail={({ held, total }) => <Trans>{held} prevention results out of {total} blocked the attack</Trans>}
           />
-          <ExpectationTile
+          <AttackTile
             label={t`Detection`}
-            current={data.expectations.detection.current}
-            previous={data.expectations.detection.previous}
+            current={data.attacks.detection.current}
+            previous={data.attacks.detection.previous}
             detail={({ held, total }) => <Trans>{held} detection results out of {total} detected the attack</Trans>}
           />
         </div>

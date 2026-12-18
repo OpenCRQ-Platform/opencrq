@@ -55,8 +55,6 @@ interface CapabilityTechniquesMatrixProps {
   /** Every edge of the control: the surface keeps only the ones of its own function. */
   edges: Array<CapabilityEdge>,
   capabilityFunction: CapabilityFunction,
-  /** `isSimulationReachable` of the control; false keeps every validation addition off the matrix. */
-  isReachable: boolean,
   /** The control's layers' links only harvest now, decrypt later reads, listed in its Prevention, never unlinked. */
   layerLinks: Array<LayerLink>,
   hasLayers: boolean,
@@ -73,7 +71,6 @@ export const CapabilityTechniquesMatrix = ({
   controlExternalId,
   edges,
   capabilityFunction,
-  isReachable,
   layerLinks,
   hasLayers,
 }: CapabilityTechniquesMatrixProps): ReactNode => {
@@ -85,7 +82,7 @@ export const CapabilityTechniquesMatrix = ({
   const [segment, setSegment] = useState<EfficacySegment>('all');
   const [explainedTechniqueId, setExplainedTechniqueId] = useState<string | null>(null);
 
-  const validation = useCapabilityValidation(capabilityId, isReachable);
+  const validation = useCapabilityValidation(capabilityId);
   const hasEvidence = (techniqueId: string): boolean =>
     validation.isVisible && validation.cellByTechnique.has(validationCellKey(techniqueId, capabilityFunction));
   const { organizationId } = useParams({ strict: false });
