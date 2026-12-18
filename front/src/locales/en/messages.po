@@ -12422,9 +12422,6 @@ msgstr "Requirement {code}"
 msgid "Requirements"
 msgstr "Requirements"
 
-msgid "Rerun in OpenAEV"
-msgstr "Rerun in OpenAEV"
-
 msgid "Reserved: OpenCRQ ships a connector by this name."
 msgstr "Reserved: OpenCRQ ships a connector by this name."
 

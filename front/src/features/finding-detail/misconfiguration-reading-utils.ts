@@ -1,6 +1,6 @@
 import type { TRPCRouter } from '@app/back/src/types/trpc-router';
 import type { inferRouterOutputs } from '@trpc/server';
-import { openaevLink, sourceLinkOf } from '../../utils';
+import { sourceLinkOf } from '../../utils';
 
 type RouterOutputs = inferRouterOutputs<TRPCRouter>;
 export type MisconfigurationTarget = RouterOutputs['measurementRules']['getMisconfigurationTargets'][number];
@@ -43,10 +43,3 @@ export const latestReasonOf = (sources: ReadonlyArray<{ reason: string | null, e
 /** The result of a test at its source: the link of the first source that carries a web address. */
 export const testLinkOf = (sources: ReadonlyArray<{ link: string | null }>): string | null =>
   sources.reduce<string | null>((found, source) => found ?? sourceLinkOf(source.link), null);
-
-/**
- * Where the test is launched again: its OpenAEV scenario, which is the campaign of the finding.
- * The scenario's tenant is not known here, so OpenAEV opens it in the tenant its reader last used.
- */
-export const rerunLinkOf = (openaevUrl: string | null, scenarioId: string | null): string | null =>
-  scenarioId === null ? null : openaevLink(openaevUrl, null, { kind: 'scenario', scenarioId });

@@ -83,7 +83,6 @@ const renderDossier = (answers: Record<string, unknown>) => {
   return renderWithTrpc(<RouterProvider router={router} />, {
     answers: {
       'supportingAssets.getEvidenceDetail': FINDING,
-      'integrations.getConnectorsStatus': { openaev: { url: 'https://openaev.example' } },
       'controlValidation.getExpectationFindingReading': READING,
       'findingScore.getOtherAssetsOfFinding': { impactedAssetCount: 3, passedAssetCount: 12 },
       ...answers,
@@ -137,12 +136,11 @@ describe('ExpectationFindingDossier', () => {
     expect(screen.queryByText(/^Prevention expected/)).toBeNull();
   });
 
-  it('should offer to rerun the test in OpenAEV beside the state actions', async () => {
+  it('should offer the state actions and no rerun in OpenAEV', async () => {
     renderDossier({});
 
-    expect(await screen.findByText('Rerun in OpenAEV')).toBeTruthy();
-    expect(hrefOf('Rerun in OpenAEV')).toBe('https://openaev.example/admin/scenarios/scenario-1');
-    expect(screen.getByRole('button', { name: /set aside/i })).toBeTruthy();
+    expect(await screen.findByRole('button', { name: /set aside/i })).toBeTruthy();
+    expect(screen.queryByText('Rerun in OpenAEV')).toBeNull();
   });
 
   it('should have the four tabs of a finding a test observed', async () => {

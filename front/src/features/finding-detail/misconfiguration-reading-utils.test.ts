@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { checkRunReadings, latestReasonOf, rerunLinkOf, testLinkOf } from './misconfiguration-reading-utils';
+import { checkRunReadings, latestReasonOf, testLinkOf } from './misconfiguration-reading-utils';
 
 const runs = (...exposed: Array<boolean>) => exposed.map((isExposed) => ({ isExposed }));
 
@@ -37,16 +37,5 @@ describe('testLinkOf', () => {
   it('opens nothing without such a source', () => {
     expect(testLinkOf([])).toBeNull();
     expect(testLinkOf([{ link: null }, { link: 'not a url' }])).toBeNull();
-  });
-});
-
-describe('rerunLinkOf', () => {
-  it('relaunches the test from its OpenAEV scenario', () => {
-    expect(rerunLinkOf('https://openaev.example.com', 'scenario-1')).toBe('https://openaev.example.com/admin/scenarios/scenario-1');
-  });
-
-  it('opens nothing without a scenario or an OpenAEV', () => {
-    expect(rerunLinkOf('https://openaev.example.com', null)).toBeNull();
-    expect(rerunLinkOf(null, 'scenario-1')).toBeNull();
   });
 });
