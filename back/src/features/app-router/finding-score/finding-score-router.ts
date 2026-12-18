@@ -902,8 +902,8 @@ export const findingScoreRouter = (procedure: TenantProcedure) => router({
     .input(uniqueMisconfigurationInput.extend({
       page: z.number().int().min(1).default(1),
       limit: z.number().int().min(1).max(100).default(50),
-      /** `passed`: the assets whose every finding passed the check; `undetermined`: those whose worst finding could not tell. */
-      state: z.enum([...EVIDENCE_STATE_VALUES, 'passed', 'undetermined']).nullable().default('applicable'),
+      /** The list states of each asset's worst finding; null reads every state. */
+      states: ListStatesFilterSchema,
       operatedBy: z.enum(MISCONFIGURATION_OPERATORS).default('all'),
       /** Controls' catalogue ids: the assets of the families they protect alone. */
       protectedBy: z.array(z.string().min(1).max(CONTROL_EXTERNAL_ID_MAX_LENGTH)).min(1).max(CONTROL_FILTER_MAX_CONTROLS).nullable().default(null),
@@ -914,7 +914,7 @@ export const findingScoreRouter = (procedure: TenantProcedure) => router({
       return svc.findingScore.listUniqueMisconfigurationAssets({
         ...checkRefOf(input),
         mappedToOrganizationId: await resolveMappedOrganizationId(svc, input.organizationId),
-        state: input.state,
+        states: input.states,
         operatedBy: input.operatedBy,
         protectedBy: input.protectedBy,
         page: input.page,

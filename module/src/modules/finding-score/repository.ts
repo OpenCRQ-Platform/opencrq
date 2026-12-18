@@ -597,11 +597,11 @@ export const MISCONFIGURATION_OPERATORS = ['all', 'tenant', 'third-party'] as co
 export type MisconfigurationOperator = (typeof MISCONFIGURATION_OPERATORS)[number];
 
 /**
- * What narrows the Assets tab of a misconfiguration unique finding: a null state reads every state,
- * `passed` the assets whose every finding passed, `undetermined` those whose worst one could not tell.
+ * What narrows the Assets tab of a misconfiguration unique finding: the list states of each asset's
+ * worst finding (`worstMisconfigurationPerAsset`), null reading every state.
  */
 export type UniqueMisconfigurationAssetsFilter = UniqueMisconfigurationRef & {
-  state: EvidenceState | 'passed' | 'undetermined' | null,
+  states: ReadonlyArray<FindingListState> | null,
   operatedBy: MisconfigurationOperator,
   /** The asset families a control protects, those of the controls a link names; null reads every family. */
   families?: ReadonlyArray<AssetCategory> | null,
@@ -613,7 +613,7 @@ const uniqueMisconfigurationMemberWhere = ({ db, views }: Pick<RepositoryContext
 );
 
 /** Every finding of the kind in the estate, whatever its state. Reads `assetEvidence` alone: a misconfiguration has no score row to join. */
-const uniqueMisconfigurationAssetsWhere = ({ db, views }: Pick<RepositoryContext, 'db' | 'views'>, filter: Omit<UniqueMisconfigurationAssetsFilter, 'state'> & { definitionId: string | null }) => {
+const uniqueMisconfigurationAssetsWhere = ({ db, views }: Pick<RepositoryContext, 'db' | 'views'>, filter: Omit<UniqueMisconfigurationAssetsFilter, 'states'> & { definitionId: string | null }) => {
   const operated = exists(db.select({ one: sql`1` })
     .from(views.thirdPartyAssets)
     .where(eq(views.thirdPartyAssets.supportingAssetId, views.assetEvidence.supportingAssetId)));
@@ -650,7 +650,7 @@ const misconfigurationStateRank = (views: RepositoryContext['views']) => sql<num
   else 2 end)`;
 
 /** Each asset carrying a finding of the kind in the estate, in the state of its worst one. */
-const worstMisconfigurationPerAsset = ({ db, views }: Pick<RepositoryContext, 'db' | 'views'>, filter: Omit<UniqueMisconfigurationAssetsFilter, 'state'> & { definitionId: string | null }) => {
+const worstMisconfigurationPerAsset = ({ db, views }: Pick<RepositoryContext, 'db' | 'views'>, filter: Omit<UniqueMisconfigurationAssetsFilter, 'states'> & { definitionId: string | null }) => {
   const rank = misconfigurationStateRank(views);
   // bounded-by: restricted inside to the findings of one check and kind in the estate, one per asset and definition
   return db
@@ -660,6 +660,13 @@ const worstMisconfigurationPerAsset = ({ db, views }: Pick<RepositoryContext, 'd
       currentState: views.assetEvidence.currentState,
       passed: sql<boolean>`(${rank} = ${MISCONFIGURATION_PASSED_RANK})`.as('passed'),
       undetermined: sql<boolean>`(${rank} = ${MISCONFIGURATION_UNDETERMINED_RANK})`.as('undetermined'),
+      // The rank read as a list state, a finding set aside or closed telling a person's decision from a source's.
+      listState: sql<FindingListState>`case ${rank}
+        when 0 then 'applicable'
+        when ${MISCONFIGURATION_UNDETERMINED_RANK} then 'undetermined'
+        when ${MISCONFIGURATION_PASSED_RANK} then 'passed'
+        else case when ${views.assetEvidence.currentStateOrigin} in ('not_exposed', 'no_longer_reported') then 'resolved' else 'set_aside' end
+      end`.as('list_state'),
       stateChangedAt: views.assetEvidence.currentStateChangedAt,
       createdAt: views.assetEvidence.createdAt,
       evaluatedAt: views.assetEvidence.evaluatedAt,
@@ -2875,13 +2882,7 @@ export const findingScoreRepository = defineRepository({
   ) => {
     const params = await resolveMisconfiguration({ db, views }, filter);
     const worst = worstMisconfigurationPerAsset({ db, views }, params);
-    const where = params.state === null
-      ? undefined
-      : params.state === 'passed'
-        ? eq(worst.passed, true)
-        : params.state === 'undetermined'
-          ? eq(worst.undetermined, true)
-          : and(eq(worst.currentState, params.state), eq(worst.undetermined, false));
+    const where = params.states === null ? undefined : inArray(worst.listState, [...params.states]);
     const [rows, [total]] = await Promise.all([
       db
         .select({

@@ -19,14 +19,15 @@ import { DataPageLayout } from '../../../components/ui/data-page-layout';
 import { FilterPill, FilterPillItem } from '../../../components/ui/filter-pill';
 import { IconButtonGroup } from '../../../components/ui/icon-button-group';
 import { EmptyValue } from '../../../components/ui/empty-value';
-import { dismissedStateFilterLabel, EvidenceStateChip, findingListStateFilterLabel } from '../../finding-detail';
+import { EvidenceStateChip } from '../../finding-detail';
 import { ScoreGaugeMark, severityBandLabel } from '../../finding-score';
 import { usePersistedPageSize, usePersistedSorting, useUrlListFilters } from '../../../hooks';
 import { useTRPC } from '../../../lib';
-import { daysSince, formatDate, getAssetCategoryLabel, isEvidenceStateFilter } from '../../../utils';
+import { daysSince, formatDate, formatFindingListStates, getAssetCategoryLabel, listsBeyondApplicable, parseFindingListStates } from '../../../utils';
 import { assetNameText } from '../../../utils/asset-name-utils';
 import { misconfigurationLabel } from '../../finding-detail/misconfiguration-vocabulary';
 import { findingTypeLabel } from '../../findings-home/ui/finding-type-filter';
+import { FindingListStateFilter } from '../../findings-home/ui/finding-list-state-filter';
 import { RiskScenarioFixes } from './risk-scenario-fixes';
 import { FigureFamilyDate } from './figure-family-date';
 import { isFindingsSeverityFilter } from './risk-scenario-findings-utils';
@@ -89,7 +90,7 @@ const RiskScenarioAllFindings: FunctionComponent<RiskScenarioFindingsProps> = ({
       limit: pageSize,
       sortBy: toSortKey(activeSort?.id),
       sortDesc: activeSort?.desc ?? true,
-      state: filters.state,
+      states: parseFindingListStates(filters.state),
       severity: filters.severity,
       type: filters.type,
       operatedBy,
@@ -105,9 +106,9 @@ const RiskScenarioAllFindings: FunctionComponent<RiskScenarioFindingsProps> = ({
     setPage(1);
   };
 
-  // The state column only earns its width when the filter lets a dismissed finding through, whose
-  // chip names what dismissed it. Under the applicable filter, every row would repeat the filter.
-  const stateColumns: Array<ColumnDefWithOptionsHeader<RiskScenarioFinding, unknown>> = filters.state !== 'applicable'
+  // The state column only earns its width when the filter lets more than the applicable findings
+  // through. Under the applicable filter alone, every row would repeat the filter.
+  const stateColumns: Array<ColumnDefWithOptionsHeader<RiskScenarioFinding, unknown>> = listsBeyondApplicable(filters.state)
     ? [{
       id: 'currentState',
       accessorFn: (row) => row.currentState ?? 'applicable',
@@ -377,24 +378,15 @@ const RiskScenarioAllFindings: FunctionComponent<RiskScenarioFindingsProps> = ({
         }}
         leftHeaderContent={(
           <>
-            <Select
-              value={filters.state}
-              onValueChange={(value) => {
-                if (isEvidenceStateFilter(value)) {
-                  setFilters({ state: value });
-                  setPage(1);
-                }
+            <FindingListStateFilter
+              value={parseFindingListStates(filters.state)}
+              counts={undefined}
+              type={filters.type}
+              onChange={(next) => {
+                setFilters({ state: formatFindingListStates(next) });
+                setPage(1);
               }}
-            >
-              <SelectTrigger className="w-56" aria-label={t`Filter by state`}>
-                <SelectValue placeholder={t`Filter by state`} />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="applicable">{findingListStateFilterLabel('applicable', filters.type)}</SelectItem>
-                <SelectItem value="dismissed">{dismissedStateFilterLabel('cve')}</SelectItem>
-                <SelectItem value="all"><Trans>All states</Trans></SelectItem>
-              </SelectContent>
-            </Select>
+            />
             <Select
               value={filters.severity}
               onValueChange={(value) => {

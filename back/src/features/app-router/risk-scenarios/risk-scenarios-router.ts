@@ -17,6 +17,7 @@ import {
   EVIDENCE_HEALTH_STATES,
   EVIDENCE_HISTORY_ORIGINS,
   FINDING_DEFINITION_KIND_VALUES,
+  FINDING_LIST_STATES,
   leverRank,
   MISCONFIGURATION_KIND_VALUES,
   organizations,
@@ -27,7 +28,6 @@ import {
   SCENARIO_FINDING_OPERATOR_FILTERS,
   SCENARIO_FINDING_SEVERITY_FILTERS,
   SCENARIO_FINDING_SORT_KEYS,
-  SCENARIO_FINDING_STATE_FILTERS,
   SCENARIO_FINDING_TYPE_FILTERS,
   SCENARIO_FRAMINGS,
   SCENARIO_INPUT_KINDS,
@@ -726,7 +726,8 @@ export const riskScenariosRouter = (procedure: TenantProcedure, telemetry: Activ
   listFindingsForRiskScenario: procedure
     .input(pagedInput(SCENARIO_FINDING_SORT_KEYS).extend({
       riskScenarioId: z.uuid(),
-      state: z.enum(SCENARIO_FINDING_STATE_FILTERS).default('applicable'),
+      /** The list states the findings stand in; null reads every state. */
+      states: z.array(z.enum(FINDING_LIST_STATES)).max(FINDING_LIST_STATES.length).nullable().default(null),
       severity: z.enum(SCENARIO_FINDING_SEVERITY_FILTERS).default('all'),
       type: z.enum(SCENARIO_FINDING_TYPE_FILTERS).default('all'),
       operatedBy: z.enum(SCENARIO_FINDING_OPERATOR_FILTERS).default('all'),

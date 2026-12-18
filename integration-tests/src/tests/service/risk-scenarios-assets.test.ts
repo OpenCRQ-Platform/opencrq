@@ -51,7 +51,7 @@ describe('Risk Scenarios Service', () => {
   const findingsOf = async (origin: EventOrigin, scenarioId: string) => {
     await recomputePrimaryAssetReach(services, adminTenantId);
     return (await services.withOrigin(origin).riskScenarios
-      .listFindingsForRiskScenario(scenarioId, { page: 1, limit: 500, sortDesc: true, state: 'all', severity: 'all' })).items;
+      .listFindingsForRiskScenario(scenarioId, { page: 1, limit: 500, sortDesc: true, states: null, severity: 'all' })).items;
   };
 
   /** Named `Bulk 000001` upwards, so their order by name is their order of creation. */
@@ -863,7 +863,7 @@ describe('Risk Scenarios Service', () => {
       const scenarioId = await createScenario([paId]);
       await recomputePrimaryAssetReach(services, adminTenantId);
       const list = (query: Partial<ScenarioFindingsQuery>) => services.withOrigin(adminOrigin).riskScenarios
-        .listFindingsForRiskScenario(scenarioId, { page: 1, limit: 50, sortDesc: true, state: 'all', severity: 'all', ...query });
+        .listFindingsForRiskScenario(scenarioId, { page: 1, limit: 50, sortDesc: true, states: null, severity: 'all', ...query });
       const cveIds = async (query: Partial<ScenarioFindingsQuery>) => (await list(query)).items.map((row) => row.cveId);
 
       const all = await list({});
@@ -871,10 +871,10 @@ describe('Risk Scenarios Service', () => {
       expect(all.summary).toEqual({ critical: 1, high: 0, medium: 0, low: 1, unscored: 1, dismissed: 1, total: 3, unfiltered: 3 });
       expect(all.items[0]).toMatchObject({ supportingAssetName: 'Alpha host', firstPath: { viaAssetId: paId, depth: 0 }, pathCount: 1 });
 
-      expect(await cveIds({ state: 'applicable' })).toEqual(['CVE-2024-0001', 'CVE-2024-0003']);
-      expect((await list({ state: 'applicable' })).summary).toMatchObject({ total: 2, dismissed: 0, unfiltered: 3 });
+      expect(await cveIds({ states: ['applicable'] })).toEqual(['CVE-2024-0001', 'CVE-2024-0003']);
+      expect((await list({ states: ['applicable'] })).summary).toMatchObject({ total: 2, dismissed: 0, unfiltered: 3 });
       expect(await cveIds({ severity: 'unscored' })).toEqual(['CVE-2024-0003']);
-      expect(await cveIds({ state: 'dismissed', severity: 'low' })).toEqual(['CVE-2024-0002']);
+      expect(await cveIds({ states: ['set_aside'], severity: 'low' })).toEqual(['CVE-2024-0002']);
       expect(await cveIds({ page: 2, limit: 1, sortBy: 'name', sortDesc: false })).toEqual(['CVE-2024-0002']);
       expect(await cveIds({ sortBy: 'assetName', sortDesc: true })).toEqual(['CVE-2024-0003', 'CVE-2024-0001', 'CVE-2024-0002']);
       expect(await cveIds({ sortBy: 'ageDays', sortDesc: false })).toEqual(['CVE-2024-0002', 'CVE-2024-0001', 'CVE-2024-0003']);
@@ -891,7 +891,7 @@ describe('Risk Scenarios Service', () => {
       const scenarioId = await createScenario([paId]);
       await recomputePrimaryAssetReach(services, adminTenantId);
       const assetNames = async (sortDesc: boolean) => (await services.withOrigin(adminOrigin).riskScenarios
-        .listFindingsForRiskScenario(scenarioId, { page: 1, limit: 50, sortBy: 'assetName', sortDesc, state: 'all', severity: 'all' })).items.map((row) => row.supportingAssetName);
+        .listFindingsForRiskScenario(scenarioId, { page: 1, limit: 50, sortBy: 'assetName', sortDesc, states: null, severity: 'all' })).items.map((row) => row.supportingAssetName);
 
       expect(await assetNames(false)).toEqual(['abc', 'Ecole', 'école', 'eden', 'Zèbre']);
       expect(await assetNames(true)).toEqual(['Zèbre', 'eden', 'école', 'Ecole', 'abc']);

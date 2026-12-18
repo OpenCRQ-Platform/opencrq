@@ -11316,10 +11316,6 @@ msgctxt "layer assets"
 msgid "Passed"
 msgstr "Réussi"
 
-msgctxt "misconfiguration asset state"
-msgid "Passed"
-msgstr "Réussi"
-
 msgctxt "observation filter"
 msgid "Passed"
 msgstr "Réussies"
@@ -16576,10 +16572,6 @@ msgid "Undetermined"
 msgstr "Indéterminé"
 
 msgctxt "finding state"
-msgid "Undetermined, to check"
-msgstr "Indéterminé, à vérifier"
-
-msgctxt "misconfiguration asset state"
 msgid "Undetermined, to check"
 msgstr "Indéterminé, à vérifier"
 

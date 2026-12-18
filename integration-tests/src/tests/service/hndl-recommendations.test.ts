@@ -265,7 +265,7 @@ describe('recommendations of a harvest now, decrypt later scenario', { timeout: 
 
   describe('findings list', () => {
     const list = (query: { type?: 'all' | 'vulnerability' | 'misconfiguration' | 'attack_simulation' | 'compliance_check', operatedBy?: 'all' | 'own' | 'third-party' } = {}) =>
-      scoped().riskScenarios.listFindingsForRiskScenario(scenario.riskScenarioId, { page: 1, limit: 50, sortDesc: true, state: 'all', severity: 'all', ...query });
+      scoped().riskScenarios.listFindingsForRiskScenario(scenario.riskScenarioId, { page: 1, limit: 50, sortDesc: true, states: null, severity: 'all', ...query });
 
     it('should list the tls-pqc expectations beside the vulnerabilities, unscored, with the third party operating the asset', async () => {
       const thirdPartyId = await payrollCloud();

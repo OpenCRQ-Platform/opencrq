@@ -1,5 +1,5 @@
 import type { SeverityBand } from '../finding-score/bands';
-import type { EvidenceState } from '../supporting-assets/constants';
+import type { FindingListState } from '../supporting-assets/constants';
 import { SEVERITY_BANDS } from '../finding-score/bands';
 import { FINDING_DEFINITION_KIND_VALUES } from '../supporting-assets/constants';
 
@@ -13,9 +13,6 @@ export type ScenarioSupportingAssetSortKey = (typeof SCENARIO_SUPPORTING_ASSET_S
 /** The orderings of a scenario's findings, each one a column of the list. */
 export const SCENARIO_FINDING_SORT_KEYS = ['score', 'name', 'currentState', 'assetName', 'assetCategoryId', 'lastEvaluatedAt', 'ageDays'] as const;
 export type ScenarioFindingSortKey = (typeof SCENARIO_FINDING_SORT_KEYS)[number];
-
-export const SCENARIO_FINDING_STATE_FILTERS = ['all', 'applicable', 'dismissed'] as const satisfies ReadonlyArray<EvidenceState | 'all'>;
-export type ScenarioFindingStateFilter = (typeof SCENARIO_FINDING_STATE_FILTERS)[number];
 
 /** `unscored` is a finding no score has reached yet, which carries no band. */
 export const SCENARIO_FINDING_SEVERITY_FILTERS = ['all', ...SEVERITY_BANDS, 'unscored'] as const;
@@ -37,7 +34,8 @@ export interface ScenarioPageQuery<SortKey extends string> {
 }
 
 export interface ScenarioFindingsQuery extends ScenarioPageQuery<ScenarioFindingSortKey> {
-  state: ScenarioFindingStateFilter,
+  /** The list states the findings stand in; null reads every state. */
+  states: ReadonlyArray<FindingListState> | null,
   severity: ScenarioFindingSeverityFilter,
   /** Absent, every type. */
   type?: ScenarioFindingTypeFilter,

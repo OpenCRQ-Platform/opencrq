@@ -106,7 +106,7 @@ describe('Control findings (HTTP/tRPC)', () => {
       ['portal', 'legacy_protocol', 'applicable', [ditId, layerId].toSorted()],
       ['portal', 'no_hybrid_key_exchange', 'applicable', [layerId]],
     ]);
-    expect(res.json.result.data.stateCounts).toEqual({ applicable: 4, passed: 1, resolved: 0, set_aside: 0 });
+    expect(res.json.result.data.stateCounts).toEqual({ applicable: 4, undetermined: 0, passed: 1, resolved: 0, set_aside: 0 });
   });
 
   it('should narrow to one layer and to the states checked', async () => {
@@ -219,9 +219,9 @@ describe('Control findings (HTTP/tRPC)', () => {
       checkName: 'hybrid key exchange', protectedBy: ['DIT-PQC'], ...input,
     }, { tenantId: DEFAULT_TENANT_ID });
     const [applicable, passed, everyFamily] = await Promise.all([
-      assetsOf({ state: 'applicable' }),
-      assetsOf({ state: 'passed' }),
-      assetsOf({ state: 'applicable', protectedBy: null }),
+      assetsOf({ states: ['applicable'] }),
+      assetsOf({ states: ['passed'] }),
+      assetsOf({ states: ['applicable'], protectedBy: null }),
     ]);
 
     expect(applicable.json.result.data.items.map((row: { supportingAssetId: string }) => row.supportingAssetId)).toEqual([portal]);
@@ -239,7 +239,7 @@ describe('Control findings (HTTP/tRPC)', () => {
     const [groups, passed] = await Promise.all([
       unique({ countsAgainst: layerId }),
       client.query('findingScore.listUniqueMisconfigurationAssets', {
-        checkName: 'hybrid key exchange', protectedBy: ['DIT-PQC'], state: 'passed',
+        checkName: 'hybrid key exchange', protectedBy: ['DIT-PQC'], states: ['passed'],
       }, { tenantId: DEFAULT_TENANT_ID }),
     ]);
 
