@@ -10,6 +10,7 @@ import {
   findingDefinitionMappingRemovals,
   findingDefinitions,
   fitDefenceFamily,
+  isTlsPqcCheckKind,
   mitreTechniques,
   supportingAssetsRepository,
   TECHNIQUE_T1003,
@@ -153,7 +154,7 @@ describe('Finding definitions', () => {
     };
     expect(await definitions()).toEqual(expect.arrayContaining([
       ...TLS_PQC_CHECK_KINDS.map((kind) => expect.objectContaining({
-        kind: 'compliance_check', code: codes[kind], identifier: codes[kind], name: TLS_PQC_CHECK_NAMES[kind], testsTechniques: null,
+        kind: 'compliance_check', code: codes[kind], identifier: findingDefinitionIdentifier(null, TLS_PQC_CHECK_NAMES[kind]), name: TLS_PQC_CHECK_NAMES[kind], testsTechniques: null,
       })),
       expect.objectContaining({ kind: 'misconfiguration', code: 'unrecognised_line', identifier: 'unrecognised_line', name: 'Unrecognised line' }),
     ]));
@@ -293,7 +294,12 @@ describe('Finding definitions', () => {
       left join mitre_techniques t on t.id = e.mitre_technique_id
       cross join lateral finding_definition_of(e.id, e.cve_id, c.cve_id, t.external_id, t.name, e.expectation_type, e.security_platform_type,
         e.misconfiguration_check, e.misconfiguration_kind, e.misconfiguration_detail) d
-      where e.supporting_asset_id = ${assetId}`);
+      where e.supporting_asset_id = ${assetId} and e.check_name is null
+      union all
+      select f.kind, f.identifier, 'compliance_check' as "ruleKind", e.check_name as "ruleIdentifier"
+      from asset_evidence e
+      join finding_definitions f on f.id = e.definition_id
+      where e.supporting_asset_id = ${assetId} and e.check_name is not null`);
     expect(filed.rows).toHaveLength(12);
     for (const row of filed.rows.filter((candidate) => candidate.kind !== 'attack_simulation')) {
       expect({ kind: row.ruleKind, identifier: row.ruleIdentifier }).toEqual({ kind: row.kind, identifier: row.identifier });
@@ -400,8 +406,8 @@ describe('Finding definitions', () => {
         id: uuidv7(), supportingAssetId: unfiledAssetIds[index], tenantId, misconfigurationCheck: 'tls-pqc' as const, misconfigurationKind: kind, definitionId,
       })));
       await tx.execute(sql.raw(legacyTlsPqcDelete()));
-      const kept = await tx.select({ kind: assetEvidence.misconfigurationKind }).from(assetEvidence).where(inArray(assetEvidence.supportingAssetId, [assetId, ...unfiledAssetIds]));
-      expect(kept.map((row) => row.kind).toSorted()).toEqual(filed.toSorted());
+      const kept = await tx.select({ kind: assetEvidence.misconfigurationKind, checkName: assetEvidence.checkName }).from(assetEvidence).where(inArray(assetEvidence.supportingAssetId, [assetId, ...unfiledAssetIds]));
+      expect(kept.map((row) => row.kind ?? row.checkName).toSorted()).toEqual(filed.map((kind) => (isTlsPqcCheckKind(kind) ? findingDefinitionIdentifier(null, TLS_PQC_CHECK_NAMES[kind]) : kind)).toSorted());
       throw rollback;
     })).rejects.toBe(rollback);
   });

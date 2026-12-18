@@ -55,6 +55,7 @@ const observation = (id: string, overrides: Partial<Observation> = {}): Observat
   campaign: null,
   tags: [],
   techniques: [],
+  standards: [],
   ...overrides,
 });
 
@@ -138,10 +139,10 @@ describe('FindingObservationsTable', () => {
     expect(onChipChange).toHaveBeenCalledWith('open');
   });
 
-  it('searches on Metadata, Scope, Campaign, Tags and Techniques', () => {
-    renderTable(data('misconfiguration', [observation('url', { metadata: [{ label: 'Page', value: 'https://partners.example.com/backup/', type: 'url' }], scope: 'Partner portal sweep', campaign: 'Weekly sweep' })]));
+  it('searches on Metadata, Scope, Campaign, Tags, Techniques and Standards', () => {
+    renderTable(data('misconfiguration', [observation('url', { metadata: [{ label: 'Page', value: 'https://partners.example.com/backup/', type: 'url' }], scope: 'Partner portal sweep', campaign: 'Weekly sweep', standards: [{ name: 'CIS', id: '9.1.1', version: '1.0.0' }] })]));
 
-    expect(layoutProps.current?.searchTexts).toEqual([['Page: https://partners.example.com/backup/', 'Partner portal sweep', 'Weekly sweep', null, null]]);
+    expect(layoutProps.current?.searchTexts).toEqual([['Page: https://partners.example.com/backup/', 'Partner portal sweep', 'Weekly sweep', null, null, 'CIS 9.1.1 1.0.0']]);
   });
 
   it('lists the campaign a test was played in as text', () => {
@@ -158,6 +159,14 @@ describe('FindingObservationsTable', () => {
 
     expect(screen.getByText('dmz, pci')).toBeTruthy();
     expect(screen.getByText('T1059 (primary impact), T1190 (exploitation)')).toBeTruthy();
+  });
+
+  it('lists the standards a compliance check covers, with their version when they have one', () => {
+    renderTable(data('compliance_check', [observation('check', {
+      standards: [{ name: 'CIS', id: '9.1.1', version: '1.0.0' }, { name: 'NIST', id: 'SC-8', version: null }],
+    })]));
+
+    expect(screen.getByText('CIS 9.1.1 1.0.0, NIST SC-8')).toBeTruthy();
   });
 
   it('reads an expectation never tested since the validity as first seen, in place of its date', () => {

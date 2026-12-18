@@ -4,15 +4,15 @@ import { findingIsTest, observationResult, observationStatus } from './observati
 const reported = { withdrawn: false };
 
 describe('findingIsTest', () => {
-  it('reads a technique expectation and a tls-pqc check as expectations', () => {
+  it('reads a technique test, an attack cell and a check by its name as tests', () => {
     expect(findingIsTest({ mitreTechniqueId: 't1' })).toBe(true);
-    expect(findingIsTest({ mitreTechniqueId: null, misconfigurationCheck: 'tls-pqc', misconfigurationKind: 'no_tls13' })).toBe(true);
+    expect(findingIsTest({ mitreTechniqueId: null, attackCapabilityId: 'edr' })).toBe(true);
+    expect(findingIsTest({ mitreTechniqueId: null, checkName: 'tls 1.3 supported' })).toBe(true);
   });
 
-  it('reads a CVE, a weakness and an unrecognised tls-pqc line as defects', () => {
+  it('reads a finding with no technique, cell or check name as a defect', () => {
     expect(findingIsTest({ mitreTechniqueId: null })).toBe(false);
-    expect(findingIsTest({ mitreTechniqueId: null, misconfigurationCheck: 'openaev-weakness', misconfigurationKind: 'openaev_weakness' })).toBe(false);
-    expect(findingIsTest({ mitreTechniqueId: null, misconfigurationCheck: 'tls-pqc', misconfigurationKind: 'unrecognised_line' })).toBe(false);
+    expect(findingIsTest({ mitreTechniqueId: null, checkName: null })).toBe(false);
   });
 });
 

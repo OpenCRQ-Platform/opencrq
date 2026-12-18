@@ -14063,6 +14063,9 @@ msgstr "Stale"
 msgid "Standard"
 msgstr "Standard"
 
+msgid "Standards"
+msgstr "Standards"
+
 msgid "Start"
 msgstr "Start"
 

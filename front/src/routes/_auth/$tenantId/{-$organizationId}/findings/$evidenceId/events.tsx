@@ -1,7 +1,7 @@
 import { t } from '@lingui/core/macro';
 import { createFileRoute } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
-import { FindingStateHistory, misconfigurationFlawKind } from '../../../../../../features/finding-detail';
+import { checkRefFlawKind, evidenceCheckRefOf, FindingStateHistory } from '../../../../../../features/finding-detail';
 import { ScoreHistoryEvents } from '../../../../../../features/finding-score';
 import { useTRPC } from '../../../../../../lib';
 
@@ -15,7 +15,8 @@ const FindingEventsTab = () => {
   if (finding.cveId === null) {
     // Sources come back oldest-first, so the name shown does not change between two identical requests.
     const connectorName = finding.sources.at(0)?.source ?? (finding.sources.length === 0 ? t`Manual` : t`Connector`);
-    const kind = finding.misconfigurationCheck === null || finding.misconfigurationKind === null ? 'technique' : misconfigurationFlawKind(finding.misconfigurationCheck, finding.misconfigurationKind);
+    const checkRef = evidenceCheckRefOf(finding);
+    const kind = checkRef === null ? 'technique' : checkRefFlawKind(checkRef);
     return <FindingStateHistory history={finding.history} kind={kind} connectorName={connectorName} />;
   }
   return <ScoreHistoryEvents evidenceId={evidenceId} />;

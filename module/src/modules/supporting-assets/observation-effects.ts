@@ -19,6 +19,21 @@ export interface ObservationTechniqueRow {
   role: TechniqueRole,
 }
 
+/** One row of `asset_evidence_source_standards`: a recommendation of a standard a check covers. */
+export interface ObservationStandardRow {
+  name: string,
+  standardId: string,
+  version: string | null,
+}
+
+/** The standards a check's message says it covers, each named once. */
+export const observationStandardsOf = (message: ValidObservationMessage): Array<ObservationStandardRow> => [
+  ...new Map((message.compliance?.standards ?? []).map(({ name, id, version }) => {
+    const row = { name, standardId: id, version: version ?? null };
+    return [JSON.stringify([row.name, row.standardId, row.version]), row] as const;
+  })).values(),
+];
+
 /** What one enabled mapping rule adds to a message, under the rule's id, name and mode as they stand. */
 export interface ObservationRuleEffectRow extends ObservationEffectRow {
   ruleId: string,
@@ -53,11 +68,26 @@ const degradedCellsOf = (message: ValidObservationMessage): Array<DegradedCell> 
   ];
 };
 
-/** The catalogue ids a message's `effects` names, to resolve in one read per batch. */
+/**
+ * The controls a test says a pass credits, each with what one pass proves of its asset: a check's
+ * `compliance.controls`, at a reach of 1 when it names none, and a test's controls in the shape they
+ * replace.
+ */
+const checkedControlsOf = (message: ValidObservationMessage): Array<{ control: string, reach: number }> => [
+  ...(message.compliance?.controls ?? []).map(({ control, reach }) => ({ control, reach: reach ?? 1 })),
+  ...(isTestFindingKind(message.kind) ? message.effects?.controls ?? [] : [])
+    .flatMap((control) => (control.measures === undefined ? [] : [{ control: control.id, reach: control.measures.reach }])),
+];
+
+/** The catalogue ids a message's `effects` and `compliance` name, to resolve in one read per batch. */
 export const effectIdsOf = (message: ValidObservationMessage): { controls: Array<string>, techniques: Array<string> } => {
   const cells = degradedCellsOf(message);
   return {
-    controls: [...cells.map((cell) => cell.control), ...(message.test?.control ? [message.test.control] : [])],
+    controls: [
+      ...cells.map((cell) => cell.control),
+      ...(message.test?.control ? [message.test.control] : []),
+      ...checkedControlsOf(message).map(({ control }) => control),
+    ],
     techniques: [
       ...cells.flatMap((cell) => (cell.technique === null ? [] : [cell.technique])),
       ...(message.effects?.techniques ?? []).map((technique) => technique.id),
@@ -101,10 +131,9 @@ export const observationEffectsOf = (
     const own: ObservationEffectRow = { capabilityId: testedCapabilityId, techniqueExternalId: null, function: null, measures: false, reach: null };
     rows.set(rowKey(own), own);
   }
-  for (const control of message.effects?.controls ?? []) {
-    const capabilityId = capabilityOf(control.id);
-    const reach = isTestFindingKind(message.kind) ? control.measures?.reach ?? null : null;
-    if (capabilityId !== undefined && reach !== null) {
+  for (const { control, reach } of checkedControlsOf(message)) {
+    const capabilityId = capabilityOf(control);
+    if (capabilityId !== undefined) {
       const own: ObservationEffectRow = { capabilityId, techniqueExternalId: null, function: null, measures: true, reach };
       rows.set(rowKey(own), mergedControlRow(rows.get(rowKey(own)), own));
     }

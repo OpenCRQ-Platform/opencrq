@@ -1,6 +1,7 @@
 export * from './citation-activity-utils';
 export * from './dismissal-vocabulary';
 export * from './finding-stream';
+export * from './check-ref';
 export * from './misconfiguration-vocabulary';
 export * from './remediation-utils';
 export * from './ui/citation-activity-card';

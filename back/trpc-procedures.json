@@ -3645,10 +3645,13 @@
               }
             ]
           },
-          "checkName": {
+          "check": {
             "type": "string",
             "enum": [
-              "tls-pqc"
+              "tls-pqc",
+              "openaev-weakness",
+              "xtm-one-weakness",
+              "outside-weakness"
             ]
           },
           "kind": {
@@ -3667,12 +3670,26 @@
               "outside_weakness",
               "unrecognised_line"
             ]
+          },
+          "detail": {
+            "default": null,
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 512
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "checkName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512
           }
-        },
-        "required": [
-          "checkName",
-          "kind"
-        ]
+        }
       }
     },
     {
@@ -5968,12 +5985,13 @@
                 "type": "null"
               }
             ]
+          },
+          "checkName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512
           }
-        },
-        "required": [
-          "check",
-          "kind"
-        ]
+        }
       }
     },
     {
@@ -6034,14 +6052,17 @@
               }
             ]
           },
+          "checkName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512
+          },
           "timeZone": {
             "type": "string",
             "maxLength": 64
           }
         },
         "required": [
-          "check",
-          "kind",
           "timeZone"
         ]
       }
@@ -6815,6 +6836,11 @@
               }
             ]
           },
+          "checkName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512
+          },
           "page": {
             "default": 1,
             "type": "integer",
@@ -6870,11 +6896,7 @@
               }
             ]
           }
-        },
-        "required": [
-          "check",
-          "kind"
-        ]
+        }
       }
     },
     {
@@ -6935,6 +6957,11 @@
               }
             ]
           },
+          "checkName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512
+          },
           "page": {
             "default": 1,
             "type": "integer",
@@ -6947,11 +6974,7 @@
             "minimum": 1,
             "maximum": 100
           }
-        },
-        "required": [
-          "check",
-          "kind"
-        ]
+        }
       }
     },
     {
@@ -8517,6 +8540,24 @@
             "properties": {
               "type": {
                 "type": "string",
+                "const": "check"
+              },
+              "checkName": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 512
+              }
+            },
+            "required": [
+              "type",
+              "checkName"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
                 "const": "technique"
               },
               "externalId": {
@@ -8584,6 +8625,7 @@
             ]
           },
           "detail": {
+            "default": null,
             "anyOf": [
               {
                 "type": "string",
@@ -8594,13 +8636,13 @@
                 "type": "null"
               }
             ]
+          },
+          "checkName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512
           }
-        },
-        "required": [
-          "check",
-          "kind",
-          "detail"
-        ]
+        }
       }
     },
     {
@@ -8634,12 +8676,26 @@
               "outside_weakness",
               "unrecognised_line"
             ]
+          },
+          "detail": {
+            "default": null,
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 512
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "checkName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512
           }
-        },
-        "required": [
-          "check",
-          "kind"
-        ]
+        }
       }
     },
     {

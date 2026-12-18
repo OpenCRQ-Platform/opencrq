@@ -832,13 +832,14 @@ deleting a rule writes no mapping: it applies to the messages entering after it,
 changes nothing. A row a removal drops counts for nothing. An attack simulation is recognized by the cell it tests
 (a control, a function, a technique), and the row naming its cell's control, or a rule's row, is a
 vote in tested efficacy that decides no asset alone; any other row of it decides as a defect's does. No tenant starts with a rule: the OpenAEV
-connector and the platform seed declare in each message's `effects` what it touches, through one
-function (`tlsPqcCheckEffects`, `supporting-assets/openaev-effects.ts`), and the platform writes an attack's cell control itself: no
+connector and the platform seed declare in each message what it touches, through one
+function (`tlsPqcCheckDeclaration`, `supporting-assets/openaev-effects.ts`), and the platform writes an attack's cell control itself: no
 hybrid key exchange and no TLS 1.3 (which rules out a hybrid key exchange) against `DIT-PQC`, legacy
-protocol and weak certificate against `DIT`, every `tls-pqc` check measuring `DIT-PQC`, so the six
-checks all decide the layer, and a technique test the control of its cell, one message per control its defence family stands for (`defenceFamilyControls`). Each kind
-is a check of its own, one finding per asset with one observation per port, passed or failed
-(`buildTlsPqcMessages`); a failed handshake and a port not checked are no checks and leave the port's checks as they were, and a
+protocol and weak certificate against `DIT`, every `tls-pqc` check checking `DIT-PQC` in its
+`compliance.controls`, so the six checks all decide the layer, and a technique test the control of its cell, one message per control its defence family stands for (`defenceFamilyControls`).
+A compliance check is filed under its name whatever its source, one finding
+per asset with one observation per port, passed or failed (`buildTlsPqcMessages`); a failed handshake
+and a port not checked are no checks and leave the port's checks as they were, and a
 definition no row names moves no figure. The mapping is read at every reading
 (`findAssetFindingVerdicts`), so a rule reaches the figures with the next message its observation
 sends. For any control the
@@ -860,6 +861,10 @@ stored: the rows the layer's Findings tab lists, the findings whose definition t
 against the layer, on an asset of a family it protects (`findCountedFindings`). Only an Applicable or
 Passed finding counts, through its open observations: a test's (an attack simulation or a compliance check) fails on a `fail` result and
 passes on a `pass`, a defect's always fails, and a Resolved or Set aside finding counts for nothing. An
+observation of a compliance check counts only for the controls it credits (`observationCredits`,
+`control-points/check-runs.ts`): those its rules added when it entered, and those its source declared
+unless a `replace` rule entered on it, so two checks from two tools filed under one name never credit
+each other's controls. An
 asset of a family the layer does not protect is neither scored nor counted, so it leaves `assets`.
 Whatever produced a finding (an OpenAEV scenario, a simulation, an atomic testing, another source)
 decides nothing.

@@ -37,6 +37,7 @@ import type { BudgetReviewTolerancePosture } from '../budget-reviews/constants';
 import type { AssessmentAxis, CoverageBucket, StrengthRung } from '../controls/capability/constants';
 import type { CheckVerdict, OpenaevCheckName } from '../openaev-connector/schema';
 import type { DecidingFinding } from '../control-points/check-runs';
+import type { CheckRef } from '../control-points/check-ref';
 import type { ResolvedEstate } from '../organizations/estate-filter';
 import type { CheckedAssetRow } from './repository';
 import type { PostureCrossing } from '../controls/capability/service';
@@ -1441,7 +1442,8 @@ export interface ThirdPartyPostQuantumEndpoint {
   openaevAsset: ThirdPartyEndpointOpenaevAsset | null,
   /** One per measured control's check that reached the endpoint; none for an untested endpoint. */
   checks: Array<ThirdPartyEndpointCheck>,
-  misconfigurations: Array<{ id: string, check: MisconfigurationCheck, kind: MisconfigurationKind }>,
+  /** A misconfiguration by its check and kind, a compliance check by its name; `name` is its definition's. */
+  misconfigurations: Array<{ id: string, check: MisconfigurationCheck | null, kind: MisconfigurationKind | null, checkName: string | null, name: string }>,
 }
 
 export interface ThirdPartyScenarioLever {
@@ -2281,11 +2283,11 @@ export const crqIndicatorsService = defineService(
    * A kind counting against no measured control reads `not-measured` or `no-rule` on every row.
    */
   getMisconfigurationFixLevers: async (
-    { repo }, params: { supportingAssetIds: Array<string>, checkName: OpenaevCheckName, kind: MisconfigurationKind },
+    { repo }, params: { supportingAssetIds: Array<string>, ref: CheckRef },
   ): Promise<Array<MisconfigurationFixLever>> => {
     const [carried, targets] = await Promise.all([
       repo.findHarvestScenariosCarriedByAssets(params.supportingAssetIds),
-      repo.findMisconfigurationTargetsOnAssets(params.supportingAssetIds, params.checkName, params.kind),
+      repo.findMisconfigurationTargetsOnAssets(params.supportingAssetIds, params.ref),
     ]);
     if (carried.length === 0) {
       return [];

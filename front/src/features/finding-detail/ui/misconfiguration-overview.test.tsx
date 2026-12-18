@@ -62,8 +62,10 @@ const FINDING = {
   id: EVIDENCE_ID,
   supportingAssetId: '00000000-0000-0000-0000-0000000000a1',
   cveId: null,
-  misconfigurationCheck: 'tls-pqc',
-  misconfigurationKind: 'no_hybrid_key_exchange',
+  misconfigurationCheck: null,
+  misconfigurationKind: null,
+  misconfigurationDetail: null,
+  checkName: 'hybrid key exchange',
   evaluatedAt: new Date('2026-12-06T10:00:00Z'),
   sourceScenarioId: null,
   assetName: 'Legacy Partner Portal',
@@ -99,11 +101,12 @@ const run = (id: string, isExposed: boolean, observedAt: string) => ({ id, isExp
 const FAILED_RUNS = [run('r3', true, '2026-12-06T02:14:00Z'), run('r2', true, '2026-11-29T02:11:00Z'), run('r1', false, '2026-11-15T16:40:00Z')];
 
 const renderOverview = (answers: Record<string, unknown>) => renderWithTrpc(
-  <MisconfigurationOverview evidenceId={EVIDENCE_ID} tenantId="tenant-1" check="tls-pqc" kind="no_hybrid_key_exchange" />,
+  <MisconfigurationOverview evidenceId={EVIDENCE_ID} tenantId="tenant-1" checkRef={{ checkName: 'hybrid key exchange' }} />,
   {
     answers: {
       'supportingAssets.getEvidenceDetail': FINDING,
       'supportingAssets.listEvidenceRuns': FAILED_RUNS,
+      'findingScore.getUniqueMisconfigurationFinding': { name: 'Hybrid key exchange' },
       'integrations.getConnectorsStatus': { openaev: { url: 'https://openaev.example' } },
       ...answers,
     },
@@ -114,6 +117,7 @@ const POSTED_FINDING = {
   ...FINDING,
   misconfigurationCheck: 'outside-weakness',
   misconfigurationKind: 'outside_weakness',
+  checkName: null,
   misconfigurationDetail: 'SMB-SIGNING-OFF',
   sources: [{ source: null, connectorId: null, sourceFindingId: 'acme-scanner:m-smb', link: null, reason: null }],
   observationSources: ['acme-scanner'],
@@ -121,7 +125,7 @@ const POSTED_FINDING = {
 };
 
 const renderPosted = () => renderWithTrpc(
-  <MisconfigurationOverview evidenceId={EVIDENCE_ID} tenantId="tenant-1" check="outside-weakness" kind="outside_weakness" />,
+  <MisconfigurationOverview evidenceId={EVIDENCE_ID} tenantId="tenant-1" checkRef={{ check: 'outside-weakness', kind: 'outside_weakness', detail: 'SMB-SIGNING-OFF' }} />,
   {
     answers: {
       'supportingAssets.getEvidenceDetail': POSTED_FINDING,
@@ -132,7 +136,7 @@ const renderPosted = () => renderWithTrpc(
 );
 
 const renderControls = (answers: Record<string, unknown>) => renderWithTrpc(
-  <MisconfigurationControlsCard evidenceId={EVIDENCE_ID} tenantId="tenant-1" check="tls-pqc" kind="no_hybrid_key_exchange" />,
+  <MisconfigurationControlsCard evidenceId={EVIDENCE_ID} tenantId="tenant-1" checkRef={{ checkName: 'hybrid key exchange' }} />,
   { answers: { 'supportingAssets.getEvidenceDetail': FINDING, ...answers } },
 );
 
@@ -176,7 +180,7 @@ describe('MisconfigurationOverview', () => {
 
     expect(await screen.findByText('Defect seen')).toBeTruthy();
     const name = screen.getByText('Hybrid key exchange').closest('a');
-    expect(name?.dataset.to).toBe('/$tenantId/{-$organizationId}/findings/$findingType/$check/$kind/overview');
+    expect(name?.dataset.to).toBe('/$tenantId/{-$organizationId}/findings/compliance_check/$checkName/overview');
     expect(screen.getByText('Tested on')).toBeTruthy();
     expect(screen.getByText('Open the test in OpenAEV').closest('a')?.getAttribute('href'))
       .toBe('https://openaev.example/oaev-tenant/admin/simulations/simulation-1/injects/inject-1');

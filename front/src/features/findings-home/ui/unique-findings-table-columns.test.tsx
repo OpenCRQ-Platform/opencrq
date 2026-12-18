@@ -27,6 +27,8 @@ const CVE_ROW: UniqueFindingTableRow = {
   misconfigurationCheck: null,
   misconfigurationKind: null,
   misconfigurationDetail: null,
+  checkName: null,
+  checkTitle: null,
   score: 91,
   band: 'critical',
   worstScore: 85,

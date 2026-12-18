@@ -1,5 +1,5 @@
-import type { EventOrigin, MisconfigurationKind, ObservationMessage } from '@app/module';
-import { assetEvidenceSources, defenceFamilyControls, fitDefenceFamily, isTlsPqcCheckKind, OBSERVATION_MESSAGE_VERSION, portMetadata, TLS_PQC_CHECK_CODES, TLS_PQC_CHECK_NAMES, tlsPqcCheckEffects, UNRECOGNISED_LINE_KIND, UNRECOGNISED_LINE_NAME } from '@app/module';
+import type { CheckRef, EventOrigin, MisconfigurationKind, ObservationMessage, TlsPqcCheckKind } from '@app/module';
+import { assetEvidenceSources, defenceFamilyControls, findingDefinitionIdentifier, fitDefenceFamily, isTlsPqcCheckKind, OBSERVATION_MESSAGE_VERSION, portMetadata, TLS_PQC_CHECK_CODES, TLS_PQC_CHECK_KINDS, TLS_PQC_CHECK_NAMES, tlsPqcCheckDeclaration, UNRECOGNISED_LINE_KIND, UNRECOGNISED_LINE_NAME } from '@app/module';
 import { and, eq } from 'drizzle-orm';
 import { uuidv7 } from 'uuidv7';
 import type { TestServices } from '../setup/test-context';
@@ -104,6 +104,27 @@ export const techniqueMessage = (fixture: Observed & {
 };
 
 /**
+ * What a `tls-pqc` check declares, in the shape of `effects` it replaces: the controls it checks as
+ * measured controls, beside what its failure degrades. The rows an observation stores are the same.
+ */
+export const tlsPqcCheckEffects = (kind: TlsPqcCheckKind): NonNullable<ObservationMessage['effects']> => {
+  const { compliance, effects } = tlsPqcCheckDeclaration(kind);
+  return { ...effects, controls: (compliance.controls ?? []).map(({ control, reach }) => ({ id: control, measures: { reach: reach ?? 1 } })) };
+};
+
+/** The folded name that identifies a `tls-pqc` check. */
+export const tlsPqcFoldedName = (kind: TlsPqcCheckKind): string => findingDefinitionIdentifier(null, TLS_PQC_CHECK_NAMES[kind])!;
+
+/** A unique check of OpenAEV's `tls-pqc` test, by its name for a check, by its check and kind for a line no check names. */
+export const tlsPqcCheckRef = (kind: MisconfigurationKind): CheckRef => (isTlsPqcCheckKind(kind)
+  ? { checkName: tlsPqcFoldedName(kind) }
+  : { check: 'tls-pqc', kind, detail: null });
+
+/** The kind of the `tls-pqc` check a check name, folded or as displayed, identifies, or null when none does. */
+export const tlsPqcKindOfCheckName = (checkName: string | null): TlsPqcCheckKind | null =>
+  TLS_PQC_CHECK_KINDS.find((kind) => findingDefinitionIdentifier(null, TLS_PQC_CHECK_NAMES[kind]) === findingDefinitionIdentifier(null, checkName)) ?? null;
+
+/**
  * A `tls-pqc` check on a port, failed or passed, with what OpenAEV declares it touches; the line the
  * reader does not recognise is a misconfiguration, open, touching nothing.
  */
@@ -113,7 +134,7 @@ export const tlsPqcMessage = (fixture: Observed & { kind: MisconfigurationKind, 
   ...(fixture.port === null ? {} : { metadata: [portMetadata(fixture.port)] }),
   status: 'open',
   ...(isTlsPqcCheckKind(fixture.kind)
-    ? { kind: 'compliance_check' as const, subject: { code: TLS_PQC_CHECK_CODES[fixture.kind], name: TLS_PQC_CHECK_NAMES[fixture.kind] }, result: fixture.failed ? 'fail' as const : 'pass' as const, effects: tlsPqcCheckEffects(fixture.kind) }
+    ? { kind: 'compliance_check' as const, subject: { code: TLS_PQC_CHECK_CODES[fixture.kind], name: TLS_PQC_CHECK_NAMES[fixture.kind] }, result: fixture.failed ? 'fail' as const : 'pass' as const, ...tlsPqcCheckDeclaration(fixture.kind) }
     : { kind: 'misconfiguration' as const, subject: { code: fixture.kind, name: fixture.kind === UNRECOGNISED_LINE_KIND ? UNRECOGNISED_LINE_NAME : null } }),
 });
 

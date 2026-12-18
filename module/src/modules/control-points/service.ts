@@ -6,10 +6,12 @@ import type { ControlCountedKinds, MisconfigurationTarget } from './misconfigura
 import type { MappingRuleMode, MeasurementRuleTechnique, MeasurementRuleType } from './constants';
 import type { MappingRuleCondition, MappingRuleText } from './mapping-rules';
 import type { FindingMapping } from './definition-mapping';
+import type { CheckRef } from './check-ref';
 import { isLockTimeout, isStatementTimeout, isUniqueViolationOf } from '../../db/pg-errors';
 import { defineService } from '../../registry';
 import { originUserId, requireTenantId } from '../../security';
-import { isMisconfigurationDefectKind, isTestFindingKind, isTlsPqcCheckKind, TESTED_MISCONFIGURATION_CHECK } from '../supporting-assets/constants';
+import { isMisconfigurationDefectKind, isTestFindingKind } from '../supporting-assets/constants';
+import { isCheckNameRef, namesADefinition } from './check-ref';
 import { controlMembersOf, countedDefinitionTargetsOf, misconfigurationTargetsOf } from './misconfiguration-rules';
 import { hasMappingRuleCondition, hasRegularExpressionBackreference, legacyPairOf } from './mapping-rules';
 import { MAPPING_CHANGE_LIMIT } from './constants';
@@ -75,6 +77,7 @@ export interface MeasurementRuleGroup {
 /** Where a unique finding's definitions are read from: its address on the findings pages. */
 export type FindingMappingAddress =
   | { type: 'misconfiguration', check: MisconfigurationCheck, kind: MisconfigurationKind, detail: string | null }
+  | { type: 'check', checkName: string }
   | { type: 'technique', externalId: string, expectationType: ExpectationType };
 
 const MEASUREMENT_RULE_NAME_UNIQUE = 'measurement_rules_tenant_name_uq';
@@ -300,9 +303,9 @@ export const controlPointsService = defineService('controlPoints', controlPoints
     return repo.findCapabilityEdges(capabilityId);
   },
 
-  /** The techniques the enabled rules counting one kind say it opens, once per technique and function. */
-  getMisconfigurationTechniques: async ({ repo }, input: { check: MisconfigurationCheck, kind: MisconfigurationKind }) =>
-    (isMisconfigurationDefectKind(input.kind) ? repo.findKindTechniques(input.check, input.kind) : []),
+  /** The techniques the mapping of one misconfiguration kind or compliance check says it opens, once per technique and function. */
+  getMisconfigurationTechniques: async ({ repo }, input: CheckRef) =>
+    (isCheckNameRef(input) || isMisconfigurationDefectKind(input.kind) ? repo.findCheckTechniques(isCheckNameRef(input) ? input : { ...input, detail: null }) : []),
 
   /**
    * The techniques the asset's applicable misconfigurations open, one row per finding, technique and
@@ -338,14 +341,11 @@ export const controlPointsService = defineService('controlPoints', controlPoints
   },
 
   /**
-   * The controls and layers the mapping of the definition misconfigurations of this check, kind and
-   * detail are filed under decides, the measured ones first. Empty for a combination no definition files.
+   * The controls and layers the mapping of the definition a misconfiguration or a compliance check is
+   * filed under decides, the measured ones first. Empty for a reference no definition files.
    */
-  getMisconfigurationTargets: async (
-    { repo }, input: { check: MisconfigurationCheck, kind: MisconfigurationKind, detail: string | null },
-  ): Promise<Array<MisconfigurationTarget>> => {
-    const filed = input.check === TESTED_MISCONFIGURATION_CHECK ? isTlsPqcCheckKind(input.kind) : input.detail !== null;
-    if (!filed) {
+  getMisconfigurationTargets: async ({ repo }, input: CheckRef): Promise<Array<MisconfigurationTarget>> => {
+    if (!namesADefinition(input)) {
       return [];
     }
     const [rows, capabilities] = await Promise.all([repo.findMisconfigurationMapping(input), repo.findCapabilities()]);
@@ -435,9 +435,9 @@ export const controlPointsService = defineService('controlPoints', controlPoints
 
   getFindingMapping: async ({ repo, eventOrigin }, address: FindingMappingAddress): Promise<FindingMapping> => {
     requireTenantId(eventOrigin);
-    const definitionIds = address.type === 'misconfiguration'
-      ? await repo.findMisconfigurationDefinitionIds(address)
-      : await repo.findTechniqueDefinitionIds(address.externalId, address.expectationType === 'prevention' ? 'prevent' : 'detect');
+    const definitionIds = address.type === 'technique'
+      ? await repo.findTechniqueDefinitionIds(address.externalId, address.expectationType === 'prevention' ? 'prevent' : 'detect')
+      : await repo.findMisconfigurationDefinitionIds(address);
     const [definitions, values, removals, changes, replacing] = await Promise.all([
       repo.findDefinitions(definitionIds),
       repo.findMappingValues(definitionIds),

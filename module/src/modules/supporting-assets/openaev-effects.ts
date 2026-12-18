@@ -4,7 +4,7 @@ import type { ObservationMessage } from './observation-message';
 import { SECURITY_PLATFORM_FAMILY_CONTROLS } from '../controls/capability/data/security-platform-families';
 import { TLS_PQC_REACH } from '../controls/capability/measured-coverage';
 
-type ObservationEffects = NonNullable<ObservationMessage['effects']>;
+type CheckDeclaration = Required<Pick<ObservationMessage, 'compliance'>> & Pick<ObservationMessage, 'effects'>;
 
 const POST_QUANTUM_LAYER = 'DIT-PQC';
 
@@ -26,13 +26,16 @@ const TLS_PQC_CHECK_DEFECTS: Readonly<Record<TlsPqcCheckKind, { control: string,
   key_below_transition_floor: null,
 };
 
-/** What OpenAEV declares a `tls-pqc` check touches: every check measures the post-quantum layer, a defect also degrades what it breaks. */
-export const tlsPqcCheckEffects = (kind: TlsPqcCheckKind): ObservationEffects => {
-  const measured = { controls: [{ id: POST_QUANTUM_LAYER, measures: { reach: TLS_PQC_REACH } }] };
+/**
+ * What OpenAEV declares a `tls-pqc` check checks and touches: every check checks the post-quantum
+ * layer at the check's reach, and a defect also degrades what it breaks.
+ */
+export const tlsPqcCheckDeclaration = (kind: TlsPqcCheckKind): CheckDeclaration => {
+  const compliance = { controls: [{ control: POST_QUANTUM_LAYER, reach: TLS_PQC_REACH }] };
   const defect = TLS_PQC_CHECK_DEFECTS[kind];
   return defect === null
-    ? measured
-    : { ...measured, degrades: defect.techniques.map((technique) => ({ control: defect.control, function: technique.function, technique: technique.id })) };
+    ? { compliance }
+    : { compliance, effects: { degrades: defect.techniques.map((technique) => ({ control: defect.control, function: technique.function, technique: technique.id })) } };
 };
 
 /** The controls a technique test OpenAEV reports for a defence family tests, one message each. */

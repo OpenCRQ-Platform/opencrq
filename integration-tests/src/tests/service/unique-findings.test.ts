@@ -257,23 +257,23 @@ describe('Unique findings', () => {
       });
 
       it('should type a CVE group a vulnerability, a technique and a tls-pqc group expectations and an unrecognised line a misconfiguration', async () => {
-        const storeCheck = (kind: 'no_tls13' | 'unrecognised_line') => db.insert(uniqueFindingScores).values([{
-          id: uuidv7(), tenantId: adminTenantId, organizationId: null, misconfigurationCheck: 'tls-pqc', misconfigurationKind: kind,
+        const storeCheck = (identity: { checkName: string } | { misconfigurationCheck: 'tls-pqc', misconfigurationKind: 'unrecognised_line' }) => db.insert(uniqueFindingScores).values([{
+          id: uuidv7(), tenantId: adminTenantId, organizationId: null, ...identity,
           score: null, band: null, worstScore: null, affectedAssetCount: 1, firstSeenAt: new Date(),
         }]);
-        await storeCheck('no_tls13');
-        await storeCheck('unrecognised_line');
+        await storeCheck({ checkName: 'tls 1.3 supported' });
+        await storeCheck({ misconfigurationCheck: 'tls-pqc', misconfigurationKind: 'unrecognised_line' });
 
         const typeOf = async (type: 'vulnerability' | 'misconfiguration' | 'attack_simulation' | 'compliance_check' | null) => Object.fromEntries((await services.withOrigin(adminOrigin).findingScore.listUniqueFindings({
           page: 1, limit: 50, source: null, mappedToOrganizationId: null, search: null, type, sortBy: 'score', sortDesc: true,
-        })).items.map((row) => [row.cveId ?? row.mitreTechniqueExternalId ?? row.misconfigurationKind, row.type]));
+        })).items.map((row) => [row.cveId ?? row.mitreTechniqueExternalId ?? row.misconfigurationKind ?? row.checkName, row.type]));
 
         expect(await typeOf(null)).toEqual({
           'CVE-2026-1000': 'vulnerability', 'CVE-2026-2000': 'vulnerability', 'CVE-2026-4000': 'vulnerability',
-          T1003: 'attack_simulation', no_tls13: 'compliance_check', unrecognised_line: 'misconfiguration',
+          T1003: 'attack_simulation', 'tls 1.3 supported': 'compliance_check', unrecognised_line: 'misconfiguration',
         });
         expect(Object.keys(await typeOf('attack_simulation'))).toEqual(['T1003']);
-        expect(Object.keys(await typeOf('compliance_check'))).toEqual(['no_tls13']);
+        expect(Object.keys(await typeOf('compliance_check'))).toEqual(['tls 1.3 supported']);
         expect(Object.keys(await typeOf('misconfiguration'))).toEqual(['unrecognised_line']);
       });
 

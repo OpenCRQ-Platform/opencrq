@@ -1,7 +1,7 @@
 import { t } from '@lingui/core/macro';
 import { createFileRoute } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
-import { FindingControlsCard, MisconfigurationControlsCard } from '../../../../../../features/finding-detail';
+import { evidenceCheckRefOf, FindingControlsCard, MisconfigurationControlsCard } from '../../../../../../features/finding-detail';
 import { useTRPC } from '../../../../../../lib';
 
 const ScoredFindingControls = ({ evidenceId, tenantId, supportingAssetId }: { evidenceId: string, tenantId: string, supportingAssetId: string }) => {
@@ -31,8 +31,9 @@ const FindingControlsTab = () => {
   if (!finding) {
     return null;
   }
-  if (finding.misconfigurationCheck !== null && finding.misconfigurationKind !== null) {
-    return <MisconfigurationControlsCard evidenceId={evidenceId} tenantId={tenantId} check={finding.misconfigurationCheck} kind={finding.misconfigurationKind} />;
+  const checkRef = evidenceCheckRefOf(finding);
+  if (checkRef !== null) {
+    return <MisconfigurationControlsCard evidenceId={evidenceId} tenantId={tenantId} checkRef={checkRef} />;
   }
   return <ScoredFindingControls evidenceId={evidenceId} tenantId={tenantId} supportingAssetId={finding.supportingAssetId} />;
 };

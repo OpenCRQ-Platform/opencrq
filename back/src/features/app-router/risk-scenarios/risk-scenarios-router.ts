@@ -318,6 +318,8 @@ const RiskScenarioFindingSchema = createSelectSchema(assetEvidence).pick({
   cveId: z.string().nullable(),
   cveTitle: z.string().nullable(),
   misconfigurationKind: z.enum(MISCONFIGURATION_KIND_VALUES).nullable(),
+  /** A compliance check's name, as its definition reads it. */
+  checkTitle: z.string().nullable(),
   // Empty for an asset of the tenant's own.
   thirdParties: z.array(z.object({ id: z.uuid(), name: z.string() })),
   cvss: z.number().nullable(),

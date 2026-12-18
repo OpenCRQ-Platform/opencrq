@@ -8,7 +8,7 @@ import type { DependencyCandidateRelation } from '../asset-dependencies/constant
 import type { AffectedAssetsFlaw, AffectedAssetSortKey, AssetCategory, AssetManualAttribute, AssetRelationKind, AssetSourceOrigin, EvidenceActivityScope, FindingDefinitionKind, FindingSourcePushIdentity, ObservationSource, ObservationStatus } from './constants';
 import type { ApplicableSpan } from './evidence-activity';
 import type { ReportedSoftware } from './types';
-import type { ObservationEffectRow, ObservationRuleEffectRow, ObservationTechniqueRow } from './observation-effects';
+import type { ObservationEffectRow, ObservationRuleEffectRow, ObservationStandardRow, ObservationTechniqueRow } from './observation-effects';
 import type { OwnerCandidate } from './owner-resolution';
 import type { DefinitionTests, FiledDefinition, MappingSubject } from './finding-definition';
 import type { JournaledObservation, JournaledProperty, ObservationActor, ObservationJournalLine } from './observation-journal';
@@ -36,7 +36,7 @@ import { definitionDescriptions } from './definition-descriptions';
 import { compareFindingDefinitionKeys, findingLockOrder } from './finding-lock-order';
 import { historyRowEnteredAt, latestEvidenceState } from './latest-evidence-state';
 import { ASSET_CRITICALITY_SEVERITY, DEFAULT_EVIDENCE_STATE, FINDING_SOURCE_PUSH_IDENTITY_VALUES, NO_SOURCE_NAMES } from './constants';
-import { effectJournalValue, journalChanges, journalSetChanges, OBSERVATION_JOURNAL_FIELDS, OBSERVATION_JOURNAL_SET_FIELDS, softwareJournalValue, statusLine, techniqueJournalValue } from './observation-journal';
+import { effectJournalValue, journalChanges, journalSetChanges, OBSERVATION_JOURNAL_FIELDS, OBSERVATION_JOURNAL_SET_FIELDS, softwareJournalValue, standardJournalValue, statusLine, techniqueJournalValue } from './observation-journal';
 import { metadataJournalValue } from './observation-metadata';
 import { isReportSql, reopensSilenceSql, standingOrderSql, supersedesObservationSql } from './observation-ordering';
 import {
@@ -48,6 +48,7 @@ import {
   assetEvidenceSourceMetadata,
   assetEvidenceSources,
   assetEvidenceSourceSoftware,
+  assetEvidenceSourceStandards,
   assetEvidenceSourceTechniques,
   assetEvidenceVerdicts,
   assetGroupMembers,
@@ -214,6 +215,8 @@ const SOFTWARE_INSERT_CHUNK = 5000;
 const EFFECT_INSERT_CHUNK = 5000;
 /** Seven columns a row, under the 65,535 parameters of one statement. */
 const METADATA_INSERT_CHUNK = 5000;
+/** Six columns a row, under the 65,535 parameters of one statement. */
+const STANDARD_INSERT_CHUNK = 5000;
 
 type ObservationReport = { assetEvidenceId: string, connectorId: string | null, sourceFindingId: string, campaignId: string | null, journalAt: Date | null };
 
@@ -693,7 +696,13 @@ const foldJournal = async (raw: Executor, folds: ReadonlyArray<{ foldedId: strin
     where m.asset_evidence_source_id = any(${ids})
     order by m.position
   `);
+  const standards = await raw.execute<Pick<ObservationStandardRow, keyof ObservationStandardRow> & { id: string }>(sql`
+    select s.asset_evidence_source_id as id, s.name, s.standard_id as "standardId", s.version
+    from asset_evidence_source_standards s
+    where s.asset_evidence_source_id = any(${ids})
+  `);
   const saidOf = new Map(said.rows.map((row) => [row.id, row]));
+  const standardsOf = Map.groupBy(standards.rows, (row) => row.id);
   const softwareOf = Map.groupBy(software.rows, (row) => row.id);
   const effectsOf = Map.groupBy(effects.rows, (row) => row.id);
   const techniquesOf = Map.groupBy(techniques.rows, (row) => row.id);
@@ -710,6 +719,7 @@ const foldJournal = async (raw: Executor, folds: ReadonlyArray<{ foldedId: strin
       ...journalSetChanges(OBSERVATION_JOURNAL_SET_FIELDS.effects, (effectsOf.get(foldedId) ?? []).map(effectJournalValue), (effectsOf.get(keeperId) ?? []).map(effectJournalValue)),
       ...journalSetChanges(OBSERVATION_JOURNAL_SET_FIELDS.techniques, (techniquesOf.get(foldedId) ?? []).map(techniqueJournalValue), (techniquesOf.get(keeperId) ?? []).map(techniqueJournalValue)),
       ...journalSetChanges(OBSERVATION_JOURNAL_SET_FIELDS.metadata, (metadataOf.get(foldedId) ?? []).map(metadataJournalValue), (metadataOf.get(keeperId) ?? []).map(metadataJournalValue)),
+      ...journalSetChanges(OBSERVATION_JOURNAL_SET_FIELDS.standards, (standardsOf.get(foldedId) ?? []).map(standardJournalValue), (standardsOf.get(keeperId) ?? []).map(standardJournalValue)),
     ].map((line) => ({ ...line, tenantId: kept.tenantId, assetEvidenceSourceId: keeperId, handedOverFrom: foldedId }));
   });
 };
@@ -2537,6 +2547,7 @@ export const supportingAssetsRepository = defineRepository({
         misconfigurationCheck: views.assetEvidence.misconfigurationCheck,
         misconfigurationKind: views.assetEvidence.misconfigurationKind,
         misconfigurationDetail: views.assetEvidence.misconfigurationDetail,
+        checkName: views.assetEvidence.checkName,
         definitionId: views.assetEvidence.definitionId,
         definitionKind: findingDefinitionKind(views),
         securityPlatformType: views.assetEvidence.securityPlatformType,
@@ -2679,6 +2690,17 @@ export const supportingAssetsRepository = defineRepository({
       .from(table)
       .where(inArray(table.assetEvidenceSourceId, [...observationIds]))
       .orderBy(table.assetEvidenceSourceId, table.position);
+  },
+  findObservationStandards: ({ db, views }, observationIds: ReadonlyArray<string>) => {
+    if (observationIds.length === 0) {
+      return Promise.resolve([]);
+    }
+    const table = views.assetEvidenceSourceStandards;
+    return db
+      .select({ assetEvidenceSourceId: table.assetEvidenceSourceId, name: table.name, standardId: table.standardId, version: table.version })
+      .from(table)
+      .where(inArray(table.assetEvidenceSourceId, [...observationIds]))
+      .orderBy(table.assetEvidenceSourceId, table.name, table.standardId);
   },
   /** One source per observation, as `findEvidenceObservations` lists them. */
   findEvidenceObservationSources: ({ db, views }, evidenceId: string) =>
@@ -2940,6 +2962,49 @@ export const supportingAssetsRepository = defineRepository({
     await writeEvidenceSourceTechniques({ db, views }, tenantId, reported.flatMap(({ techniques, ...report }) => (techniques === undefined ? [] : [{ ...report, techniques }])), actor);
   },
   /**
+   * Replaces each check's standards with its last message's, as a diff, journaled as
+   * `writeEvidenceSourceSoftware` journals software.
+   */
+  writeEvidenceSourceStandards: async (
+    { db, views },
+    tenantId: string,
+    reports: ReadonlyArray<ObservationReport & { standards: ReadonlyArray<ObservationStandardRow> }>,
+    actor: ObservationActor,
+  ) => {
+    if (reports.length === 0) {
+      return;
+    }
+    const reported = await reportedObservations({ db, views }, reports);
+    const wanted = reported.flatMap(({ assetEvidenceSourceId, standards }) => standards.map((standard) => ({ tenantId, assetEvidenceSourceId, ...standard })));
+    const table = views.assetEvidenceSourceStandards;
+    const held = await db
+      .select({
+        id: table.id,
+        assetEvidenceSourceId: table.assetEvidenceSourceId,
+        name: table.name,
+        standardId: table.standardId,
+        version: table.version,
+      })
+      .from(table)
+      .where(inUuids(table.assetEvidenceSourceId, reported.map((report) => report.assetEvidenceSourceId)));
+    const standardKey = (row: { assetEvidenceSourceId: string } & ObservationStandardRow) =>
+      JSON.stringify([row.assetEvidenceSourceId, row.name, row.standardId, row.version]);
+    const { stale, missing } = diffRows(held, wanted, standardKey, standardKey);
+
+    const heldOf = Map.groupBy(held, (row) => row.assetEvidenceSourceId);
+    await writeObservationJournal({ db }, actor, reported.flatMap(({ assetEvidenceSourceId, standards, journalAt }) => (journalAt === null ? [] : journalSetChanges(
+      OBSERVATION_JOURNAL_SET_FIELDS.standards,
+      (heldOf.get(assetEvidenceSourceId) ?? []).map(standardJournalValue),
+      standards.map(standardJournalValue),
+    ).map((line) => ({ ...line, tenantId, assetEvidenceSourceId, observedAt: journalAt })))));
+    if (stale.length > 0) {
+      await db.delete(assetEvidenceSourceStandards).where(inUuids(assetEvidenceSourceStandards.id, stale.map((row) => row.id)));
+    }
+    for (let i = 0; i < missing.length; i += STANDARD_INSERT_CHUNK) {
+      await db.insert(assetEvidenceSourceStandards).values(missing.slice(i, i + STANDARD_INSERT_CHUNK).map((row) => ({ ...row, id: uuidv7() })));
+    }
+  },
+  /**
    * What the tenant's enabled mapping rules add to each message, by its index in `subjects`: a rule's
    * condition is read on the message and its sender's source alone, never on what is on file. The
    * shared lock, held to the end of the transaction, lets no rule write land between this read and the
@@ -2965,13 +3030,13 @@ export const supportingAssetsRepository = defineRepository({
     const subject = sql`unnest(
       ${sql.param(subjects.map((_, index) => index))}::int[],
       ${sql.param(subjects.map((s) => s.kind))}::text[],
-      ${sql.param(subjects.map((s) => s.identifier))}::text[],
+      ${sql.param(subjects.map((s) => s.code))}::text[],
       ${sql.param(subjects.map((s) => s.name))}::text[],
       ${sql.param(subjects.map((s) => s.testsFamily))}::text[],
       ${sql.param(subjects.map((s) => s.testsFunction))}::text[],
       ${sql.param(subjects.map((s) => s.subSource))}::text[],
       ${sql.param(subjects.map((s) => s.source))}::text[]
-    ) as rule_subject(subject_index, subject_kind, subject_identifier, subject_name, subject_tests_family, subject_tests_function, subject_sub_source, subject_source)`;
+    ) as rule_subject(subject_index, subject_kind, subject_code, subject_name, subject_tests_family, subject_tests_function, subject_sub_source, subject_source)`;
     const rows = await db
       .select({
         index: sql<number>`subject_index`,
@@ -2985,7 +3050,7 @@ export const supportingAssetsRepository = defineRepository({
       .from(rules)
       .innerJoin(subject, sql`${rules.enabled}
         AND (${rules.definitionKind} IS NULL OR ${rules.definitionKind} = subject_kind)
-        AND public.mapping_rule_text_matches(subject_identifier, ${rules.codeMatch}, ${rules.codeValue})
+        AND public.mapping_rule_text_matches(subject_code, ${rules.codeMatch}, ${rules.codeValue})
         AND public.mapping_rule_text_matches(subject_name, ${rules.nameMatch}, ${rules.nameValue})
         AND (${rules.testsFamily} IS NULL OR ${rules.testsFamily} = subject_tests_family)
         AND (${rules.testsFunction} IS NULL OR ${rules.testsFunction} = subject_tests_function)
@@ -3171,6 +3236,7 @@ export const supportingAssetsRepository = defineRepository({
         mitreTechniqueId: views.assetEvidence.mitreTechniqueId,
         misconfigurationCheck: views.assetEvidence.misconfigurationCheck,
         misconfigurationKind: views.assetEvidence.misconfigurationKind,
+        checkName: views.assetEvidence.checkName,
       })
       .from(views.assetEvidenceSources)
       .innerJoin(views.assetEvidence, eq(views.assetEvidence.id, views.assetEvidenceSources.assetEvidenceId))
@@ -3319,7 +3385,7 @@ export const supportingAssetsRepository = defineRepository({
       .innerJoin(views.assetEvidence, eq(views.assetEvidence.id, views.assetEvidenceSources.assetEvidenceId))
       .where(and(
         eq(views.assetEvidenceSources.connectorId, connectorId),
-        isNotNull(views.assetEvidence.misconfigurationKind),
+        or(isNotNull(views.assetEvidence.misconfigurationKind), isNotNull(views.assetEvidence.checkName)),
         or(
           sql`${views.assetEvidenceSources.scope} = any(${sql.param([...scopes])}::text[])`,
           sql`${views.assetEvidenceSources.scope} like any(${sql.param(scopes.map((scope) => `${scope.replaceAll(/[\\%_]/g, (character) => `\\${character}`)}:%`))}::text[])`,
@@ -3740,6 +3806,7 @@ export const supportingAssetsRepository = defineRepository({
         misconfigurationCheck: views.assetEvidence.misconfigurationCheck,
         misconfigurationKind: views.assetEvidence.misconfigurationKind,
         misconfigurationDetail: views.assetEvidence.misconfigurationDetail,
+        checkName: views.assetEvidence.checkName,
         definitionKind: views.findingDefinitions.kind,
         definitionIdentifier: views.findingDefinitions.identifier,
         origin: views.assetEvidenceSources.origin,

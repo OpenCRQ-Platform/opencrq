@@ -7,3 +7,5 @@ export * from './schema';
 export * from './repository';
 export * from './service';
 export { definitionsDecidingControls } from './check-runs';
+export type { CheckNameRef, CheckRef, MisconfigurationKindRef } from './check-ref';
+export { isCheckNameRef } from './check-ref';

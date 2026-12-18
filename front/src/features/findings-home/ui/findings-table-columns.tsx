@@ -8,15 +8,15 @@ import { SourceStack } from '../../integrations/components/source-stack';
 import { AssetName } from '../../../components/shared/asset-name';
 import { CutText } from '../../../components/shared/cut-text';
 import { TooltipHintProvider } from '../../../components/shared/tooltip-hint';
-import { FindingListStateChip, misconfigurationLabel, noEngineEffectLabel, unrecognisedLinesText } from '../../finding-detail';
+import { checkDisplayName, FindingListStateChip, noEngineEffectLabel, unrecognisedLinesText } from '../../finding-detail';
 import { ScoreGaugeMark, severityBandLabel, UnscoredMark } from '../../finding-score';
 import { getAssetCategoryLabel } from '../../../utils';
 import { assetNameText } from '../../../utils/asset-name-utils';
 import { findingTypeLabel } from './finding-type-filter';
 import { LastSeenCell } from './last-seen-cell';
 
-const misconfigurationDetail = ({ kind, detail, line }: FindingMisconfiguration): string =>
-  (line === null ? misconfigurationLabel(kind, detail) : unrecognisedLinesText(line));
+const misconfigurationDetail = ({ kind, detail, title, line }: FindingMisconfiguration): string =>
+  (line === null ? checkDisplayName({ checkTitle: title, kind, detail }) : unrecognisedLinesText(line));
 
 interface FindingsTableColumnsOptions {
   /** The state column only earns its width when the filter lets a dismissed finding through, whose chip names what dismissed it. */

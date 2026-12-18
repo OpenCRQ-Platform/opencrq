@@ -26,6 +26,7 @@ const none = {
   attackFunction: null,
   attackTechnique: null,
   attackProcedureId: null,
+  checkName: null,
 };
 
 describe('findingColumnsOf', () => {
@@ -100,14 +101,15 @@ describe('findingColumnsOf', () => {
     });
   });
 
-  it('files a tls-pqc check under its kind, read back from its code, whatever port its metadata names', () => {
-    const check = valid({ kind: 'compliance_check', subSource: 'tls-pqc', subject: { code: 'tls13_supported' }, result: 'pass', metadata: [{ label: 'Port', value: 443, type: 'number' }] });
+  it('files a compliance check under its folded name whatever its source, its code and the port its metadata names', () => {
+    const check = valid({ kind: 'compliance_check', subSource: 'tls-pqc', subject: { code: 'tls13_supported', name: ' TLS  1.3 Supported ' }, result: 'pass', metadata: [{ label: 'Port', value: 443, type: 'number' }] });
 
-    expect(findingColumnsOf('openaev', check, references))
-      .toEqual({ ...none, misconfigurationCheck: 'tls-pqc', misconfigurationKind: 'no_tls13' });
+    expect(findingColumnsOf('openaev', check, references)).toEqual({ ...none, checkName: 'tls 1.3 supported' });
+    expect(findingColumnsOf('acme_scanner', valid({ ...check, subSource: 'cis', subject: { code: 'other', name: 'TLS 1.3 supported' } }), references))
+      .toEqual({ ...none, checkName: 'tls 1.3 supported' });
     expect(findingColumnsOf('openaev', valid({ kind: 'misconfiguration', subSource: 'tls-pqc', subject: { code: 'unrecognised_line' } }), references))
       .toEqual({ ...none, misconfigurationCheck: 'tls-pqc', misconfigurationKind: 'unrecognised_line' });
-    expect(findingColumnsOf('openaev', valid({ ...check, subject: { code: 'no_such_check' } }), references)).toBeNull();
+    expect(findingColumnsOf('openaev', valid({ kind: 'misconfiguration', subSource: 'tls-pqc', subject: { code: 'no_such_line' } }), references)).toBeNull();
     expect(findingColumnsOf('openaev', valid({ ...check, kind: 'attack_simulation', test: { control: 'NOPE' } }), references)).toBeNull();
   });
 

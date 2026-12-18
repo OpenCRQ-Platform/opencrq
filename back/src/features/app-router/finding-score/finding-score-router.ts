@@ -21,7 +21,6 @@ import {
   FINDINGS_SEARCH_MAX_LENGTH,
   MAPPING_CONFIDENCE_VALUES,
   MISCONFIGURATION_CHECK_VALUES,
-  MISCONFIGURATION_DETAIL_MAX_LENGTH,
   MISCONFIGURATION_KIND_VALUES,
   MISCONFIGURATION_OPERATORS,
   RiskScopeNotFoundError,
@@ -41,6 +40,7 @@ import { TRPCError } from '@trpc/server';
 import { z } from 'zod';
 import type { TenantProcedure } from '../app-router-router';
 import { estateInput, resolveMappedOrganizationId } from '../estate';
+import { CHECK_REF_FIELDS, checkRefOf } from '../check-ref-input';
 import { TIME_ZONE_INPUT } from '../time-zone';
 import { UniqueFindingRowSchema } from '../unique-finding-row';
 import { pagedInput, pagedOutput } from '../pagination';
@@ -451,6 +451,10 @@ const FindingListRowSchema = z.object({
   misconfigurationKind: z.enum(MISCONFIGURATION_KIND_VALUES).nullable(),
   /** The defect in the check's own words, where its kind alone does not name it (an OpenAEV weakness). */
   misconfigurationDetail: z.string().nullable(),
+  /** A compliance check's folded name, which its unique finding is addressed by; null on any other finding. */
+  checkName: z.string().nullable(),
+  /** A compliance check's name as its definition reads it. */
+  checkTitle: z.string().nullable(),
   /** Whether an enabled rule counts the misconfiguration's kind against a control; null on any other finding. */
   misconfigurationCounted: z.boolean().nullable(),
   /** The check's own line, set on a line the connector does not recognise alone. */
@@ -492,6 +496,8 @@ const ControlUniqueFindingRowSchema = z.object({
   check: z.enum(MISCONFIGURATION_CHECK_VALUES).nullable(),
   kind: z.enum(MISCONFIGURATION_KIND_VALUES).nullable(),
   detail: z.string().nullable(),
+  checkName: z.string().nullable(),
+  checkTitle: z.string().nullable(),
   cveId: z.string().nullable(),
   cveTitle: z.string().nullable(),
   mitreTechniqueExternalId: z.string().nullable(),
@@ -553,10 +559,14 @@ const DefinitionDescriptionSchema = z.object({
   description: z.string(),
 });
 
+/** A misconfiguration by its check, kind and wording, or a compliance check by its name: the other fields are null. */
 const UniqueMisconfigurationFindingSchema = z.object({
-  check: z.enum(MISCONFIGURATION_CHECK_VALUES),
-  kind: z.enum(MISCONFIGURATION_KIND_VALUES),
+  check: z.enum(MISCONFIGURATION_CHECK_VALUES).nullable(),
+  kind: z.enum(MISCONFIGURATION_KIND_VALUES).nullable(),
   detail: z.string().nullable(),
+  checkName: z.string().nullable(),
+  /** The definition's name, its first spelling. */
+  name: z.string().nullable(),
   affectedAssetCount: z.number().int(),
   passedAssetCount: z.number().int(),
   thirdPartyAssetCount: z.number().int(),
@@ -609,11 +619,7 @@ const UniqueFindingMemberEventSchema = z.object({
 
 const UniqueTechniqueEventSchema = UniqueFindingMemberEventSchema.extend({ securityPlatformType: z.string().nullable() });
 
-const uniqueMisconfigurationInput = estateInput.extend({
-  check: z.enum(MISCONFIGURATION_CHECK_VALUES),
-  kind: z.enum(MISCONFIGURATION_KIND_VALUES),
-  detail: z.string().min(1).max(MISCONFIGURATION_DETAIL_MAX_LENGTH).nullable().default(null),
-});
+const uniqueMisconfigurationInput = estateInput.extend(CHECK_REF_FIELDS);
 
 const UniqueCveFindingSchema = z.object({
   cveId: z.string(),
@@ -885,9 +891,7 @@ export const findingScoreRouter = (procedure: TenantProcedure) => router({
     .query(async ({ input, ctx: { services, origin } }) => {
       const svc = services.withOrigin(origin);
       return svc.findingScore.getUniqueMisconfigurationFinding({
-        check: input.check,
-        kind: input.kind,
-        detail: input.detail,
+        ...checkRefOf(input),
         mappedToOrganizationId: await resolveMappedOrganizationId(svc, input.organizationId),
       });
     }),
@@ -906,9 +910,7 @@ export const findingScoreRouter = (procedure: TenantProcedure) => router({
     .query(async ({ input, ctx: { services, origin } }) => {
       const svc = services.withOrigin(origin);
       return svc.findingScore.listUniqueMisconfigurationAssets({
-        check: input.check,
-        kind: input.kind,
-        detail: input.detail,
+        ...checkRefOf(input),
         mappedToOrganizationId: await resolveMappedOrganizationId(svc, input.organizationId),
         state: input.state,
         operatedBy: input.operatedBy,
@@ -929,9 +931,7 @@ export const findingScoreRouter = (procedure: TenantProcedure) => router({
     .query(async ({ input, ctx: { services, origin } }) => {
       const svc = services.withOrigin(origin);
       return svc.findingScore.getUniqueMisconfigurationMonthlyTests({
-        check: input.check,
-        kind: input.kind,
-        detail: input.detail,
+        ...checkRefOf(input),
         timeZone: input.timeZone,
         mappedToOrganizationId: await resolveMappedOrganizationId(svc, input.organizationId),
       });
@@ -946,9 +946,7 @@ export const findingScoreRouter = (procedure: TenantProcedure) => router({
     .query(async ({ input, ctx: { services, origin } }) => {
       const svc = services.withOrigin(origin);
       return svc.findingScore.listUniqueMisconfigurationEvents({
-        check: input.check,
-        kind: input.kind,
-        detail: input.detail,
+        ...checkRefOf(input),
         mappedToOrganizationId: await resolveMappedOrganizationId(svc, input.organizationId),
         page: input.page,
         limit: input.limit,

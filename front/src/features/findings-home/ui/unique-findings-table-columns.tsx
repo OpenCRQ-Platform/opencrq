@@ -11,15 +11,15 @@ import { SourceStack } from '../../integrations/components/source-stack';
 import { ScoreGaugeMark, severityBandFigureColor, severityBandLabel, UnscoredMark } from '../../finding-score';
 import { getExpectationTypeLabel } from '../../../utils';
 import { formatNumber } from '../../../utils/format-number';
-import { configurationCheckName } from '../../finding-detail/misconfiguration-vocabulary';
+import { checkDisplayName } from '../../finding-detail/misconfiguration-vocabulary';
 import { findingTypeLabel } from './finding-type-filter';
 
 const VulnerabilityCell = ({ row, marks }: { row: UniqueFindingTableRow, marks?: ReactNode }): ReactElement => {
   if (row.name === '') {
     return <EmptyValue />;
   }
-  if (row.misconfigurationKind !== null) {
-    return <span className="truncate font-medium">{row.misconfigurationDetail ?? configurationCheckName(row.misconfigurationKind)}</span>;
+  if (row.misconfigurationKind !== null || row.checkName !== null) {
+    return <span className="truncate font-medium">{checkDisplayName({ checkTitle: row.checkTitle, kind: row.misconfigurationKind, detail: row.misconfigurationDetail })}</span>;
   }
   if (row.kind === 'technique') {
     return (

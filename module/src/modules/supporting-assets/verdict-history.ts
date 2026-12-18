@@ -32,6 +32,7 @@ export interface ObservedVerdict {
   mitreTechniqueId: string | null,
   misconfigurationCheck?: MisconfigurationCheck | null,
   misconfigurationKind?: MisconfigurationKind | null,
+  checkName?: string | null,
 }
 
 /**

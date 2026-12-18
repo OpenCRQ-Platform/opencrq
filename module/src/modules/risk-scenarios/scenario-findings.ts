@@ -52,6 +52,7 @@ export const scenarioFindings = ({ db, views }: ReadContext, primaryAssetIds: Ar
       kev: cisaListedSql(views.cve).as('kev'),
       kind: views.findingDefinitions.kind,
       misconfigurationKind: views.assetEvidence.misconfigurationKind,
+      checkTitle: sql<string | null>`case when ${views.assetEvidence.checkName} is not null then ${views.findingDefinitions.name} end`.as('check_title'),
       userId: views.assetEvidence.userId,
       createdAt: views.assetEvidence.createdAt,
       evaluatedAt: views.assetEvidence.evaluatedAt,
@@ -73,7 +74,7 @@ export const scenarioFindings = ({ db, views }: ReadContext, primaryAssetIds: Ar
           .where(inUuids(views.primaryAssetReach.primaryAssetId, primaryAssetIds)),
       ),
       withMisconfigurations
-        ? or(isNotNull(views.cve.id), isNotNull(views.assetEvidence.misconfigurationKind))
+        ? or(isNotNull(views.cve.id), isNotNull(views.assetEvidence.misconfigurationKind), isNotNull(views.assetEvidence.checkName))
         : isNotNull(views.cve.id),
     ))
     .orderBy(views.assetEvidence.supportingAssetId, findingKey, desc(recency), desc(views.assetEvidence.id))
@@ -93,6 +94,7 @@ export const scenarioFindingColumns = (findings: ScenarioFindings) => ({
   kev: findings.kev,
   kind: findings.kind,
   misconfigurationKind: findings.misconfigurationKind,
+  checkTitle: findings.checkTitle,
   userId: findings.userId,
   createdAt: findings.createdAt,
   evaluatedAt: findings.evaluatedAt,
@@ -138,7 +140,7 @@ export const scenarioFindingsOrder = (
   const onceScored = (column: SQLWrapper) => sql`case when ${views.findingScores.assetEvidenceId} is null and ${findings.cveId} is not null then null else ${column} end`;
   const columns: Record<ScenarioFindingSortKey, SQLWrapper> = {
     score: views.findingScores.score,
-    name: sql`coalesce(${findings.cveId}, ${findings.misconfigurationKind})`,
+    name: sql`coalesce(${findings.cveId}, ${findings.misconfigurationKind}, lower(${findings.checkTitle}))`,
     currentState: findings.currentState,
     assetName: views.supportingAssets.displayName,
     assetCategoryId: onceScored(views.supportingAssets.categoryId),

@@ -19,7 +19,7 @@ import { and, eq, sql } from 'drizzle-orm';
 import { uuidv7 } from 'uuidv7';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createTenantWithAdmin } from '../../helpers/factories';
-import { fileObservations, techniqueMessage, tlsPqcMessage, weaknessMessage } from '../../helpers/finding-messages';
+import { fileObservations, techniqueMessage, tlsPqcCheckRef, tlsPqcMessage, weaknessMessage } from '../../helpers/finding-messages';
 import { db } from '../../setup/db';
 import { createTestServices, truncateAllTables } from '../../setup/test-context';
 import { condition, definitionMappingState, ruleInput } from '../../helpers/mapping-rules';
@@ -99,7 +99,7 @@ describe('Definition mapping', () => {
   it('should map a check to its layer, measured at 80% of the asset, with the techniques it opens, the connector as origin', async () => {
     await syncMisconfiguration(await asset(), 'tls-pqc', 'no_tls13');
 
-    const mapping = await scoped().getFindingMapping({ type: 'misconfiguration', check: 'tls-pqc', kind: 'no_tls13', detail: null });
+    const mapping = await scoped().getFindingMapping({ type: 'check', checkName: 'tls 1.3 supported' });
 
     expect(mapping.controls).toEqual([expect.objectContaining({
       externalId: 'DIT-PQC', layerOf: 'DIT', effect: 'measures', reach: 0.8, removed: false,
@@ -198,9 +198,9 @@ describe('Definition mapping', () => {
   it('should keep a removed value out when the connector asserts it again and a rule adds it, with its techniques, until a restore gives it back', async () => {
     const assetId = await asset();
     await syncMisconfiguration(assetId, 'tls-pqc', 'no_hybrid_key_exchange');
-    const definitionId = await definitionOf('hybrid_key_exchange');
+    const definitionId = await definitionOf('hybrid key exchange');
     const layerId = await capabilityIdOf('DIT-PQC');
-    const address = { type: 'misconfiguration' as const, check: 'tls-pqc' as const, kind: 'no_hybrid_key_exchange' as const, detail: null };
+    const address = { type: 'check' as const, checkName: 'hybrid key exchange' };
 
     await scoped().removeMappingValue({ definitionId, capabilityId: layerId, techniqueExternalId: null });
     await scoped().createMappingRule({
@@ -261,8 +261,12 @@ describe('Definition mapping', () => {
       weak_certificate: [`${inTransit}:T1557:prevent`],
     };
     const findings = await db
-      .select({ definitionId: assetEvidence.definitionId, check: assetEvidence.misconfigurationCheck, kind: assetEvidence.misconfigurationKind, platform: assetEvidence.securityPlatformType })
-      .from(assetEvidence).where(eq(assetEvidence.tenantId, tenantId));
+      .select({ definitionId: assetEvidence.definitionId, check: assetEvidence.misconfigurationCheck, kind: assetEvidence.misconfigurationKind, checkName: assetEvidence.checkName, platform: assetEvidence.securityPlatformType })
+      .from(assetEvidence).where(eq(assetEvidence.tenantId, tenantId))
+      .then((rows) => rows.map(({ checkName, ...row }) => {
+        const checkKind = TLS_PQC_CHECK_KINDS.find((kind) => JSON.stringify(tlsPqcCheckRef(kind)) === JSON.stringify({ checkName }));
+        return checkKind === undefined ? row : { ...row, check: 'tls-pqc' as const, kind: checkKind };
+      }));
     const mapped = Map.groupBy(await db.select().from(findingDefinitionMappings).where(eq(findingDefinitionMappings.tenantId, tenantId)), (row) => row.definitionId);
 
     const today = (finding: (typeof findings)[number]) => {
@@ -402,7 +406,7 @@ describe('Definition mapping', () => {
       await scoped().createMappingRule(ruleInput('Half the layer', await capabilityIdOf('DIT-PQC'), { kind: 'compliance_check', code: { match: 'exact', value: 'tls13_supported' } }, { measures: 0.5 }));
       await syncMisconfiguration(assetId, 'tls-pqc', 'no_tls13');
 
-      const [control] = (await scoped().getFindingMapping({ type: 'misconfiguration', check: 'tls-pqc', kind: 'no_tls13', detail: null })).controls;
+      const [control] = (await scoped().getFindingMapping({ type: 'check', checkName: 'tls 1.3 supported' })).controls;
 
       expect(control.reach).toBe(0.5);
       expect(control.origins.map((origin) => origin.kind).sort()).toEqual(['rule', 'source']);
@@ -412,7 +416,7 @@ describe('Definition mapping', () => {
       const assetId = await asset();
       const certificate = (minutes: number) => apply([tlsPqcMessage({ id: 'obs-cert', assetId, observedAt: at(minutes), kind: 'weak_certificate', port: 443, failed: true })]);
       await certificate(1);
-      const address = { type: 'misconfiguration' as const, check: 'tls-pqc' as const, kind: 'weak_certificate' as const, detail: null };
+      const address = { type: 'check' as const, checkName: 'certificate not weak' };
       expect((await scoped().getFindingMapping(address)).controls.map((control) => control.externalId).sort()).toEqual(['DIT', 'DIT-PQC']);
 
       await scoped().createMappingRule(ruleInput('Certificates', await capabilityIdOf('PKI'), { kind: 'compliance_check', code: { match: 'exact', value: 'certificate_not_weak' } }, { mode: 'replace' }));

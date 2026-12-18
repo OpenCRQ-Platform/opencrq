@@ -5,7 +5,7 @@ import type { FlawKind } from './dismissal-vocabulary';
 import { describeHistoryRow } from '../supporting-assets/components/finding-history';
 import { stateDurationLabel } from '../finding-score/ui/red-duration';
 import { applicableStateLabel, dismissedStateFilterLabel, dismissedStateLabel, findingListStateFilterLabel, findingListStateLabel } from './dismissal-vocabulary';
-import { misconfigurationFlawKind } from './misconfiguration-vocabulary';
+import { checkRefFlawKind } from './misconfiguration-vocabulary';
 
 type UnmarkedEntry = Omit<FindingHistoryEntry, 'isEntry'> & { isEntry?: boolean };
 
@@ -30,11 +30,11 @@ describe('dismissedStateLabel', () => {
     expect(dismissedStateLabel({ kind: 'cve', origin: 'not_exposed', dismissalType: null })).toBe('Resolved');
   });
 
-  it('reads a tls-pqc check that held as passed, and a weakness its source fixed as resolved', () => {
-    expect(dismissedStateLabel({ kind: misconfigurationFlawKind('tls-pqc', 'no_tls13'), origin: 'not_exposed', dismissalType: null })).toBe('Passed');
-    expect(dismissedStateLabel({ kind: misconfigurationFlawKind('xtm-one-weakness', 'xtm_one_weakness'), origin: 'not_exposed', dismissalType: null })).toBe('Resolved');
-    expect(dismissedStateLabel({ kind: misconfigurationFlawKind('openaev-weakness', 'openaev_weakness'), origin: 'not_exposed', dismissalType: null })).toBe('Resolved');
-    expect(dismissedStateLabel({ kind: misconfigurationFlawKind('tls-pqc', 'unrecognised_line'), origin: 'not_exposed', dismissalType: null })).toBe('Resolved');
+  it('reads a compliance check that held as passed, and a weakness its source fixed as resolved', () => {
+    expect(dismissedStateLabel({ kind: checkRefFlawKind({ checkName: 'tls 1.3 supported' }), origin: 'not_exposed', dismissalType: null })).toBe('Passed');
+    expect(dismissedStateLabel({ kind: checkRefFlawKind({ check: 'xtm-one-weakness', kind: 'xtm_one_weakness', detail: 'x' }), origin: 'not_exposed', dismissalType: null })).toBe('Resolved');
+    expect(dismissedStateLabel({ kind: checkRefFlawKind({ check: 'openaev-weakness', kind: 'openaev_weakness', detail: 'x' }), origin: 'not_exposed', dismissalType: null })).toBe('Resolved');
+    expect(dismissedStateLabel({ kind: checkRefFlawKind({ check: 'tls-pqc', kind: 'unrecognised_line', detail: null }), origin: 'not_exposed', dismissalType: null })).toBe('Resolved');
   });
 
   it('keeps a person\'s decision set aside, by the type it was filed under', () => {

@@ -1,12 +1,13 @@
 import { Chip, Paper, Text } from '@filigran/design-system';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
-import type { AssetCategory, MisconfigurationCheck, MisconfigurationKind } from '@app/module/client';
-import { isTlsPqcCheckKind, UNCLASSIFIED_ASSET_CATEGORY, UNRECOGNISED_LINE_KIND } from '@app/module/client';
+import type { AssetCategory } from '@app/module/client';
+import { UNCLASSIFIED_ASSET_CATEGORY, UNRECOGNISED_LINE_KIND } from '@app/module/client';
 import { Link } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
 import type { FunctionComponent, ReactElement } from 'react';
 import type { ColumnDefWithOptionsHeader } from '../../../components/ui/data-table-types';
+import type { CheckRef } from '../check-ref';
 import type { MisconfigurationTarget } from '../misconfiguration-reading-utils';
 import { ControlIdPill, CutText, TooltipHintProvider } from '../../../components/shared';
 import { DataPageLayout } from '../../../components/ui/data-page-layout';
@@ -17,10 +18,12 @@ import { mappingOriginsText } from '../../definition-mapping/definition-mapping-
 import { stateDurationLabel } from '../../finding-score';
 import { ProtectingControlDrawer } from '../../supporting-assets/components/protecting-control-drawer';
 import { getFindingStateSince } from '../../supporting-assets/finding-dates-utils';
+import { checkRefInput, isCheckNameRef } from '../check-ref';
 import { targetDrawerControlId } from '../finding-controls-utils';
 import { latestReasonOf, testLinkOf } from '../misconfiguration-reading-utils';
-import { isPostedWeakness, misconfigurationFlawKind, unrecognisedLinesText } from '../misconfiguration-vocabulary';
+import { checkRefFlawKind, isPostedCheckRef, unrecognisedLinesText } from '../misconfiguration-vocabulary';
 import { observationStackSources } from '../observations-utils';
+import { useCheckName } from '../use-check-name';
 import { CheckActivityCard, CheckResultChip, ConfigurationCheckCard, DossierCardFooter, dossierLinkClassName, OpenTestLink } from './configuration-check-cards';
 import { DossierField } from './dossier-field';
 import { FindingActivityCard } from './finding-activity-card';
@@ -145,13 +148,13 @@ const MisconfigurationTargetsTable: FunctionComponent<{
   );
 };
 
-export const MisconfigurationControlsCard: FunctionComponent<{ evidenceId: string, tenantId: string, check: MisconfigurationCheck, kind: MisconfigurationKind }> = ({
-  evidenceId, tenantId, check, kind,
+export const MisconfigurationControlsCard: FunctionComponent<{ evidenceId: string, tenantId: string, checkRef: CheckRef }> = ({
+  evidenceId, tenantId, checkRef,
 }) => {
   const trpc = useTRPC();
   const { data: finding } = useQuery(trpc.supportingAssets.getEvidenceDetail.queryOptions({ evidenceId }));
   const { data: targets } = useQuery({
-    ...trpc.measurementRules.getMisconfigurationTargets.queryOptions({ check, kind, detail: finding?.misconfigurationDetail ?? null }),
+    ...trpc.measurementRules.getMisconfigurationTargets.queryOptions(checkRefInput(checkRef)),
     enabled: finding !== undefined,
   });
   if (!finding) {
@@ -171,12 +174,12 @@ export const MisconfigurationControlsCard: FunctionComponent<{ evidenceId: strin
 interface MisconfigurationOverviewProps {
   evidenceId: string,
   tenantId: string,
-  check: MisconfigurationCheck,
-  kind: MisconfigurationKind,
+  checkRef: CheckRef,
 }
 
-export const MisconfigurationOverview: FunctionComponent<MisconfigurationOverviewProps> = ({ evidenceId, tenantId, check, kind }) => {
+export const MisconfigurationOverview: FunctionComponent<MisconfigurationOverviewProps> = ({ evidenceId, tenantId, checkRef }) => {
   const trpc = useTRPC();
+  const name = useCheckName(checkRef);
   const { data: finding } = useQuery(trpc.supportingAssets.getEvidenceDetail.queryOptions({ evidenceId }));
   const { data: runs } = useQuery(trpc.supportingAssets.listEvidenceRuns.queryOptions({ evidenceId, limit: CHECK_RUNS_LIMIT }));
 
@@ -188,9 +191,9 @@ export const MisconfigurationOverview: FunctionComponent<MisconfigurationOvervie
   const latestRun = runs?.at(0) ?? null;
   const failed = runs === undefined ? null : latestRun === null ? null : latestRun.isExposed;
   const reason = latestReasonOf(finding.sources);
-  const posted = isPostedWeakness(check);
+  const posted = isPostedCheckRef(checkRef);
   // OpenAEV's own sentence, whole and untranslated. A check's pass carries words of OpenCRQ's, so a check shows it once a run is known to have failed.
-  const description = reason === null || failed === false || (isTlsPqcCheckKind(kind) && failed === null) ? null : (kind === UNRECOGNISED_LINE_KIND ? unrecognisedLinesText(reason) : reason);
+  const description = reason === null || failed === false || (isCheckNameRef(checkRef) && failed === null) ? null : (!isCheckNameRef(checkRef) && checkRef.kind === UNRECOGNISED_LINE_KIND ? unrecognisedLinesText(reason) : reason);
   const testedAt = latestRun?.observedAt ?? finding.evaluatedAt;
   const sources = observationStackSources(finding.observationSources);
 
@@ -201,9 +204,8 @@ export const MisconfigurationOverview: FunctionComponent<MisconfigurationOvervie
       )}
       <div className="grid gap-5 [grid-template-columns:repeat(auto-fit,minmax(30rem,1fr))]">
         <ConfigurationCheckCard
-          check={check}
-          kind={kind}
-          detail={finding.misconfigurationDetail}
+          checkRef={checkRef}
+          name={name}
           linkToUnique
           footer={posted ? undefined : <OpenTestLink href={testLinkOf(finding.sources)} />}
         >
@@ -225,13 +227,13 @@ export const MisconfigurationOverview: FunctionComponent<MisconfigurationOvervie
           stateOrigin={latest?.origin ?? null}
           dismissalType={latest?.dismissalType ?? null}
           dismissalReasonCode={latest?.dismissalReasonCode ?? null}
-          stateDuration={stateDurationLabel(state, getFindingStateSince(finding.history), { kind: misconfigurationFlawKind(check, kind), latest })}
-          kind={misconfigurationFlawKind(check, kind)}
+          stateDuration={stateDurationLabel(state, getFindingStateSince(finding.history), { kind: checkRefFlawKind(checkRef), latest })}
+          kind={checkRefFlawKind(checkRef)}
         />
       </div>
       <div className="grid gap-5 [grid-template-columns:repeat(auto-fit,minmax(30rem,1fr))]">
         {!posted && <CheckActivityCard className="h-full" runs={runs} complete={runs !== undefined && runs.length < CHECK_RUNS_LIMIT} shown={5} />}
-        <FindingActivityCard className="h-full" history={finding.history} kind={misconfigurationFlawKind(check, kind)} />
+        <FindingActivityCard className="h-full" history={finding.history} kind={checkRefFlawKind(checkRef)} />
       </div>
     </div>
   );

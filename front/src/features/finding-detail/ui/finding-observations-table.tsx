@@ -26,6 +26,7 @@ import {
   observationResultRank,
   observationSourceSlug,
   observationStatusRank,
+  standardText,
 } from '../observations-utils';
 
 type EvidenceObservations = NonNullable<inferRouterOutputs<TRPCRouter>['supportingAssets']['listEvidenceObservations']>;
@@ -35,6 +36,7 @@ type ObservationRow = Observation & {
   metadataLine: string | null,
   tagsText: string | null,
   techniquesText: string | null,
+  standardsText: string | null,
   link: string | null,
 };
 
@@ -179,6 +181,14 @@ const observationColumns = (): Array<ColumnDefWithOptionsHeader<ObservationRow, 
     cell: ({ row }) => valueCell(row.original.techniquesText, isClosedObservation(row.original.status)),
   },
   {
+    id: 'standards',
+    accessorFn: (row) => row.standardsText ?? undefined,
+    sortUndefined: 'last',
+    header: t`Standards`,
+    size: 220,
+    cell: ({ row }) => valueCell(row.original.standardsText, isClosedObservation(row.original.status)),
+  },
+  {
     id: 'result',
     accessorFn: (row) => observationResultRank(row.result),
     header: t`Result`,
@@ -250,6 +260,7 @@ export const FindingObservationsTable: FunctionComponent<FindingObservationsTabl
       metadataLine: observationMetadataLine(parts),
       tagsText: listText(observation.tags),
       techniquesText: listText(observation.techniques.map(({ techniqueExternalId, role }) => `${techniqueExternalId} (${techniqueRoleLabel(role)})`)),
+      standardsText: listText(observation.standards.map(standardText)),
       link: sourceLinkOf(observation.link),
     };
   }).sort(byObservationReading);
@@ -279,7 +290,7 @@ export const FindingObservationsTable: FunctionComponent<FindingObservationsTabl
           isLoading={isLoading}
           initialPageSize={10}
           fixedColumnWidths
-          search={{ placeholder: t`Search observations...`, texts: (row) => [row.metadataLine, row.scope, row.campaign, row.tagsText, row.techniquesText] }}
+          search={{ placeholder: t`Search observations...`, texts: (row) => [row.metadataLine, row.scope, row.campaign, row.tagsText, row.techniquesText, row.standardsText] }}
         />
       </div>
     </TooltipHintProvider>

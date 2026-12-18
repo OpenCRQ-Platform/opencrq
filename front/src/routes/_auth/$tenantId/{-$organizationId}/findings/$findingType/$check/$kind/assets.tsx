@@ -10,13 +10,11 @@ import { Route as UniqueMisconfigurationFindingRoute } from './route';
 
 const UniqueMisconfigurationFindingAssetsTab = () => {
   const { organizationId } = Route.useParams();
-  const { finding } = UniqueMisconfigurationFindingRoute.useLoaderData();
+  const { checkRef } = UniqueMisconfigurationFindingRoute.useLoaderData();
   const { filters, setFilters } = useUrlListFilters(uniqueMisconfigurationAssetsListSearchSchema);
   return (
     <UniqueMisconfigurationAssets
-      check={finding.check}
-      kind={finding.kind}
-      detail={finding.detail}
+      checkRef={checkRef}
       organizationId={organizationId ?? null}
       state={filters.state}
       operatedBy={filters.operatedBy}

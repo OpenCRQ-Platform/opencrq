@@ -1,7 +1,7 @@
 import { t } from '@lingui/core/macro';
 import type { ExpectationType, MisconfigurationKind } from '@app/module/client';
 import { getExpectationTypeLabel } from '../../utils';
-import { misconfigurationLabel } from '../finding-detail/misconfiguration-vocabulary';
+import { checkDisplayName } from '../finding-detail/misconfiguration-vocabulary';
 import { assetNameDisplay } from '../../utils/asset-name-utils';
 import { EMPTY_VALUE } from '../../utils/empty-value';
 
@@ -11,6 +11,8 @@ interface FindingTitleSource {
   expectationType: ExpectationType | null,
   misconfigurationKind?: MisconfigurationKind | null,
   misconfigurationDetail?: string | null,
+  /** A compliance check's definition name: it carries no kind. */
+  checkTitle?: string | null,
   sourceScenarioName: string | null,
   assetName?: string | null,
   assetDerivedName?: string | null,
@@ -28,8 +30,8 @@ export const getFindingTitle = (finding: FindingTitleSource): string => {
     return t`${cveId} on ${assetName}`;
   }
 
-  if (finding.misconfigurationKind) {
-    const misconfiguration = misconfigurationLabel(finding.misconfigurationKind, finding.misconfigurationDetail ?? null);
+  if (finding.misconfigurationKind || finding.checkTitle) {
+    const misconfiguration = checkDisplayName({ checkTitle: finding.checkTitle ?? null, kind: finding.misconfigurationKind ?? null, detail: finding.misconfigurationDetail ?? null });
     if (asset.kind === 'unnamed') {
       return misconfiguration;
     }

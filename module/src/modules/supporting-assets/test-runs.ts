@@ -18,7 +18,7 @@ const runOf = (
   finding: RepositoryContext['views']['assetEvidence'],
 ) => sql<string | null>`case
   when ${observation.campaignId} is not null then ${observation.campaignId}
-  when ${finding.misconfigurationCheck} is not null and ${observation.scope} <> '' then ${observation.scope}
+  when (${finding.misconfigurationCheck} is not null or ${finding.checkName} is not null) and ${observation.scope} <> '' then ${observation.scope}
   else ${finding.sourceScenarioId}
 end`;
 

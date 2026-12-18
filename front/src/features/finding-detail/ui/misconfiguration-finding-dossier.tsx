@@ -1,10 +1,10 @@
 import { Chip, HeroStat } from '@filigran/design-system';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
-import type { MisconfigurationCheck, MisconfigurationKind } from '@app/module/client';
 import { Link, linkOptions, Outlet, useParams } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
 import type { FunctionComponent } from 'react';
+import type { CheckRef } from '../check-ref';
 import { EntityHero, KpiTile, RouteTabs } from '../../../components/shared';
 import { AssetName } from '../../../components/shared/asset-name';
 import { useTRPC } from '../../../lib';
@@ -13,34 +13,37 @@ import { assetNameDisplay } from '../../../utils/asset-name-utils';
 import { stateDurationLabel } from '../../finding-score';
 import { hasLiveConnectorSource } from '../../supporting-assets/connectors-utils';
 import { getFindingStateSince } from '../../supporting-assets/finding-dates-utils';
+import { checkRefInput } from '../check-ref';
 import { latestIsDecision } from '../finding-cause-utils';
 import { findingTypeOverline } from '../finding-type-vocabulary';
-import { checkFindingType, misconfigurationFlawKind, misconfigurationLabel, noEngineEffectLabel } from '../misconfiguration-vocabulary';
+import { checkRefFindingType, checkRefFlawKind, noEngineEffectLabel } from '../misconfiguration-vocabulary';
+import { useCheckName } from '../use-check-name';
 import { EvidenceStateChip } from './finding-chips';
 import { FindingStateActions } from './finding-state-actions';
 import { ObservationsTile } from './observations-tile';
 import { OtherAssetsStat } from './other-assets-stat';
+import { uniqueCheckLink } from './unique-check-link';
 
 const FINDING_ROUTE = '/$tenantId/{-$organizationId}/findings/$evidenceId';
 
 interface MisconfigurationFindingDossierProps {
   evidenceId: string,
   tenantId: string,
-  check: MisconfigurationCheck,
-  kind: MisconfigurationKind,
+  checkRef: CheckRef,
 }
 
 /**
  * A configuration check's finding on one asset and port, laid out as the CVE finding's: triage in the
  * hero, the evidence under the tabs. It carries no score: the control it counts against carries the risk.
  */
-export const MisconfigurationFindingDossier: FunctionComponent<MisconfigurationFindingDossierProps> = ({ evidenceId, tenantId, check, kind }) => {
+export const MisconfigurationFindingDossier: FunctionComponent<MisconfigurationFindingDossierProps> = ({ evidenceId, tenantId, checkRef }) => {
   const trpc = useTRPC();
+  const name = useCheckName(checkRef);
   const { organizationId } = useParams({ strict: false });
   const { data: finding } = useQuery(trpc.supportingAssets.getEvidenceDetail.queryOptions({ evidenceId }));
   const { data: otherAssets } = useQuery(trpc.findingScore.getOtherAssetsOfFinding.queryOptions({ evidenceId, organizationId: organizationId ?? null }));
   const { data: targets } = useQuery({
-    ...trpc.measurementRules.getMisconfigurationTargets.queryOptions({ check, kind, detail: finding?.misconfigurationDetail ?? null }),
+    ...trpc.measurementRules.getMisconfigurationTargets.queryOptions(checkRefInput(checkRef)),
     enabled: finding !== undefined,
   });
 
@@ -49,7 +52,6 @@ export const MisconfigurationFindingDossier: FunctionComponent<MisconfigurationF
   }
   const latest = finding.history.at(-1);
   const state = finding.currentState ?? 'applicable';
-  const name = misconfigurationLabel(kind, finding.misconfigurationDetail);
   const categoryLabel = finding.assetCategoryId === null ? null : getAssetCategoryLabel(finding.assetCategoryId);
 
   const tabs = [
@@ -65,7 +67,7 @@ export const MisconfigurationFindingDossier: FunctionComponent<MisconfigurationF
     <div className="flex flex-col gap-6">
       <EntityHero
         kindIcon="sliders-horizontal"
-        overline={findingTypeOverline(checkFindingType(check, kind))}
+        overline={findingTypeOverline(checkRefFindingType(checkRef))}
         title={assetNameDisplay({ name: finding.assetName, derivedName: finding.assetDerivedName }).kind === 'unnamed' ? name : (
           // One message rather than two names around a translated preposition: the pair reads in
           // its own order in a language that does not put the check first.
@@ -91,8 +93,8 @@ export const MisconfigurationFindingDossier: FunctionComponent<MisconfigurationF
         <KpiTile
           icon="activity"
           tone={state === 'applicable' ? 'critical' : 'neutral'}
-          caption={stateDurationLabel(state, getFindingStateSince(finding.history), { kind: misconfigurationFlawKind(check, kind), latest: latest ?? null }) ?? t`State`}
-          value={<EvidenceStateChip state={state} kind={misconfigurationFlawKind(check, kind)} origin={latest?.origin ?? null} dismissalType={latest?.dismissalType ?? null} />}
+          caption={stateDurationLabel(state, getFindingStateSince(finding.history), { kind: checkRefFlawKind(checkRef), latest: latest ?? null }) ?? t`State`}
+          value={<EvidenceStateChip state={state} kind={checkRefFlawKind(checkRef)} origin={latest?.origin ?? null} dismissalType={latest?.dismissalType ?? null} />}
         />
         <HeroStat
           asChild
@@ -109,11 +111,7 @@ export const MisconfigurationFindingDossier: FunctionComponent<MisconfigurationF
           <OtherAssetsStat
             counts={otherAssets}
             link={(
-              <Link
-                to="/$tenantId/{-$organizationId}/findings/$findingType/$check/$kind/overview"
-                params={(prev) => ({ ...prev, tenantId, findingType: checkFindingType(check, kind), check, kind })}
-                search={{ detail: finding.misconfigurationDetail ?? undefined }}
-              />
+              uniqueCheckLink(checkRef)
             )}
           />
         )}

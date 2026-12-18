@@ -43,6 +43,7 @@ const PREVIEW: MappingRulePreview = {
     check: null,
     misconfigurationKind: null,
     detail: null,
+    checkName: null,
     sources: ['tenable'],
     subSources: [],
     assets: 3,

@@ -35,7 +35,7 @@ import type { AssetHintMatch, NormalizedAssetHints } from './asset-hints';
 import type { FindingColumns } from './observation-finding';
 import type { ObservationActor } from './observation-journal';
 import type { StoredMetadataEntry } from './observation-metadata';
-import type { ObservationEffectRow, ObservationRuleEffectRow, ObservationTechniqueRow } from './observation-effects';
+import type { ObservationEffectRow, ObservationRuleEffectRow, ObservationStandardRow, ObservationTechniqueRow } from './observation-effects';
 import type { EventOrigin } from '../../security';
 import { isUniqueViolationOf } from '../../db/pg-errors';
 import { defineService } from '../../registry';
@@ -47,7 +47,7 @@ import { techniqueMappingService } from '../technique-mapping/service';
 import { identityFamilyOf } from './identity-families';
 import { planAssetDedupe } from './dedupe-plan';
 import { normalizeApplicationName, normalizeApplicationUrl } from './matchers/application';
-import { DISMISSAL_REASON_CODES_BY_TYPE, EVIDENCE_ACTIVITY_DAYS, isTlsPqcCheckKind, NO_SOURCE_NAMES, SUBCATEGORY_TO_CATEGORY, UNPUSHED_SOURCE_TYPES, UNRECOGNISED_LINE_KIND } from './constants';
+import { DISMISSAL_REASON_CODES_BY_TYPE, EVIDENCE_ACTIVITY_DAYS, NO_SOURCE_NAMES, SUBCATEGORY_TO_CATEGORY, UNPUSHED_SOURCE_TYPES, UNRECOGNISED_LINE_KIND } from './constants';
 import { calendarDayIn, countSpansByDay, daysEndingOn } from './evidence-activity';
 import { supportingAssetsRepository } from './repository';
 import { ASSET_EVIDENCE_KEY, ASSET_EVIDENCE_UNIQUE, MANUAL_OBSERVATION_UNIQUE, TAG_NAME_UNIQUE } from './schema';
@@ -63,7 +63,7 @@ import { latestObservation, observationEffect } from './observation-ordering';
 import { decodeObservationJournalValue, journalOfMessage, observationActorOf, personActor } from './observation-journal';
 import { storedMetadataOf } from './observation-metadata';
 import { loggedVerdicts, supersedes } from './verdict-history';
-import { effectIdsOf, hasIgnoredEffects, observationEffectsOf } from './observation-effects';
+import { effectIdsOf, hasIgnoredEffects, observationEffectsOf, observationStandardsOf } from './observation-effects';
 import { fitObservationMessage } from './message-bounds';
 import { manualClosingMessages, manualEntryMessages } from './manual-entry';
 import { isPlatformSeedRunning } from './seed-replay';
@@ -135,10 +135,10 @@ const refusingUnreadableEvidence = async (
 };
 
 // Enforces the mutual-exclusivity invariant backed by the `asset_evidence_fk_exclusive_chk`
-// DB constraint: exactly one of cveId, a test (its technique or its cell's control) or
-// misconfigurationKind is set, expectationType goes with a technique alone, and a misconfiguration
-// names its check. A misconfiguration is also one `finding_definition_of` can file, which the
-// database refuses otherwise.
+// DB constraint: exactly one of cveId, a test (its technique or its cell's control), misconfigurationKind
+// or checkName is set, expectationType goes with a technique alone, and a misconfiguration names its
+// check. A misconfiguration is also one `finding_definition_of` can file, which the database refuses
+// otherwise.
 const assertValidEvidenceFinding = (row: {
   cveId: string | null,
   mitreTechniqueId: string | null,
@@ -147,11 +147,12 @@ const assertValidEvidenceFinding = (row: {
   misconfigurationCheck?: MisconfigurationCheck | null,
   misconfigurationKind?: MisconfigurationKind | null,
   misconfigurationDetail?: string | null,
+  checkName?: string | null,
 }) => {
   const misconfigured = Boolean(row.misconfigurationKind);
   const tested = Boolean(row.mitreTechniqueId) || Boolean(row.attackCapabilityId);
-  if ([Boolean(row.cveId), tested, misconfigured].filter(Boolean).length !== 1) {
-    throw newError('assetEvidence: exactly one of cveId, a test or misconfigurationKind must be set');
+  if ([Boolean(row.cveId), tested, misconfigured, Boolean(row.checkName)].filter(Boolean).length !== 1) {
+    throw newError('assetEvidence: exactly one of cveId, a test, misconfigurationKind or checkName must be set');
   }
   if (!row.mitreTechniqueId && row.expectationType !== null) {
     throw newError('assetEvidence: expectationType must be null unless mitreTechniqueId is set');
@@ -163,8 +164,8 @@ const assertValidEvidenceFinding = (row: {
     || (!misconfigured && (row.misconfigurationDetail ?? null) !== null)) {
     throw newError('assetEvidence: a misconfiguration carries its check, and only a misconfiguration carries a check or a detail');
   }
-  if (row.misconfigurationCheck === 'tls-pqc' && !isTlsPqcCheckKind(row.misconfigurationKind ?? '') && row.misconfigurationKind !== UNRECOGNISED_LINE_KIND) {
-    throw newError('assetEvidence: a tls-pqc finding is one of its checks or a line it does not recognise');
+  if (row.misconfigurationCheck === 'tls-pqc' && row.misconfigurationKind !== UNRECOGNISED_LINE_KIND) {
+    throw newError('assetEvidence: a tls-pqc misconfiguration is a line its check does not recognise');
   }
   if ((row.misconfigurationCheck === 'openaev-weakness' || row.misconfigurationCheck === 'xtm-one-weakness' || row.misconfigurationCheck === 'outside-weakness') && !row.misconfigurationDetail?.trim()) {
     throw newError('assetEvidence: a weakness finding names its weakness in its detail');
@@ -204,6 +205,7 @@ type BulkEvidenceRow = FindingColumns & {
   metadata?: ReadonlyArray<StoredMetadataEntry>,
   effects?: ReadonlyArray<ObservationEffectRow>,
   techniques?: ReadonlyArray<ObservationTechniqueRow>,
+  standards?: ReadonlyArray<ObservationStandardRow>,
   /** Older than the message its observation holds: it dates the observation and changes nothing it carries. */
   older?: boolean,
 };
@@ -489,6 +491,7 @@ const upsertEvidenceBatch = async (
       attackFunction: e.attackFunction,
       attackTechnique: e.attackTechnique,
       attackProcedureId: e.attackProcedureId,
+      checkName: e.checkName,
       evaluatedAt: e.evaluatedAt,
       ...evidenceSourceRefsOf(e),
       userId: e.createdBy ?? null,
@@ -520,7 +523,7 @@ const upsertEvidenceBatch = async (
     }
     const { origin, message } = e;
     const expectation = findingIsTest(e);
-    return [{ software: e.software, metadata: e.metadata, effects: e.effects, techniques: e.techniques, ruleEffects: e.ruleEffects, older: e.older === true, definitionId: e.definitionId, row: {
+    return [{ software: e.software, metadata: e.metadata, standards: e.standards, effects: e.effects, techniques: e.techniques, ruleEffects: e.ruleEffects, older: e.older === true, definitionId: e.definitionId, row: {
       id: uuidv7(),
       tenantId: eventOrigin.tenantId,
       assetEvidenceId: upserted.id,
@@ -632,6 +635,10 @@ const upsertEvidenceBatch = async (
   const metadataReports = sourceReports.flatMap((report) => (report.metadata === undefined || report.older ? [] : [{ ...observationOf(report), metadata: report.metadata }]));
   for (let i = 0; i < metadataReports.length; i += BATCH_CHUNK_SIZE) {
     await repo.writeEvidenceSourceMetadata(eventOrigin.tenantId, metadataReports.slice(i, i + BATCH_CHUNK_SIZE), actor);
+  }
+  const standardsReports = sourceReports.flatMap((report) => (report.standards === undefined || report.older ? [] : [{ ...observationOf(report), standards: report.standards }]));
+  for (let i = 0; i < standardsReports.length; i += BATCH_CHUNK_SIZE) {
+    await repo.writeEvidenceSourceStandards(eventOrigin.tenantId, standardsReports.slice(i, i + BATCH_CHUNK_SIZE), actor);
   }
   for (let i = 0; i < verdictRows.length; i += BATCH_CHUNK_SIZE) {
     await repo.insertEvidenceVerdictBatch(verdictRows.slice(i, i + BATCH_CHUNK_SIZE));
@@ -1685,6 +1692,7 @@ const rowOfMessage = (
   attackFunction: target.attackFunction ?? null,
   attackTechnique: target.attackTechnique ?? null,
   attackProcedureId: target.attackProcedureId ?? null,
+  checkName: target.checkName ?? null,
   isExposed: message.status === 'open' && message.result !== 'pass',
   evaluatedAt: observedAt,
   connectorId: sender.kind === 'connector' ? sender.connectorId : null,
@@ -1820,6 +1828,7 @@ const applyObservationBatch = async (
         ...rowOfMessage(sender, entry, target, options),
         software: older ? undefined : entry.message.software ?? [],
         metadata: older ? undefined : storedMetadataOf(entry.message.metadata ?? []),
+        standards: older ? undefined : observationStandardsOf(entry.message),
         effects: effectsById.get(observationKeyOf(entry.message))?.rows,
         techniques: effectsById.get(observationKeyOf(entry.message))?.techniques,
         older,
@@ -2969,6 +2978,7 @@ export const supportingAssetsService = defineService(
     }
     const techniquesOf = Map.groupBy(techniques, (row) => row.assetEvidenceSourceId);
     const metadataOf = Map.groupBy(await repo.findObservationMetadata(observations.map(({ id }) => id)), (entry) => entry.assetEvidenceSourceId);
+    const standardsOf = Map.groupBy(await repo.findObservationStandards(observations.map(({ id }) => id)), (entry) => entry.assetEvidenceSourceId);
     return {
       findingKind: evidence.definitionKind,
       observations: observations.map((observation) => ({
@@ -2988,6 +2998,7 @@ export const supportingAssetsService = defineService(
         campaign: observation.campaignName ?? observation.campaignId,
         tags: observation.tags ?? [],
         techniques: (techniquesOf.get(observation.id) ?? []).map(({ techniqueExternalId, role }) => ({ techniqueExternalId, role })),
+        standards: (standardsOf.get(observation.id) ?? []).map(({ name, standardId, version }) => ({ name, id: standardId, version })),
       })),
     };
   },

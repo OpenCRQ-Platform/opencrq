@@ -1,10 +1,14 @@
 import { t } from '@lingui/core/macro';
 import { createFileRoute, linkOptions, notFound } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
-import { CveFindingDossier, ExpectationFindingDossier, MisconfigurationFindingDossier } from '../../../../../features/finding-detail';
+import { CveFindingDossier, evidenceCheckRefOf, ExpectationFindingDossier, MisconfigurationFindingDossier } from '../../../../../features/finding-detail';
 import { getFindingTitle } from '../../../../../features/supporting-assets/finding-title';
 import { readByAddress, trpcClient, useTRPC } from '../../../../../lib';
 import { EntityUnavailable } from '../../../../../components/layout';
+
+/** A compliance check's definition name, which the finding itself does not carry. */
+const checkTitleOf = async (finding: { checkName: string | null }): Promise<string | null> =>
+  (finding.checkName === null ? null : (await trpcClient.findingScore.getUniqueMisconfigurationFinding.query({ checkName: finding.checkName }))?.name ?? null);
 
 const FindingDetailLayout = () => {
   const trpc = useTRPC();
@@ -19,15 +23,9 @@ const FindingDetailLayout = () => {
   if (finding.cveId !== null) {
     return <CveFindingDossier evidenceId={evidenceId} tenantId={tenantId} cveId={finding.cveId} />;
   }
-  if (finding.misconfigurationCheck !== null && finding.misconfigurationKind !== null) {
-    return (
-      <MisconfigurationFindingDossier
-        evidenceId={evidenceId}
-        tenantId={tenantId}
-        check={finding.misconfigurationCheck}
-        kind={finding.misconfigurationKind}
-      />
-    );
+  const checkRef = evidenceCheckRefOf(finding);
+  if (checkRef !== null) {
+    return <MisconfigurationFindingDossier evidenceId={evidenceId} tenantId={tenantId} checkRef={checkRef} />;
   }
   return <ExpectationFindingDossier evidenceId={evidenceId} tenantId={tenantId} organizationId={organizationId ?? null} />;
 };
@@ -47,7 +45,7 @@ export const Route = createFileRoute('/_auth/$tenantId/{-$organizationId}/findin
     if (!finding) {
       throw notFound();
     }
-    return { finding, crumb: getFindingTitle(finding) };
+    return { finding, crumb: getFindingTitle({ ...finding, checkTitle: await checkTitleOf(finding) }) };
   },
   component: FindingDetailLayout,
   notFoundComponent: FindingNotFound,

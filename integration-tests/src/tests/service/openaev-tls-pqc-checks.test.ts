@@ -5,11 +5,11 @@ import type { OpenaevTlsPqcClient } from '@app/back/src/features/openaev-sync/op
 import { openaevLinker } from '@app/back/src/features/openaev-sync/openaev-mapping-utils';
 import { OpenaevNotFoundError } from '@app/back/src/features/openaev-sync/openaev-api-client';
 import { syncTlsPqcChecks } from '@app/back/src/features/openaev-sync/openaev-tls-pqc-phase';
-import { and, asc, eq, isNotNull, sql } from 'drizzle-orm';
+import { and, asc, eq, isNotNull } from 'drizzle-orm';
 import { uuidv7 } from 'uuidv7';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createTenantWithAdmin } from '../../helpers/factories';
-import { fileObservations, tlsPqcMessage } from '../../helpers/finding-messages';
+import { fileObservations, tlsPqcCheckRef, tlsPqcKindOfCheckName, tlsPqcMessage } from '../../helpers/finding-messages';
 import { definitionMappingState } from '../../helpers/mapping-rules';
 import { recordDataChanges } from '../../helpers/replayed-sync';
 import { db } from '../../setup/db';
@@ -143,15 +143,26 @@ describe('OpenAEV tls-pqc checks', () => {
       now: () => new Date(),
     });
 
+  /** The rows of one check of an asset: a compliance check by its folded name, a line no check names by its kind. */
+  const ofCheck = (supportingAssetId: string, kind: MisconfigurationKind) => {
+    const ref = tlsPqcCheckRef(kind);
+    return and(eq(assetEvidence.supportingAssetId, supportingAssetId), 'checkName' in ref ? eq(assetEvidence.checkName, ref.checkName) : eq(assetEvidence.misconfigurationKind, kind));
+  };
+
   /** Each port of each check of an asset, as `kind:port state`, by kind then port: applicable while the port's observation is open and exposed. */
-  const checksOf = async (supportingAssetId: string) => (await db
-    .select({ kind: assetEvidence.misconfigurationKind, port: assetEvidenceSourceMetadata.value, status: assetEvidenceSources.status, isExposed: assetEvidenceSources.isExposed })
-    .from(assetEvidenceSources)
-    .innerJoin(assetEvidence, eq(assetEvidence.id, assetEvidenceSources.assetEvidenceId))
-    .leftJoin(assetEvidenceSourceMetadata, and(eq(assetEvidenceSourceMetadata.assetEvidenceSourceId, assetEvidenceSources.id), eq(assetEvidenceSourceMetadata.label, 'Port')))
-    .where(eq(assetEvidence.supportingAssetId, supportingAssetId))
-    .orderBy(asc(assetEvidence.misconfigurationKind), asc(sql`cast(${assetEvidenceSourceMetadata.value} as integer)`)))
-    .map(({ kind, port, status, isExposed }) => `${kind}:${port ?? ''} ${status === 'open' && isExposed ? 'applicable' : 'dismissed'}`);
+  const checksOf = async (supportingAssetId: string) => {
+    const rows = await db
+      .select({ kind: assetEvidence.misconfigurationKind, checkName: assetEvidence.checkName, port: assetEvidenceSourceMetadata.value, status: assetEvidenceSources.status, isExposed: assetEvidenceSources.isExposed })
+      .from(assetEvidenceSources)
+      .innerJoin(assetEvidence, eq(assetEvidence.id, assetEvidenceSources.assetEvidenceId))
+      .leftJoin(assetEvidenceSourceMetadata, and(eq(assetEvidenceSourceMetadata.assetEvidenceSourceId, assetEvidenceSources.id), eq(assetEvidenceSourceMetadata.label, 'Port')))
+      .where(eq(assetEvidence.supportingAssetId, supportingAssetId));
+    const portOf = (port: string | null) => (port === null ? Infinity : Number(port));
+    return rows
+      .map((row) => ({ kind: row.kind ?? tlsPqcKindOfCheckName(row.checkName) ?? '', port: row.port, state: row.status === 'open' && row.isExposed ? 'applicable' : 'dismissed' }))
+      .sort((a, b) => (a.kind === b.kind ? portOf(a.port) - portOf(b.port) : (a.kind < b.kind ? -1 : 1)))
+      .map(({ kind, port, state }) => `${kind}:${port ?? ''} ${state}`);
+  };
 
   /** The runs of one check of an asset on one port, oldest first. */
   const runsOf = async (supportingAssetId: string, kind: MisconfigurationKind, port: number) => db
@@ -163,11 +174,11 @@ describe('OpenAEV tls-pqc checks', () => {
       eq(assetEvidenceSources.sourceFindingId, assetEvidenceVerdicts.sourceFindingId),
     ))
     .innerJoin(assetEvidenceSourceMetadata, and(eq(assetEvidenceSourceMetadata.assetEvidenceSourceId, assetEvidenceSources.id), eq(assetEvidenceSourceMetadata.label, 'Port')))
-    .where(and(eq(assetEvidence.supportingAssetId, supportingAssetId), eq(assetEvidence.misconfigurationKind, kind), eq(assetEvidenceSourceMetadata.value, String(port))))
+    .where(and(ofCheck(supportingAssetId, kind), eq(assetEvidenceSourceMetadata.value, String(port))))
     .orderBy(asc(assetEvidenceVerdicts.observedAt));
 
   const findingOf = async (supportingAssetId: string, kind: MisconfigurationKind): Promise<string> => (await db.select({ id: assetEvidence.id }).from(assetEvidence)
-    .where(and(eq(assetEvidence.supportingAssetId, supportingAssetId), eq(assetEvidence.misconfigurationKind, kind))))[0].id;
+    .where(ofCheck(supportingAssetId, kind)))[0].id;
 
   const layerVerdict = async (supportingAssetId: string) =>
     services.withOrigin(adminOrigin).crqIndicators.getAssetControlVerdict({ supportingAssetId, capabilityExternalId: 'DIT-PQC' });
@@ -255,7 +266,7 @@ describe('OpenAEV tls-pqc checks', () => {
 
     expect(await runsOf(portalId, 'no_hybrid_key_exchange', 443)).toEqual([{ isExposed: true }, { isExposed: false }]);
     const [hybrid] = await db.select({ id: assetEvidence.id }).from(assetEvidence)
-      .where(and(eq(assetEvidence.supportingAssetId, portalId), eq(assetEvidence.misconfigurationKind, 'no_hybrid_key_exchange')));
+      .where(ofCheck(portalId, 'no_hybrid_key_exchange'));
     const detail = await services.withOrigin(adminOrigin).supportingAssets.getEvidenceDetail(hybrid.id);
     expect(detail?.history.at(-1)).toMatchObject({ state: 'dismissed', origin: 'not_exposed' });
     expect(await layerVerdict(portalId)).toBe('passed');
@@ -377,7 +388,7 @@ describe('OpenAEV tls-pqc checks', () => {
     const asset = await services.withOrigin(adminOrigin).supportingAssets.getSupportingAsset(portalId);
     expect(asset?.sources.find((source) => source.connectorId === connectorId)).toMatchObject({ openaevTenantId: 'oaev-tenant', openaevAssetIsEndpoint: true });
     const [misconfiguration] = await db.select({ id: assetEvidence.id }).from(assetEvidence)
-      .where(and(eq(assetEvidence.supportingAssetId, portalId), isNotNull(assetEvidence.misconfigurationKind)));
+      .where(and(eq(assetEvidence.supportingAssetId, portalId), isNotNull(assetEvidence.checkName)));
     const detail = await services.withOrigin(adminOrigin).supportingAssets.getEvidenceDetail(misconfiguration.id);
     expect(detail?.sources).toEqual([expect.objectContaining({ connectorId, link: expect.stringContaining('/oaev-tenant/admin/') })]);
   });

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ValidObservationMessage } from './observation-message';
-import { attackCellIdentifier, definitionTestsDiffer, findingDefinitionIdentifier, findingDefinitionOfMessage } from './finding-definition';
+import { attackCellIdentifier, definitionTestsDiffer, findingDefinitionIdentifier, findingDefinitionOfMessage, mappingSubjectOfMessage } from './finding-definition';
 import { observationMessageSchema } from './observation-message';
 
 const FINDING_ID = '0193f2a0-0000-7000-8000-000000000001';
@@ -98,6 +98,22 @@ describe('findingDefinitionOfMessage', () => {
         attackProcedureId: 'openaev:7ae7102c',
         attackProcedureName: 'PowerShell download cradle',
       });
+  });
+
+  it('files a compliance check under its folded name, its code a label, so two sources naming it alike meet', () => {
+    const check = (subject: Record<string, unknown>) => message({ kind: 'compliance_check', result: 'pass', subject });
+
+    expect(findingDefinitionOfMessage(check({ code: 'tls13_supported', name: 'TLS 1.3 supported' }), { id: FINDING_ID, cveId: null }))
+      .toMatchObject({ kind: 'compliance_check', identifier: 'tls 1.3 supported', code: 'tls13_supported', name: 'TLS 1.3 supported' });
+    expect(findingDefinitionOfMessage(check({ code: 'cis-9.1.1', name: ' TLS  1.3 SUPPORTED' }), { id: FINDING_ID, cveId: null }))
+      .toMatchObject({ identifier: 'tls 1.3 supported', code: 'cis-9.1.1' });
+  });
+
+  it('lets a rule read a check by its code, and by its folded name when it sent no code', () => {
+    const check = (subject: Record<string, unknown>) => message({ kind: 'compliance_check', result: 'pass', subject });
+
+    expect(mappingSubjectOfMessage(check({ code: 'tls13_supported', name: 'TLS 1.3 supported' }))).toMatchObject({ identifier: 'tls 1.3 supported', code: 'tls13_supported' });
+    expect(mappingSubjectOfMessage(check({ name: 'TLS 1.3 supported' }))).toMatchObject({ identifier: 'tls 1.3 supported', code: 'tls 1.3 supported' });
   });
 
   it('files no vulnerability without its CVE row', () => {

@@ -38,11 +38,15 @@ export interface FiledDefinition {
 
 export type DefinitionTests = Pick<FiledDefinition, 'testsTechniques' | 'testsFunction' | 'testsFamily'>;
 
+/** A check's name as its definition files it, which its findings carry as their `check_name`. */
+export const foldedCheckName = (name: string | null | undefined): string | null => findingDefinitionIdentifier(null, name);
+
 const messageCode = (message: ValidObservationMessage): string | null => {
   const rawCode = message.subject.code?.replace(ASCII_EDGE_SPACES, '') || null;
   return message.kind === 'vulnerability' ? rawCode?.toUpperCase() ?? null : rawCode;
 };
 
+/** A compliance check is filed under its name alone, its code a label; any other kind under its code, else its name. */
 /**
  * What an attack's definition is filed under: the levels of its cell down to the last it names, the
  * control left empty when it names none (`EDR:prevent:T1003.001:openaev:7ae7102c`, `:prevent:T1003`, `SAT`).
@@ -59,8 +63,12 @@ const attackName = (cell: AttackCell, techniqueNames: ReadonlyMap<string, string
   return technique ?? [cell.control, cell.function].filter((level) => level !== null).join(' ');
 };
 
-const identifierOf = (message: ValidObservationMessage, code: string | null): string | null =>
-  (message.kind === 'attack_simulation' && message.test !== null ? attackCellIdentifier(message.test) : findingDefinitionIdentifier(code, message.subject.name));
+const identifierOf = (message: ValidObservationMessage, code: string | null): string | null => {
+  if (message.kind === 'attack_simulation' && message.test !== null) {
+    return attackCellIdentifier(message.test);
+  }
+  return message.kind === 'compliance_check' ? foldedCheckName(message.subject.name) : findingDefinitionIdentifier(code, message.subject.name);
+};
 
 /**
  * What a mapping rule's condition reads on a message, as the definition this message alone would
@@ -72,6 +80,7 @@ export const mappingSubjectOfMessage = (message: ValidObservationMessage): Mappi
   return {
     kind: message.kind,
     identifier,
+    code: code ?? identifier,
     name: message.kind === 'attack_simulation' ? identifier : message.subject.name?.trim() || code || identifier,
     testsFamily: null,
     testsFunction: message.test?.function ?? null,
@@ -82,6 +91,8 @@ export const mappingSubjectOfMessage = (message: ValidObservationMessage): Mappi
 export interface MappingSubject {
   kind: FindingDefinitionKind,
   identifier: string | null,
+  /** What a rule's code condition reads: the code, else the identifier, as the definition's code column then its identifier hold it. */
+  code: string | null,
   name: string | null,
   testsFamily: string | null,
   testsFunction: ExpectationFunction | null,
@@ -89,8 +100,9 @@ export interface MappingSubject {
 }
 
 /**
- * The definition a message files its finding under: its kind and its code, or its folded name, whatever
- * the source. A vulnerability's definition takes the id of its CVE row, any other the finding's own.
+ * The definition a message files its finding under, whatever the source: its kind and its code, or its
+ * folded name, a compliance check its folded name alone. A vulnerability's definition takes the id of
+ * its CVE row, any other the finding's own.
  */
 export const findingDefinitionOfMessage = (
   message: ValidObservationMessage,

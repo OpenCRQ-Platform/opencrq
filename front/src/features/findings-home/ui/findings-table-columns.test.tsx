@@ -21,7 +21,7 @@ const MISCONFIGURATION_ROW: FindingTableRow = {
   name: 'tls-pqc',
   detail: null,
   kind: 'misconfiguration',
-  misconfiguration: { check: 'tls-pqc', kind: 'weak_certificate', detail: null, counted: true, line: null },
+  misconfiguration: { check: null, kind: null, title: 'Certificate not weak', detail: null, counted: true, line: null },
   currentState: 'applicable',
   listState: 'applicable',
   reappearanceCount: 0,
@@ -46,7 +46,7 @@ const renderNameCell = (row: FindingTableRow) => {
 };
 
 describe('findingsTableColumns finding cell', () => {
-  it('should name a check a rule counts by its untranslated identifier and port, with no mention', () => {
+  it('should name a compliance check by its definition, with no mention', () => {
     renderNameCell(MISCONFIGURATION_ROW);
 
     expect(screen.getByText('Certificate not weak')).toBeTruthy();
@@ -64,7 +64,7 @@ describe('findingsTableColumns finding cell', () => {
   it('should show the text of a line the connector does not recognise, with the mention', () => {
     renderNameCell({
       ...MISCONFIGURATION_ROW,
-      misconfiguration: { check: 'tls-pqc', kind: 'unrecognised_line', detail: null, counted: false, line: 'portal.example:443: hybrid key agreement missing' },
+      misconfiguration: { check: 'tls-pqc', kind: 'unrecognised_line', title: null, detail: null, counted: false, line: 'portal.example:443: hybrid key agreement missing' },
     });
 
     expect(screen.getByText('portal.example:443: hybrid key agreement missing')).toBeTruthy();

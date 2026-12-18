@@ -4,11 +4,13 @@ import { t } from '@lingui/core/macro';
 import { createFileRoute, linkOptions, notFound, Outlet, redirect } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
 import { z } from 'zod';
+import type { MisconfigurationKindRef } from '../../../../../../../../features/finding-detail/check-ref';
 import { EntityUnavailable } from '../../../../../../../../components/layout';
 import { RouteTabs } from '../../../../../../../../components/shared';
-import { checkFindingType, configurationCheckName } from '../../../../../../../../features/finding-detail/misconfiguration-vocabulary';
+import { checkRefInput } from '../../../../../../../../features/finding-detail/check-ref';
+import { configurationCheckName } from '../../../../../../../../features/finding-detail/misconfiguration-vocabulary';
 import { UniqueMisconfigurationFindingHeader } from '../../../../../../../../features/unique-misconfiguration-finding';
-import { canonicalCheckTypeHref } from '../../../../../../../../features/unique-misconfiguration-finding/unique-check-address';
+import { canonicalCheckHref } from '../../../../../../../../features/unique-misconfiguration-finding/unique-check-address';
 import { readByAddress, trpcClient, useTRPC } from '../../../../../../../../lib';
 
 const UNIQUE_MISCONFIGURATION_FINDING_ROUTE = '/$tenantId/{-$organizationId}/findings/$findingType/$check/$kind';
@@ -27,9 +29,9 @@ const isDetail = (detail: string): boolean => detail.length > 0 && detail.length
 const UniqueMisconfigurationFindingLayout = () => {
   const trpc = useTRPC();
   const { organizationId } = Route.useParams();
-  const { finding: initialData } = Route.useLoaderData();
+  const { finding: initialData, checkRef, name } = Route.useLoaderData();
   const { data } = useQuery(trpc.findingScore.getUniqueMisconfigurationFinding.queryOptions(
-    { check: initialData.check, kind: initialData.kind, detail: initialData.detail, organizationId: organizationId ?? null },
+    { ...checkRefInput(checkRef), organizationId: organizationId ?? null },
     { initialData },
   ));
   // A finding purged while its page is open keeps showing until the page is left.
@@ -45,10 +47,8 @@ const UniqueMisconfigurationFindingLayout = () => {
   return (
     <div className="flex flex-col gap-6">
       <UniqueMisconfigurationFindingHeader
-        type={checkFindingType(finding.check, finding.kind)}
-        check={finding.check}
-        kind={finding.kind}
-        detail={finding.detail}
+        checkRef={checkRef}
+        name={name}
         affectedAssetCount={finding.affectedAssetCount}
         passedAssetCount={finding.passedAssetCount}
         thirdPartyAssetCount={finding.thirdPartyAssetCount}
@@ -72,26 +72,26 @@ const UniqueMisconfigurationFindingNotFound = () => (
 export const Route = createFileRoute('/_auth/$tenantId/{-$organizationId}/findings/$findingType/$check/$kind')({
   validateSearch: uniqueMisconfigurationSearchSchema,
   beforeLoad: ({ params, location }) => {
-    const href = isCheck(params.check) && isKind(params.kind) ? canonicalCheckTypeHref(location, params.findingType, params.check, params.kind) : null;
+    const href = isCheck(params.check) && isKind(params.kind) ? canonicalCheckHref(location, params.findingType, params.check, params.kind) : null;
     if (href !== null) {
       throw redirect({ href, replace: true });
     }
   },
   loaderDeps: ({ search }) => ({ detail: search.detail ?? null }),
   loader: async ({ params, deps }) => {
-    if (!isCheck(params.check) || !isKind(params.kind) || params.findingType !== checkFindingType(params.check, params.kind) || (deps.detail !== null && !isDetail(deps.detail))) {
+    if (!isCheck(params.check) || !isKind(params.kind) || params.findingType !== 'misconfiguration' || (deps.detail !== null && !isDetail(deps.detail))) {
       throw notFound();
     }
+    const checkRef: MisconfigurationKindRef = { check: params.check, kind: params.kind, detail: deps.detail };
     const finding = await readByAddress(trpcClient.findingScore.getUniqueMisconfigurationFinding.query({
-      check: params.check,
-      kind: params.kind,
-      detail: deps.detail,
+      ...checkRefInput(checkRef),
       organizationId: params.organizationId ?? null,
     }));
     if (!finding) {
       throw notFound();
     }
-    return { finding, crumb: deps.detail ?? configurationCheckName(params.kind) };
+    const name = deps.detail ?? configurationCheckName(params.kind);
+    return { finding, checkRef, name, crumb: name };
   },
   notFoundComponent: UniqueMisconfigurationFindingNotFound,
   component: UniqueMisconfigurationFindingLayout,

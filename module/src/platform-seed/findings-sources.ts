@@ -3,7 +3,7 @@ import type { FindingsSource } from '../modules/supporting-assets/findings-sourc
 import { TESTED_MISCONFIGURATION_CHECK, TLS_PQC_CHECK_CODES, TLS_PQC_CHECK_NAMES } from '../modules/supporting-assets/constants';
 import { OBSERVATION_MESSAGE_VERSION } from '../modules/supporting-assets/observation-message';
 import { portMetadata } from '../modules/supporting-assets/observation-metadata';
-import { defenceFamilyControls, tlsPqcCheckEffects } from '../modules/supporting-assets/openaev-effects';
+import { defenceFamilyControls, tlsPqcCheckDeclaration } from '../modules/supporting-assets/openaev-effects';
 
 /** One walk of the seeded Microsoft Defender over its devices: every CVE still open on each, observed when the device was last seen. */
 export const seededDefenderMessages: FindingsSource<{
@@ -74,5 +74,5 @@ export const seededTlsPqcCheckMessages: FindingsSource<{
   scope: `tls-pqc:${check.openaevAssetId}:${check.port}`,
   metadata: [portMetadata(check.port)],
   evidence: check.line,
-  effects: tlsPqcCheckEffects(check.kind),
+  ...tlsPqcCheckDeclaration(check.kind),
 }));

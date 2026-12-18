@@ -19,8 +19,8 @@ vi.mock('@tanstack/react-router', async (importOriginal) => ({
   ...await importOriginal<Record<string, unknown>>(),
   useParams: () => ({}),
   useNavigate: () => navigate,
-  Link: ({ to, params, search, children }: { to: string, params?: Record<string, string>, search?: Record<string, string>, children: ReactNode }) => (
-    <a href="#" data-to={to} data-params={JSON.stringify(params)} data-search={JSON.stringify(search)}>{children}</a>
+  Link: ({ to, params, search, children }: { to: string, params?: Record<string, string> | ((previous: Record<string, string>) => Record<string, string>), search?: Record<string, string>, children: ReactNode }) => (
+    <a href="#" data-to={to} data-params={JSON.stringify(typeof params === 'function' ? params({}) : params)} data-search={JSON.stringify(search)}>{children}</a>
   ),
 }));
 
@@ -68,9 +68,11 @@ const GROUP = {
   ...NONE,
   type: 'compliance_check',
   definitionId: '00000000-0000-7000-8000-0000000000d1',
-  check: 'tls-pqc',
-  kind: 'no_hybrid_key_exchange',
+  check: null,
+  kind: null,
   detail: null,
+  checkName: 'hybrid key exchange',
+  checkTitle: 'Hybrid key exchange',
   countsAgainst: ['00000000-0000-7000-8000-0000000000c2'],
   affectedAssetCount: 5,
   passedAssetCount: 3,
@@ -84,6 +86,8 @@ const CVE_GROUP = {
   definitionId: '00000000-0000-7000-8000-0000000000d2',
   check: null,
   kind: null,
+  checkName: null,
+  checkTitle: null,
   cveId: 'CVE-2024-3400',
   cveTitle: 'PAN-OS command injection',
   countsAgainst: [],
@@ -108,8 +112,8 @@ describe('ControlUniqueFindings', () => {
     const row = await screen.findByTestId('row');
     const affected = within(row.querySelector('[data-column="affectedAssetCount"]') ?? row).getByRole('link');
     const passed = within(row.querySelector('[data-column="passedAssetCount"]') ?? row).getByRole('link');
-    expect(affected.dataset.to).toBe('/$tenantId/{-$organizationId}/findings/$findingType/$check/$kind/assets');
-    expect(JSON.parse(affected.dataset.params ?? '')).toMatchObject({ findingType: 'compliance_check', check: 'tls-pqc' });
+    expect(affected.dataset.to).toBe('/$tenantId/{-$organizationId}/findings/compliance_check/$checkName/assets');
+    expect(JSON.parse(affected.dataset.params ?? '')).toMatchObject({ checkName: 'hybrid key exchange' });
     expect(JSON.parse(affected.dataset.search ?? '')).toEqual({ state: 'applicable', protectedBy: 'DIT-PQC' });
     expect(passed.textContent).toBe('3');
     expect(JSON.parse(passed.dataset.search ?? '')).toEqual({ state: 'passed', protectedBy: 'DIT-PQC' });

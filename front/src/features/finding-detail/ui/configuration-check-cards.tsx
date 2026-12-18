@@ -1,18 +1,19 @@
 import { Chip, Icon, Text } from '@filigran/design-system';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
-import type { MisconfigurationCheck, MisconfigurationKind } from '@app/module/client';
-import { Link } from '@tanstack/react-router';
 import type { FunctionComponent, ReactNode } from 'react';
+import type { CheckRef } from '../check-ref';
 import type { CheckRun, CheckRunReading } from '../misconfiguration-reading-utils';
 import { TooltipHintProvider } from '../../../components/shared';
 import { formatDate, formatDateTime } from '../../../utils';
 import { getConnectorIconBySource, getConnectorNameBySource } from '../../integrations';
 import { checkRunReadings } from '../misconfiguration-reading-utils';
-import { checkFindingType, configurationCheckLabel, configurationCheckName } from '../misconfiguration-vocabulary';
+import { isCheckNameRef } from '../check-ref';
+import { configurationCheckLabel } from '../misconfiguration-vocabulary';
 import { DossierCard } from './dossier-card';
 import { DossierField } from './dossier-field';
 import { HistoryAvatar } from './history-avatar';
+import { uniqueCheckLink } from './unique-check-link';
 
 export const dossierLinkClassName = 'inline-flex items-center gap-1.5 text-filigran-brand-primary underline-offset-4 hover:underline';
 
@@ -25,9 +26,9 @@ export const DossierCardFooter: FunctionComponent<{ children: ReactNode }> = ({ 
 );
 
 interface ConfigurationCheckCardProps {
-  check: MisconfigurationCheck,
-  kind: MisconfigurationKind,
-  detail: string | null,
+  checkRef: CheckRef,
+  /** What the check is called: a compliance check's definition name, a misconfiguration's wording or kind. */
+  name: string,
   /** On one asset's finding, the name opens the unique finding grouping the check across the estate. */
   linkToUnique: boolean,
   children: ReactNode,
@@ -35,23 +36,14 @@ interface ConfigurationCheckCardProps {
 }
 
 /** What a configuration check is, as a CVE's record card says what the vulnerability is: nothing in it is particular to one check. */
-export const ConfigurationCheckCard: FunctionComponent<ConfigurationCheckCardProps> = ({ check, kind, detail, linkToUnique, children, footer }) => {
-  const name = detail ?? configurationCheckName(kind);
+export const ConfigurationCheckCard: FunctionComponent<ConfigurationCheckCardProps> = ({ checkRef, name, linkToUnique, children, footer }) => {
+  const label = configurationCheckLabel(isCheckNameRef(checkRef) ? undefined : checkRef.check);
   return (
-    <DossierCard label={configurationCheckLabel(check)} className="h-full">
+    <DossierCard label={label} className="h-full">
       <DossierCardGrid>
-        <DossierField label={configurationCheckLabel(check)} className="col-span-2">
+        <DossierField label={label} className="col-span-2">
           {linkToUnique
-            ? (
-              <Link
-                to="/$tenantId/{-$organizationId}/findings/$findingType/$check/$kind/overview"
-                params={(prev) => ({ ...prev, tenantId: prev.tenantId ?? '', findingType: checkFindingType(check, kind), check, kind })}
-                search={{ detail: detail ?? undefined }}
-                className={dossierLinkClassName}
-              >
-                {name}
-              </Link>
-            )
+            ? uniqueCheckLink(checkRef, { className: dossierLinkClassName }, name)
             : <span>{name}</span>}
         </DossierField>
         {children}

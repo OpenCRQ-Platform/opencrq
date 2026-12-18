@@ -169,6 +169,10 @@ export interface ScoredFindingPage {
     misconfigurationCheck: MisconfigurationCheck | null,
     misconfigurationKind: MisconfigurationKind | null,
     misconfigurationDetail: string | null,
+    /** A compliance check's folded name, which its unique finding is addressed by; null on any other finding. */
+    checkName: string | null,
+    /** A compliance check's name as its definition reads it. */
+    checkTitle: string | null,
     definitionId: string,
     /** Whether the mapping of the misconfiguration's definition decides a control; null on any other finding. */
     misconfigurationCounted: boolean | null,
@@ -216,6 +220,8 @@ export interface UniqueFindingPage {
     misconfigurationCheck: MisconfigurationCheck | null,
     misconfigurationKind: MisconfigurationKind | null,
     misconfigurationDetail: string | null,
+    checkName: string | null,
+    checkTitle: string | null,
     /** Truncated as a finding's score is. Null on a technique or misconfiguration group, as on its findings. */
     score: number | null,
     /** The unique score's own band, which breadth can lift above the worst finding's. */
@@ -643,12 +649,16 @@ interface UniqueFindingGroupRefs {
   misconfigurationCheck: string | null,
   misconfigurationKind: string | null,
   misconfigurationDetail: string | null,
+  checkName: string | null,
 }
 
-/** The CVE's catalogue row, the technique's, or the misconfiguration's check, kind and wording. */
+/** The CVE's catalogue row, the technique's, a check's name, or the misconfiguration's check, kind and wording. */
 const uniqueFindingKey = (group: UniqueFindingGroupRefs): string => {
   if (group.cveId !== null) {
     return `cve:${group.cveId}`;
+  }
+  if (group.checkName !== null) {
+    return `check:${group.checkName}`;
   }
   if (group.misconfigurationKind === null) {
     return `technique:${group.mitreTechniqueId}:${group.expectationType}`;
@@ -680,6 +690,7 @@ const projectUniqueFindingScores = async (
       misconfigurationCheck: group.misconfigurationCheck,
       misconfigurationKind: group.misconfigurationKind,
       misconfigurationDetail: group.misconfigurationDetail,
+      checkName: group.checkName,
       score,
       band: score === null ? null : resolveSeverityBand(truncateScore(score)),
       worstScore: group.scores.length === 0 ? null : group.scores.reduce((worst, member) => Math.max(worst, member)),
@@ -2075,14 +2086,14 @@ export const findingScoreService = defineService(
     return [
       ...misconfigurations.map((group) => ({
         ...group,
-        type: findingKindOf({ cveId: null, mitreTechniqueId: null, misconfigurationCheck: group.check, misconfigurationKind: group.kind }),
+        type: findingKindOf({ cveId: null, mitreTechniqueId: null, checkName: group.checkName }),
         cveId: null,
         cveTitle: null,
         mitreTechniqueExternalId: null,
         mitreTechniqueName: null,
         expectationType: null,
       })),
-      ...others.map((group) => ({ ...group, check: null, kind: null, detail: null })),
+      ...others.map((group) => ({ ...group, check: null, kind: null, detail: null, checkName: null, checkTitle: null })),
     ];
   },
 
@@ -2123,6 +2134,8 @@ export const findingScoreService = defineService(
         misconfigurationCheck: row.misconfigurationCheck,
         misconfigurationKind: row.misconfigurationKind,
         misconfigurationDetail: row.misconfigurationDetail,
+        checkName: row.checkName,
+        checkTitle: row.checkTitle,
         score,
         band: score === null ? null : resolveSeverityBand(score),
         worstScore,

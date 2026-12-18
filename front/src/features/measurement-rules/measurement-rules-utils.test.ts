@@ -236,6 +236,7 @@ describe('uniqueFindingAddressOf', () => {
     check: null,
     misconfigurationKind: null,
     detail: null,
+    checkName: null,
     testsTechniques: null,
     testsFunction: null,
     sources: [],
@@ -246,6 +247,12 @@ describe('uniqueFindingAddressOf', () => {
   it('opens a vulnerability by its CVE, and nothing for a code that is not one', () => {
     expect(uniqueFindingAddressOf({ ...row, code: 'CVE-2024-3094' })).toEqual({ type: 'cve', cveId: 'CVE-2024-3094' });
     expect(uniqueFindingAddressOf({ ...row, code: 'QID-1' })).toBeNull();
+  });
+
+  it('opens a compliance check by its name, and a misconfiguration by its check and kind', () => {
+    expect(uniqueFindingAddressOf({ ...row, kind: 'compliance_check', checkName: 'tls 1.3 supported' })).toEqual({ type: 'check', checkRef: { checkName: 'tls 1.3 supported' } });
+    expect(uniqueFindingAddressOf({ ...row, kind: 'misconfiguration', check: 'openaev-weakness', misconfigurationKind: 'openaev_weakness', detail: 'TLS 1.0 enabled' }))
+      .toEqual({ type: 'check', checkRef: { check: 'openaev-weakness', kind: 'openaev_weakness', detail: 'TLS 1.0 enabled' } });
   });
 
   it('opens an attack simulation by the technique and the function it tests', () => {

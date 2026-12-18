@@ -29,6 +29,7 @@ export const OBSERVATION_TEXT_MAX_LENGTH = 2048;
 export const OBSERVATION_SHORT_TEXT_MAX_LENGTH = 64;
 export const OBSERVATION_CAMPAIGN_ID_MAX_LENGTH = 256;
 export const OBSERVATION_DEFENCE_FAMILY_MAX_LENGTH = 256;
+export const OBSERVATION_STANDARD_TEXT_MAX_LENGTH = 256;
 export const OBSERVATION_VERSION_MAX_LENGTH = 256;
 export const OBSERVATION_SOFTWARE_MAX = 256;
 export const OBSERVATION_SOFTWARE_TEXT_MAX_LENGTH = 512;
@@ -188,13 +189,25 @@ export const observationMessageSchema = z.strictObject({
     }).refine((cell) => (cell.technique ?? null) === null || (cell.function ?? null) !== null)).max(LIST_MAX_LENGTH).optional(),
     techniques: z.array(z.strictObject({ id: techniqueId, role: z.enum(TECHNIQUE_ROLE_VALUES) })).max(LIST_MAX_LENGTH).optional(),
     /**
-     * The reach of a test, and the shape `degrades` replaces: a control's `techniques` are read as the
-     * cells it lists, so a sender of that shape is not broken.
+     * The shape `degrades` and `compliance.controls` replace: a control's `techniques` are read as the
+     * cells it lists and its `measures` as a control the check checks, so a sender of that shape is not
+     * broken.
      */
     controls: z.array(z.strictObject({
       id: controlId,
       techniques: z.array(z.strictObject({ id: techniqueId, function: z.enum(CATALOGUE_EDGE_FUNCTIONS) })).max(LIST_MAX_LENGTH).optional(),
       measures: z.strictObject({ reach: z.number().min(0).max(1) }).optional(),
+    })).max(LIST_MAX_LENGTH).optional(),
+  }).optional(),
+  compliance: z.strictObject({
+    controls: z.array(z.strictObject({
+      control: controlId,
+      reach: z.number().min(0).max(1).nullable().optional(),
+    })).max(LIST_MAX_LENGTH).optional(),
+    standards: z.array(z.strictObject({
+      name: textValue().min(1).max(OBSERVATION_STANDARD_TEXT_MAX_LENGTH),
+      id: textValue().min(1).max(OBSERVATION_STANDARD_TEXT_MAX_LENGTH),
+      version: text(OBSERVATION_STANDARD_TEXT_MAX_LENGTH),
     })).max(LIST_MAX_LENGTH).optional(),
   }).optional(),
   scope: scope.optional(),
@@ -327,7 +340,12 @@ export const validateObservationMessage = (message: ValidObservationMessage): Ob
   if (test && (message.kind === 'attack_simulation' ? !namesTestedCell(message.test) : message.test !== null)) {
     return 'tests_contradict_kind';
   }
-  if (message.kind !== 'attack_simulation' && isBlank(message.subject.code) && isBlank(message.subject.name)) {
+  if (message.compliance !== undefined && message.kind !== 'compliance_check') {
+    return 'invalid_message';
+  }
+  if (message.kind === 'compliance_check'
+    ? isBlank(message.subject.name)
+    : message.kind !== 'attack_simulation' && isBlank(message.subject.code) && isBlank(message.subject.name)) {
     return 'subject_missing';
   }
   if (message.kind === 'vulnerability' && !CVE_CODE.test(message.subject.code?.trim().toUpperCase() ?? '')) {
