@@ -3,6 +3,9 @@ import { TLS_PQC_CHECK_KINDS } from '@app/module';
 import type { TestServices } from '../setup/test-context';
 import { fileObservations, tlsPqcMessage } from './finding-messages';
 
+/** The page a check run's observations link to, built from its inject as a test states it. */
+export const checkRunLink = (injectId: string): string => `https://openaev.test/injects/${injectId}`;
+
 /** One run of a check on one asset, as a test states it: its verdict on the measured layer and the defects it reported. */
 export interface CheckRunInput {
   supportingAssetId: string,
@@ -21,7 +24,8 @@ export interface CheckRunInput {
  * Sends each run as the sync sends it for the checks it names: the key exchange the layer counts,
  * failed on a failed run and passed otherwise, and each defect it reports, failed. A skipped run sends
  * nothing, as a run that did not test the asset. One call per run, oldest first, as the sync does:
- * two runs of a check in one call are two messages for one id, and only the later would stand.
+ * two runs of a check in one call are two messages for one id, and only the later would stand. Each
+ * run is also recorded in `openaev_check_runs`, which sets a scan raised by its inject apart from patching.
  */
 export const recordCheckRuns = async (
   services: ReturnType<TestServices['withOrigin']>,
@@ -40,10 +44,14 @@ export const recordCheckRuns = async (
       observedAt: run.checkedAt,
       scope: `${run.checkName}:${run.openaevAssetId}:${port}`,
       evidence: failed.has(kind) ? `host:${port}: ${kind}` : null,
-      provenance: { run: run.simulationId, inject: run.injectId },
+      provenance: { link: checkRunLink(run.injectId) },
       kind,
       port,
       failed: failed.has(kind),
     })));
   }
+  await services.openaevConnector.recordCheckRuns({
+    connectorId: input.connectorId,
+    runs: runs.map((run) => ({ supportingAssetId: run.supportingAssetId, injectId: run.injectId, simulationId: run.simulationId })),
+  });
 };

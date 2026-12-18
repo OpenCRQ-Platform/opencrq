@@ -68,7 +68,6 @@ describe('Asset protecting controls', () => {
       securityPlatformType: options.securityPlatformType ?? ISPM,
       sourceScenarioId: options.scenarioId ?? 'scenario-1',
       sourceScenarioName: 'Credential attack drill',
-      sourceSimulationId: 'simulation-1',
       evaluatedAt,
     });
     await insertSyncedVerdict(id, state, evaluatedAt, { scope });
@@ -478,7 +477,7 @@ describe('Asset protecting controls', () => {
         observedAt: daysAgo(1),
         scope: 'oaev-portal',
         evidence: 'Directory listing',
-        provenance: { inject: 'inject-1' },
+        provenance: { link: 'https://openaev.test/injects/inject-1' },
         name: 'Directory listing',
       })]);
 
@@ -497,7 +496,7 @@ describe('Asset protecting controls', () => {
         observedAt: daysAgo(1),
         scope: 'oaev-portal',
         evidence: 'Directory listing',
-        provenance: { inject: 'inject-1' },
+        provenance: { link: 'https://openaev.test/injects/inject-1' },
         name: 'Directory listing',
       })]);
 

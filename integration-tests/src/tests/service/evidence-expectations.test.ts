@@ -99,6 +99,7 @@ describe('a test a connector sends as an expectation', () => {
 
   it('files a legacy OpenAEV expectation as a technique test answering its run', async () => {
     const messages = buildExpectationMessages({
+      linkTo: () => null,
       relevant: [{
         inject_expectation_id: 'expectation-1',
         inject_expectation_type: 'PREVENTION',
@@ -115,7 +116,6 @@ describe('a test a connector sends as an expectation', () => {
       scenarioName: null,
       exerciseId: 'exercise-1',
       exerciseUpdatedAt: day(1).toISOString(),
-      exerciseName: null,
     });
 
     expect((await send(messages)).map(({ answer }) => answer.outcome)).toEqual(['accepted']);

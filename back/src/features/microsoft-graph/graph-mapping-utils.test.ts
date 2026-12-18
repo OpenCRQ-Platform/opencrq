@@ -1,6 +1,6 @@
 import type { AssetCategory, AssetSubcategory } from '@app/module';
 import { describe, expect, it } from 'vitest';
-import { groupFindingSoftware, mapDefenderOs, mapDeviceCategory, mapDeviceSubcategory, mapExposure } from './graph-mapping-utils';
+import { defenderCveLink, groupFindingSoftware, mapDefenderOs, mapDeviceCategory, mapDeviceSubcategory, mapExposure } from './graph-mapping-utils';
 
 describe('mapDeviceCategory', () => {
   it.each([
@@ -233,5 +233,15 @@ describe('groupFindingSoftware', () => {
     ]);
 
     expect(grouped).toEqual([expect.objectContaining({ DeviceId: 'aa11', CveId: 'CVE-2026-1', software: [] })]);
+  });
+});
+
+describe('defenderCveLink', () => {
+  it('opens the CVE in Microsoft Defender vulnerability management', () => {
+    expect(defenderCveLink('CVE-2024-38063')).toBe('https://security.microsoft.com/vulnerabilities/vulnerability/CVE-2024-38063/overview');
+  });
+
+  it('encodes the identifier', () => {
+    expect(defenderCveLink('CVE 1/2')).toBe('https://security.microsoft.com/vulnerabilities/vulnerability/CVE%201%2F2/overview');
   });
 });

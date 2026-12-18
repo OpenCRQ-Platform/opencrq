@@ -2,6 +2,7 @@ import type { EventOrigin } from '@app/module';
 import { assetEvidence, controlCapabilities, crqIndicatorsRepository, findingDefinitions, findingScores } from '@app/module';
 import type { OpenaevInjectDetail, OpenaevInjectFinding } from '@app/back/src/features/openaev-sync/openaev-tls-pqc';
 import type { OpenaevTlsPqcClient } from '@app/back/src/features/openaev-sync/openaev-tls-pqc-client';
+import { openaevLinker } from '@app/back/src/features/openaev-sync/openaev-mapping-utils';
 import { syncTlsPqcChecks } from '@app/back/src/features/openaev-sync/openaev-tls-pqc-phase';
 import { and, eq } from 'drizzle-orm';
 import { uuidv7 } from 'uuidv7';
@@ -67,6 +68,7 @@ describe('OpenAEV tls-pqc misconfigurations', () => {
       svc: services.withOrigin(connectorOrigin),
       connectorId,
       openaevTenantId: 'oaev-tenant',
+      linkTo: openaevLinker('https://openaev.test', 'oaev-tenant'),
       assetIdMap,
       ensureInventory: () => Promise.resolve(null),
       signal: new AbortController().signal,

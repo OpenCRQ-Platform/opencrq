@@ -25,7 +25,6 @@ import { MAPPING_RULES_LOCK_CLASS } from '../control-points/constants';
 import { sourceLogo } from '../finding-sources/constants';
 import { knownSources } from '../finding-sources/schema';
 import { findingDefinitionMappingCalls } from '../control-points/schema';
-import { openaevTenantOfAsset } from '../openaev-connector/openaev-tenant-of-asset';
 import { defineRepository } from '../../registry';
 import { estateFilter, estateOfMappedScope } from '../organizations/estate-filter';
 import { assetReadable } from './asset-readable';
@@ -110,14 +109,12 @@ const journaledColumns = <T extends Pick<typeof assetEvidenceSources, JournaledP
   cvssScore: table.cvssScore,
   remediation: table.remediation,
   tags: table.tags,
-  reportingProduct: table.reportingProduct,
   reportedCweIds: table.reportedCweIds,
   locationPort: table.locationPort,
   locationProtocol: table.locationProtocol,
   locationPath: table.locationPath,
   locationUrl: table.locationUrl,
-  sourceInjectorContractId: table.sourceInjectorContractId,
-  scenarioName: table.scenarioName,
+  campaignName: table.campaignName,
 });
 
 /**
@@ -1013,8 +1010,8 @@ export const mergeFindings = async (
             max(s.observed_at) as silent_at
           from (
             select src.id, src.observed_at,
-              case when src.reason is null or nullif(btrim(src.run_name), '') is null then src.reason
-                else src.reason || ' in simulation ' || btrim(src.run_name) end as reason,
+              case when src.reason is null or nullif(btrim(src.campaign_name), '') is null then src.reason
+                else src.reason || ' in campaign ' || btrim(src.campaign_name) end as reason,
               src.status in ('open', 'fixed') as reporting,
               case when src.status in ('open', 'fixed') then src.status = 'open' and src.result is distinct from 'pass' else src.is_exposed end as exposed
             from asset_evidence_sources src
@@ -2485,8 +2482,6 @@ export const supportingAssetsRepository = defineRepository({
         evaluatedAt: views.assetEvidence.evaluatedAt,
         sourceScenarioId: views.assetEvidence.sourceScenarioId,
         sourceScenarioName: views.assetEvidence.sourceScenarioName,
-        sourceSimulationId: views.assetEvidence.sourceSimulationId,
-        sourceInjectId: views.assetEvidence.sourceInjectId,
         userId: views.assetEvidence.userId,
         createdAt: views.assetEvidence.createdAt,
         updatedAt: views.assetEvidence.updatedAt,
@@ -2520,8 +2515,7 @@ export const supportingAssetsRepository = defineRepository({
         sourceName: reportedSourceName(views),
         subSourceName: pushedSubSourceName(views),
         sourceFindingId: views.assetEvidenceSources.sourceFindingId,
-        externalReference: views.assetEvidenceSources.externalReference,
-        openaevTenantId: openaevTenantOfAsset({ db, views }, views.assetEvidence.supportingAssetId, views.assetEvidenceSources.connectorId),
+        link: views.assetEvidenceSources.link,
         reportedSeverity: views.assetEvidenceSources.reportedSeverity,
         reportedCweIds: views.assetEvidenceSources.reportedCweIds,
         installedVersion: views.assetEvidenceSources.installedVersion,
@@ -2581,11 +2575,9 @@ export const supportingAssetsRepository = defineRepository({
         evaluatedAt: observation.evaluatedAt,
         firstSeenAt: observation.firstSeenAt,
         sourceFindingId: observation.sourceFindingId,
-        externalReference: observation.externalReference,
-        scenarioName: observation.scenarioName,
-        runId: observation.runId,
-        injectId: observation.injectId,
-        openaevTenantId: openaevTenantOfAsset({ db, views }, views.assetEvidence.supportingAssetId, observation.connectorId),
+        link: observation.link,
+        campaignId: observation.campaignId,
+        campaignName: observation.campaignName,
       })
       .from(observation)
       .innerJoin(views.assetEvidence, eq(views.assetEvidence.id, observation.assetEvidenceId))
@@ -2684,7 +2676,7 @@ export const supportingAssetsRepository = defineRepository({
   writeEvidenceSourceSoftware: async (
     { db, views },
     tenantId: string,
-    reports: ReadonlyArray<{ assetEvidenceId: string, connectorId: string | null, sourceFindingId: string, software: ReadonlyArray<ReportedSoftware>, journalAt: Date | null }>,
+    reports: ReadonlyArray<{ assetEvidenceId: string, connectorId: string | null, sourceFindingId: string, campaignId: string | null, software: ReadonlyArray<ReportedSoftware>, journalAt: Date | null }>,
     actor: ObservationActor,
   ) => {
     if (reports.length === 0) {
@@ -2696,11 +2688,12 @@ export const supportingAssetsRepository = defineRepository({
         assetEvidenceId: views.assetEvidenceSources.assetEvidenceId,
         connectorId: views.assetEvidenceSources.connectorId,
         sourceFindingId: views.assetEvidenceSources.sourceFindingId,
+        campaignId: views.assetEvidenceSources.campaignId,
       })
       .from(views.assetEvidenceSources)
       .where(inUuids(views.assetEvidenceSources.assetEvidenceId, [...new Set(reports.map((report) => report.assetEvidenceId))]));
-    const sourceKey = (row: { assetEvidenceId: string, connectorId: string | null, sourceFindingId: string | null }) =>
-      JSON.stringify([row.assetEvidenceId, row.connectorId, row.sourceFindingId]);
+    const sourceKey = (row: { assetEvidenceId: string, connectorId: string | null, sourceFindingId: string | null, campaignId: string | null }) =>
+      JSON.stringify([row.assetEvidenceId, row.connectorId, row.sourceFindingId, row.campaignId]);
     const sourceIdByKey = new Map(sources.map((source) => [sourceKey(source), source.id]));
 
     const reported = reports.flatMap((report) => {
@@ -2749,7 +2742,7 @@ export const supportingAssetsRepository = defineRepository({
   writeEvidenceSourceEffects: async (
     { db, views },
     tenantId: string,
-    reports: ReadonlyArray<{ assetEvidenceId: string, connectorId: string | null, sourceFindingId: string, effects: ReadonlyArray<ObservationEffectRow>, journalAt: Date | null }>,
+    reports: ReadonlyArray<{ assetEvidenceId: string, connectorId: string | null, sourceFindingId: string, campaignId: string | null, effects: ReadonlyArray<ObservationEffectRow>, journalAt: Date | null }>,
     actor: ObservationActor,
   ) => {
     if (reports.length === 0) {
@@ -2761,11 +2754,12 @@ export const supportingAssetsRepository = defineRepository({
         assetEvidenceId: views.assetEvidenceSources.assetEvidenceId,
         connectorId: views.assetEvidenceSources.connectorId,
         sourceFindingId: views.assetEvidenceSources.sourceFindingId,
+        campaignId: views.assetEvidenceSources.campaignId,
       })
       .from(views.assetEvidenceSources)
       .where(inUuids(views.assetEvidenceSources.assetEvidenceId, [...new Set(reports.map((report) => report.assetEvidenceId))]));
-    const sourceKey = (row: { assetEvidenceId: string, connectorId: string | null, sourceFindingId: string | null }) =>
-      JSON.stringify([row.assetEvidenceId, row.connectorId, row.sourceFindingId]);
+    const sourceKey = (row: { assetEvidenceId: string, connectorId: string | null, sourceFindingId: string | null, campaignId: string | null }) =>
+      JSON.stringify([row.assetEvidenceId, row.connectorId, row.sourceFindingId, row.campaignId]);
     const sourceIdByKey = new Map(sources.map((source) => [sourceKey(source), source.id]));
     const reported = reports.flatMap((report) => {
       const assetEvidenceSourceId = sourceIdByKey.get(sourceKey(report));
@@ -2929,7 +2923,7 @@ export const supportingAssetsRepository = defineRepository({
   writeObservationRuleEffects: async (
     { db, views },
     tenantId: string,
-    reports: ReadonlyArray<{ assetEvidenceId: string, connectorId: string | null, sourceFindingId: string, effects: ReadonlyArray<ObservationRuleEffectRow> }>,
+    reports: ReadonlyArray<{ assetEvidenceId: string, connectorId: string | null, sourceFindingId: string, campaignId: string | null, effects: ReadonlyArray<ObservationRuleEffectRow> }>,
   ) => {
     if (reports.length === 0) {
       return;
@@ -2947,11 +2941,12 @@ export const supportingAssetsRepository = defineRepository({
         assetEvidenceId: views.assetEvidenceSources.assetEvidenceId,
         connectorId: views.assetEvidenceSources.connectorId,
         sourceFindingId: views.assetEvidenceSources.sourceFindingId,
+        campaignId: views.assetEvidenceSources.campaignId,
       })
       .from(views.assetEvidenceSources)
       .where(inUuids(views.assetEvidenceSources.assetEvidenceId, [...new Set(reports.map((report) => report.assetEvidenceId))]));
-    const sourceKey = (row: { assetEvidenceId: string, connectorId: string | null, sourceFindingId: string | null }) =>
-      JSON.stringify([row.assetEvidenceId, row.connectorId, row.sourceFindingId]);
+    const sourceKey = (row: { assetEvidenceId: string, connectorId: string | null, sourceFindingId: string | null, campaignId: string | null }) =>
+      JSON.stringify([row.assetEvidenceId, row.connectorId, row.sourceFindingId, row.campaignId]);
     const sourceIdByKey = new Map(sources.map((source) => [sourceKey(source), source.id]));
     const wanted = reports.flatMap((report) => {
       const assetEvidenceSourceId = sourceIdByKey.get(sourceKey(report));
@@ -3023,7 +3018,7 @@ export const supportingAssetsRepository = defineRepository({
         isExposed: views.assetEvidenceSources.isExposed,
         observedAt: views.assetEvidenceSources.observedAt,
         reason: views.assetEvidenceSources.reason,
-        runName: views.assetEvidenceSources.runName,
+        campaignName: views.assetEvidenceSources.campaignName,
         createdBy: views.assetEvidenceSources.createdBy,
       })
       .from(views.assetEvidenceSources)
@@ -3040,6 +3035,7 @@ export const supportingAssetsRepository = defineRepository({
         id: views.assetEvidenceSources.id,
         supportingAssetId: views.assetEvidence.supportingAssetId,
         scope: views.assetEvidenceSources.scope,
+        campaignId: views.assetEvidenceSources.campaignId,
         mitreTechniqueId: views.assetEvidence.mitreTechniqueId,
         misconfigurationCheck: views.assetEvidence.misconfigurationCheck,
         misconfigurationKind: views.assetEvidence.misconfigurationKind,
@@ -3140,6 +3136,7 @@ export const supportingAssetsRepository = defineRepository({
         assetEvidenceId: held.assetEvidenceId,
         connectorId: held.connectorId,
         sourceFindingId: held.sourceFindingId,
+        campaignId: held.campaignId,
         isExposed: held.isExposed,
         evaluatedAt: held.evaluatedAt,
         origin: held.origin,
@@ -3188,13 +3185,13 @@ export const supportingAssetsRepository = defineRepository({
       ))
       .groupBy(views.assetEvidenceSources.scope),
   /**
-   * The sources of this connector under each key's scope whose finding is the key's (asset,
+   * The sources of this connector in each key's campaign whose finding is the key's (asset,
    * technique, expectation type) and carries one of the key's security platform types.
    */
   findEvidenceSourceIdsMatchingKeys: async (
     { db, views },
     connectorId: string,
-    keys: Array<{ supportingAssetId: string, scope: string, mitreTechniqueId: string, expectationType: string, securityPlatformTypes: Array<string> }>,
+    keys: Array<{ supportingAssetId: string, campaignId: string, mitreTechniqueId: string, expectationType: string, securityPlatformTypes: Array<string> }>,
   ) => {
     const typedKeys = keys.filter((k) => k.securityPlatformTypes.length > 0);
     if (typedKeys.length === 0) {
@@ -3203,7 +3200,7 @@ export const supportingAssetsRepository = defineRepository({
     // A key with no platform type matches nothing: it stands for a document that wrote no evidence.
     const keyTuples = sql.join(
       typedKeys.flatMap((k) => k.securityPlatformTypes.map(
-        (type) => sql`(${k.supportingAssetId}::uuid, ${k.scope}, ${k.mitreTechniqueId}::uuid, ${k.expectationType}, ${type})`,
+        (type) => sql`(${k.supportingAssetId}::uuid, ${k.campaignId}, ${k.mitreTechniqueId}::uuid, ${k.expectationType}, ${type})`,
       )),
       sql`, `,
     );
@@ -3213,7 +3210,7 @@ export const supportingAssetsRepository = defineRepository({
       .innerJoin(views.assetEvidence, eq(views.assetEvidence.id, views.assetEvidenceSources.assetEvidenceId))
       .where(and(
         eq(views.assetEvidenceSources.connectorId, connectorId),
-        sql`(${views.assetEvidence.supportingAssetId}, ${views.assetEvidenceSources.scope}, ${views.assetEvidence.mitreTechniqueId}, ${views.assetEvidence.expectationType}, ${views.assetEvidence.securityPlatformType}) in (${keyTuples})`,
+        sql`(${views.assetEvidence.supportingAssetId}, ${views.assetEvidenceSources.campaignId}, ${views.assetEvidence.mitreTechniqueId}, ${views.assetEvidence.expectationType}, ${views.assetEvidence.securityPlatformType}) in (${keyTuples})`,
       ));
     return rows.map((row) => row.id);
   },
@@ -3229,6 +3226,22 @@ export const supportingAssetsRepository = defineRepository({
       .returning();
     await writeObservationJournal({ db }, actor, reopened.map((row) => ({ ...statusLine('retired', 'open'), tenantId: row.tenantId, assetEvidenceSourceId: row.id, observedAt: at })));
   },
+  /** Fills the link of these observations of the connector, those whose message carried none since. */
+  fillObservationLinks: async ({ db }, connectorId: string, links: ReadonlyArray<{ id: string, link: string }>) => {
+    if (links.length === 0) {
+      return;
+    }
+    await db.update(assetEvidenceSources)
+      .set({
+        // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion -- Drizzle: CASE expressions need explicit casts for text columns
+        link: sql`case ${assetEvidenceSources.id} ${sql.join(links.map(({ id, link }) => sql`when ${id}::uuid then ${link}`), sql` `)} end` as unknown as string,
+      })
+      .where(and(
+        inUuids(assetEvidenceSources.id, links.map(({ id }) => id)),
+        eq(assetEvidenceSources.connectorId, connectorId),
+        isNull(assetEvidenceSources.link),
+      ));
+  },
   /** Only the sync clock moves, and never backwards: a stale caller must not make a source look older than it is. */
   setEvidenceSourcesReportedAt: async ({ db }, ids: Array<string>, reportedAt: Date) => {
     if (ids.length === 0) {
@@ -3243,15 +3256,18 @@ export const supportingAssetsRepository = defineRepository({
       .returning();
     return updated.length;
   },
-  findDistinctEvidenceSourceScopePairs: ({ db, views }, connectorId: string) =>
-    db
-      .selectDistinct({ supportingAssetId: views.assetEvidence.supportingAssetId, scope: views.assetEvidenceSources.scope })
+  findDistinctEvidenceSourceCampaignPairs: async ({ db, views }, connectorId: string) => {
+    const rows = await db
+      .selectDistinct({ supportingAssetId: views.assetEvidence.supportingAssetId, campaignId: views.assetEvidenceSources.campaignId })
       .from(views.assetEvidenceSources)
       .innerJoin(views.assetEvidence, eq(views.assetEvidence.id, views.assetEvidenceSources.assetEvidenceId))
       .where(and(
         eq(views.assetEvidenceSources.connectorId, connectorId),
         isNotNull(views.assetEvidence.mitreTechniqueId),
-      )),
+        isNotNull(views.assetEvidenceSources.campaignId),
+      ));
+    return rows.flatMap(({ supportingAssetId, campaignId }) => (campaignId === null ? [] : [{ supportingAssetId, campaignId }]));
+  },
   findEvidenceHistoryByEvidenceId: ({ db, views }, evidenceId: string) =>
     db
       .select({
@@ -3508,21 +3524,14 @@ export const supportingAssetsRepository = defineRepository({
       scope: newerOr('scope'),
       isExposed: newerOr('is_exposed'),
       reason: newerOr('reason'),
-      externalReference: newerOr('external_reference'),
-      // A read that found no contract says nothing about the one held.
-      sourceInjectorContractId: sql`CASE WHEN ${isNewer} AND excluded.source_injector_contract_id IS NOT NULL
-        THEN excluded.source_injector_contract_id ELSE asset_evidence_sources.source_injector_contract_id END`,
-      scenarioName: newerOr('scenario_name'),
-      runId: newerOr('run_id'),
-      runName: newerOr('run_name'),
-      injectId: newerOr('inject_id'),
+      link: newerOr('link'),
+      campaignName: newerOr('campaign_name'),
       reportedDescription: newerOr('reported_description'),
       reportedSeverity: newerOr('reported_severity'),
       severityLevel: newerOr('severity_level'),
       cvssScore: newerOr('cvss_score'),
       remediation: newerOr('remediation'),
       tags: newerOr('tags'),
-      reportingProduct: newerOr('reporting_product'),
       reportedCweIds: newerOr('reported_cwe_ids'),
       installedVersion: newerOr('installed_version'),
       fixedVersion: newerOr('fixed_version'),
@@ -3548,7 +3557,7 @@ export const supportingAssetsRepository = defineRepository({
       lastReportedAt: sql`excluded.last_reported_at`,
     };
     await db.insert(assetEvidenceSources).values(rows).onConflictDoUpdate({
-      target: [assetEvidenceSources.assetEvidenceId, assetEvidenceSources.connectorId, assetEvidenceSources.sourceFindingId],
+      target: [assetEvidenceSources.assetEvidenceId, assetEvidenceSources.connectorId, assetEvidenceSources.sourceFindingId, assetEvidenceSources.campaignId],
       set: { ...written, ...sighted, updatedAt: updatedAtOnDataChange(assetEvidenceSources, written) },
       setWhere: valuesChange(assetEvidenceSources, { ...written, ...sighted }),
     });
@@ -3583,6 +3592,7 @@ export const supportingAssetsRepository = defineRepository({
         id: views.assetEvidenceSources.id,
         assetEvidenceId: views.assetEvidenceSources.assetEvidenceId,
         sourceFindingId: views.assetEvidenceSources.sourceFindingId,
+        campaignId: views.assetEvidenceSources.campaignId,
         supportingAssetId: views.assetEvidence.supportingAssetId,
         cveId: views.assetEvidence.cveId,
         cveCode: views.cve.cveId,
@@ -3817,8 +3827,6 @@ export const supportingAssetsRepository = defineRepository({
       id: string,
       sourceScenarioId: string | null,
       sourceScenarioName: string | null,
-      sourceSimulationId: string | null,
-      sourceInjectId: string | null,
     }>,
   ) => {
     if (rows.length === 0) {
@@ -3827,9 +3835,7 @@ export const supportingAssetsRepository = defineRepository({
     const buildCaseExpression = (
       fallbackColumn:
         | typeof assetEvidence.sourceScenarioId
-        | typeof assetEvidence.sourceScenarioName
-        | typeof assetEvidence.sourceSimulationId
-        | typeof assetEvidence.sourceInjectId,
+        | typeof assetEvidence.sourceScenarioName,
       getValue: (row: typeof rows[number]) => string | null,
     ) => (
       // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion -- Drizzle: CASE expressions need explicit casts for text columns
@@ -3846,8 +3852,6 @@ export const supportingAssetsRepository = defineRepository({
       .set({
         sourceScenarioId: buildCaseExpression(assetEvidence.sourceScenarioId, (row) => row.sourceScenarioId),
         sourceScenarioName: buildCaseExpression(assetEvidence.sourceScenarioName, (row) => row.sourceScenarioName),
-        sourceSimulationId: buildCaseExpression(assetEvidence.sourceSimulationId, (row) => row.sourceSimulationId),
-        sourceInjectId: buildCaseExpression(assetEvidence.sourceInjectId, (row) => row.sourceInjectId),
         // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion -- Drizzle: sql template literal must be cast to Date for timestamp columns
         updatedAt: sql`now()` as unknown as Date,
       })

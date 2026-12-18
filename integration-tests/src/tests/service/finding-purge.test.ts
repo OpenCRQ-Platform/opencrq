@@ -171,7 +171,7 @@ describe('the purge of the findings nobody observes', () => {
       id: `${SILENT}:T1003`, assetId: assets.get(SILENT)!, observedAt: new Date(), technique: 'T1003', tested: 'prevent', family: 'EDR', scenario: SCENARIO, passed: false,
     })]);
     await services.withOrigin(openaev.origin).supportingAssets.applyStatement({
-      connectorId: openaev.id, pairs: [{ supportingAssetId: assets.get(SILENT)!, scope: SCENARIO }], asOf: new Date(), reason: 'No longer reported',
+      connectorId: openaev.id, pairs: [{ supportingAssetId: assets.get(SILENT)!, campaignId: SCENARIO }], asOf: new Date(), reason: 'No longer reported',
     });
     const [technique] = await db.select({ id: assetEvidence.id, definitionId: assetEvidence.definitionId }).from(assetEvidence).where(and(
       eq(assetEvidence.supportingAssetId, assets.get(SILENT)!), sql`${assetEvidence.mitreTechniqueId} is not null`,

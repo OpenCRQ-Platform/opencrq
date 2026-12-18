@@ -1,6 +1,7 @@
 export * from './schema';
 export type {
   AttackObservationMirror,
+  CheckRunInput,
   EvidenceWrittenEntry,
   ObservationPair,
   OpenaevAssetInput,

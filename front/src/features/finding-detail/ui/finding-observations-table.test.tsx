@@ -54,10 +54,7 @@ const observation = (id: string, overrides: Partial<Observation> = {}): Observat
   evaluatedAt: '2026-12-10T00:00:00Z',
   staleTest: null,
   sourceFindingId: null,
-  externalReference: null,
-  runId: null,
-  injectId: null,
-  openaevTenantId: null,
+  link: null,
   ...overrides,
 });
 
@@ -66,13 +63,11 @@ const data = (findingKind: Data['findingKind'], observations: Array<Observation>
   observations,
 });
 
-const OPENAEV_URL = 'https://openaev.example.com';
-
 const renderTable = (subject: Data, chip: ComponentProps<typeof FindingObservationsTable>['chip'] = 'all') => {
   const onChipChange = vi.fn();
   render(
     <I18nProvider i18n={i18n}>
-      <FindingObservationsTable data={subject} isLoading={false} openaevUrl={OPENAEV_URL} chip={chip} onChipChange={onChipChange} />
+      <FindingObservationsTable data={subject} isLoading={false} chip={chip} onChipChange={onChipChange} />
     </I18nProvider>,
   );
   return onChipChange;
@@ -169,39 +164,23 @@ describe('FindingObservationsTable', () => {
     expect(cell('stale', 'lastSeen').textContent).toContain('Last tested 61 days ago');
   });
 
-  it('opens each test of the testing connector at its own inject in its own run', () => {
+  it('opens each observation at the link its source sent', () => {
     renderTable(data('attack_simulation', [
-      observation('first-scenario', { result: 'fail', scope: 'Credential theft', runId: 'run-1', injectId: 'inject-1', openaevTenantId: 'aev' }),
-      observation('second-scenario', { result: 'pass', scope: 'Lateral movement', runId: 'run-2', injectId: 'inject-2', openaevTenantId: 'aev' }),
+      observation('first', { link: 'https://openaev.example.com/aev/admin/simulations/run-1/injects/inject-1/findings' }),
+      observation('second', { source: 'microsoft_graph', link: 'https://security.microsoft.com/vulnerabilities?cveId=CVE-2026-0001&deviceId=device-1' }),
     ]));
 
-    expect(cell('first-scenario', 'scope').textContent).toBe('Credential theft');
-    expect(cell('second-scenario', 'scope').textContent).toBe('Lateral movement');
-    expect(linkOf('first-scenario')).toBe(`${OPENAEV_URL}/aev/admin/simulations/run-1/injects/inject-1/findings`);
-    expect(linkOf('second-scenario')).toBe(`${OPENAEV_URL}/aev/admin/simulations/run-2/injects/inject-2/findings`);
+    expect(linkOf('first')).toBe('https://openaev.example.com/aev/admin/simulations/run-1/injects/inject-1/findings');
+    expect(linkOf('second')).toBe('https://security.microsoft.com/vulnerabilities?cveId=CVE-2026-0001&deviceId=device-1');
   });
 
-  it('opens a post-quantum TLS check at its inject\'s own page, which has no Findings tab', () => {
-    renderTable(data('attack_simulation', [observation('tls', { result: 'pass', subSource: 'tls-pqc', runId: 'run-1', injectId: 'inject-1', openaevTenantId: 'aev' })]));
-
-    expect(linkOf('tls')).toBe(`${OPENAEV_URL}/aev/admin/simulations/run-1/injects/inject-1`);
-  });
-
-  it('keeps the link of another source its own, whatever run the testing connector names', () => {
+  it('shows no link for an observation whose source sent none or text that is not a web address', () => {
     renderTable(data('vulnerability', [
-      observation('openaev', { runId: 'run-1', injectId: 'inject-1', externalReference: 'finding-1', openaevTenantId: 'aev' }),
-      observation('graph', { source: 'microsoft_graph', sourceFindingId: 'asset-1:CVE-2026-0001', externalReference: 'device-1', runId: 'run-1', injectId: 'inject-1' }),
-      observation('other', { source: 'tenable', externalReference: 'plugin-1', runId: 'run-1', injectId: 'inject-1' }),
+      observation('none'),
+      observation('script', { link: 'javascript:alert(1)' }),
     ]));
 
-    expect(linkOf('openaev')).toBe(`${OPENAEV_URL}/aev/admin/simulations/run-1/injects/inject-1/findings`);
-    expect(linkOf('graph')).toBe('https://security.microsoft.com/vulnerabilities?cveId=CVE-2026-0001&deviceId=device-1');
-    expect(linkOf('other')).toBeNull();
-  });
-
-  it('opens an observation of the testing connector naming no run at the finding its source issued', () => {
-    renderTable(data('vulnerability', [observation('legacy', { externalReference: 'finding-1', openaevTenantId: 'aev' })]));
-
-    expect(linkOf('legacy')).toBe(`${OPENAEV_URL}/aev/admin/findings?open=finding-1`);
+    expect(linkOf('none')).toBeNull();
+    expect(linkOf('script')).toBeNull();
   });
 });

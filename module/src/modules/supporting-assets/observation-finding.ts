@@ -55,7 +55,7 @@ const tlsPqcKindOf = (message: ValidObservationMessage): MisconfigurationKind | 
  * The finding a message observes, from its kind, its sub-source and its subject: a CVE by its id, an
  * OpenAEV `tls-pqc` check by its code on the port of its location, a weakness by its name under the
  * check of its source, an external connector's by its code else its name, a technique a defence was tested on by the technique, the function and the
- * defence family it tests, within the scope it was played in. Null when the message names nothing the
+ * defence family it tests, with the campaign it was played in. Null when the message names nothing the
  * tenant holds or the source can file.
  */
 export const findingColumnsOf = (source: ObservationSource, message: ValidObservationMessage, references: MessageReferences): FindingColumns | null => {
@@ -90,6 +90,6 @@ export const findingColumnsOf = (source: ObservationSource, message: ValidObserv
     mitreTechniqueId,
     expectationType: TESTED_FUNCTIONS[tested],
     securityPlatformType: message.tests?.defenceFamily ?? null,
-    sourceScenarioId: message.scope || null,
+    sourceScenarioId: message.provenance?.campaign?.id ?? null,
   };
 };

@@ -113,7 +113,7 @@ const seedChecks = async ({ services, now }: Pick<SeedContext, 'services' | 'now
       .filter((check) => check.wave === waveIndex && check.ports.length > 0)
       .map((check) => ({ assetIndex, check })));
     const messages = seededTlsPqcCheckMessages({
-      run: { simulationId: wave.simulationId, simulationName: wave.simulationName, injectId: wave.injectId, finishedAt: at },
+      run: { finishedAt: at },
       checks: runs.flatMap(({ assetIndex, check }) => checksOfRun(check)
         .map((tested) => ({ ...tested, openaevAssetId: hndlOpenaevAssetId(assetIndex), assetId: hndlDemoAssetId(assetIndex) }))),
     });

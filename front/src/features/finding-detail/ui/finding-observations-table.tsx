@@ -11,11 +11,9 @@ import { CutText, TooltipHintProvider } from '../../../components/shared';
 import { DataPageLayout } from '../../../components/ui/data-page-layout';
 import { EmptyValue } from '../../../components/ui/empty-value';
 import { GapIcon } from '../../../components/ui/gap-icon';
-import { cn } from '../../../utils';
+import { cn, sourceLinkOf } from '../../../utils';
 import { LastSeenCell } from '../../findings-home/ui/last-seen-cell';
 import { ReportingSourceLabel } from '../../integrations/components/source-stack';
-import { buildLinks } from '../../supporting-assets/connectors-utils';
-import { testLinkOf } from '../misconfiguration-reading-utils';
 import {
   byObservationReading,
   isClosedObservation,
@@ -176,27 +174,17 @@ const observationColumns = (): Array<ColumnDefWithOptionsHeader<ObservationRow, 
 interface FindingObservationsTableProps {
   data: EvidenceObservations | undefined,
   isLoading: boolean,
-  openaevUrl: string | null,
   chip: ObservationChip,
   onChipChange: (chip: ObservationChip) => void,
 }
 
 /** One row per observation, one datum per cell, whatever the finding's type. */
-export const FindingObservationsTable: FunctionComponent<FindingObservationsTableProps> = ({ data, isLoading, openaevUrl, chip, onChipChange }) => {
+export const FindingObservationsTable: FunctionComponent<FindingObservationsTableProps> = ({ data, isLoading, chip, onChipChange }) => {
   const expectation = isTestFindingKind(data?.findingKind);
   const rows: Array<ObservationRow> = (data?.observations ?? []).map((observation) => ({
     ...observation,
     where: observationWhere(observation),
-    link: testLinkOf(buildLinks({
-      connectorSource: observation.source,
-      sourceSimulationId: observation.runId,
-      sourceInjectId: observation.injectId,
-      sourceFindingId: observation.sourceFindingId,
-      externalReference: observation.externalReference,
-      openaevUrl,
-      openaevTenantId: observation.openaevTenantId,
-      subSource: observation.subSource,
-    })),
+    link: sourceLinkOf(observation.link),
   })).sort(byObservationReading);
   const chips = observationChipsOf(expectation);
   // A link naming a chip this finding's type has not opens the whole list.

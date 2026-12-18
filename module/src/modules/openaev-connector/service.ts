@@ -2,6 +2,7 @@ import { newError } from '@app/utils';
 import { uuidv7 } from 'uuidv7';
 import type {
   AttackObservationMirror,
+  CheckRunInput,
   EvidenceWrittenEntry,
   LastScan,
   ObservationPair,
@@ -253,6 +254,29 @@ export const openaevConnectorService = defineService(
    * (asset, scenario): an older delivery never replaces a newer scan. Throws `Access Denied` for a
    * connector the caller's tenant does not own.
    */
+  /** A page of the observations of this connector held from before their message carried a link, with the ids to build it from. */
+  findPendingLinks: async ({ repo }, input: { connectorId: string, limit: number }) => {
+    await repo.assertConnectorVisible(input.connectorId);
+    return repo.findPendingLinks(input.connectorId, input.limit);
+  },
+
+  /** Called once their links are written. */
+  clearPendingLinks: async ({ repo }, input: { connectorId: string, assetEvidenceSourceIds: ReadonlyArray<string> }) => {
+    await repo.assertConnectorVisible(input.connectorId);
+    await repo.deletePendingLinks(input.connectorId, input.assetEvidenceSourceIds);
+  },
+
+  /** The OpenAEV runs that tested a check or reported a weakness on an asset, which `countsForPatch` sets apart. */
+  recordCheckRuns: async (
+    { repo, eventOrigin }, input: { connectorId: string, runs: ReadonlyArray<CheckRunInput> },
+  ): Promise<void> => {
+    if (input.runs.length === 0) {
+      return;
+    }
+    await repo.assertConnectorVisible(input.connectorId);
+    await repo.insertCheckRuns(tenantOf(eventOrigin), input.connectorId, input.runs);
+  },
+
   upsertScanMeasurements: async (
     { repo, eventOrigin }, input: { connectorId: string, measurements: Array<ScanMeasurementInput> },
   ): Promise<void> => {

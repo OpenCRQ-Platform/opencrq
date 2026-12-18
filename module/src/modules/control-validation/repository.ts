@@ -14,10 +14,9 @@ import { inUuids } from '../../db/uuid-array';
 import { defineRepository } from '../../registry';
 import { orderByFolded } from '../../db/fold-text';
 import { estateFilter } from '../organizations/estate-filter';
-import { openaevTenantOfAsset } from '../openaev-connector/openaev-tenant-of-asset';
 import { EXPECTATION_TYPE_VALUES } from '../supporting-assets/constants';
 import { findingListState, listStateOf, storedFindingVerdict, verdictState } from '../supporting-assets/latest-evidence-state';
-import { observationScenario, testRunSeenAt, verdictScenario, viewsByTestRun } from '../supporting-assets/test-runs';
+import { observationScenario, testRunLink, testRunSeenAt, verdictScenario, viewsByTestRun } from '../supporting-assets/test-runs';
 import { isReadEdge, readEdgeFunctionSql } from '../controls/capability/edge-reading';
 import { fleetPairSet } from './fleet-pair-set';
 import { controlProvenPostureHistory, controlTechniqueTestResults } from './schema';
@@ -36,7 +35,6 @@ const validationEvidenceColumns = ({ views }: Pick<RepositoryContext, 'views'>) 
   expectationType: views.assetEvidence.expectationType,
   securityPlatformType: views.assetEvidence.securityPlatformType,
   sourceScenarioId: views.assetEvidence.sourceScenarioId,
-  sourceSimulationId: views.assetEvidence.sourceSimulationId,
   evaluatedAt: views.assetEvidence.evaluatedAt,
   onHost: sql<boolean>`${isHost({ views })}`,
 });
@@ -89,30 +87,6 @@ const standingVote = ({ views }: Pick<RepositoryContext, 'views'>, since: Date |
   sql`${findingListState(views, sql`'attack_simulation'`)} in ('applicable', 'passed')`,
   since === undefined ? undefined : sql`${testRunSeenAt} >= ${since.toISOString()}::timestamptz`,
 )!;
-
-/**
- * The latest result reported on each given finding's own scenario, the run `viewsByTestRun` reads there:
- * its inject names the finding's test.
- */
-const ownScenarioRuns = ({ db, views }: Pick<RepositoryContext, 'db' | 'views'>, evidenceIds: ReadonlyArray<string>) => {
-  const observation = views.assetEvidenceSources;
-  // bounded-by: restricted inside to the given findings, a scenario or two each
-  return db
-    .selectDistinctOn([observation.assetEvidenceId], { assetEvidenceId: observation.assetEvidenceId, injectId: observation.injectId })
-    .from(observation)
-    .innerJoin(views.assetEvidence, eq(views.assetEvidence.id, observation.assetEvidenceId))
-    .where(and(
-      inUuids(observation.assetEvidenceId, evidenceIds),
-      isNotNull(observation.result),
-      sql`${observationScenario({ views })} is not distinct from ${views.assetEvidence.sourceScenarioId}`,
-    ))
-    .orderBy(observation.assetEvidenceId, sql`coalesce(${observation.observedAt}, '-infinity') desc`, desc(observation.id))
-    .as('own_scenario_run');
-};
-
-/** The inject naming a finding's test: its own scenario's latest run's, else the finding's own when no result was reported there. */
-const testInject = ({ views }: Pick<RepositoryContext, 'views'>, run: ReturnType<typeof ownScenarioRuns>) =>
-  sql<string | null>`case when ${run.assetEvidenceId} is not null then ${run.injectId} else ${views.assetEvidence.sourceInjectId} end`;
 
 /** The views a vote is read through: one row per scenario's open observation reporting a result. */
 const standingRuns = (ctx: Pick<RepositoryContext, 'db' | 'views'>) => ({ db: ctx.db, views: viewsByTestRun(ctx, { openOnly: true }) });
@@ -172,7 +146,7 @@ const filedOn = <T>(filing: LineFiling, cell: SQL<T | null>, own: SQLWrapper): S
 
 /** The derivation's `voteKeyOf`. */
 const voteKeyOf = ({ views }: Pick<RepositoryContext, 'views'>) =>
-  sql<string>`coalesce(${views.assetEvidence.sourceScenarioId}, ${views.assetEvidence.sourceSimulationId}, '')`;
+  sql<string>`coalesce(${views.assetEvidence.sourceScenarioId}, '')`;
 
 /**
  * The control's fresh results, each placed on its evidence line: the cell `filing` files it in, the
@@ -210,8 +184,7 @@ const lineResults = (
       measuredAt: sql<Date>`${measuredAt({ views })}`.as('measured_at'),
       scenarioId: sql<string | null>`${views.assetEvidence.sourceScenarioId}`.as('scenario_id'),
       scenarioName: sql<string | null>`${views.assetEvidence.sourceScenarioName}`.as('scenario_name'),
-      simulationId: sql<string | null>`${views.assetEvidence.sourceSimulationId}`.as('simulation_id'),
-      injectId: sql<string | null>`${views.assetEvidence.sourceInjectId}`.as('inject_id'),
+      link: sql<string | null>`${testRunLink}`.as('link'),
     })
     .from(views.assetEvidence)
     .innerJoin(views.mitreTechniques, eq(views.assetEvidence.mitreTechniqueId, views.mitreTechniques.id))
@@ -279,11 +252,10 @@ type LineResults = ReturnType<typeof lineResults>;
 
 /**
  * `column` of the line's latest result: a line names the replay of its scenario that was measured
- * last, and of two measured at the same instant, the greater simulation id, then the greater name,
- * then the greater inject.
+ * last, and of two measured at the same instant, the greater name, then the greater link.
  */
 const latestOf = <T>(results: LineResults, column: SQL.Aliased<T>) =>
-  sql<T>`(array_agg(${column} order by ${results.measuredAt} desc, coalesce(${results.simulationId}, '') desc, coalesce(${results.scenarioName}, '') desc, coalesce(${results.injectId}, '') desc))[1]`;
+  sql<T>`(array_agg(${column} order by ${results.measuredAt} desc, coalesce(${results.scenarioName}, '') desc, coalesce(${results.link}, '') desc))[1]`;
 
 /**
  * The control's evidence lines, one per (cell, function, family, vote key): contradicted when one of
@@ -307,10 +279,8 @@ const evidenceLines = (
       securityPlatformType: results.securityPlatformType,
       voteKey: results.voteKey,
       scenarioId: sql<string | null>`max(${results.scenarioId})`.as('line_scenario_id'),
-      simulationId: latestOf<string | null>(results, results.simulationId).as('line_simulation_id'),
-      injectId: latestOf<string | null>(results, results.injectId).as('line_inject_id'),
+      link: latestOf<string | null>(results, results.link).as('line_link'),
       scenarioName: latestOf<string | null>(results, results.scenarioName).as('line_scenario_name'),
-      latestSupportingAssetId: latestOf<string>(results, results.supportingAssetId).as('line_supporting_asset_id'),
       evaluatedAt: sql<Date>`max(${results.measuredAt})`.as('line_evaluated_at'),
       validated: sql<number>`count(distinct ${results.supportingAssetId}) - ${contradicted}`.as('validated_assets'),
       contradicted: sql<number>`${contradicted}`.as('contradicted_assets'),
@@ -418,7 +388,6 @@ export const controlValidationRepository = defineRepository({
         expectationType: sql<ExpectationType>`${views.assetEvidence.expectationType}`,
         securityPlatformType: views.assetEvidence.securityPlatformType,
         sourceScenarioId: views.assetEvidence.sourceScenarioId,
-        sourceSimulationId: views.assetEvidence.sourceSimulationId,
         runVerdict: verdictState(sql`bool_or(${views.assetEvidence.latestVerdictExposed})`),
         evaluatedAt: sql<Date | null>`max(${measuredAt({ views })})`.mapWith(views.assetEvidenceSources.evaluatedAt),
         tests: sql<number>`count(*) filter (where ${isHost({ views })})`.mapWith(Number),
@@ -436,7 +405,6 @@ export const controlValidationRepository = defineRepository({
         views.assetEvidence.expectationType,
         views.assetEvidence.securityPlatformType,
         views.assetEvidence.sourceScenarioId,
-        views.assetEvidence.sourceSimulationId,
       );
     return rows.map((group) => ({ ...group, runAt: null }));
   },
@@ -466,9 +434,7 @@ export const controlValidationRepository = defineRepository({
         voteKey: lines.voteKey,
         scenarioId: lines.scenarioId,
         scenarioName: lines.scenarioName,
-        simulationId: lines.simulationId,
-        injectId: lines.injectId,
-        openaevTenantId: openaevTenantOfAsset({ db, views }, lines.latestSupportingAssetId),
+        link: lines.link,
         evaluatedAt: sql<Date>`${lines.evaluatedAt}`.mapWith(views.assetEvidenceSources.evaluatedAt),
         validated: sql<number>`${lines.validated}`.mapWith(Number),
         contradicted: sql<number>`${lines.contradicted}`.mapWith(Number),
@@ -840,7 +806,6 @@ export const controlValidationRepository = defineRepository({
   /** A technique expectation finding with what names its test, none for a finding of another kind. */
   findExpectationFinding: async ({ db, views }, evidenceId: string) => {
     const observation = views.assetEvidenceSources;
-    const run = ownScenarioRuns({ db, views }, [evidenceId]);
     return (await db
       .select({
         evidenceId: views.assetEvidence.id,
@@ -851,7 +816,6 @@ export const controlValidationRepository = defineRepository({
         expectationType: sql<ExpectationType>`${views.assetEvidence.expectationType}`,
         securityPlatformType: views.assetEvidence.securityPlatformType,
         sourceScenarioId: views.assetEvidence.sourceScenarioId,
-        sourceInjectId: testInject({ views }, run),
         resultsDisagree: sql<boolean>`(
           select count(distinct ${observation.result}) > 1 from ${observation}
           where ${observation.assetEvidenceId} = ${views.assetEvidence.id} and ${observation.status} = 'open'
@@ -859,19 +823,14 @@ export const controlValidationRepository = defineRepository({
       })
       .from(views.assetEvidence)
       .innerJoin(views.mitreTechniques, eq(views.assetEvidence.mitreTechniqueId, views.mitreTechniques.id))
-      .leftJoin(run, eq(run.assetEvidenceId, views.assetEvidence.id))
       .where(and(eq(views.assetEvidence.id, evidenceId), isNotNull(views.assetEvidence.expectationType)))
       .limit(1)).at(0);
   },
 
-  /**
-   * The expectation results one test left on one asset for one technique: those of its inject, else,
-   * for a result naming no inject, those of its scenario that name none either.
-   */
+  /** The expectation results one test left on one asset for one technique: those of its campaign. */
   findTestExpectations: async (findings, test: {
     supportingAssetId: string,
     mitreTechniqueId: string,
-    sourceInjectId: string | null,
     sourceScenarioId: string | null,
   }) => {
     const { db } = findings;
@@ -891,14 +850,9 @@ export const controlValidationRepository = defineRepository({
         eq(views.assetEvidence.supportingAssetId, test.supportingAssetId),
         eq(views.assetEvidence.mitreTechniqueId, test.mitreTechniqueId),
         isNotNull(views.assetEvidence.expectationType),
-        test.sourceInjectId === null
-          ? and(
-            isNull(views.assetEvidence.sourceInjectId),
-            test.sourceScenarioId === null
-              ? isNull(views.assetEvidence.sourceScenarioId)
-              : eq(views.assetEvidence.sourceScenarioId, test.sourceScenarioId),
-          )
-          : eq(views.assetEvidence.sourceInjectId, test.sourceInjectId),
+        test.sourceScenarioId === null
+          ? isNull(views.assetEvidence.sourceScenarioId)
+          : eq(views.assetEvidence.sourceScenarioId, test.sourceScenarioId),
       ));
   },
 
@@ -992,7 +946,6 @@ export const controlValidationRepository = defineRepository({
       return [];
     }
     const { db, views } = findings;
-    const run = ownScenarioRuns(findings, evidenceIds);
     // A subquery rather than alias(), which only takes a table, not the secured view.
     const own = db
       .select({
@@ -1000,11 +953,9 @@ export const controlValidationRepository = defineRepository({
         supportingAssetId: views.assetEvidence.supportingAssetId,
         mitreTechniqueId: views.assetEvidence.mitreTechniqueId,
         // Named apart from the run's columns, which the join reads unqualified.
-        sourceInjectId: testInject({ views }, run).as('test_inject_id'),
         sourceScenarioId: sql<string | null>`${views.assetEvidence.sourceScenarioId}`.as('test_scenario_id'),
       })
       .from(views.assetEvidence)
-      .leftJoin(run, eq(run.assetEvidenceId, views.assetEvidence.id))
       .where(and(inUuids(views.assetEvidence.id, evidenceIds), isNotNull(views.assetEvidence.expectationType)))
       .as('own_finding');
     const runs = viewsByTestRun(findings);
@@ -1023,8 +974,7 @@ export const controlValidationRepository = defineRepository({
         eq(runs.assetEvidence.supportingAssetId, own.supportingAssetId),
         eq(runs.assetEvidence.mitreTechniqueId, own.mitreTechniqueId),
         isNotNull(runs.assetEvidence.expectationType),
-        sql`${runs.assetEvidence.sourceInjectId} is not distinct from ${own.sourceInjectId}`,
-        or(isNotNull(own.sourceInjectId), sql`${runs.assetEvidence.sourceScenarioId} is not distinct from ${own.sourceScenarioId}`),
+        sql`${runs.assetEvidence.sourceScenarioId} is not distinct from ${own.sourceScenarioId}`,
       ));
   },
 

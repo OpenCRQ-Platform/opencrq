@@ -1,6 +1,7 @@
 import type { ObservationMessage } from '@app/module';
 import type { InjectExpectationOutput, InjectExpectationResult, OpenaevCveRawRow, RelatedFindingOutput } from './openaev-legacy-types';
-import { expectationObservationId, isAttackTechniqueId, mapExpectationType, openaevCveMessage, techniqueTestMessage } from '../openaev-mapping-utils';
+import type { OpenaevLinker } from '../openaev-mapping-utils';
+import { expectationObservationId, findingLink, isAttackTechniqueId, mapExpectationType, openaevCveMessage, techniqueTestLink, techniqueTestMessage } from '../openaev-mapping-utils';
 
 const CVE_IDENTIFIER_PATTERN = /^CVE-\d{4}-\d{4,}$/i;
 const CVE_IDENTIFIER_SEARCH_PATTERN = /\bCVE-\d{4}-\d{4,}\b/i;
@@ -159,28 +160,26 @@ export const collectCveRawRows = (cveFindings: Array<RelatedFindingOutput>): Arr
  */
 export const buildExpectationMessages = (params: {
   relevant: Array<InjectExpectationOutput>,
+  linkTo: OpenaevLinker,
   assetIdMap: Map<string, string>,
   exerciseInjectPatterns: Map<string, Array<string>>,
-  injectorContractIdMap?: ReadonlyMap<string, string>,
   techniqueNames: ReadonlyMap<string, string>,
   scenarioId: string,
   scenarioName: string | null,
   exerciseId: string,
   exerciseUpdatedAt: string | null,
-  exerciseName: string | null,
   onSkippedTechnique?: (externalId: string) => void,
 }): Array<ObservationMessage> => {
   const {
     relevant,
+    linkTo,
     assetIdMap,
     exerciseInjectPatterns,
-    injectorContractIdMap,
     techniqueNames,
     scenarioId,
     scenarioName,
     exerciseId,
     exerciseUpdatedAt,
-    exerciseName,
     onSkippedTechnique,
   } = params;
   const messages: Array<ObservationMessage> = [];
@@ -241,10 +240,7 @@ export const buildExpectationMessages = (params: {
           isExposed,
           scenarioId,
           scenarioName,
-          simulationId: exerciseId,
-          simulationName: exerciseName,
-          injectId: exp.inject_expectation_inject!,
-          injectorContractId: injectorContractIdMap?.get(exp.inject_expectation_inject!) ?? null,
+          link: techniqueTestLink(linkTo, { injectId: exp.inject_expectation_inject!, simulationId: exerciseId }),
           reason: `${verb} by ${securityPlatformType}`,
         }));
       }
@@ -260,10 +256,11 @@ export const buildExpectationMessages = (params: {
  */
 export const buildCveMessages = (params: {
   rawCveRows: Array<OpenaevCveRawRow>,
+  linkTo: OpenaevLinker,
   heldCves: ReadonlySet<string>,
   cveAssetIdMap: Map<string, string>,
 }): Array<ObservationMessage> => {
-  const { rawCveRows, heldCves, cveAssetIdMap } = params;
+  const { rawCveRows, linkTo, heldCves, cveAssetIdMap } = params;
   const messages: Array<ObservationMessage> = [];
 
   for (const row of rawCveRows) {
@@ -279,10 +276,7 @@ export const buildCveMessages = (params: {
       assetId: supportingAssetId,
       cve: row.cveIdentifier,
       observedAt: row.findingUpdatedAt ? new Date(row.findingUpdatedAt) : new Date(),
-      simulationId: row.simulationId,
-      simulationName: row.simulationName,
-      injectId: row.injectId,
-      findingId: row.findingId,
+      link: findingLink(linkTo, row.findingId),
     }));
   }
 

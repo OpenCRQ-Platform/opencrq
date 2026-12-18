@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm';
-import { boolean, foreignKey, index, pgTable, primaryKey, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
+import { boolean, foreignKey, index, pgTable, primaryKey, text, timestamp, unique, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 import { defineSecurityPolicies, tenantIsolationPolicy } from '../../security';
 import { integrationSettings } from '../integration-settings/schema';
 import { supportingAssets } from '../supporting-assets/schema';
@@ -130,6 +130,53 @@ export const openaevScanMeasurements = pgTable('openaev_scan_measurements', {
 ]);
 
 defineSecurityPolicies(openaevScanMeasurements, tenantIsolationPolicy);
+
+/**
+ * The OpenAEV runs that tested a check, or reported a weakness, on an asset: a vulnerability scan
+ * they raised says nothing of patching (`countsForPatch`). A run is named by its inject, and by its
+ * simulation when OpenAEV no longer names the inject. Kept here because the inject and the
+ * simulation are OpenAEV's and stay out of the observation.
+ */
+export const openaevCheckRuns = pgTable('openaev_check_runs', {
+  tenantId: uuid('tenant_id').notNull().references(() => tenants.id, { onDelete: 'cascade' }),
+  connectorId: uuid('connector_id').notNull().references(() => integrationSettings.id, { onDelete: 'cascade' }),
+  supportingAssetId: uuid('supporting_asset_id').notNull(),
+  injectId: text('inject_id'),
+  simulationId: text('simulation_id'),
+}, (table) => [
+  unique('openaev_check_runs_uq').on(table.connectorId, table.supportingAssetId, table.injectId, table.simulationId).nullsNotDistinct(),
+  foreignKey({
+    name: 'openaev_check_runs_supporting_asset_tenant_fk',
+    columns: [table.supportingAssetId, table.tenantId],
+    foreignColumns: [supportingAssets.id, supportingAssets.tenantId],
+  }).onDelete('cascade'),
+  index('openaev_check_runs_tenant_inject_idx').on(table.tenantId, table.injectId).where(sql`${table.injectId} IS NOT NULL`),
+  index('openaev_check_runs_tenant_simulation_idx').on(table.tenantId, table.simulationId, table.supportingAssetId).where(sql`${table.simulationId} IS NOT NULL`),
+  index('openaev_check_runs_asset_idx').on(table.supportingAssetId, table.tenantId),
+]);
+
+defineSecurityPolicies(openaevCheckRuns, tenantIsolationPolicy);
+
+/**
+ * What an observation held before its message carried a link needs for OpenAEV's: the ids its link
+ * is built from, since only a sync knows the address a browser opens OpenAEV at. The sync builds and
+ * writes each link, then deletes the row.
+ */
+export const openaevPendingLinks = pgTable('openaev_pending_links', {
+  assetEvidenceSourceId: uuid('asset_evidence_source_id').primaryKey(),
+  tenantId: uuid('tenant_id').notNull().references(() => tenants.id, { onDelete: 'cascade' }),
+  connectorId: uuid('connector_id').notNull().references(() => integrationSettings.id, { onDelete: 'cascade' }),
+  openaevTenantId: text('openaev_tenant_id'),
+  injectId: text('inject_id'),
+  simulationId: text('simulation_id'),
+  findingId: text('finding_id'),
+  /** Whether the inject's page opens on its Findings tab, which OpenAEV mounts for a technique test's inject and not for a check's. */
+  findingsTab: boolean('findings_tab').notNull(),
+}, (table) => [
+  index('openaev_pending_links_connector_idx').on(table.connectorId),
+]);
+
+defineSecurityPolicies(openaevPendingLinks, tenantIsolationPolicy);
 
 /** The OpenAEV checks whose findings a per-asset verdict is derived from. */
 export const OPENAEV_CHECK_NAMES = ['tls-pqc'] as const;

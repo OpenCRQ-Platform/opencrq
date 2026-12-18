@@ -36,14 +36,13 @@ export interface HandEntryStanding {
 const nonBlank = (value: string | null): string | null => (value === null || value.trim() === '' ? null : value.trim());
 
 /**
- * The wording a history line takes from an observation, fixed when the line is written: a later run
- * renames the observation's run, never a line already written. A run with no name, or a blank one, is
- * not named: an observation stored before runs had a name of their own already names it in its reason.
- * The handover in the repository spells it again in SQL.
+ * The wording a history line takes from an observation, fixed when the line is written: a later
+ * message renames the observation's campaign, never a line already written. A campaign with no name,
+ * or a blank one, is not named. The handover in the repository spells it again in SQL.
  */
-export const historyReasonOf = (reason: string | null, runName: string | null): string | null => {
-  const named = nonBlank(runName);
-  return reason === null || named === null ? reason : `${reason} in simulation ${named}`;
+export const historyReasonOf = (reason: string | null, campaignName: string | null): string | null => {
+  const named = nonBlank(campaignName);
+  return reason === null || named === null ? reason : `${reason} in campaign ${named}`;
 };
 
 /**
@@ -58,7 +57,7 @@ export const standingOfObservation = (observation: {
   isExposed: boolean,
   observedAt: Date,
   reason: string | null,
-  runName: string | null,
+  campaignName: string | null,
 }): SourceStanding => {
   const reporting = observation.status === 'open' || observation.status === 'fixed';
   return {
@@ -66,7 +65,7 @@ export const standingOfObservation = (observation: {
     verdictAt: observation.observedAt,
     exposed: reporting ? observation.status === 'open' && observation.result !== 'pass' : observation.isExposed,
     reporting,
-    reason: historyReasonOf(observation.reason, observation.runName),
+    reason: historyReasonOf(observation.reason, observation.campaignName),
   };
 };
 

@@ -125,7 +125,7 @@ describe('deriveFindingState', () => {
 });
 
 describe('standingOfObservation', () => {
-  const observation = { id: 'o', isExposed: true, observedAt: day(4), reason: 'r', runName: null };
+  const observation = { id: 'o', isExposed: true, observedAt: day(4), reason: 'r', campaignName: null };
 
   it.each<[string, Parameters<typeof standingOfObservation>[0]['status'], 'pass' | 'fail' | null, boolean, boolean, boolean]>([
     ['an open defect reports exposed', 'open', null, true, true, true],
@@ -139,15 +139,15 @@ describe('standingOfObservation', () => {
     expect(standingOfObservation({ ...observation, status, result, isExposed })).toEqual({ id: 'o', verdictAt: day(4), reporting, exposed: standsExposed, reason: 'r' });
   });
 
-  it('words its verdict with the run it names, for the history line it causes', () => {
-    expect(standingOfObservation({ ...observation, status: 'open', result: 'fail', reason: 'Not detected by EDR', runName: 'Weekly run' }).reason)
-      .toBe('Not detected by EDR in simulation Weekly run');
+  it('words its verdict with the campaign it names, for the history line it causes', () => {
+    expect(standingOfObservation({ ...observation, status: 'open', result: 'fail', reason: 'Not detected by EDR', campaignName: 'Credential theft' }).reason)
+      .toBe('Not detected by EDR in campaign Credential theft');
   });
 });
 
 describe('historyReasonOf', () => {
-  it('names the run after the verdict, and leaves a verdict naming no run, a blank name, or no verdict, as it is', () => {
-    expect(historyReasonOf('Reported by OpenAEV', 'Weekly run')).toBe('Reported by OpenAEV in simulation Weekly run');
+  it('names the campaign after the verdict, and leaves a verdict naming no campaign, a blank name, or no verdict, as it is', () => {
+    expect(historyReasonOf('Reported by OpenAEV', 'Weekly run')).toBe('Reported by OpenAEV in campaign Weekly run');
     expect(historyReasonOf('Reported by OpenAEV', null)).toBe('Reported by OpenAEV');
     expect(historyReasonOf('Reported by OpenAEV', '  ')).toBe('Reported by OpenAEV');
     expect(historyReasonOf(null, 'Weekly run')).toBeNull();

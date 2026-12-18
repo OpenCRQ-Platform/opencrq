@@ -184,6 +184,8 @@ type BulkEvidenceRow = FindingColumns & {
   /** Null on an XTM One push, which names no connector of this instance (`origin` `xtm_one`), and on an outside source. */
   connectorId: string | null,
   sourceFindingId: string,
+  /** The campaign the message names, which with the source and its id keys the observation. */
+  campaignId: string | null,
   origin: EvidenceSourceOrigin,
   /** The source of a row no connector names: an outside source, or `manual` for a person. */
   source?: OutsideSourceType,
@@ -214,20 +216,15 @@ type UpsertedEvidenceRow = {
 type EvidenceSourceRefs = {
   sourceScenarioId: string | null,
   sourceScenarioName: string | null,
-  sourceSimulationId: string | null,
-  sourceInjectId: string | null,
 };
 
 const evidenceSourceRefsOf = ({ message, sourceScenarioId }: BulkEvidenceRow): EvidenceSourceRefs => ({
   sourceScenarioId: sourceScenarioId ?? null,
-  sourceScenarioName: message.provenance?.scenario ?? null,
-  sourceSimulationId: message.provenance?.run ?? null,
-  sourceInjectId: message.provenance?.inject ?? null,
+  sourceScenarioName: message.provenance?.campaign?.name ?? null,
 });
 
 const sameEvidenceSourceRefs = (a: EvidenceSourceRefs, b: EvidenceSourceRefs): boolean =>
-  a.sourceScenarioId === b.sourceScenarioId && a.sourceScenarioName === b.sourceScenarioName
-  && a.sourceSimulationId === b.sourceSimulationId && a.sourceInjectId === b.sourceInjectId;
+  a.sourceScenarioId === b.sourceScenarioId && a.sourceScenarioName === b.sourceScenarioName;
 
 const dedupeEvidenceByMostRecent = (evidences: Array<FiledEvidenceRow>): Array<FiledEvidenceRow> => {
   const mostRecentByKey = new Map<string, FiledEvidenceRow>();
@@ -241,13 +238,13 @@ const dedupeEvidenceByMostRecent = (evidences: Array<FiledEvidenceRow>): Array<F
   return [...mostRecentByKey.values()];
 };
 
-// One source row per (finding, connector, source finding id), the key the source upsert conflicts
-// on: two sources of one connector reporting the same finding, such as two of its assets folded
-// onto one, each keep their own row.
+// One source row per (finding, connector, source finding id, campaign), the key the source upsert
+// conflicts on: two sources of one connector reporting the same finding, such as two of its assets
+// folded onto one, each keep their own row.
 const dedupeSourcesByMostRecent = (evidences: Array<FiledEvidenceRow>): Array<FiledEvidenceRow> => {
   const mostRecentByKey = new Map<string, FiledEvidenceRow>();
   for (const evidence of evidences) {
-    const key = JSON.stringify([evidenceUniqueKey(evidence), evidence.connectorId, evidence.sourceFindingId]);
+    const key = JSON.stringify([evidenceUniqueKey(evidence), evidence.connectorId, evidence.sourceFindingId, evidence.campaignId]);
     const current = mostRecentByKey.get(key);
     if (!current || supersedes(evidence, current)) {
       mostRecentByKey.set(key, evidence);
@@ -256,8 +253,8 @@ const dedupeSourcesByMostRecent = (evidences: Array<FiledEvidenceRow>): Array<Fi
   return [...mostRecentByKey.values()];
 };
 
-const sourceKey = (assetEvidenceId: string, connectorId: string | null, sourceFindingId: string | null) =>
-  JSON.stringify([assetEvidenceId, connectorId, sourceFindingId]);
+const sourceKey = (assetEvidenceId: string, connectorId: string | null, sourceFindingId: string | null, campaignId: string | null) =>
+  JSON.stringify([assetEvidenceId, connectorId, sourceFindingId, campaignId]);
 
 type SourceStandingRow = { id: string, isExposed: boolean, evaluatedAt: Date | null };
 
@@ -274,7 +271,7 @@ const buildVerdictChanges = (params: {
     if (!upserted) {
       continue;
     }
-    const key = sourceKey(upserted.id, evidence.connectorId, evidence.sourceFindingId);
+    const key = sourceKey(upserted.id, evidence.connectorId, evidence.sourceFindingId, evidence.campaignId);
     const entry = observationsBySource.get(key) ?? { assetEvidenceId: upserted.id, rows: [] };
     entry.rows.push(evidence);
     observationsBySource.set(key, entry);
@@ -289,8 +286,7 @@ const buildVerdictChanges = (params: {
     isExposed: row.isExposed,
     observedAt: row.evaluatedAt,
     recordedAt: params.now,
-    sourceSimulationId: row.message.provenance?.run ?? null,
-    sourceInjectId: row.message.provenance?.inject ?? null,
+    campaignId: row.campaignId,
   })));
 };
 
@@ -499,7 +495,7 @@ const upsertEvidenceBatch = async (
   const standings = new Map<string, Awaited<ReturnType<SupportingAssetsRepo['findEvidenceSourceStandings']>>[number]>();
   for (let i = 0; i < evidenceIds.length; i += BATCH_CHUNK_SIZE) {
     for (const row of await repo.findEvidenceSourceStandings(evidenceIds.slice(i, i + BATCH_CHUNK_SIZE))) {
-      standings.set(sourceKey(row.assetEvidenceId, row.connectorId, row.sourceFindingId), row);
+      standings.set(sourceKey(row.assetEvidenceId, row.connectorId, row.sourceFindingId, row.campaignId), row);
     }
   }
   const now = replay?.at ?? new Date();
@@ -520,6 +516,7 @@ const upsertEvidenceBatch = async (
       assetEvidenceId: upserted.id,
       connectorId: e.connectorId,
       sourceFindingId: e.sourceFindingId,
+      campaignId: e.campaignId,
       origin,
       source: sourceOf(e),
       status: observationStatus({ expectation, withdrawn: false, exposed: e.isExposed, reporting: true }),
@@ -533,19 +530,14 @@ const upsertEvidenceBatch = async (
       scope: message.scope ?? '',
       isExposed: e.isExposed,
       reason: e.reason,
-      externalReference: message.provenance?.link ?? null,
-      sourceInjectorContractId: message.provenance?.injectorContract ?? null,
-      scenarioName: message.provenance?.scenario ?? null,
-      runId: message.provenance?.run ?? null,
-      runName: message.provenance?.runName ?? null,
-      injectId: message.provenance?.inject ?? null,
+      link: message.provenance?.link ?? null,
+      campaignName: message.provenance?.campaign?.name ?? null,
       reportedDescription: message.subject.description ?? null,
       reportedSeverity: message.severity?.reported ?? null,
       severityLevel: message.severity?.level ?? null,
       cvssScore: message.severity?.cvss ?? null,
       remediation: message.remediation ?? null,
       tags: message.tags?.length ? [...message.tags] : null,
-      reportingProduct: message.provenance?.product ?? null,
       reportedCweIds: message.subject.cwe?.length ? [...message.subject.cwe] : null,
       installedVersion: message.versions?.installed ?? null,
       fixedVersion: message.versions?.fixed ?? null,
@@ -562,12 +554,13 @@ const upsertEvidenceBatch = async (
       locationUrl: message.location?.url ?? null,
     } }];
   });
-  const heldOf = ({ row }: (typeof sourceReports)[number]) => standings.get(sourceKey(row.assetEvidenceId, row.connectorId, row.sourceFindingId));
+  const heldOf = ({ row }: (typeof sourceReports)[number]) => standings.get(sourceKey(row.assetEvidenceId, row.connectorId, row.sourceFindingId, row.campaignId));
   // An observation's first message is journaled by its sender line alone, what it carries included.
   const observationOf = (report: (typeof sourceReports)[number]) => ({
     assetEvidenceId: report.row.assetEvidenceId,
     connectorId: report.row.connectorId,
     sourceFindingId: report.row.sourceFindingId,
+    campaignId: report.row.campaignId,
     journalAt: heldOf(report) === undefined ? null : report.row.observedAt,
   });
   const effectWrites = (reports: typeof sourceReports) => ({
@@ -1320,6 +1313,17 @@ export type ObservationSender =
  */
 const storedObservationId = (sender: ObservationSender, id: string): string => (sender.kind === 'outside' ? `${sender.source}:${id}` : id);
 
+const campaignIdOf = (message: ValidObservationMessage): string | null => message.provenance?.campaign?.id ?? null;
+
+/**
+ * What tells a sender's observations apart: its id and the campaign it names, so one test played in
+ * two campaigns is two observations. The separator is a character a message may not carry.
+ */
+const observationKeyOf = (message: ValidObservationMessage): string => {
+  const campaignId = campaignIdOf(message);
+  return campaignId === null ? message.id : `${message.id}\u0000${campaignId}`;
+};
+
 interface ResolvedObservation extends Partial<FindingColumns> {
   supportingAssetId: string,
   cveId: string | null,
@@ -1396,7 +1400,7 @@ const resolvePushedObservations = async (
     }
     const finding = findingColumnsOf(XTM_ONE_SOURCE, message, { cveIds, techniqueIds: new Map() });
     if (finding !== null) {
-      resolved.set(message.id, { supportingAssetId, ...finding });
+      resolved.set(observationKeyOf(message), { supportingAssetId, ...finding });
     }
   }
   return resolved;
@@ -1428,7 +1432,7 @@ const resolveConnectorObservations = async (
       : (heldIds.has(message.asset.assetId) ? message.asset.assetId : undefined);
     const finding = supportingAssetId === undefined ? null : findingColumnsOf(connector.source, message, references);
     if (supportingAssetId !== undefined && finding !== null) {
-      resolved.set(message.id, { supportingAssetId, ...finding });
+      resolved.set(observationKeyOf(message), { supportingAssetId, ...finding });
     }
   }
   return resolved;
@@ -1545,7 +1549,7 @@ const resolveOutsideObservations = async (
   for (const { message, finding } of filed) {
     const supportingAssetId = assetIdOf(message);
     if (supportingAssetId !== undefined) {
-      resolved.set(message.id, { supportingAssetId, ...finding });
+      resolved.set(observationKeyOf(message), { supportingAssetId, ...finding });
     }
   }
   return { resolved, assetOf };
@@ -1584,7 +1588,19 @@ const idOfItem = (item: unknown): string | null => {
 };
 
 /**
- * Closes what one reporter holds open or fixed in these scopes of these assets and has not reported
+ * What a statement names on an asset: a scope, or a campaign. Prefixed so a scope never reads as a
+ * campaign of the same text.
+ */
+const scopePart = (scope: string): string => `scope:${scope}`;
+const campaignPart = (campaignId: string): string => `campaign:${campaignId}`;
+
+/** A part of an asset a statement closes: a scope, or the campaign a connector played its tests in. */
+export type StatementPart = { scope: string } | { campaignId: string };
+
+const partOf = (part: StatementPart): string => ('scope' in part ? scopePart(part.scope) : campaignPart(part.campaignId));
+
+/**
+ * Closes what one reporter holds open or fixed in these parts of these assets and has not reported
  * since `asOf`, `not_reported` on a vulnerability or a misconfiguration, `retired` on an expectation,
  * then derives the assets' findings again. Takes the assets' findings, so it runs in a transaction
  * holding none. Returns the number of findings that changed to dismissed.
@@ -1601,7 +1617,10 @@ const closeUnreportedInScopes = async (
   await claimFindingLocks(repo, replay);
   const lockedIds = new Set((await repo.lockFindingsOnAssets(assetIds)).map(({ id }) => id));
   const unreported = (await repo.findUnreportedObservations(reporter, assetIds, asOf))
-    .filter((row) => scopesByAssetId.get(row.supportingAssetId)?.has(row.scope));
+    .filter((row) => {
+      const parts = scopesByAssetId.get(row.supportingAssetId);
+      return parts !== undefined && (parts.has(scopePart(row.scope)) || (row.campaignId !== null && parts.has(campaignPart(row.campaignId))));
+    });
   for (const [expectation, rows] of Map.groupBy(unreported, (row) => findingIsTest(row))) {
     for (let j = 0; j < rows.length; j += BATCH_CHUNK_SIZE) {
       await repo.closeUnreportedObservations(rows.slice(j, j + BATCH_CHUNK_SIZE).map((row) => row.id), expectation ? 'retired' : 'not_reported', asOf, actor);
@@ -1649,6 +1668,7 @@ const rowOfMessage = (
   evaluatedAt: observedAt,
   connectorId: sender.kind === 'connector' ? sender.connectorId : null,
   sourceFindingId: storedObservationId(sender, message.id),
+  campaignId: campaignIdOf(message),
   origin: evidenceOriginOf(sender),
   ...(sender.kind === 'outside' || sender.kind === 'manual' ? { source: observationSourceOf(sender) } : {}),
   ...(sender.kind === 'manual' ? { createdBy: sender.userId } : {}),
@@ -1666,7 +1686,7 @@ const resolveObservationEffects = async ({ repo }: ObservationWriteContext, mess
     capabilityIdByExternalId: await repo.findCapabilityIdsByExternalIds([...new Set(ids.flatMap((id) => id.controls))]),
     knownTechniques: new Set((await repo.findTechniqueIdsByExternalIds([...new Set(ids.flatMap((id) => id.techniques))])).keys()),
   };
-  return new Map(messages.map((message) => [message.id, observationEffectsOf(message, catalogue)]));
+  return new Map(messages.map((message) => [observationKeyOf(message), observationEffectsOf(message, catalogue)]));
 };
 
 /**
@@ -1700,7 +1720,7 @@ const applyObservationBatch = async (
     const { message } = parsed;
     return [{ index, message, observedAt: message.observedAt ?? receivedAt, status: message.status, result: message.result ?? null }];
   });
-  const standing = [...Map.groupBy(valid, (entry) => entry.message.id).values()].flatMap((entries) => {
+  const standing = [...Map.groupBy(valid, (entry) => observationKeyOf(entry.message)).values()].flatMap((entries) => {
     const latest = latestObservation(entries);
     for (const entry of entries) {
       if (entry !== latest) {
@@ -1721,12 +1741,12 @@ const applyObservationBatch = async (
   const closings: Array<{ entry: (typeof standing)[number], bound: HeldObservation }> = [];
   for (const entry of standing) {
     const { message, index } = entry;
-    const target = resolved.get(message.id);
+    const target = resolved.get(observationKeyOf(message));
     if (target === undefined) {
       answer(index, message, null, { outcome: 'asset_unknown' });
       continue;
     }
-    const held = heldById.get(storedObservationId(sender, message.id)) ?? [];
+    const held = (heldById.get(storedObservationId(sender, message.id)) ?? []).filter((row) => row.campaignId === campaignIdOf(message));
     const bound = held.find((row) => row.supportingAssetId === target.supportingAssetId && observesSameFinding(row, target, message));
     if (bound === undefined && held.length > 0) {
       const onAsset = held.filter((row) => row.supportingAssetId === target.supportingAssetId);
@@ -1753,9 +1773,9 @@ const applyObservationBatch = async (
     const older = bound !== undefined && observationEffect(entry, bound) === 'refresh';
     if (older) {
       // A message older than the one the observation holds still dates the observation, never what it touches.
-      effectsById.delete(message.id);
+      effectsById.delete(observationKeyOf(message));
     }
-    const ignoredEffects = effectsById.get(message.id)?.ignored;
+    const ignoredEffects = effectsById.get(observationKeyOf(message))?.ignored;
     answer(index, message, target.supportingAssetId, older
       ? { outcome: 'ignored', reason: 'older' }
       : { outcome: 'accepted', ...(ignoredEffects !== undefined && hasIgnoredEffects(ignoredEffects) ? { ignoredEffects } : {}) });
@@ -1774,7 +1794,7 @@ const applyObservationBatch = async (
       row: {
         ...rowOfMessage(sender, entry, target, options),
         software: older ? undefined : entry.message.software ?? [],
-        effects: effectsById.get(entry.message.id)?.rows,
+        effects: effectsById.get(observationKeyOf(entry.message))?.rows,
         older,
       },
     }));
@@ -2938,10 +2958,7 @@ export const supportingAssetsService = defineService(
         evaluatedAt: observation.evaluatedAt,
         firstSeenAt: observation.firstSeenAt ?? observation.observedAt,
         sourceFindingId: observation.sourceFindingId,
-        externalReference: observation.externalReference,
-        runId: observation.runId,
-        injectId: observation.injectId,
-        openaevTenantId: observation.openaevTenantId,
+        link: observation.link,
       })),
     };
   },
@@ -3449,11 +3466,21 @@ export const supportingAssetsService = defineService(
   },
 
   /**
+   * The links a connector builds for its observations held from before their message carried one. A
+   * link a later message wrote is left as it is.
+   */
+  fillObservationLinks: async ({ repo }, input: { connectorId: string, links: ReadonlyArray<{ id: string, link: string }> }) => {
+    for (let i = 0; i < input.links.length; i += BATCH_CHUNK_SIZE) {
+      await repo.fillObservationLinks(input.connectorId, input.links.slice(i, i + BATCH_CHUNK_SIZE));
+    }
+  },
+
+  /**
    * Keeps alive the sources of findings the connector knows are still current but did not
    * re-read in this run, by moving their sync clock to `reportedAt`. A key matches the sources of
-   * this connector under that scope whose finding is the key's (asset, technique, expectation
+   * this connector in that campaign whose finding is the key's (asset, technique, expectation
    * type) and whose security platform type is one of the key's `securityPlatformTypes`, so a type
-   * the finding no longer carries is left to lapse; a source under another scope or another
+   * the finding no longer carries is left to lapse; a source of another campaign or another
    * connector is left alone. `lastReportedAt` moves, never backwards, and a source a statement
    * retired opens again; neither the finding, its history, `evaluatedAt` nor the source's verdict is
    * touched. Returns the number of sources refreshed.
@@ -3462,7 +3489,7 @@ export const supportingAssetsService = defineService(
     connectorId: string,
     keys: Array<{
       supportingAssetId: string,
-      scope: string,
+      campaignId: string,
       mitreTechniqueId: string,
       expectationType: ExpectationType,
       securityPlatformTypes: Array<string>,
@@ -3564,15 +3591,15 @@ export const supportingAssetsService = defineService(
   },
 
   /**
-   * Every distinct (asset, scope) the connector holds a technique source under: the pairs a full
+   * Every distinct (asset, campaign) the connector holds a technique source under: the pairs a full
    * re-read of the attack observations must mark as enumerated to retire what no longer comes
    * back. CVE sources are left out, since a re-read of the attack stream says nothing about them.
    */
-  findEvidenceScopePairsForConnector: ({ repo }, connectorId: string) =>
-    repo.findDistinctEvidenceSourceScopePairs(connectorId),
+  findEvidenceCampaignPairsForConnector: ({ repo }, connectorId: string) =>
+    repo.findDistinctEvidenceSourceCampaignPairs(connectorId),
 
   /**
-   * A connector's statement that it read these (asset, scope) pairs whole at `asOf`: every
+   * A connector's statement that it read these (asset, scope or campaign) pairs whole at `asOf`: every
    * observation it holds open or fixed there and has not reported since is closed, `not_reported`
    * on a vulnerability or a misconfiguration, `retired` on an expectation, and the findings of those
    * assets are derived again, what no source reports any more retired under `reason`. It compares
@@ -3586,7 +3613,7 @@ export const supportingAssetsService = defineService(
    */
   applyStatement: async ({ atomic, repo, eventOrigin }, statement: {
     connectorId: string,
-    pairs: Array<{ supportingAssetId: string, scope: string }>,
+    pairs: Array<{ supportingAssetId: string } & StatementPart>,
     asOf: Date,
     reason: string,
   }, dated?: SeedReplay): Promise<number> => {
@@ -3598,8 +3625,8 @@ export const supportingAssetsService = defineService(
       throw new StatementRefusedError(registration === undefined ? 'unregistered' : 'closes_itself');
     }
     const scopesByAssetId = new Map<string, Set<string>>();
-    for (const { supportingAssetId, scope } of statement.pairs) {
-      scopesByAssetId.set(supportingAssetId, (scopesByAssetId.get(supportingAssetId) ?? new Set()).add(scope));
+    for (const { supportingAssetId, ...part } of statement.pairs) {
+      scopesByAssetId.set(supportingAssetId, (scopesByAssetId.get(supportingAssetId) ?? new Set()).add(partOf(part)));
     }
     const allAssetIds = [...scopesByAssetId.keys()];
     let dismissed = 0;
@@ -3711,7 +3738,7 @@ export const supportingAssetsService = defineService(
         atomicRepo,
         tenantId,
         { outsideSource: source.sourceType },
-        { scopesByAssetId: new Map([[match.assetId, new Set([closing.scope])]]), assetIds: [match.assetId], asOf: closing.asOf },
+        { scopesByAssetId: new Map([[match.assetId, new Set([scopePart(closing.scope)])]]), assetIds: [match.assetId], asOf: closing.asOf },
         null,
         undefined,
         observationActorOf(eventOrigin),

@@ -63,7 +63,7 @@ describe('the votes a technique test casts on tested efficacy', () => {
     ]);
     const [{ id }] = await db.select({ id: assetEvidence.id }).from(assetEvidence)
       .innerJoin(assetEvidenceSources, eq(assetEvidenceSources.assetEvidenceId, assetEvidence.id))
-      .where(and(eq(assetEvidence.supportingAssetId, assetId), eq(assetEvidenceSources.scope, scenario)));
+      .where(and(eq(assetEvidence.supportingAssetId, assetId), eq(assetEvidenceSources.campaignId, scenario)));
     return id;
   };
 
@@ -162,7 +162,7 @@ describe('the votes a technique test casts on tested efficacy', () => {
     const silent = await tested(assetId, { scenario: 'scenario-a' });
     await tested(assetId, { scenario: 'scenario-b', passed: true });
     await db.update(assetEvidenceSources).set({ result: null })
-      .where(and(eq(assetEvidenceSources.assetEvidenceId, silent), eq(assetEvidenceSources.scope, 'scenario-a')));
+      .where(and(eq(assetEvidenceSources.assetEvidenceId, silent), eq(assetEvidenceSources.campaignId, 'scenario-a')));
 
     expect((await votes()).EDR).toEqual({ tests: 1, heldTests: 1, hostsTested: 1 });
   });

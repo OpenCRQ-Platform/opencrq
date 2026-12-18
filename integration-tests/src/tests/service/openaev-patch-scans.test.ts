@@ -120,6 +120,40 @@ describe('OpenAEV scans measuring patch management', () => {
     expect(await coverage()).toEqual({ known: 2, scanned: 1, recent: 1, recentClean: 1 });
   });
 
+  it('should set apart a scan whose inject is a recorded check run, with no verdict of any check written', async () => {
+    await connector().openaevConnector.upsertScanMeasurements({
+      connectorId,
+      measurements: [
+        scan(portalId, 'scenario-both', 'findings', 1, { injectId: 'inject-pqc', simulationId: 'simulation-both' }),
+        scan(mailId, 'scenario-both', 'clean', 1, { injectId: 'inject-nuclei', simulationId: 'simulation-both' }),
+      ],
+    });
+    await connector().openaevConnector.recordCheckRuns({
+      connectorId,
+      runs: [{ supportingAssetId: portalId, injectId: 'inject-pqc', simulationId: 'simulation-both' }],
+    });
+
+    expect(await coverage()).toEqual({ known: 2, scanned: 1, recent: 1, recentClean: 1 });
+    expect(await services.withOrigin(adminOrigin).openaevConnector.getLastScan(portalId)).toBeNull();
+  });
+
+  it('should set apart a scan that names no inject by a recorded run of its simulation on its asset, and no other asset\'s', async () => {
+    await connector().openaevConnector.upsertScanMeasurements({
+      connectorId,
+      measurements: [
+        scan(portalId, 'scenario-weak', 'findings', 1, { injectId: null }),
+        scan(mailId, 'scenario-weak', 'findings', 1, { injectId: null }),
+      ],
+    });
+    await connector().openaevConnector.recordCheckRuns({
+      connectorId,
+      runs: [{ supportingAssetId: portalId, injectId: null, simulationId: 'simulation-scenario-weak' }],
+    });
+
+    expect(await coverage()).toEqual({ known: 2, scanned: 1, recent: 1, recentClean: 0 });
+    expect(await services.withOrigin(adminOrigin).openaevConnector.getLastScan(mailId)).toMatchObject({ scenarioId: 'scenario-weak', result: 'findings' });
+  });
+
   it('should never count a vulnerability expectation no scanner reported', async () => {
     await connector().openaevConnector.upsertScanMeasurements({ connectorId, measurements: [scan(portalId, 'scenario-netexec', 'clean', 1, { platformTypes: ['unknown'] })] });
 

@@ -11,7 +11,7 @@ import { Route as ControlRoute } from './route';
 
 const CapabilityValidationPage = () => {
   const { capability } = ControlRoute.useLoaderData();
-  const { isAvailable, openaevUrl } = useCapabilityValidation(capability.id, isSimulationReachable(capability));
+  const { isAvailable } = useCapabilityValidation(capability.id, isSimulationReachable(capability));
 
   // The tab that leads here is absent without a simulation connector, and for a control out of
   // simulation reach, so a bookmarked URL must not resurrect the page: there would be nothing to
@@ -27,7 +27,6 @@ const CapabilityValidationPage = () => {
     <CapabilityValidationEvidence
       capabilityId={capability.id}
       securityPlatformFamilies={capability.securityPlatformFamilies}
-      openaevUrl={openaevUrl}
     />
   );
 };

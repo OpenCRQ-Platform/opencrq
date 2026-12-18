@@ -31,8 +31,6 @@ const FINDING = {
   misconfigurationPort: 443,
   evaluatedAt: new Date('2026-12-06T10:00:00Z'),
   sourceScenarioId: null,
-  sourceSimulationId: 'simulation-1',
-  sourceInjectId: 'inject-1',
   assetName: 'Legacy Partner Portal',
   assetDerivedName: null,
   assetCategoryId: 'web_application',
@@ -43,8 +41,7 @@ const FINDING = {
     source: 'openaev',
     connectorId: 'connector-1',
     sourceFindingId: 'oaev-portal:tls-pqc:no_hybrid_key_exchange:443',
-    externalReference: 'finding-1',
-    openaevTenantId: 'oaev-tenant',
+    link: 'https://openaev.example/oaev-tenant/admin/simulations/simulation-1/injects/inject-1',
     reason: 'portal.example:443: key exchange negotiated X25519 only, X25519MLKEM768 not offered',
   }],
 };

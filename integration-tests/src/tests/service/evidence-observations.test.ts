@@ -23,9 +23,9 @@ const locationBackfill = () => {
   return text.slice(start, end).split('--> statement-breakpoint').map((statement) => statement.trim()).filter((statement) => statement !== '');
 };
 
-/** The statements of `0059` that fill the source rows, from its first temporary table to its last drop, on the column `0064` renamed. */
+/** The statements of `0059` that fill the source rows, from its first temporary table to its last drop, on the columns `0064` and `0087` renamed. */
 const backfillStatements = (): Array<string> => {
-  const text = readFileSync(MIGRATION, 'utf8').replaceAll('"pushed_source"', '"sub_source"').replaceAll("= 'expectation'", "IN ('attack_simulation', 'compliance_check')");
+  const text = readFileSync(MIGRATION, 'utf8').replaceAll('"pushed_source"', '"sub_source"').replaceAll('"external_reference"', '"link"').replaceAll("= 'expectation'", "IN ('attack_simulation', 'compliance_check')");
   const start = text.indexOf('CREATE TEMPORARY TABLE "observation_asset_sources"');
   const end = text.indexOf('DROP TABLE "observation_asset_sources";') + 'DROP TABLE "observation_asset_sources";'.length;
   return text.slice(start, end).split('--> statement-breakpoint').map((statement) => statement.trim()).filter((statement) => statement !== '');
@@ -98,9 +98,9 @@ describe('evidence observations', () => {
     readsVersion: true,
   }]);
 
-  const walk = async (connector: { origin: EventOrigin, id: string }, scope: string) => {
+  const walk = async (connector: { origin: EventOrigin, id: string }, part: { scope: string } | { campaignId: string }) => {
     await services.withOrigin(connector.origin).supportingAssets.applyStatement({
-      connectorId: connector.id, pairs: [{ supportingAssetId: assetId, scope }], asOf: new Date(), reason: 'No longer reported',
+      connectorId: connector.id, pairs: [{ supportingAssetId: assetId, ...part }], asOf: new Date(), reason: 'No longer reported',
     });
   };
 
@@ -149,7 +149,7 @@ describe('evidence observations', () => {
     }).from(assetEvidenceSources).orderBy(asc(assetEvidenceSources.source));
     expect(rows).toEqual([
       { source: 'microsoft_graph', status: 'open', result: null, scope: '', observedAt: evaluatedAt },
-      { source: 'openaev', status: 'open', result: 'pass', scope: SCENARIO, observedAt: evaluatedAt },
+      { source: 'openaev', status: 'open', result: 'pass', scope: '', observedAt: evaluatedAt },
       { source: 'xtm_one', status: 'open', result: null, scope: 'tenable', observedAt: evaluatedAt },
     ]);
   });
@@ -157,8 +157,8 @@ describe('evidence observations', () => {
   it('closes a source its connector walked past by the kind of its finding, and opens it again when the source reports it again', async () => {
     await defenderReport(new Date());
     await techniqueReport(true, new Date());
-    await walk(defender, '');
-    await walk(openaev, SCENARIO);
+    await walk(defender, { scope: '' });
+    await walk(openaev, { campaignId: SCENARIO });
     expect((await observationsOf()).map(({ source, status, result }) => ({ source, status, result }))).toEqual([
       { source: 'microsoft_graph', status: 'not_reported', result: null },
       { source: 'openaev', status: 'retired', result: 'fail' },
@@ -249,8 +249,8 @@ describe('evidence observations', () => {
     expect(before.software).toEqual([{ name: 'httpd' }]);
     expect(before.effects).toBeGreaterThan(0);
 
-    await walk(defender, '');
-    await walk(openaev, `tls-pqc:${OPENAEV_ASSET}:443`);
+    await walk(defender, { scope: '' });
+    await walk(openaev, { scope: `tls-pqc:${OPENAEV_ASSET}:443` });
 
     expect(await said()).toEqual({
       ...before,
@@ -406,7 +406,7 @@ describe('evidence observations', () => {
 
     it('keeps its state when its asset is walked', async () => {
       const before = await findingStates();
-      await walk(defender, '');
+      await walk(defender, { scope: '' });
       expect(await findingStates()).toEqual(before);
     });
   });

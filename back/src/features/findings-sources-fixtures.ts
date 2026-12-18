@@ -1,4 +1,5 @@
 import type { FINDINGS_SOURCES } from './findings-sources';
+import { openaevLinker } from './openaev-sync/openaev-mapping-utils';
 
 type FindingsSourceReads = { [Name in keyof typeof FINDINGS_SOURCES]: Parameters<(typeof FINDINGS_SOURCES)[Name]>[0] };
 
@@ -9,6 +10,7 @@ type FindingsSourceReads = { [Name in keyof typeof FINDINGS_SOURCES]: Parameters
  */
 export const findingsSourceReads = ({ assetId }: { assetId: string }): FindingsSourceReads => {
   const assetIdMap = new Map([['oaev-asset-7', assetId]]);
+  const linkTo = openaevLinker('https://openaev.example.com', 'tenant-1');
   const at = '2026-12-10T21:44:00.000Z';
   return {
     'xtm-one-push': [
@@ -33,6 +35,7 @@ export const findingsSourceReads = ({ assetId }: { assetId: string }): FindingsS
         id: 'v-1', updated_at: at, asset_id: 'oaev-asset-7', last_finding_id: 'finding-1', last_scenario_id: 'scenario-1', last_simulation_id: 'sim-1',
         last_simulation_name: 'Drill', finding_type: 'CVE', finding_value: 'CVE-2024-38063', last_verified_at: at,
       }],
+      linkTo,
       heldCves: new Set(['CVE-2024-38063']),
       assetIdMap,
     },
@@ -41,6 +44,7 @@ export const findingsSourceReads = ({ assetId }: { assetId: string }): FindingsS
         id: 'v-2', updated_at: at, asset_id: 'oaev-asset-7', last_finding_id: 'finding-2', last_scenario_id: null, last_simulation_id: null,
         last_simulation_name: null, finding_type: 'weakness', finding_value: 'SMB signing not required', last_verified_at: at, injector_type: 'openaev_nmap',
       }],
+      linkTo,
       assetIdMap,
     },
     'openaev-tls-pqc-checks': {
@@ -49,6 +53,7 @@ export const findingsSourceReads = ({ assetId }: { assetId: string }): FindingsS
         findings: [{ finding_id: 'f-1', finding_type: 'vulnerability', finding_value: 'pay.example:8443: TLS 1.3 not supported', finding_assets: [{ asset_id: 'oaev-asset-7' }] }],
         endpoints: [{ openaevAssetId: 'oaev-asset-7', port: 8443, reachable: true, hybridKeyExchange: false, acceptedVersions: ['TLSv1.2'] }],
       },
+      linkTo,
       openaevAssetId: 'oaev-asset-7',
       supportingAssetId: assetId,
     },
@@ -59,6 +64,7 @@ export const findingsSourceReads = ({ assetId }: { assetId: string }): FindingsS
         attack_pattern_external_id: 'T1059.001', expectation_type: 'PREVENTION', expectation_status: 'FAILED', platform_types_reporting: ['EDR'],
         platform_types_succeeded: [], last_verified_at: at,
       }],
+      linkTo,
       assetIdMap,
       techniqueNames: new Map([['T1059.001', 'PowerShell']]),
     },
@@ -67,18 +73,18 @@ export const findingsSourceReads = ({ assetId }: { assetId: string }): FindingsS
         inject_expectation_id: 'exp-1', inject_expectation_type: 'DETECTION', inject_expectation_status: 'FAILED', inject_expectation_inject: 'inject-1',
         inject_expectation_asset: 'oaev-asset-7', inject_expectation_expected_score: 100, inject_expectation_results: [{ sourceId: 's', sourcePlatform: 'SIEM', score: 0 }],
       }],
+      linkTo,
       assetIdMap,
       exerciseInjectPatterns: new Map([['inject-1', ['T1059.001']]]),
-      injectorContractIdMap: new Map([['inject-1', 'contract-55']]),
       techniqueNames: new Map([['T1059.001', 'PowerShell']]),
       scenarioId: 'scenario-1',
       scenarioName: 'Ransomware',
       exerciseId: 'sim-1',
       exerciseUpdatedAt: at,
-      exerciseName: 'Drill',
     },
     'openaev-legacy-vulnerabilities': {
       rawCveRows: [{ cveIdentifier: 'CVE-2024-38063', supportingAssetId: 'oaev-asset-7', findingId: 'finding-1', injectId: 'inject-1', simulationId: 'sim-1', simulationName: 'Drill', findingUpdatedAt: at }],
+      linkTo,
       heldCves: new Set(['CVE-2024-38063']),
       cveAssetIdMap: assetIdMap,
     },
@@ -88,10 +94,10 @@ export const findingsSourceReads = ({ assetId }: { assetId: string }): FindingsS
     },
     'platform-seed-technique-tests': [{
       openaevAssetId: 'oaev-asset-7', assetId, observedAt: new Date(at), technique: { externalId: 'T1059.001', name: 'PowerShell' },
-      expectationType: 'prevention', securityPlatformType: 'EDR', failed: true, scenario: { id: 'scenario-1', name: 'Ransomware' }, simulation: { id: 'sim-1', name: 'Drill' }, injectId: 'inject-1',
+      expectationType: 'prevention', securityPlatformType: 'EDR', failed: true, scenario: { id: 'scenario-1', name: 'Ransomware' },
     }],
     'platform-seed-tls-pqc-checks': {
-      run: { simulationId: 'sim-1', simulationName: 'Drill', injectId: 'inject-1', finishedAt: new Date(at) },
+      run: { finishedAt: new Date(at) },
       checks: [
         { openaevAssetId: 'oaev-asset-7', assetId, kind: 'no_hybrid_key_exchange', port: 8443, line: 'pay.example:8443: no hybrid key exchange' },
         { openaevAssetId: 'oaev-asset-7', assetId, kind: 'no_tls13', port: 8443, line: null },

@@ -1,5 +1,6 @@
-import type { ObservationAnswer, ObservationMessage, TlsPqcReadingState } from '@app/module';
+import type { CheckRunInput, ObservationAnswer, ObservationMessage, TlsPqcReadingState } from '@app/module';
 import { tallyUnapplied, TLS_PQC_INJECTOR_TYPE } from '@app/module';
+import type { OpenaevLinker } from './openaev-mapping-utils';
 import type { OpenaevExecutionTrace, TlsPqcInjectRun } from './openaev-tls-pqc';
 import type { OpenaevTlsPqcClient } from './openaev-tls-pqc-client';
 import { mapWithConcurrency } from '../../utils';
@@ -35,6 +36,7 @@ export interface TlsPqcPhaseServices {
   openaevConnector: {
     getTlsPqcState: (connectorId: string, openaevTenantId: string) => Promise<TlsPqcReadingState | null>,
     saveTlsPqcState: (input: { connectorId: string, openaevTenantId: string } & TlsPqcReadingState) => Promise<void>,
+    recordCheckRuns: (input: { connectorId: string, runs: Array<CheckRunInput> }) => Promise<void>,
   },
   supportingAssets: {
     applyObservations: (connectorId: string, messages: ReadonlyArray<ObservationMessage>) => Promise<ReadonlyArray<{ answer: ObservationAnswer }>>,
@@ -298,13 +300,15 @@ export const syncTlsPqcChecks = async (params: {
   svc: TlsPqcPhaseServices,
   connectorId: string,
   openaevTenantId: string,
+  /** Builds the links of the runs read in this OpenAEV tenant. */
+  linkTo: OpenaevLinker,
   assetIdMap: ReadonlyMap<string, string>,
   /** The inventory of this OpenAEV tenant, run at most once in the sync; null when it already ran. */
   ensureInventory: () => Promise<ReadonlyMap<string, string> | null>,
   signal: AbortSignal,
   now: () => Date,
 }): Promise<{ written: number, assets: number }> => {
-  const { client, svc, connectorId, openaevTenantId, ensureInventory, signal, now } = params;
+  const { client, svc, linkTo, connectorId, openaevTenantId, ensureInventory, signal, now } = params;
   const startedAt = now();
   const previous = await svc.openaevConnector.getTlsPqcState(connectorId, openaevTenantId);
   const floor = startedAt.getTime() - LOOKBACK_MS;
@@ -396,20 +400,21 @@ export const syncTlsPqcChecks = async (params: {
   }
 
   const readAssets = new Set(current.map(({ openaevAssetId }) => openaevAssetId));
-  const rowsOfRun = (run: TlsPqcInjectRun) => [...(testedByInject.get(run.injectId) ?? [])].flatMap((openaevAssetId) => {
+  const filedAssetsOf = (run: TlsPqcInjectRun) => [...(testedByInject.get(run.injectId) ?? [])].flatMap((openaevAssetId) => {
     const supportingAssetId = assetIdMap.get(openaevAssetId);
-    if (supportingAssetId === undefined || !readAssets.has(openaevAssetId) || alreadyHeld(openaevAssetId, run)) {
-      return [];
-    }
+    return supportingAssetId === undefined || !readAssets.has(openaevAssetId) || alreadyHeld(openaevAssetId, run) ? [] : [{ openaevAssetId, supportingAssetId }];
+  });
+  const rowsOfRun = (run: TlsPqcInjectRun) => filedAssetsOf(run).flatMap(({ openaevAssetId, supportingAssetId }) => {
     const unrecognised = unrecognisedTlsPqcFindingsOf(run, openaevAssetId);
     if (unrecognised.length > 0) {
       logWarn('A tls-pqc finding has wording this reader does not know: the run passes no check of the asset and the line is kept as a finding', { injectId: run.injectId, openaevAssetId, findings: unrecognised.slice(0, 3) });
     }
-    return buildTlsPqcMessages({ run, openaevAssetId, supportingAssetId });
+    return buildTlsPqcMessages({ run, linkTo, openaevAssetId, supportingAssetId });
   });
   // One call per run, oldest first: two runs of a check in one call are two messages for one id, and only the later would stand.
   const rowsByRun = runs.toSorted((a, b) => a.finishedAt.getTime() - b.finishedAt.getTime()).map(rowsOfRun).filter((rows) => rows.length > 0);
   const rows = rowsByRun.flat();
+  const checkRuns = runs.flatMap((run) => filedAssetsOf(run).map(({ supportingAssetId }) => ({ supportingAssetId, injectId: run.injectId, simulationId: run.simulationId })));
   // Taken before the findings are written, on the wall clock the evidence service stamps sources
   // with: the statement closes what this run did not report since.
   const enumeratedAt = new Date();
@@ -422,6 +427,7 @@ export const syncTlsPqcChecks = async (params: {
     ],
   ).map((scope) => ({ supportingAssetId, scope })));
   const unapplied = new Map<string, number>();
+  await svc.openaevConnector.recordCheckRuns({ connectorId, runs: checkRuns });
   for (const runRows of rowsByRun) {
     tallyUnapplied(unapplied, await svc.supportingAssets.applyObservations(connectorId, runRows));
   }

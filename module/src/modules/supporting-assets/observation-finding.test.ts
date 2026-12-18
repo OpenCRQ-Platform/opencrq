@@ -31,13 +31,14 @@ describe('findingColumnsOf', () => {
     expect(findingColumnsOf('microsoft_graph', valid({ kind: 'vulnerability', subject: { code: 'CVE-2024-9999' } }), references)).toBeNull();
   });
 
-  it('files a tested technique under the technique, the function, the defence family and the scenario it was played in', () => {
+  it('files a tested technique under the technique, the function, the defence family and the campaign it was played in, never its scope', () => {
     const message = valid({
       kind: 'attack_simulation',
       subject: { code: 'T1059.001:detection:SIEM' },
       tests: { techniques: ['T1059.001'], function: 'detect', defenceFamily: 'SIEM' },
       result: 'fail',
-      scope: 'scenario-1',
+      scope: 'network',
+      provenance: { campaign: { id: 'scenario-1', name: 'Ransomware drill' } },
     });
 
     expect(findingColumnsOf('openaev', message, references)).toEqual({

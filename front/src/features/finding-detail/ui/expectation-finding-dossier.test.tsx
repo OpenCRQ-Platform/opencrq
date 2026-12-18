@@ -36,8 +36,6 @@ const FINDING = {
   evaluatedAt: new Date('2026-12-06T10:00:00Z'),
   sourceScenarioId: 'scenario-1',
   sourceScenarioName: 'Encoded PowerShell execution',
-  sourceSimulationId: 'simulation-1',
-  sourceInjectId: 'inject-1',
   assetName: 'ACME-SRV-0412',
   assetDerivedName: null,
   assetCategoryId: 'host',
@@ -48,8 +46,7 @@ const FINDING = {
     source: 'openaev',
     connectorId: 'connector-1',
     sourceFindingId: 'scenario-scenario-1',
-    externalReference: null,
-    openaevTenantId: 'oaev-tenant',
+    link: 'https://openaev.example/oaev-tenant/admin/simulations/simulation-1/injects/inject-1/findings',
     reason: 'Not prevented by EDR',
   }],
 };
@@ -144,7 +141,7 @@ describe('ExpectationFindingDossier', () => {
     renderDossier({});
 
     expect(await screen.findByText('Rerun in OpenAEV')).toBeTruthy();
-    expect(hrefOf('Rerun in OpenAEV')).toBe('https://openaev.example/oaev-tenant/admin/scenarios/scenario-1');
+    expect(hrefOf('Rerun in OpenAEV')).toBe('https://openaev.example/admin/scenarios/scenario-1');
     expect(screen.getByRole('button', { name: /set aside/i })).toBeTruthy();
   });
 

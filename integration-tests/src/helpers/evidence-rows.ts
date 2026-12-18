@@ -8,8 +8,7 @@ import { db } from '../setup/db';
 import { withDefinition } from './finding-definitions';
 
 /**
- * Every evidence row of an asset, as stored: the technique's attributes (platform type, scenario,
- * simulation) and the reason of the latest state change, none of which the findings tab lists.
+ * Every evidence row of an asset, as stored: the technique's attributes (platform type, scenario) and the reason of the latest state change, none of which the findings tab lists.
  * Read straight from the tables so a test sees what a connector sync wrote, not what a screen shows.
  */
 export const evidenceRowsOfAsset = async (supportingAssetId: string) => {
@@ -22,7 +21,6 @@ export const evidenceRowsOfAsset = async (supportingAssetId: string) => {
       securityPlatformType: assetEvidence.securityPlatformType,
       evaluatedAt: assetEvidence.evaluatedAt,
       sourceScenarioId: assetEvidence.sourceScenarioId,
-      sourceSimulationId: assetEvidence.sourceSimulationId,
       misconfigurationCheck: assetEvidence.misconfigurationCheck,
       misconfigurationDetail: assetEvidence.misconfigurationDetail,
     })
@@ -58,8 +56,8 @@ export const evidenceRowsOfAsset = async (supportingAssetId: string) => {
  * refreshes it.
  * A test reading the state and one reading the test results then see the same run. `observed: false`
  * leaves the observations to a test that writes its own, and `scope` files the run under a scenario
- * other than the finding's own. The observation names the scenario, run and inject of `run`, by
- * default the finding's own on its own scenario and none on another.
+ * other than the finding's own. The observation names the campaign of `campaign`, by default the
+ * finding's own on its own scenario and the scope on another.
  */
 export const insertSyncedVerdict = async (
   evidenceId: string,
@@ -70,7 +68,7 @@ export const insertSyncedVerdict = async (
     connectorId?: string | null,
     observed?: boolean,
     scope?: string,
-    run?: { scenarioName: string | null, runId: string | null, injectId: string | null },
+    campaign?: { id: string | null, name: string | null },
   } = {},
 ): Promise<void> => {
   const [{ tenantId, expectationType, evaluatedAt, ...own }] = await db
@@ -78,9 +76,8 @@ export const insertSyncedVerdict = async (
       tenantId: assetEvidence.tenantId,
       expectationType: assetEvidence.expectationType,
       evaluatedAt: assetEvidence.evaluatedAt,
-      scenarioName: assetEvidence.sourceScenarioName,
-      runId: assetEvidence.sourceSimulationId,
-      injectId: assetEvidence.sourceInjectId,
+      id: assetEvidence.sourceScenarioId,
+      name: assetEvidence.sourceScenarioName,
     })
     .from(assetEvidence)
     .where(eq(assetEvidence.id, evidenceId));
@@ -96,6 +93,7 @@ export const insertSyncedVerdict = async (
     origin: state === 'applicable' ? 'exposed' : 'not_exposed',
   }]);
   const observed = expectationType !== null && options.observed !== false;
+  const campaign = options.campaign ?? (options.scope ? { id: options.scope, name: null } : { id: own.id, name: own.name });
   const sourceFindingId = options.scope ? `openaev:${evidenceId}:${options.scope}` : `openaev:${evidenceId}`;
   await db.insert(assetEvidenceVerdicts).values([{
     id: uuidv7(),
@@ -103,6 +101,7 @@ export const insertSyncedVerdict = async (
     assetEvidenceId: evidenceId,
     connectorId: options.connectorId ?? null,
     sourceFindingId: observed ? sourceFindingId : null,
+    campaignId: observed ? campaign.id : null,
     isExposed: state === 'applicable',
     observedAt: at,
     recordedAt: at,
@@ -110,7 +109,8 @@ export const insertSyncedVerdict = async (
   if (observed) {
     const replayedAt = !options.scope && evaluatedAt !== null && evaluatedAt > at ? evaluatedAt : at;
     const observation = {
-      ...(options.run ?? (options.scope ? { scenarioName: null, runId: null, injectId: null } : own)),
+      campaignId: campaign.id,
+      campaignName: campaign.name,
       status: 'open' as const,
       result: state === 'applicable' ? 'fail' as const : 'pass' as const,
       isExposed: state === 'applicable',
@@ -126,18 +126,16 @@ export const insertSyncedVerdict = async (
       connectorId: options.connectorId ?? null,
       source: 'openaev',
       sourceFindingId,
-      scope: options.scope ?? '',
+      scope: '',
       ...observation,
     }]).onConflictDoUpdate({
-      target: [assetEvidenceSources.assetEvidenceId, assetEvidenceSources.connectorId, assetEvidenceSources.sourceFindingId],
+      target: [assetEvidenceSources.assetEvidenceId, assetEvidenceSources.connectorId, assetEvidenceSources.sourceFindingId, assetEvidenceSources.campaignId],
       // As a sync does: an older verdict written last leaves the newer one, and widens the dates.
       set: {
         status: sql`case when ${isNewer} then excluded.status else ${assetEvidenceSources.status} end`,
         result: sql`case when ${isNewer} then excluded.result else ${assetEvidenceSources.result} end`,
         isExposed: sql`case when ${isNewer} then excluded.is_exposed else ${assetEvidenceSources.isExposed} end`,
-        scenarioName: sql`case when ${isNewer} then excluded.scenario_name else ${assetEvidenceSources.scenarioName} end`,
-        runId: sql`case when ${isNewer} then excluded.run_id else ${assetEvidenceSources.runId} end`,
-        injectId: sql`case when ${isNewer} then excluded.inject_id else ${assetEvidenceSources.injectId} end`,
+        campaignName: sql`case when ${isNewer} then excluded.campaign_name else ${assetEvidenceSources.campaignName} end`,
         observedAt: sql`greatest(${assetEvidenceSources.observedAt}, excluded.observed_at)`,
         lastSeenAt: sql`greatest(${assetEvidenceSources.lastSeenAt}, excluded.last_seen_at)`,
         evaluatedAt: sql`greatest(${assetEvidenceSources.evaluatedAt}, excluded.evaluated_at)`,

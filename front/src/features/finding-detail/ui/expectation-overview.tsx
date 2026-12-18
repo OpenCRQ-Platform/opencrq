@@ -11,7 +11,6 @@ import { DataPageLayout } from '../../../components/ui/data-page-layout';
 import { EmptyValue } from '../../../components/ui/empty-value';
 import { useTRPC } from '../../../lib';
 import { formatDate, getExpectationTypeLabel } from '../../../utils';
-import { buildLinks } from '../../supporting-assets/connectors-utils';
 import { countedControlOf } from '../expectation-reading-utils';
 import { estateReadingLabel, expectationEffectLabel, expectationResultLabel } from '../expectation-vocabulary';
 import { testLinkOf } from '../misconfiguration-reading-utils';
@@ -197,24 +196,12 @@ interface ExpectationOverviewProps {
 export const ExpectationOverview: FunctionComponent<ExpectationOverviewProps> = ({ evidenceId, tenantId, organizationId }) => {
   const trpc = useTRPC();
   const { data: finding } = useQuery(trpc.supportingAssets.getEvidenceDetail.queryOptions({ evidenceId }));
-  const { data: connectorsStatus } = useQuery(trpc.integrations.getConnectorsStatus.queryOptions());
   const { data: reading } = useQuery(trpc.controlValidation.getExpectationFindingReading.queryOptions({ evidenceId, organizationId }));
 
   if (!finding || !reading) {
     return null;
   }
-  // Sources come back oldest-first, so the one shown does not change between two identical requests.
-  const primarySource = finding.sources.at(0) ?? null;
-  const testLink = testLinkOf(buildLinks({
-    connectorSource: primarySource?.source ?? null,
-    sourceScenarioId: finding.sourceScenarioId,
-    sourceSimulationId: finding.sourceSimulationId,
-    sourceInjectId: finding.sourceInjectId,
-    sourceFindingId: primarySource?.sourceFindingId ?? null,
-    externalReference: primarySource?.externalReference ?? null,
-    openaevUrl: connectorsStatus?.openaev.url ?? null,
-    openaevTenantId: primarySource?.openaevTenantId ?? null,
-  }));
+  const testLink = testLinkOf(finding.sources);
 
   return (
     <div className="flex flex-col gap-5">

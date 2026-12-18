@@ -893,7 +893,10 @@ describe('graphSyncHandler — a device Defender merges into another', () => {
 
     // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion -- test mock; partial config
     const messages = mockApplyObservations.mock.calls[0][1] as Array<ObservationMessage>;
-    expect(messages.map((message) => message.provenance?.link)).toEqual(['aa11', 'bb22']);
+    expect(messages.map((message) => message.provenance?.link)).toEqual([
+      'https://security.microsoft.com/vulnerabilities/vulnerability/CVE-2026-0001/overview',
+      'https://security.microsoft.com/vulnerabilities/vulnerability/CVE-2026-0001/overview',
+    ]);
   });
 
   it('leaves the survivor\'s asset unreconciled when the merged device is stored without it, its empty list being no fix', async () => {

@@ -116,7 +116,7 @@ describe('The journal of what an observation said', () => {
         cwe: ['CWE-79'],
         severity: { reported: said.level.toUpperCase(), level: said.level, cvss: said.cvss },
         versions: { installed: said.installed, fixed: '2.4.62', fixAvailable: said.fixAvailable },
-        provenance: { product: 'Scanner', run: said.run ?? 'run-1', runName: `Run ${said.run ?? 'run-1'}`, inject: `inject-${said.run ?? 'run-1'}`, link: `https://scanner.example/${said.run ?? 'run-1'}` },
+        provenance: { link: `https://scanner.example/${said.run ?? 'run-1'}` },
       }),
       tags: [...said.tags],
       location: { port: said.port, protocol: 'tcp' },
@@ -176,7 +176,7 @@ describe('The journal of what an observation said', () => {
       expect(new Set(lines.flatMap((line) => (line.field === null ? [] : [line.field])))).toEqual(new Set(['status', 'severity_level', 'cvss_score', 'tags', 'location_port', 'reported_severity', 'fix_available', 'installed_version']));
     });
 
-    it('should write no line for the same message sent again, nor for an older one, nor for a newer one that only moves the run and the dates', async () => {
+    it('should write no line for the same message sent again, nor for an older one, nor for a newer one that only moves the link and the dates', async () => {
       await send(report(at(2), v1));
       const observation = await observationOf('vuln-1');
 
@@ -185,7 +185,7 @@ describe('The journal of what an observation said', () => {
       expect(await linesWrittenBy(() => send(report(at(5), { ...v1, run: 'run-2' })))).toBe(0);
 
       const after = await observationOf('vuln-1');
-      expect(after).toMatchObject({ runId: 'run-2', runName: 'Run run-2', externalReference: 'https://scanner.example/run-2', cvssScore: 7.5 });
+      expect(after).toMatchObject({ link: 'https://scanner.example/run-2', cvssScore: 7.5 });
       expect(await journalOf(observation.id)).toHaveLength(1);
     });
 
@@ -206,11 +206,11 @@ describe('The journal of what an observation said', () => {
       await send(technique(at(1)));
       const observation = await observationOf('test-1');
 
-      await services.withOrigin(connectorOrigin).supportingAssets.applyStatement({ connectorId, pairs: [{ supportingAssetId: assetId, scope: 'scn-1' }], asOf: later(1), reason: 'Not run again' });
+      await services.withOrigin(connectorOrigin).supportingAssets.applyStatement({ connectorId, pairs: [{ supportingAssetId: assetId, campaignId: 'scn-1' }], asOf: later(1), reason: 'Not run again' });
       const [finding] = await db.select().from(assetEvidence).where(eq(assetEvidence.id, observation.assetEvidenceId));
       await services.withOrigin(connectorOrigin).supportingAssets.refreshEvidenceSources({
         connectorId,
-        keys: [{ supportingAssetId: assetId, scope: 'scn-1', mitreTechniqueId: finding.mitreTechniqueId!, expectationType: finding.expectationType!, securityPlatformTypes: [finding.securityPlatformType!] }],
+        keys: [{ supportingAssetId: assetId, campaignId: 'scn-1', mitreTechniqueId: finding.mitreTechniqueId!, expectationType: finding.expectationType!, securityPlatformTypes: [finding.securityPlatformType!] }],
         reportedAt: later(2),
       });
       await services.withOrigin(connectorOrigin).supportingAssets.applyObservations(connectorId, [technique(later(3), 'retired')]);
@@ -397,7 +397,7 @@ describe('The journal of what an observation said', () => {
 
       expect(await linesWrittenBy(() => send(...messages))).toBe(0);
       expect(await linesWrittenBy(() => send(...messages.map((message) => ({ ...message, observedAt: at(2) }))))).toBe(0);
-      expect(await linesWrittenBy(() => services.withOrigin(connectorOrigin).supportingAssets.applyStatement({ connectorId, pairs: [{ supportingAssetId: assetId, scope: 'scn-1' }], asOf: at(0), reason: 'Read whole' }))).toBe(0);
+      expect(await linesWrittenBy(() => services.withOrigin(connectorOrigin).supportingAssets.applyStatement({ connectorId, pairs: [{ supportingAssetId: assetId, campaignId: 'scn-1' }], asOf: at(0), reason: 'Read whole' }))).toBe(0);
     });
 
     it('should write no line from an outside source posting the same messages again', async () => {

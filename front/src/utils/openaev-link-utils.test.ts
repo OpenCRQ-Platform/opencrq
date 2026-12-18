@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { checkVerdictTestLink, injectHasFindingsTab, openaevLink } from './openaev-link-utils';
+import { checkVerdictTestLink, openaevLink } from './openaev-link-utils';
 
 const BASE = 'https://openaev.example.com';
 const TENANT = '2cffad3a-0001-4078-b0e2-ef74274022c3';
@@ -62,18 +62,17 @@ describe('openaevLink', () => {
 
 describe('checkVerdictTestLink', () => {
   const verdict = {
-    injectId: 'inject-1',
-    simulationId: null,
+    link: 'https://openaev.example.com/oa-tenant/admin/atomic_testings/inject-1',
     openaevAssetId: 'asset-1',
     openaevTenantId: TENANT,
     openaevAssetIsEndpoint: true,
     injectGone: false,
   };
 
-  it('opens the page of the test that produced the verdict, which has no Findings tab', () => {
-    expect(checkVerdictTestLink(BASE, verdict)).toBe(`${BASE}/${TENANT}/admin/atomic_testings/inject-1`);
-    expect(checkVerdictTestLink(BASE, { ...verdict, simulationId: 'simulation-1' }))
-      .toBe(`${BASE}/${TENANT}/admin/simulations/simulation-1/injects/inject-1`);
+  it('opens the result the verdict carries, and nothing when it is not a web address', () => {
+    expect(checkVerdictTestLink(BASE, verdict)).toBe('https://openaev.example.com/oa-tenant/admin/atomic_testings/inject-1');
+    expect(checkVerdictTestLink(BASE, { ...verdict, link: null })).toBeNull();
+    expect(checkVerdictTestLink(BASE, { ...verdict, link: 'javascript:alert(1)' })).toBeNull();
   });
 
   it('opens the asset once the test is gone', () => {
@@ -82,13 +81,5 @@ describe('checkVerdictTestLink', () => {
 
   it('builds nothing once the test is gone and the asset has no page of its own', () => {
     expect(checkVerdictTestLink(BASE, { ...verdict, injectGone: true, openaevAssetIsEndpoint: false })).toBeNull();
-  });
-});
-
-describe('injectHasFindingsTab', () => {
-  it('gives the post-quantum TLS check\'s inject no Findings tab, and every other one its tab', () => {
-    expect(injectHasFindingsTab('tls-pqc')).toBe(false);
-    expect(injectHasFindingsTab(null)).toBe(true);
-    expect(injectHasFindingsTab('scanner')).toBe(true);
   });
 });

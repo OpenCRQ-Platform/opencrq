@@ -16,7 +16,7 @@ export interface CurrentObservation {
 
 export interface EvidenceSourceKey {
   supportingAssetId: string,
-  scope: string,
+  campaignId: string,
   mitreTechniqueId: string,
   expectationType: ExpectationType,
   securityPlatformTypes: Array<string>,
@@ -28,6 +28,12 @@ export interface ScopePair {
   scope: string,
 }
 
+/** An (OpenCRQ asset, campaign) pair: the campaign is the OpenAEV scenario an attack was played in. */
+export interface CampaignPair {
+  supportingAssetId: string,
+  campaignId: string,
+}
+
 /** The service methods the retirement calls, as plain functions so a test can hand them over as `vi.fn()`. */
 export interface RetirementServices {
   openaevConnector: {
@@ -35,7 +41,7 @@ export interface RetirementServices {
   },
   supportingAssets: {
     refreshEvidenceSources: (input: { connectorId: string, keys: Array<EvidenceSourceKey>, reportedAt: Date }) => Promise<number>,
-    applyStatement: (input: { connectorId: string, pairs: Array<ScopePair>, asOf: Date, reason: string }) => Promise<number>,
+    applyStatement: (input: { connectorId: string, pairs: Array<ScopePair | CampaignPair>, asOf: Date, reason: string }) => Promise<number>,
   },
   mitreAttack: {
     getTechniqueIdsByExternalIds: (externalIds: Array<string>) => Promise<Map<string, string>>,
@@ -50,15 +56,15 @@ export interface RetireAttackEvidenceDeps {
   /** (OpenAEV asset, scenario) pairs whose mirror documents are judged; a pair whose asset the map does not know is ignored. */
   mirrorPairs: ReadonlyArray<ObservationPair>,
   /** Pairs already in OpenCRQ ids that are enumerated and judged like the mirror pairs. */
-  extraScopePairs: ReadonlyArray<ScopePair>,
+  extraCampaignPairs: ReadonlyArray<CampaignPair>,
   now: () => Date,
 }
 
 /**
- * Retires the attack evidence a read no longer stands behind, over a set of (asset, scenario) pairs.
+ * Retires the attack evidence a read no longer stands behind, over a set of (asset, campaign) pairs, the campaign being the scenario.
  *
- * The pairs to state are the resolvable `mirrorPairs` plus `extraScopePairs`, each under its
- * scenario as scope, at an instant of the retirement's own, taken once. Each is judged on the
+ * The pairs to state are the resolvable `mirrorPairs` plus `extraCampaignPairs`, each under its
+ * scenario as campaign, at an instant of the retirement's own, taken once. Each is judged on the
  * documents of every OpenAEV asset that maps to its OpenCRQ asset, since several OpenAEV assets can
  * be folded onto one. Every document still current for those pairs (`findCurrentObservations`) has
  * the sources of the platform types its evidence was written with kept alive
@@ -72,15 +78,15 @@ export interface RetireAttackEvidenceDeps {
 export const retireAttackEvidence = async (deps: RetireAttackEvidenceDeps): Promise<number> => {
   const { svc, connectorId, assetIdMap, now } = deps;
 
-  const enumerated = new Map<string, ScopePair>();
+  const enumerated = new Map<string, CampaignPair>();
   for (const pair of deps.mirrorPairs) {
     const supportingAssetId = assetIdMap.get(pair.sourceAssetId);
     if (supportingAssetId !== undefined) {
-      enumerated.set(`${supportingAssetId}\u0000${pair.scenarioId}`, { supportingAssetId, scope: pair.scenarioId });
+      enumerated.set(`${supportingAssetId}\u0000${pair.scenarioId}`, { supportingAssetId, campaignId: pair.scenarioId });
     }
   }
-  for (const pair of deps.extraScopePairs) {
-    enumerated.set(`${pair.supportingAssetId}\u0000${pair.scope}`, pair);
+  for (const pair of deps.extraCampaignPairs) {
+    enumerated.set(`${pair.supportingAssetId}\u0000${pair.campaignId}`, pair);
   }
   if (enumerated.size === 0) {
     return 0;
@@ -90,9 +96,9 @@ export const retireAttackEvidence = async (deps: RetireAttackEvidenceDeps): Prom
 
   const sourceAssetIdsBySupportingAssetId = sourceAssetIdsBySupportingAsset(assetIdMap);
   const judgedPairs = new Map<string, ObservationPair>();
-  for (const { supportingAssetId, scope } of enumerated.values()) {
+  for (const { supportingAssetId, campaignId } of enumerated.values()) {
     for (const sourceAssetId of sourceAssetIdsBySupportingAssetId.get(supportingAssetId) ?? []) {
-      judgedPairs.set(`${sourceAssetId}\u0000${scope}`, { sourceAssetId, scenarioId: scope });
+      judgedPairs.set(`${sourceAssetId}\u0000${campaignId}`, { sourceAssetId, scenarioId: campaignId });
     }
   }
 
@@ -115,7 +121,7 @@ export const retireAttackEvidence = async (deps: RetireAttackEvidenceDeps): Prom
         const securityPlatformTypes = new Set([...(keys.get(keyId)?.securityPlatformTypes ?? []), ...(observation.evidencePlatformTypes ?? [])]);
         keys.set(keyId, {
           supportingAssetId,
-          scope: observation.scenarioId,
+          campaignId: observation.scenarioId,
           mitreTechniqueId,
           expectationType,
           securityPlatformTypes: [...securityPlatformTypes],

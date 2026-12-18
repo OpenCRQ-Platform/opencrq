@@ -48,8 +48,8 @@ export const fitDefenceFamily = (family: string): string => {
  * A connector's message cut to the bounds of the schema, so a value a source reads past a bound is
  * cut and never refused: a CWE or a technique id the schema would refuse is left out, every text
  * and list is cut to its length and loses any U+0000, a technique id read in lower case or padded is
- * read as the id it spells. The id and the location are left as they are, since cutting a key or a
- * port would make another observation.
+ * read as the id it spells. The id, the campaign's id and the location are left as they are, since
+ * cutting a key or a port would make another observation.
  */
 export const fitObservationMessage = (message: ObservationMessage): ObservationMessage => {
   const { subject, tests, software } = message;
@@ -68,9 +68,13 @@ export const fitObservationMessage = (message: ObservationMessage): ObservationM
       defenceFamily: typeof tests.defenceFamily === 'string' ? fitDefenceFamily(clean(tests.defenceFamily)) : tests.defenceFamily,
     },
     scope: message.scope === undefined ? undefined : clean(message.scope).slice(0, OBSERVATION_TEXT_MAX_LENGTH),
-    provenance: message.provenance === undefined ? undefined : Object.fromEntries(
-      Object.entries(message.provenance).map(([key, value]) => [key, cut(value, OBSERVATION_TEXT_MAX_LENGTH)]),
-    ),
+    provenance: message.provenance === undefined ? undefined : {
+      ...message.provenance,
+      campaign: message.provenance.campaign === undefined || message.provenance.campaign === null
+        ? message.provenance.campaign
+        : { ...message.provenance.campaign, name: cut(message.provenance.campaign.name, OBSERVATION_TEXT_MAX_LENGTH) },
+      link: cut(message.provenance.link, OBSERVATION_TEXT_MAX_LENGTH),
+    },
     severity: message.severity === undefined ? undefined : { ...message.severity, reported: cut(message.severity.reported, OBSERVATION_SHORT_TEXT_MAX_LENGTH) },
     software: software?.slice(0, OBSERVATION_SOFTWARE_MAX).map((item) => ({
       vendor: cut(item.vendor, OBSERVATION_SOFTWARE_TEXT_MAX_LENGTH),

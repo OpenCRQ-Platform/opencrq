@@ -64,7 +64,6 @@ const timelineRow = (overrides: Partial<EvidenceTimelineRow> = {}): EvidenceTime
   expectationType: 'prevention',
   securityPlatformType: 'EDR',
   sourceScenarioId: 'scenario-1',
-  sourceSimulationId: 'simulation-1',
   evaluatedAt: daysAgo(10),
   onHost: true,
   verdicts: [{ id: 'history-1', state: 'dismissed', observedAt: daysAgo(10), recordedAt: daysAgo(10) }],

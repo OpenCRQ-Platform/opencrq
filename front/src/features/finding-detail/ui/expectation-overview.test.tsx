@@ -71,16 +71,13 @@ const FINDING = {
   evaluatedAt: new Date('2026-12-06T10:00:00Z'),
   sourceScenarioId: 'scenario-1',
   sourceScenarioName: 'Encoded PowerShell execution',
-  sourceSimulationId: 'simulation-1',
-  sourceInjectId: 'inject-1',
   currentState: 'applicable',
   history: [],
   sources: [{
     source: 'openaev',
     connectorId: 'connector-1',
     sourceFindingId: 'scenario-scenario-1',
-    externalReference: null,
-    openaevTenantId: 'oaev-tenant',
+    link: 'https://openaev.example/oaev-tenant/admin/simulations/simulation-1/injects/inject-1/findings',
     reason: 'Not prevented by EDR',
   }],
 };
@@ -154,6 +151,13 @@ describe('ExpectationOverview', () => {
     expect(screen.queryByText('inject-1')).toBeNull();
     expect(screen.queryByText('simulation-1')).toBeNull();
     expect(screen.queryByText('scenario-1')).toBeNull();
+  });
+
+  it('should show no link to the test when its source sent none or text that is not a web address', async () => {
+    renderOverview({ 'supportingAssets.getEvidenceDetail': { ...FINDING, sources: [{ ...FINDING.sources[0], link: 'javascript:alert(1)' }] } });
+
+    expect(await screen.findByText('What it counts against')).toBeTruthy();
+    expect(screen.queryByText('Open the test in OpenAEV')).toBeNull();
   });
 
   it('should name the control the platform is read into and what the result does to it on this asset', async () => {

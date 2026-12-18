@@ -1415,9 +1415,8 @@ export interface ThirdPartyEndpointCheck {
   checkedAt: Date,
   /** Its result for the measured control, the one the scenarios' pricing counts; null while no run counts for it. */
   counted: { verdict: 'passed' | 'failed', checkedAt: Date } | null,
-  /** The OpenAEV test behind the verdict and the asset it ran on. */
-  injectId: string,
-  simulationId: string | null,
+  /** Where OpenAEV shows the test behind the verdict, null when it names none, and the asset it ran on. */
+  link: string | null,
   openaevAssetId: string,
   /** `null` once the connector no longer registers the asset. */
   openaevTenantId: string | null,
@@ -2387,8 +2386,7 @@ export const crqIndicatorsService = defineService(
               verdict: row.verdict,
               checkedAt: row.checkedAt,
               counted: counted === undefined ? null : { verdict: counted.verdict, checkedAt: counted.checkedAt },
-              injectId: row.injectId,
-              simulationId: row.simulationId,
+              link: row.link,
               openaevAssetId: row.openaevAssetId,
               openaevTenantId: row.openaevTenantId,
               openaevAssetIsEndpoint: row.openaevAssetIsEndpoint,

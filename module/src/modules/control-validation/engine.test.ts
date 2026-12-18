@@ -61,7 +61,6 @@ const row = (overrides: Partial<ValidationEvidenceRow> = {}): ValidationEvidence
   expectationType: 'prevention',
   securityPlatformType: 'XDR',
   sourceScenarioId: 'scenario-1',
-  sourceSimulationId: 'simulation-1',
   evaluatedAt: daysAgo(1),
   runVerdict: 'dismissed',
   runAt: daysAgo(1),
@@ -246,11 +245,11 @@ describe('control validation derivation', () => {
       expect(controls[0].cells[0]).toMatchObject({ totalVotes: 1, validatedVotes: 1 });
     });
 
-    it('lets two scenario-less simulations vote apart, so one failure does not erase the other', () => {
+    it('lets two campaigns vote apart, so one failure does not erase the other', () => {
       const controls = derive({
         rows: [
-          row({ sourceScenarioId: null, sourceSimulationId: 'simulation-1' }),
-          row({ sourceScenarioId: null, sourceSimulationId: 'simulation-2', runVerdict: 'applicable' }),
+          row({ sourceScenarioId: 'campaign-1' }),
+          row({ sourceScenarioId: 'campaign-2', runVerdict: 'applicable' }),
         ],
         edges: [edge(CAP_EDR, T1078)],
       });
@@ -258,11 +257,11 @@ describe('control validation derivation', () => {
       expect(controls[0].cells[0]).toMatchObject({ totalVotes: 2, validatedVotes: 1 });
     });
 
-    it('keeps rows of one scenario-less simulation in a single vote', () => {
+    it('keeps the rows that name no campaign in a single vote', () => {
       const controls = derive({
         rows: [
-          row({ sourceScenarioId: null, sourceSimulationId: 'simulation-1', supportingAssetId: 'asset-1' }),
-          row({ sourceScenarioId: null, sourceSimulationId: 'simulation-1', supportingAssetId: 'asset-2' }),
+          row({ sourceScenarioId: null, supportingAssetId: 'asset-1' }),
+          row({ sourceScenarioId: null, supportingAssetId: 'asset-2' }),
         ],
         edges: [edge(CAP_EDR, T1078)],
       });

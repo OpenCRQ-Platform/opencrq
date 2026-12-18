@@ -24,6 +24,7 @@ const CVE_CODE = /^CVE-\d{4}-\d+$/;
 
 export const OBSERVATION_TEXT_MAX_LENGTH = 2048;
 export const OBSERVATION_SHORT_TEXT_MAX_LENGTH = 64;
+export const OBSERVATION_CAMPAIGN_ID_MAX_LENGTH = 256;
 export const OBSERVATION_DEFENCE_FAMILY_MAX_LENGTH = 256;
 export const OBSERVATION_VERSION_MAX_LENGTH = 256;
 export const OBSERVATION_SOFTWARE_MAX = 256;
@@ -137,12 +138,10 @@ export const observationMessageSchema = z.strictObject({
     url: textValue().nullable().optional(),
   }).optional(),
   provenance: z.strictObject({
-    scenario: text(),
-    inject: text(),
-    injectorContract: text(),
-    run: text(),
-    runName: text(),
-    product: text(),
+    campaign: z.strictObject({
+      id: textValue().min(1).max(OBSERVATION_CAMPAIGN_ID_MAX_LENGTH),
+      name: text(),
+    }).nullable().optional(),
     link: text(),
   }).optional(),
   severity: z.strictObject({

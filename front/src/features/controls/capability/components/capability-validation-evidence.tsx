@@ -16,8 +16,7 @@ import { DataPageLayout } from '../../../../components/ui/data-page-layout';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../../../components/ui/select';
 import { usePersistedPageSize, usePersistedSorting, useUrlListFilters } from '../../../../hooks';
 import { useTRPC } from '../../../../lib';
-import { cn, formatDate, formatNumber } from '../../../../utils';
-import { buildLinks } from '../../../supporting-assets/connectors-utils';
+import { cn, formatDate, formatNumber, sourceLinkOf } from '../../../../utils';
 import { capabilityValidationEvidenceListSearchSchema } from '../capability-validation-evidence-list-search';
 import { FunctionBadge, functionLabel } from '../ui/function-badge';
 import { ValidationStateBadge } from '../ui/validation-state-badge';
@@ -28,7 +27,6 @@ interface CapabilityValidationEvidenceProps {
   capabilityId: string,
   /** Read-only reference rows of the control, used to name the family behind its integration key. */
   securityPlatformFamilies: Array<SecurityPlatformFamily>,
-  openaevUrl: string | null,
 }
 
 type EvidenceRow = ValidationEvidenceLine & { id: string }
@@ -53,7 +51,6 @@ const assetRatioLabel = (capabilityFunction: CapabilityFunction, validatedCount:
 export const CapabilityValidationEvidence = ({
   capabilityId,
   securityPlatformFamilies,
-  openaevUrl,
 }: CapabilityValidationEvidenceProps): ReactNode => {
   const trpc = useTRPC();
   const { organizationId } = useParams({ strict: false });
@@ -85,7 +82,7 @@ export const CapabilityValidationEvidence = ({
   // Technique, function, family and vote key: the key the server derives the line on.
   const rows: Array<EvidenceRow> = (data?.items ?? []).map((line) => ({
     ...line,
-    id: `${line.techniqueId}:${line.function}:${line.securityPlatformType}:${line.scenarioId ?? line.simulationId ?? ''}`,
+    id: `${line.techniqueId}:${line.function}:${line.securityPlatformType}:${line.scenarioId ?? line.link ?? ''}`,
   }));
 
   const columns: Array<ColumnDefWithOptionsHeader<EvidenceRow, unknown>> = [
@@ -162,24 +159,13 @@ export const CapabilityValidationEvidence = ({
     },
     {
       id: 'source',
-      accessorKey: 'simulationId',
+      accessorKey: 'link',
       header: '',
       size: 160,
       enableSorting: false,
       cell: ({ row }) => {
-        // Technique expectation evidence is written by the OpenAEV sync alone, so the line needs no
-        // connector of its own to know which product to link into.
-        const links = buildLinks({
-          connectorSource: 'openaev',
-          sourceScenarioId: row.original.scenarioId,
-          sourceSimulationId: row.original.simulationId,
-          sourceInjectId: row.original.injectId,
-          sourceFindingId: null,
-          openaevUrl,
-          openaevTenantId: row.original.openaevTenantId,
-        });
-        const link = links.inject ?? links.simulation;
-        if (link === undefined) {
+        const link = sourceLinkOf(row.original.link);
+        if (link === null) {
           return null;
         }
         return (

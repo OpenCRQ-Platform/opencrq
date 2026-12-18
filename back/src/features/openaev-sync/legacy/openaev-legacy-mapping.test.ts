@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { ObservationMessage } from '@app/module';
 import { parseObservationMessage } from '@app/module';
 import type { InjectExpectationOutput, InjectExpectationResult, OpenaevCveRawRow, RelatedFindingOutput } from './openaev-legacy-types';
+import { openaevLinker } from '../openaev-mapping-utils';
 import {
   aggregateByPlatformType,
   buildCveMessages,
@@ -10,6 +11,8 @@ import {
   collectCveRawRows,
   cveIdentifierOf,
 } from './openaev-legacy-mapping';
+
+const linkTo = openaevLinker('https://openaev.example.com', 'tenant-1');
 
 // The fixtures name assets by short labels, where a message names an OpenCRQ asset by its UUID.
 const parsed = (message: ObservationMessage) => parseObservationMessage({ ...message, asset: { assetId: '0193f2a0-0000-7000-8000-000000000001' } });
@@ -265,6 +268,7 @@ describe('buildExpectationMessages', () => {
   });
 
   const baseParams = {
+    linkTo,
     assetIdMap: new Map([['asset-1', 'sa-1']]),
     exerciseInjectPatterns: new Map([['inject-1', ['T1110.001']]]),
     techniqueNames: new Map([['T1110.001', 'Password Guessing']]),
@@ -272,24 +276,16 @@ describe('buildExpectationMessages', () => {
     scenarioName: 'Credential Harvesting',
     exerciseId: 'ex-1',
     exerciseUpdatedAt: null as string | null,
-    exerciseName: null as string | null,
   };
   const family = (rows: ReadonlyArray<ObservationMessage>, name: string) => rows.find((row) => row.tests?.defenceFamily === name);
 
-  it('words the verdict by its family alone, the simulation going to the provenance by id and by name', () => {
-    const [row] = buildExpectationMessages({ ...baseParams, exerciseName: 'Ransomware Drill', relevant: [expectation()] });
-    expect(row).toMatchObject({ evidence: 'Not detected by SIEM', provenance: { scenario: 'Credential Harvesting', run: 'ex-1', runName: 'Ransomware Drill', inject: 'inject-1' } });
-  });
-
-  it('carries the injector contract of each expectation\'s inject, and none for an inject that names none', () => {
-    const rows = buildExpectationMessages({
-      ...baseParams,
-      exerciseInjectPatterns: new Map([['inject-1', ['T1110.001']], ['inject-2', ['T1110.001']]]),
-      injectorContractIdMap: new Map([['inject-1', 'contract-a']]),
-      relevant: [expectation(), expectation({ inject_expectation_id: 'exp-2', inject_expectation_inject: 'inject-2' })],
+  it('words the verdict by its family alone, the scenario being the campaign and the inject its link', () => {
+    const [row] = buildExpectationMessages({ ...baseParams, relevant: [expectation()] });
+    expect(row).toMatchObject({
+      evidence: 'Not detected by SIEM',
+      provenance: { campaign: { id: 'scenario-1', name: 'Credential Harvesting' }, link: 'https://openaev.example.com/tenant-1/admin/simulations/ex-1/injects/inject-1/findings' },
     });
-
-    expect(rows.map((row) => `${row.provenance?.inject}:${row.provenance?.injectorContract}`)).toEqual(['inject-1:contract-a', 'inject-2:null']);
+    expect(row).not.toHaveProperty('scope');
   });
 
   it('skips expectations whose asset has no resolved supporting asset', () => {
@@ -410,7 +406,7 @@ describe('buildExpectationMessages', () => {
   it('keys the message by the OpenAEV asset, the technique, the expectation type, the platform and the scenario, never the expectation id', () => {
     const rows = buildExpectationMessages({ ...baseParams, relevant: [expectation({ inject_expectation_id: 'exp-42' })] });
     expect(rows[0].id).toBe('asset-1:T1110.001:detection:SIEM:scenario-1');
-    expect(rows[0].scope).toBe('scenario-1');
+    expect(rows[0].provenance?.campaign?.id).toBe('scenario-1');
   });
 
   it('dates the message by exerciseUpdatedAt when provided', () => {
@@ -427,6 +423,7 @@ describe('buildExpectationMessages', () => {
 
 describe('buildCveMessages', () => {
   const baseParams = {
+    linkTo,
     heldCves: new Set(['CVE-2024-1234']),
     cveAssetIdMap: new Map([['asset-1', 'sa-1']]),
   };
@@ -450,7 +447,7 @@ describe('buildCveMessages', () => {
     expect(rows).toHaveLength(0);
   });
 
-  it('sends an open CVE scoped by the OpenAEV asset, with its simulation and inject', () => {
+  it('sends an open CVE scoped by the OpenAEV asset, with a link to its finding', () => {
     const rows = buildCveMessages({ ...baseParams, rawCveRows: [rawRow] });
     expect(rows).toEqual([
       expect.objectContaining({
@@ -459,7 +456,7 @@ describe('buildCveMessages', () => {
         subject: { code: 'CVE-2024-1234' },
         status: 'open',
         scope: 'asset-1',
-        provenance: { run: 'ex-1', runName: null, inject: 'inject-1', link: 'finding-1' },
+        provenance: { link: 'https://openaev.example.com/tenant-1/admin/findings?open=finding-1' },
         // Stable across replays, unlike the finding id OpenAEV rebuilds with every inject.
         id: 'asset-1:CVE-2024-1234',
       }),
@@ -476,15 +473,5 @@ describe('buildCveMessages', () => {
     const before = new Date();
     const rows = buildCveMessages({ ...baseParams, rawCveRows: [rawRow] });
     expect(new Date(rows[0].observedAt ?? 0).getTime()).toBeGreaterThanOrEqual(before.getTime());
-  });
-
-  it('names the simulation in the provenance, by id and by name, never in the evidence', () => {
-    const rows = buildCveMessages({ ...baseParams, rawCveRows: [{ ...rawRow, simulationId: 'ex-1', simulationName: 'Ransomware Drill' }] });
-    expect(rows[0]).toMatchObject({ provenance: { run: 'ex-1', runName: 'Ransomware Drill' }, evidence: 'Reported by OpenAEV' });
-  });
-
-  it('names no run for an atomic test row', () => {
-    const rows = buildCveMessages({ ...baseParams, rawCveRows: [{ ...rawRow, simulationId: null, simulationName: null }] });
-    expect(rows[0]).toMatchObject({ provenance: { run: null, runName: null }, evidence: 'Reported by OpenAEV' });
   });
 });

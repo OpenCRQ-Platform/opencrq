@@ -26,6 +26,8 @@ import {
   OBSERVATION_TECHNIQUE_ID,
   TLS_PQC_INJECTOR_TYPE,
 } from '@app/module';
+import type { OpenaevObject } from '@app/utils';
+import { openaevLink } from '@app/utils';
 import type {
   AiTargetAsset,
   AssetInventoryRow,
@@ -36,7 +38,6 @@ import type {
   OpenaevUser,
   VulnerabilityObservation,
 } from './openaev-types';
-import type { OpenaevInjectResult } from './openaev-tls-pqc';
 
 const isAssetCategory = (value: string): value is AssetCategory =>
   (ASSET_CATEGORY_VALUES as ReadonlyArray<string>).includes(value);
@@ -472,18 +473,37 @@ export interface TechniqueTest {
   isExposed: boolean,
   scenarioId: string,
   scenarioName: string | null,
-  simulationId: string | null,
-  simulationName: string | null,
-  injectId: string | null,
-  injectorContractId: string | null,
+  /** Where the result is read at OpenAEV: its inject, else its simulation, else nowhere. */
+  link: string | null,
   reason: string,
 }
 
 /** Whether OpenAEV's id for a technique is one a message can carry, an ATT&CK technique id. */
 export const isAttackTechniqueId = (externalId: string): boolean => OBSERVATION_TECHNIQUE_ID.test(externalId);
 
+/** Builds the URL of an OpenAEV object in the OpenAEV tenant being read; `null` when no browser URL is known. */
+export type OpenaevLinker = (object: OpenaevObject) => string | null;
+
+export const openaevLinker = (browserUrl: string | null, openaevTenantId: string): OpenaevLinker =>
+  (object) => openaevLink(browserUrl, openaevTenantId, object);
+
+/** The page of a technique test: its inject in its simulation, the simulation when the inject is gone, else none. */
+export const techniqueTestLink = (
+  linkTo: OpenaevLinker,
+  ids: { injectId: string | null, simulationId: string | null },
+): string | null => {
+  if (ids.injectId !== null) {
+    return linkTo({ kind: 'inject', injectId: ids.injectId, simulationId: ids.simulationId, findingsTab: true });
+  }
+  return ids.simulationId === null ? null : linkTo({ kind: 'simulation', simulationId: ids.simulationId });
+};
+
+/** The page of the OpenAEV finding a CVE or a weakness comes from. */
+export const findingLink = (linkTo: OpenaevLinker, findingId: string | null): string | null =>
+  findingId === null ? null : linkTo({ kind: 'finding', findingId });
+
 /**
- * The message of a technique test, scoped by its scenario, the unit a defence test is voted in. Its
+ * The message of a technique test, played in its scenario, the campaign a defence test is voted in. Its
  * code tells two tests of one technique apart by their expectation and security platform types, the
  * platform type cut as the message carries it so the code and the family agree. It votes on the
  * controls the family implements.
@@ -500,14 +520,13 @@ export const techniqueTestMessage = (test: TechniqueTest): ObservationMessage =>
     tests: { techniques: [test.technique.externalId], function: TESTED_FUNCTIONS[test.expectationType], defenceFamily },
     result: test.isExposed ? 'fail' : 'pass',
     status: 'open',
-    scope: test.scenarioId,
-    provenance: { scenario: test.scenarioName, run: test.simulationId, runName: test.simulationName, inject: test.injectId, injectorContract: test.injectorContractId },
+    provenance: { campaign: { id: test.scenarioId, name: test.scenarioName }, link: test.link },
     evidence: test.reason,
     effects: defenceFamilyEffects(defenceFamily),
   };
 };
 
-/** The verdict of a CVE or a weakness OpenAEV reports, the run it came from being named apart. */
+/** The verdict of a CVE or a weakness OpenAEV reports. */
 const REPORTED_BY_OPENAEV = 'Reported by OpenAEV';
 
 /** The message of a CVE OpenAEV found on an asset, keyed and scoped by the id OpenAEV gives the asset. */
@@ -516,13 +535,10 @@ export const openaevCveMessage = (finding: {
   assetId: string,
   cve: string,
   observedAt: Date,
-  simulationId: string | null,
-  simulationName: string | null,
-  injectId: string | null,
-  findingId: string | null,
+  link: string | null,
 }): ObservationMessage => ({
   version: OBSERVATION_MESSAGE_VERSION,
-  // Stable across replays, unlike OpenAEV's own finding id, which is new every run and is the deep link.
+  // Stable across replays, unlike OpenAEV's own finding id, which is new every run and is the link.
   id: `${finding.openaevAssetId}:${finding.cve}`,
   observedAt: finding.observedAt,
   asset: { assetId: finding.assetId },
@@ -530,7 +546,7 @@ export const openaevCveMessage = (finding: {
   subject: { code: finding.cve },
   status: 'open',
   scope: finding.openaevAssetId,
-  provenance: { run: finding.simulationId, runName: finding.simulationName, inject: finding.injectId, link: finding.findingId },
+  provenance: { link: finding.link },
   evidence: REPORTED_BY_OPENAEV,
 });
 
@@ -546,16 +562,17 @@ export const openaevCveMessage = (finding: {
  * per-type verdict to look up, follows `expectation_status` (anything but `SUCCESS`, `PARTIAL`
  * included, fails).
  *
- * The id is `expectationObservationId` and the scope the scenario, so every replay of it lands on the
- * same finding. A simulation or inject OpenAEV pruned stays `null`.
+ * The id is `expectationObservationId` and the campaign the scenario, so every replay of it lands on
+ * the same finding. A simulation or inject OpenAEV pruned leaves a link to what remains of them.
  */
 export const buildAttackMessages = (params: {
   observations: ReadonlyArray<AttackObservation>,
+  linkTo: OpenaevLinker,
   assetIdMap: ReadonlyMap<string, string>,
   techniqueNames: ReadonlyMap<string, string>,
   onSkippedTechnique?: (externalId: string) => void,
 }): Array<ObservationMessage> => {
-  const { observations, assetIdMap, techniqueNames, onSkippedTechnique } = params;
+  const { observations, linkTo, assetIdMap, techniqueNames, onSkippedTechnique } = params;
   const messages: Array<ObservationMessage> = [];
 
   for (const observation of observations) {
@@ -604,10 +621,7 @@ export const buildAttackMessages = (params: {
         isExposed,
         scenarioId: observation.scenario_id,
         scenarioName: observation.scenario_name,
-        simulationId: observation.last_simulation_id,
-        simulationName: observation.last_simulation_name,
-        injectId: observation.last_inject_id,
-        injectorContractId: null,
+        link: techniqueTestLink(linkTo, { injectId: observation.last_inject_id, simulationId: observation.last_simulation_id }),
         reason: `${verb} by ${securityPlatformType}`,
       }));
     }
@@ -615,39 +629,6 @@ export const buildAttackMessages = (params: {
 
   return messages;
 };
-
-export const injectorContractsOf = (injects: ReadonlyArray<OpenaevInjectResult>): Map<string, string> => {
-  const contracts = new Map<string, string>();
-  for (const inject of injects) {
-    const contractId = inject.inject_injector_contract?.injector_contract_id;
-    if (contractId) {
-      contracts.set(inject.inject_id, contractId);
-    }
-  }
-  return contracts;
-};
-
-/** The simulation and inject a message names, when it names both. */
-const injectOf = (message: ObservationMessage): { run: string, inject: string } | null => {
-  const run = message.provenance?.run ?? null;
-  const inject = message.provenance?.inject ?? null;
-  return run === null || inject === null ? null : { run, inject };
-};
-
-export const simulationsOfInjects = (messages: ReadonlyArray<ObservationMessage>): Array<string> => [...new Set(
-  messages.flatMap((message) => injectOf(message)?.run ?? []),
-)];
-
-export const withInjectorContracts = (
-  messages: ReadonlyArray<ObservationMessage>,
-  contractsBySimulation: ReadonlyMap<string, ReadonlyMap<string, string>>,
-): Array<ObservationMessage> => messages.map((message) => {
-  const named = injectOf(message);
-  return {
-    ...message,
-    provenance: { ...message.provenance, injectorContract: named === null ? null : contractsBySimulation.get(named.run)?.get(named.inject) ?? null },
-  };
-});
 
 /**
  * The CVE identifier a vulnerability observation names: `finding_type` equal to `cve` in any case and
@@ -672,10 +653,11 @@ export const cveIdentifierOfObservation = (observation: VulnerabilityObservation
  */
 export const buildVulnerabilityMessages = (params: {
   observations: ReadonlyArray<VulnerabilityObservation>,
+  linkTo: OpenaevLinker,
   heldCves: ReadonlySet<string>,
   assetIdMap: ReadonlyMap<string, string>,
 }): Array<ObservationMessage> => {
-  const { observations, heldCves, assetIdMap } = params;
+  const { observations, linkTo, heldCves, assetIdMap } = params;
   const messages: Array<ObservationMessage> = [];
 
   for (const observation of observations) {
@@ -692,10 +674,7 @@ export const buildVulnerabilityMessages = (params: {
       assetId: supportingAssetId,
       cve: cveIdentifier,
       observedAt: new Date(observation.last_verified_at),
-      simulationId: observation.last_simulation_id,
-      simulationName: observation.last_simulation_name,
-      injectId: null,
-      findingId: observation.last_finding_id,
+      link: findingLink(linkTo, observation.last_finding_id),
     }));
   }
 
@@ -730,9 +709,10 @@ export const weaknessOfObservation = (observation: VulnerabilityObservation): st
  */
 export const buildWeaknessMessages = (params: {
   observations: ReadonlyArray<VulnerabilityObservation>,
+  linkTo: OpenaevLinker,
   assetIdMap: ReadonlyMap<string, string>,
 }): Array<ObservationMessage> => {
-  const { observations, assetIdMap } = params;
+  const { observations, linkTo, assetIdMap } = params;
   const messages = new Map<string, ObservationMessage>();
   for (const observation of observations) {
     const weakness = weaknessOfObservation(observation);
@@ -753,7 +733,7 @@ export const buildWeaknessMessages = (params: {
       subject: { name: weakness },
       status: 'open',
       scope: observation.asset_id,
-      provenance: { run: observation.last_simulation_id, runName: observation.last_simulation_name, link: observation.last_finding_id },
+      provenance: { link: findingLink(linkTo, observation.last_finding_id) },
       evidence: REPORTED_BY_OPENAEV,
     });
   }

@@ -13,7 +13,7 @@ import { useTRPC } from '../../../lib';
 import { formatDate, getAssetCategoryLabel, getExpectationTypeLabel } from '../../../utils';
 import { assetNameDisplay } from '../../../utils/asset-name-utils';
 import { stateDurationLabel } from '../../finding-score';
-import { buildLinks, hasLiveConnectorSource } from '../../supporting-assets/connectors-utils';
+import { hasLiveConnectorSource } from '../../supporting-assets/connectors-utils';
 import { getFindingStateSince } from '../../supporting-assets/finding-dates-utils';
 import { latestIsDecision } from '../finding-cause-utils';
 import { countedControlOf, ownResultOf } from '../expectation-reading-utils';
@@ -102,18 +102,7 @@ export const ExpectationFindingDossier: FunctionComponent<ExpectationFindingDoss
   const { expectationType } = finding;
   const latest = finding.history.at(-1);
   const state = finding.currentState ?? 'applicable';
-  // Sources come back oldest-first, so the one shown does not change between two identical requests.
-  const primarySource = finding.sources.at(0) ?? null;
-  const rerunLink = rerunLinkOf(buildLinks({
-    connectorSource: primarySource?.source ?? null,
-    sourceScenarioId: finding.sourceScenarioId,
-    sourceSimulationId: finding.sourceSimulationId,
-    sourceInjectId: finding.sourceInjectId,
-    sourceFindingId: primarySource?.sourceFindingId ?? null,
-    externalReference: primarySource?.externalReference ?? null,
-    openaevUrl: connectorsStatus?.openaev.url ?? null,
-    openaevTenantId: primarySource?.openaevTenantId ?? null,
-  }));
+  const rerunLink = rerunLinkOf(connectorsStatus?.openaev.url ?? null, finding.sourceScenarioId);
   const own = reading == null ? { result: null } : ownResultOf(reading);
   const subtitle = reading === undefined || own === null ? null : expectationOutcomeLabel(expectationType, own.result?.verdict ?? null);
   const categoryLabel = finding.assetCategoryId === null ? null : getAssetCategoryLabel(finding.assetCategoryId);

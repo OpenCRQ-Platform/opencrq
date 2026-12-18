@@ -47,7 +47,6 @@ describe('Expectation finding reading', () => {
       expectationType?: 'detection' | 'prevention',
       securityPlatformType?: string,
       scenarioId?: string,
-      injectId?: string | null,
       at?: Date,
     } = {},
   ): Promise<string> => {
@@ -62,8 +61,6 @@ describe('Expectation finding reading', () => {
       securityPlatformType: options.securityPlatformType ?? ISPM,
       sourceScenarioId: options.scenarioId ?? 'scenario-1',
       sourceScenarioName: 'Password spraying drill',
-      sourceSimulationId: 'simulation-1',
-      sourceInjectId: options.injectId === undefined ? 'inject-1' : options.injectId,
       evaluatedAt: at,
     }]));
     await insertSyncedVerdict(evidenceId, state, at);
@@ -82,19 +79,19 @@ describe('Expectation finding reading', () => {
     assetId = await createAsset('Card Authorization Engine');
   });
 
-  it('should keep the finding\'s own result when a later run of its scenario named another inject', async () => {
+  it('should keep the finding\'s own result when a later run of its campaign names it otherwise', async () => {
     const prevention = await insertResult('applicable', { at: daysAgo(3) });
-    await insertSyncedVerdict(prevention, 'applicable', daysAgo(1), { run: { scenarioName: 'Password spraying drill', runId: 'simulation-2', injectId: 'inject-2' } });
+    await insertSyncedVerdict(prevention, 'applicable', daysAgo(1), { campaign: { id: 'scenario-1', name: 'Password spraying drill, second run' } });
 
     const reading = await read(prevention);
 
     expect(reading?.expectations.map(({ evidenceId, current }) => ({ evidenceId, current }))).toEqual([{ evidenceId: prevention, current: true }]);
   });
 
-  it('should list the expectations of the finding\'s inject on its asset and technique, each with the estate\'s tally of its type', async () => {
+  it('should list the expectations of the finding\'s campaign on its asset and technique, each with the estate\'s tally of its type', async () => {
     const prevention = await insertResult('applicable');
     const detection = await insertResult('dismissed', { expectationType: 'detection', securityPlatformType: 'SIEM' });
-    await insertResult('dismissed', { expectationType: 'detection', securityPlatformType: 'EDR', scenarioId: 'scenario-2', injectId: 'inject-2' });
+    await insertResult('dismissed', { expectationType: 'detection', securityPlatformType: 'EDR', scenarioId: 'scenario-2' });
     await insertResult('applicable', { technique: 'T1078' });
     const otherAsset = await createAsset('Payments portal');
     await insertResult('dismissed', { supportingAssetId: otherAsset });
@@ -165,10 +162,10 @@ describe('Expectation finding reading', () => {
     expect(reading?.controls).toEqual([]);
   });
 
-  it('should group the results of a test naming no inject by their scenario', async () => {
-    const prevention = await insertResult('applicable', { injectId: null });
-    const detection = await insertResult('applicable', { injectId: null, expectationType: 'detection' });
-    await insertResult('applicable', { expectationType: 'detection', securityPlatformType: 'SIEM' });
+  it('should group the results of a test by their campaign', async () => {
+    const prevention = await insertResult('applicable');
+    const detection = await insertResult('applicable', { expectationType: 'detection' });
+    await insertResult('applicable', { expectationType: 'detection', securityPlatformType: 'SIEM', scenarioId: 'scenario-2' });
 
     expect((await read(prevention))?.expectations.map((expectation) => expectation.evidenceId)).toEqual([prevention, detection]);
   });

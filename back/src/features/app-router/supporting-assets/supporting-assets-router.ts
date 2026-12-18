@@ -735,11 +735,8 @@ export const supportingAssetsRouter = (procedure: TenantProcedure, securityProce
           counts: z.boolean(),
         }).nullable(),
         sourceFindingId: z.string().nullable(),
-        externalReference: z.string().nullable(),
-        /** The run and the inject the observation's latest message named. */
-        runId: z.string().nullable(),
-        injectId: z.string().nullable(),
-        openaevTenantId: z.string().nullable(),
+        /** The page of the result at its source, the one the observation's latest message named. */
+        link: z.string().nullable(),
       })),
     }).nullable())
     .query(async ({ input, ctx: { services, origin } }) => {

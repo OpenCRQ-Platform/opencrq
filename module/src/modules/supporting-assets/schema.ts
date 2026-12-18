@@ -674,10 +674,9 @@ export const assetEvidence = pgTable('asset_evidence', {
   definitionId: uuid('definition_id').notNull(),
   securityPlatformType: text('security_platform_type'),
   evaluatedAt: timestamp('evaluated_at', { withTimezone: true }),
+  /** The campaign the finding's test was first played in, by id and name, null on a defect. */
   sourceScenarioId: text('source_scenario_id'),
   sourceScenarioName: text('source_scenario_name'),
-  sourceSimulationId: text('source_simulation_id'),
-  sourceInjectId: text('source_inject_id'),
   userId: uuid('user_id').references(() => users.id, { onDelete: 'set null' }),
   /**
    * The OpenCRQ markings the finding carries, by STIX id (CTEM marking parity, G2): a person reads it
@@ -826,26 +825,21 @@ export const assetEvidenceSources = pgTable('asset_evidence_sources', {
   isExposed: boolean('is_exposed').notNull().default(true),
   /** The connector's own wording of that verdict, which the history row it causes carries. */
   reason: text('reason'),
-  /** The connector's own id for this finding, kept out of the key precisely because it is volatile: only a deep link back reads it. */
-  externalReference: text('external_reference'),
-  /** The OpenAEV injector contract of the inject behind a technique expectation, null when the inject names none or is gone. */
-  sourceInjectorContractId: text('source_injector_contract_id'),
+  /** Where the source shows its result, as its latest message gave it: every link to the source on screen is this one. */
+  link: text('link'),
   /**
-   * The test behind the observation as its latest message named it, each null when that message did
-   * not: the scenario and the run by name, the run and the inject by identifier.
+   * The campaign a test was played in, part of the observation's key: one test played in two
+   * campaigns is two observations. Null when the message names none.
    */
-  scenarioName: text('scenario_name'),
-  runId: text('run_id'),
-  runName: text('run_name'),
-  injectId: text('inject_id'),
+  campaignId: text('campaign_id'),
+  /** The campaign's name as the latest message gave it. */
+  campaignName: text('campaign_name'),
   reportedDescription: text('reported_description'),
   reportedSeverity: text('reported_severity'),
   severityLevel: text('severity_level').$type<ObservationSeverityLevel>(),
   cvssScore: doublePrecision('cvss_score'),
   remediation: text('remediation'),
   tags: text('tags').array(),
-  /** The source's product that made the observation, never one carrying the finding (`assetEvidenceSourceSoftware`). */
-  reportingProduct: text('reporting_product'),
   /** Shown with the source, read by no computation, as are the next three. */
   reportedCweIds: text('reported_cwe_ids').array(),
   /** The version the source saw on the asset, as it wrote it: no product name comes with it to file it as software. */
@@ -866,7 +860,7 @@ export const assetEvidenceSources = pgTable('asset_evidence_sources', {
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 }, (table) => [
-  unique('asset_evidence_sources_uq').on(table.assetEvidenceId, table.connectorId, table.sourceFindingId).nullsNotDistinct(),
+  unique('asset_evidence_sources_uq').on(table.assetEvidenceId, table.connectorId, table.sourceFindingId, table.campaignId).nullsNotDistinct(),
   // How a message finds the observation its id is bound to, whichever finding it sits on.
   index('asset_evidence_sources_tenant_source_finding_idx').on(table.tenantId, table.source, table.sourceFindingId),
   check('asset_evidence_sources_location_port_ck', sql`${table.locationPort} BETWEEN 1 AND 65535`),
@@ -1191,9 +1185,8 @@ export const assetEvidenceVerdicts = pgTable('asset_evidence_verdicts', {
   observedAt: timestamp('observed_at', { withTimezone: true }).notNull(),
   /** When the sync delivered it: what a reading of the past at a given instant filters on. */
   recordedAt: timestamp('recorded_at', { withTimezone: true }).notNull(),
-  /** The run the verdict comes from, on a check's verdict: a check logs every run, not only a change. */
-  sourceSimulationId: text('source_simulation_id'),
-  sourceInjectId: text('source_inject_id'),
+  /** The campaign of the observation the verdict comes from, null when it names none. */
+  campaignId: text('campaign_id'),
 }, (table) => [
   foreignKey({
     name: 'asset_evidence_verdicts_evidence_tenant_fk',
@@ -1202,9 +1195,6 @@ export const assetEvidenceVerdicts = pgTable('asset_evidence_verdicts', {
   }).onDelete('cascade'),
   index('asset_evidence_verdicts_evidence_recorded_idx')
     .on(table.assetEvidenceId, table.recordedAt.desc().nullsFirst()),
-  // A vulnerability scan is told from a check's expectation by the inject, or the run, it came from.
-  index('asset_evidence_verdicts_simulation_idx').on(table.tenantId, table.sourceSimulationId).where(sql`${table.sourceSimulationId} IS NOT NULL`),
-  index('asset_evidence_verdicts_inject_idx').on(table.tenantId, table.sourceInjectId).where(sql`${table.sourceInjectId} IS NOT NULL`),
   // A check's latest run, by when its test was made.
   index('asset_evidence_verdicts_evidence_observed_idx').on(table.assetEvidenceId, table.observedAt.desc().nullsFirst(), table.recordedAt.desc().nullsFirst(), table.id.desc().nullsFirst()),
 ]);

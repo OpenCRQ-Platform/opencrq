@@ -27,23 +27,23 @@ describe('OpenAEV evidence retirement', () => {
 
   const writeEvidence = (
     platformType: string,
-    options: { connector?: string, scope?: string, technique?: string, asset?: string } = {},
+    options: { connector?: string, campaign?: string, scope?: string, technique?: string, asset?: string } = {},
   ) => fileObservations(services.withOrigin(connectorOrigin), options.connector ?? connectorId, [techniqueMessage({
-    id: `${options.asset ?? assetId}:${options.technique ?? 'T1003'}:${platformType}:${options.scope ?? SCENARIO}`,
+    id: `${options.asset ?? assetId}:${options.technique ?? 'T1003'}:${platformType}:${options.campaign ?? SCENARIO}`,
     assetId: options.asset ?? assetId,
     observedAt: new Date(),
     technique: options.technique ?? 'T1003',
     tested: 'detect',
     family: platformType,
-    scenario: options.scope ?? SCENARIO,
-    provenance: { run: 'sim-1', inject: 'inject-1' },
+    scenario: options.campaign ?? SCENARIO,
+    ...(options.scope === undefined ? {} : { scope: options.scope }),
   })]);
 
   const sourcesOf = async () => {
     const rows = await db.select({
       id: assetEvidenceSources.id,
       connectorId: assetEvidenceSources.connectorId,
-      scope: assetEvidenceSources.scope,
+      campaignId: assetEvidenceSources.campaignId,
       lastReportedAt: assetEvidenceSources.lastReportedAt,
       updatedAt: assetEvidenceSources.updatedAt,
       evaluatedAt: assetEvidenceSources.evaluatedAt,
@@ -61,9 +61,9 @@ describe('OpenAEV evidence retirement', () => {
     return evidence.map((row) => row.currentState);
   };
 
-  const key = (overrides: Partial<{ scope: string, mitreTechniqueId: string, supportingAssetId: string, securityPlatformTypes: Array<string> }> = {}) => ({
+  const key = (overrides: Partial<{ campaignId: string, mitreTechniqueId: string, supportingAssetId: string, securityPlatformTypes: Array<string> }> = {}) => ({
     supportingAssetId: assetId,
-    scope: SCENARIO,
+    campaignId: SCENARIO,
     mitreTechniqueId: TECHNIQUE_T1003,
     expectationType: 'detection' as const,
     securityPlatformTypes: ['EDR', 'SIEM'],
@@ -72,7 +72,7 @@ describe('OpenAEV evidence retirement', () => {
 
   const enumerateAndRecompute = async (enumeratedAt: Date) => {
     const svc = services.withOrigin(connectorOrigin);
-    return svc.supportingAssets.applyStatement({ connectorId, pairs: [{ supportingAssetId: assetId, scope: SCENARIO }], asOf: enumeratedAt, reason: RETIREMENT_REASON });
+    return svc.supportingAssets.applyStatement({ connectorId, pairs: [{ supportingAssetId: assetId, campaignId: SCENARIO }], asOf: enumeratedAt, reason: RETIREMENT_REASON });
   };
 
   beforeEach(async () => {
@@ -175,6 +175,19 @@ describe('OpenAEV evidence retirement', () => {
       })).toBe(0);
     });
 
+    it('refreshes a source by its campaign whatever scope its message carries', async () => {
+      await writeEvidence('EDR', { scope: 'an-unrelated-scope' });
+      await pause();
+      const t0 = new Date();
+
+      const refreshed = await services.withOrigin(connectorOrigin).supportingAssets.refreshEvidenceSources({
+        connectorId, keys: [key()], reportedAt: t0,
+      });
+
+      expect(refreshed).toBe(1);
+      expect((await sourcesOf())[0].lastReportedAt.getTime()).toBe(t0.getTime());
+    });
+
     it('dismisses every platform type of a finding that was not refreshed', async () => {
       await writeEvidence('EDR');
       await writeEvidence('SIEM');
@@ -227,9 +240,9 @@ describe('OpenAEV evidence retirement', () => {
       expect(sources.find((s) => s.connectorId === otherConnectorId)!.lastReportedAt.getTime()).toBeLessThan(t0.getTime());
     });
 
-    it('does not refresh a source of another scope or another technique', async () => {
+    it('does not refresh a source of another campaign or another technique', async () => {
       await writeEvidence('EDR');
-      await writeEvidence('EDR', { scope: 'scenario-2' });
+      await writeEvidence('EDR', { campaign: 'scenario-2' });
       await writeEvidence('EDR', { technique: 'T1003.001' });
       await pause();
       const t0 = new Date();
@@ -240,7 +253,7 @@ describe('OpenAEV evidence retirement', () => {
 
       expect(refreshed).toBe(1);
       const untouched = (await sourcesOf()).filter((s) => s.lastReportedAt.getTime() < t0.getTime());
-      expect(untouched.map((s) => [s.scope, s.mitreTechniqueId]).sort()).toEqual([
+      expect(untouched.map((s) => [s.campaignId, s.mitreTechniqueId]).sort()).toEqual([
         [SCENARIO, TECHNIQUE_T1003_001],
         ['scenario-2', TECHNIQUE_T1003],
       ].sort());
@@ -302,17 +315,17 @@ describe('OpenAEV evidence retirement', () => {
     });
   });
 
-  describe('findEvidenceScopePairsForConnector', () => {
-    it('lists each (asset, scope) of the technique sources once, without the CVE sources nor other connectors', async () => {
+  describe('findEvidenceCampaignPairsForConnector', () => {
+    it('lists each (asset, campaign) of the technique sources once, without the CVE sources nor other connectors', async () => {
       const secondAssetId = uuidv7();
       await services.withOrigin(adminOrigin).supportingAssets.createSupportingAsset({
         id: secondAssetId, name: 'endpoint-2', description: null, ownerId: null, exposure: 'internal', categoryId: 'host',
       });
       await writeEvidence('EDR');
       await writeEvidence('SIEM');
-      await writeEvidence('EDR', { scope: 'scenario-2' });
+      await writeEvidence('EDR', { campaign: 'scenario-2' });
       await writeEvidence('EDR', { asset: secondAssetId });
-      await writeEvidence('EDR', { connector: otherConnectorId, scope: 'scenario-3' });
+      await writeEvidence('EDR', { connector: otherConnectorId, campaign: 'scenario-3' });
       await services.withOrigin(adminOrigin).cve.upsertCves([{ cveId: 'CVE-2024-555' }]);
       for (const scope of ['', 'oaev-1']) {
         await fileObservations(services.withOrigin(connectorOrigin), connectorId, [
@@ -320,15 +333,30 @@ describe('OpenAEV evidence retirement', () => {
         ]);
       }
 
-      const pairs = await services.withOrigin(connectorOrigin).supportingAssets.findEvidenceScopePairsForConnector(connectorId);
+      const pairs = await services.withOrigin(connectorOrigin).supportingAssets.findEvidenceCampaignPairsForConnector(connectorId);
 
-      const sorted = (list: Array<{ supportingAssetId: string, scope: string }>) =>
-        list.map((p) => `${p.supportingAssetId}|${p.scope}`).sort();
+      const sorted = (list: Array<{ supportingAssetId: string, campaignId: string }>) =>
+        list.map((p) => `${p.supportingAssetId}|${p.campaignId}`).sort();
       expect(sorted(pairs)).toEqual(sorted([
-        { supportingAssetId: assetId, scope: SCENARIO },
-        { supportingAssetId: assetId, scope: 'scenario-2' },
-        { supportingAssetId: secondAssetId, scope: SCENARIO },
+        { supportingAssetId: assetId, campaignId: SCENARIO },
+        { supportingAssetId: assetId, campaignId: 'scenario-2' },
+        { supportingAssetId: secondAssetId, campaignId: SCENARIO },
       ]));
+    });
+
+    it('retires what a statement of an (asset, campaign) pair leaves unreported, whatever scope the message carried, and no other campaign', async () => {
+      await writeEvidence('EDR', { scope: 'an-unrelated-scope' });
+      await writeEvidence('EDR', { campaign: 'scenario-2' });
+      await pause();
+
+      await services.withOrigin(connectorOrigin).supportingAssets.applyStatement({
+        connectorId, pairs: [{ supportingAssetId: assetId, campaignId: SCENARIO }], asOf: new Date(), reason: RETIREMENT_REASON,
+      });
+
+      const statusByCampaign = new Map((await db.select({ campaignId: assetEvidenceSources.campaignId, status: assetEvidenceSources.status }).from(assetEvidenceSources))
+        .map((row) => [row.campaignId, row.status]));
+      expect(statusByCampaign.get(SCENARIO)).toBe('retired');
+      expect(statusByCampaign.get('scenario-2')).toBe('open');
     });
 
     it('does not list another tenant\'s sources', async () => {
@@ -336,7 +364,7 @@ describe('OpenAEV evidence retirement', () => {
       const otherTenantId = await createTenant(services, adminUserId);
       const otherOrigin: EventOrigin = { type: 'client', userId: adminUserId, tenantId: otherTenantId };
 
-      expect(await services.withOrigin(otherOrigin).supportingAssets.findEvidenceScopePairsForConnector(connectorId)).toEqual([]);
+      expect(await services.withOrigin(otherOrigin).supportingAssets.findEvidenceCampaignPairsForConnector(connectorId)).toEqual([]);
     });
   });
 });

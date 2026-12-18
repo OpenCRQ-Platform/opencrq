@@ -32,8 +32,6 @@ export interface CapabilityValidation {
   summary: ValidationSummary | null,
   /** Keyed by {@link validationCellKey}; a missing key is a technique nothing has tested. */
   cellByTechnique: Map<string, ValidationCell>,
-  /** Base URL of the tenant's OpenAEV, for the evidence deep links; null when none is configured. */
-  openaevUrl: string | null,
 }
 
 interface OpenaevConnector {
@@ -69,7 +67,7 @@ export const useOpenaevConnector = (): OpenaevConnector => {
  */
 export const useCapabilityValidation = (capabilityId: string, isReachable: boolean): CapabilityValidation => {
   const trpc = useTRPC();
-  const { isConfigured, url: openaevUrl } = useOpenaevConnector();
+  const { isConfigured } = useOpenaevConnector();
   const isAvailable = isReachable ? isConfigured : false;
   const { organizationId } = useParams({ strict: false });
   const { data, isSuccess } = useQuery(trpc.controlValidation.getControlValidation.queryOptions(
@@ -84,6 +82,5 @@ export const useCapabilityValidation = (capabilityId: string, isReachable: boole
     cellByTechnique: new Map(
       (data?.cells ?? []).map((cell) => [validationCellKey(cell.techniqueId, cell.function), cell]),
     ),
-    openaevUrl,
   };
 };
