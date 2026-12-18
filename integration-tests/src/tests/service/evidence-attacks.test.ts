@@ -18,7 +18,7 @@ const CHECK_ID = `${OPENAEV_ASSET}:tls-pqc:no_tls13:443`;
 
 const day = (n: number) => new Date(Date.UTC(2026, 11, n, 10));
 
-describe('a test a connector sends as an expectation', () => {
+describe('a test a connector sends as an attack', () => {
   let tenantId: string;
   let adminOrigin: EventOrigin;
   let openaev: { origin: EventOrigin, id: string };
@@ -97,11 +97,11 @@ describe('a test a connector sends as an expectation', () => {
     expect(await runsOf(techniqueId())).toEqual([{ isExposed: false, observedAt: day(2) }, { isExposed: false, observedAt: day(1) }]);
   });
 
-  it('files a legacy OpenAEV expectation as a technique test answering its run', async () => {
+  it('files a legacy OpenAEV attack as a technique test answering its run', async () => {
     const messages = buildExpectationMessages({
       linkTo: () => null,
       relevant: [{
-        inject_expectation_id: 'expectation-1',
+        inject_expectation_id: 'attack-1',
         inject_expectation_type: 'PREVENTION',
         inject_expectation_status: 'FAILED',
         inject_expectation_inject: 'inject-1',

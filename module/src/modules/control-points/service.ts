@@ -31,7 +31,7 @@ type Repo = InferRepository<typeof controlPointsRepository>;
 /** One control or layer a rule names, with what the rule says of it. */
 export interface MappingRuleControl {
   capabilityId: string,
-  /** The targeted expectations' passes speak for `reach` of their asset; null unless `measures`. */
+  /** The targeted attacks' passes speak for `reach` of their asset; null unless `measures`. */
   measures: boolean,
   reach: number | null,
   /** Among the catalogue edges of `capabilityId`, none allowed. Left out, a new control names none and a kept one keeps its own. */

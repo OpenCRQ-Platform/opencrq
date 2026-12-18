@@ -29,7 +29,7 @@ const defenceFamilyEffects = (family: string): Pick<ObservationMessage, 'effects
 const TENANTS = { withRules: uuidv7(), noRules: uuidv7() };
 const TENANT_KEYS = ['withRules', 'noRules'] as const;
 
-/** The rows an expectation declaring `effects` writes on its observation, as `control technique function measures reach`. */
+/** The rows an attack declaring `effects` writes on its observation, as `control technique function measures reach`. */
 const declared = (declaration: Pick<ObservationMessage, 'effects' | 'compliance'>): Array<string> => declaredControls(declaration).flatMap((control) => [
   [control.id, '', '', control.measures !== undefined, control.measures?.reach ?? ''].join(' '),
   ...control.techniques.map((technique) => [control.id, technique.id, technique.function, false, ''].join(' ')),

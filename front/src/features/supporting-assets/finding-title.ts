@@ -40,10 +40,10 @@ export const getFindingTitle = (finding: FindingTitleSource): string => {
   }
 
   if (finding.mitreTechniqueExternalId && finding.expectationType && finding.sourceScenarioName) {
-    const expectationType = getExpectationTypeLabel(finding.expectationType);
+    const functionLabel = getExpectationTypeLabel(finding.expectationType);
     const techniqueId = finding.mitreTechniqueExternalId;
     const scenarioName = finding.sourceScenarioName;
-    return t`${expectationType} of ${techniqueId} on ${scenarioName}`;
+    return t`${functionLabel} of ${techniqueId} on ${scenarioName}`;
   }
 
   return finding.mitreTechniqueExternalId ?? EMPTY_VALUE;

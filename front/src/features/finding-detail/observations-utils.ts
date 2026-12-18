@@ -81,9 +81,9 @@ export const matchesObservationChip = (observation: ChipReadable, chip: Observat
   }
 };
 
-/** Failed, Undetermined and Passed are an expectation's own: no other finding has a result. */
-export const observationChipsOf = (expectation: boolean): ReadonlyArray<ObservationChip> =>
-  (expectation ? OBSERVATION_CHIPS : OBSERVATION_CHIPS.filter((chip) => chip !== 'fail' && chip !== 'warning' && chip !== 'pass'));
+/** Failed, Undetermined and Passed are an attack's own: no other finding has a result. */
+export const observationChipsOf = (attack: boolean): ReadonlyArray<ObservationChip> =>
+  (attack ? OBSERVATION_CHIPS : OBSERVATION_CHIPS.filter((chip) => chip !== 'fail' && chip !== 'warning' && chip !== 'pass'));
 
 export const observationChipCount = (observations: ReadonlyArray<ChipReadable>, chip: ObservationChip): number =>
   observations.filter((observation) => matchesObservationChip(observation, chip)).length;

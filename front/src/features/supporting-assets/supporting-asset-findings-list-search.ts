@@ -14,7 +14,7 @@ export const supportingAssetFindingsListSearchSchema = z.object({
   state: findingListStatesParam,
   /** A technique's external id, which narrows the list to the OpenAEV results on it. */
   technique: z.string().min(1).max(TECHNIQUE_EXTERNAL_ID_MAX_LENGTH).optional().catch(undefined),
-  expectation: z.enum(EXPECTATION_TYPE_VALUES).optional().catch(undefined),
+  function: z.enum(EXPECTATION_TYPE_VALUES).optional().catch(undefined),
   /**
    * Controls' catalogue ids, comma-separated (a control and its layers), which narrow the list to the
    * findings behind their results on the asset.

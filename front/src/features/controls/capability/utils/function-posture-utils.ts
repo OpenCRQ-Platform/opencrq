@@ -6,11 +6,11 @@ import { coveredTechniquesForFunction } from './technique-matrix-utils';
 import { summariseProvenPosture } from './validation-summary-utils';
 
 /**
- * Expectations the control carries on one function: the techniques it still covers, tenant
+ * Attacks the control carries on one function: the techniques it still covers, tenant
  * additions included and tenant removals excluded. This is the denominator of the proof coverage,
  * and it is counted from the edges the page already holds rather than asked of the backend.
  */
-export const creditedExpectations = (
+export const creditedAttacks = (
   edges: Array<CapabilityEdge>,
   capabilityFunction: CapabilityFunction,
 ): number => coveredTechniquesForFunction(edges, capabilityFunction).length;
@@ -25,7 +25,7 @@ export const posturePerFunction = (
   capabilityFunction: CapabilityFunction,
 ): ProvenPosture => summariseProvenPosture(
   cells.filter((cell) => cell.function === capabilityFunction),
-  creditedExpectations(edges, capabilityFunction),
+  creditedAttacks(edges, capabilityFunction),
 );
 
 /**

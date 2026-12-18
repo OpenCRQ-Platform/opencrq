@@ -8,7 +8,7 @@ const keyOf = ({ techniqueId, definitionId, platformTypeKey, expectationType }: 
   [techniqueId, definitionId, platformTypeKey, expectationType].join('|');
 
 /**
- * A set of one technique's (definition, family, expectation type) pairs held as a bit string as wide
+ * A set of one technique's (definition, family, function) pairs held as a bit string as wide
  * as the technique with the most pairs, one bit per pair numbered within its technique from the left,
  * which `bit_or` folds and `group by` compares in one pass, with no sort per asset.
  * `setOf` is a result's pair as a set of one in SQL, null for a pair not given, `empty` the set of

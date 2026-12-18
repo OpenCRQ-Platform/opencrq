@@ -206,26 +206,26 @@ describe('an observation keeps its own campaign', () => {
   });
 
   it('should read the results of the latest run of a finding\'s campaign on its list as on its page, a same-state run moving no finding', async () => {
-    const expectation = (tested: 'prevent' | 'detect', observedAt: Date, run: string, passed: boolean) => techniqueMessage({
+    const attack = (tested: 'prevent' | 'detect', observedAt: Date, run: string, passed: boolean) => techniqueMessage({
       id: `${OPENAEV_ASSET}:${TECHNIQUE}:${tested}:EDR:${CREDENTIAL_THEFT}`, assetId, observedAt, technique: TECHNIQUE, tested, platformType: 'EDR',
       scenario: CREDENTIAL_THEFT, passed, campaignName: 'Credential theft', link: `https://openaev.test/injects/${run}`,
     });
     await fileObservations(services.withOrigin(openaev.origin), openaev.id, [
-      expectation('prevent', daysAgo(3), 'run-1', false),
-      expectation('detect', daysAgo(3), 'run-1', true),
+      attack('prevent', daysAgo(3), 'run-1', false),
+      attack('detect', daysAgo(3), 'run-1', true),
     ]);
     await fileObservations(services.withOrigin(openaev.origin), openaev.id, [
-      expectation('prevent', daysAgo(2), 'run-2', false),
-      expectation('detect', daysAgo(2), 'run-2', false),
+      attack('prevent', daysAgo(2), 'run-2', false),
+      attack('detect', daysAgo(2), 'run-2', false),
     ]);
     const [prevention] = await db.select({ id: assetEvidence.id }).from(assetEvidence)
       .where(and(eq(assetEvidence.tenantId, tenantId), eq(assetEvidence.expectationType, 'prevention')));
 
-    const [listed] = await services.withOrigin(adminOrigin).controlValidation.getTestExpectationResults([prevention.id]);
-    const page = await services.withOrigin(adminOrigin).controlValidation.getExpectationFindingReading(prevention.id);
+    const [listed] = await services.withOrigin(adminOrigin).controlValidation.getAttackTestResults([prevention.id]);
+    const page = await services.withOrigin(adminOrigin).controlValidation.getAttackFindingReading(prevention.id);
 
     expect(listed).toEqual({ evidenceId: prevention.id, prevention: 'got_through', detection: 'got_through' });
-    expect(page?.expectations.map(({ expectationType, result }) => ({ expectationType, verdict: result?.verdict }))).toEqual([
+    expect(page?.attacks.map(({ expectationType, result }) => ({ expectationType, verdict: result?.verdict }))).toEqual([
       { expectationType: 'prevention', verdict: 'got_through' },
       { expectationType: 'detection', verdict: 'got_through' },
     ]);

@@ -531,7 +531,7 @@ const upsertEvidenceBatch = async (
       return [];
     }
     const { origin, message } = e;
-    const expectation = findingIsTest(e);
+    const test = findingIsTest(e);
     return [{ software: e.software, metadata: e.metadata, standards: e.standards, effects: e.effects, techniques: e.techniques, ruleEffects: e.ruleEffects, older: e.older === true, definitionId: e.definitionId, row: {
       id: uuidv7(),
       tenantId: eventOrigin.tenantId,
@@ -541,8 +541,8 @@ const upsertEvidenceBatch = async (
       campaignId: e.campaignId,
       origin,
       source: sourceOf(e),
-      status: observationStatus({ expectation, withdrawn: false, exposed: e.isExposed === true, reporting: true }),
-      result: observationResult(expectation, e.isExposed),
+      status: observationStatus({ test, withdrawn: false, exposed: e.isExposed === true, reporting: true }),
+      result: observationResult(test, e.isExposed),
       observedAt: e.evaluatedAt,
       subSource: message.subSource ?? null,
       // A source reads versions when it sends the installed one.
@@ -1635,7 +1635,7 @@ const partOf = (part: StatementPart): string => ('scope' in part ? scopePart(par
 
 /**
  * Closes what one reporter holds open or fixed in these parts of these assets and has not reported
- * since `asOf`, `not_reported` on a vulnerability or a misconfiguration, `retired` on an expectation,
+ * since `asOf`, `not_reported` on a vulnerability or a misconfiguration, `retired` on a test,
  * then derives the assets' findings again. Takes the assets' findings, so it runs in a transaction
  * holding none. Returns the number of findings that changed to dismissed.
  */
@@ -1655,9 +1655,9 @@ const closeUnreportedInScopes = async (
       const parts = scopesByAssetId.get(row.supportingAssetId);
       return parts !== undefined && (parts.has(scopePart(row.scope)) || (row.campaignId !== null && parts.has(campaignPart(row.campaignId))));
     });
-  for (const [expectation, rows] of Map.groupBy(unreported, (row) => findingIsTest(row))) {
+  for (const [test, rows] of Map.groupBy(unreported, (row) => findingIsTest(row))) {
     for (let j = 0; j < rows.length; j += BATCH_CHUNK_SIZE) {
-      await repo.closeUnreportedObservations(rows.slice(j, j + BATCH_CHUNK_SIZE).map((row) => row.id), expectation ? 'retired' : 'not_reported', asOf, actor);
+      await repo.closeUnreportedObservations(rows.slice(j, j + BATCH_CHUNK_SIZE).map((row) => row.id), test ? 'retired' : 'not_reported', asOf, actor);
     }
   }
   const written = await rederiveFindings(repo, tenantId, { assetIds, lockedIds }, reason, replay?.at ?? new Date());
@@ -1851,8 +1851,8 @@ const applyObservationBatch = async (
       }
     }
   }
-  for (const [expectation, rows] of Map.groupBy(movedAway, (row) => findingIsTest(row))) {
-    await repo.closeUnreportedObservations(rows.map((row) => row.id), expectation ? 'retired' : 'not_reported', receivedAt, actor);
+  for (const [test, rows] of Map.groupBy(movedAway, (row) => findingIsTest(row))) {
+    await repo.closeUnreportedObservations(rows.map((row) => row.id), test ? 'retired' : 'not_reported', receivedAt, actor);
   }
   if (movedAway.length > 0) {
     await rederiveFindings(repo, tenantId, { evidenceIds: [...new Set(movedAway.map((row) => row.assetEvidenceId))] }, null, options.replay?.at ?? new Date());
@@ -3527,8 +3527,8 @@ export const supportingAssetsService = defineService(
   /**
    * Keeps alive the sources of findings the connector knows are still current but did not
    * re-read in this run, by moving their sync clock to `reportedAt`. A key matches the sources of
-   * this connector in that campaign whose finding is the key's (asset, technique, expectation
-   * type) and whose security platform type is one of the key's `securityPlatformTypes`, so a type
+   * this connector in that campaign whose finding is the key's (asset, technique, function) and whose tested control is one of the
+   * key's `securityPlatformTypes`, so a control
    * the finding no longer carries is left to lapse; a source of another campaign or another
    * connector is left alone. `lastReportedAt` moves, never backwards, and a source a statement
    * retired opens again; neither the finding, its history, `evaluatedAt` nor the source's verdict is
@@ -3650,7 +3650,7 @@ export const supportingAssetsService = defineService(
   /**
    * A connector's statement that it read these (asset, scope or campaign) pairs whole at `asOf`: every
    * observation it holds open or fixed there and has not reported since is closed, `not_reported`
-   * on a vulnerability or a misconfiguration, `retired` on an expectation, and the findings of those
+   * on a vulnerability or a misconfiguration, `retired` on a test, and the findings of those
    * assets are derived again, what no source reports any more retired under `reason`. It compares
    * the time each observation was last received, never the source's own date for it, so what the
    * read itself listed is never closed. Refused for a source that sends its closings itself. Returns

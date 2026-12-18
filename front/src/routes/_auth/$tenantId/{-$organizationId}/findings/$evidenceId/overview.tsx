@@ -2,9 +2,9 @@ import { t } from '@lingui/core/macro';
 import { createFileRoute } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
 import {
+  AttackOverview,
   CveReferencesCard,
   evidenceCheckRefOf,
-  ExpectationOverview,
   FindingActivityCard,
   FindingDescriptionCard,
   FindingInstanceCard,
@@ -99,7 +99,7 @@ const FindingOverviewTab = () => {
     return <MisconfigurationOverview evidenceId={evidenceId} tenantId={tenantId} checkRef={checkRef} />;
   }
   if (finding?.expectationType != null) {
-    return <ExpectationOverview evidenceId={evidenceId} tenantId={tenantId} organizationId={organizationId ?? null} />;
+    return <AttackOverview evidenceId={evidenceId} tenantId={tenantId} organizationId={organizationId ?? null} />;
   }
   return <CveOverviewTab />;
 };

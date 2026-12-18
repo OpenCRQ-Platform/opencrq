@@ -469,7 +469,7 @@ describe('the walk of the purge', () => {
     expect((await tenant.purge({ silentSince: silentFor(400) })).findings).toBe(1);
   });
 
-  it('should keep a check filed as an expectation, passed, closed and silent for longer than the delay', async () => {
+  it('should keep a compliance check, passed, closed and silent for longer than the delay', async () => {
     const tenant = await newTenant();
     const scope = 'tls-pqc:app-01:443';
     await fileObservations(services.withOrigin(tenant.openaev.origin), tenant.openaev.id, [

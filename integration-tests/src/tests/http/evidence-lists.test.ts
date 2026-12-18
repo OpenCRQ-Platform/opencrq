@@ -116,7 +116,7 @@ describe('Evidence lists (HTTP/tRPC)', () => {
   it.each([
     { externalId: 't1003', expectationType: 'detection' },
     { externalId: 'T1003', expectationType: 'mitigation' },
-  ])('should refuse $externalId in $expectationType as a technique unique finding', async (input) => {
+  ])('should refuse $externalId in $function as a technique unique finding', async (input) => {
     const res = await client.query('findingScore.getUniqueTechniqueFinding', { organizationId: null, ...input }, { tenantId });
 
     expect(res.status).toBe(400);

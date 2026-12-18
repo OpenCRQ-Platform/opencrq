@@ -1,6 +1,6 @@
 /**
  * The engine prices a scenario as a whole. Both the asset split (equal parts over the scenario's
- * primary assets) and the category split (in proportion to the PERT expectation of its loss
+ * primary assets) and the category split (in proportion to the PERT mean of its loss
  * estimates) are attributions, so every column adds up to the same total by construction.
  */
 import { tailIds, toShares } from './exposure-flow-utils';
@@ -35,7 +35,7 @@ export interface TopRisksScenarioInput {
   lefMean: number | null,
   primaryAssets: Array<{ id: string, name: string }>,
   /** One entry per loss estimate; several estimates of one category add up. */
-  categoryExpectations: Array<{ categoryId: string, categoryName: string, expected: number }>,
+  categoryMeans: Array<{ categoryId: string, categoryName: string, expected: number }>,
 }
 
 export interface TopRisksNode {
@@ -101,13 +101,13 @@ export const buildTopRisksFlow = (scenarios: Array<TopRisksScenarioInput>): TopR
       })
       : [NO_PRIMARY_ASSET_ID];
 
-    for (const expectation of scenario.categoryExpectations) {
-      names.set(`${CATEGORY_PREFIX}${expectation.categoryId}`, expectation.categoryName);
+    for (const category of scenario.categoryMeans) {
+      names.set(`${CATEGORY_PREFIX}${category.categoryId}`, category.categoryName);
     }
     const shares = toShares(
-      scenario.categoryExpectations,
-      (expectation) => `${CATEGORY_PREFIX}${expectation.categoryId}`,
-      (expectation) => expectation.expected,
+      scenario.categoryMeans,
+      (category) => `${CATEGORY_PREFIX}${category.categoryId}`,
+      (category) => category.expected,
     );
     const categoryShares = shares.size > 0 ? shares : new Map([[UNALLOCATED_CATEGORY_ID, 1]]);
 

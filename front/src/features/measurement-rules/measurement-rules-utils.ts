@@ -144,7 +144,7 @@ export const hasCondition = (condition: RuleCondition): boolean =>
   Object.values(condition).some((value) => value !== null);
 
 /** A rule targets tests when its type says so, or when it names what they test. */
-export const targetsExpectations = (condition: RuleCondition): boolean =>
+export const targetsAttacks = (condition: RuleCondition): boolean =>
   isTestFindingKind(condition.kind) || condition.testsFunction !== null;
 
 /** Why a pattern cannot be previewed before the server is asked: too long, or referring back to a group. */

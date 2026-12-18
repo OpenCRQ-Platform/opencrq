@@ -569,7 +569,7 @@ export interface FoldCount { folded: number, differing: number }
 
 const uuidArray = (ids: ReadonlyArray<string>): SQL => sql`${sql.param(ids)}::uuid[]`;
 
-/** An expectation is never purged here: a test outlives its sources by another rule than a defect. */
+/** An attack is never purged here: a test outlives its sources by another rule than a defect. */
 const PURGEABLE_DEFINITION_KINDS = ['vulnerability', 'misconfiguration'] as const satisfies ReadonlyArray<FindingDefinitionKind>;
 
 /**
@@ -3399,7 +3399,7 @@ export const supportingAssetsRepository = defineRepository({
       .groupBy(views.assetEvidenceSources.scope),
   /**
    * The sources of this connector in each key's campaign whose finding is the key's (asset,
-   * technique, expectation type) and carries one of the key's security platform types.
+   * technique, function) and carries one of the key's tested controls.
    */
   findEvidenceSourceIdsMatchingKeys: async (
     { db, views },

@@ -318,7 +318,7 @@ export interface ExposureFlowScenario {
   }>,
   /** The techniques the run priced, each with its signed euro value to the attacker. */
   techniques: Array<{ techniqueId: string, externalId: string, name: string, value: number }>,
-  driverExpectations: Array<{
+  driverMeans: Array<{
     driverId: string,
     name: string,
     lossCategoryId: string,
@@ -445,7 +445,7 @@ export const buildExposureFlowAggregate = (
           name: row.name,
           value: row.preventValue + row.detectValue,
         }])),
-      driverExpectations: (estimatesByScenario.get(scenario.id) ?? []).flatMap((row) => {
+      driverMeans: (estimatesByScenario.get(scenario.id) ?? []).flatMap((row) => {
         if (row.minValue === null || row.likelyValue === null || row.maxValue === null) {
           return [];
         }

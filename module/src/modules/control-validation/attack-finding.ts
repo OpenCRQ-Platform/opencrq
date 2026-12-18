@@ -8,8 +8,8 @@ import { EXPECTATION_TYPE_VALUES } from '../supporting-assets/constants';
 import { EXPECTATION_TYPE_TO_FUNCTION } from './constants';
 import { indexDefinitionControls, indexScoredEdges, resolveCellTechniqueId } from './engine';
 
-/** One expectation result of a test, as the finding row stores it. */
-export interface TestExpectationRow {
+/** One attack result of a test, as the finding row stores it. */
+export interface AttackTestRow {
   evidenceId: string,
   expectationType: ExpectationType,
   securityPlatformType: string | null,
@@ -19,14 +19,14 @@ export interface TestExpectationRow {
   runAt: Date | null,
 }
 
-/** The spoken results of one expectation type on the technique across the estate, every security platform's. */
-export interface ExpectationFleetTally {
+/** The spoken results of one function on the technique across the estate, every tested control's. */
+export interface AttackFleetTally {
   expectationType: ExpectationType,
   held: number,
   total: number,
 }
 
-export interface ExpectationFindingInput {
+export interface AttackFindingInput {
   finding: {
     evidenceId: string,
     definitionId: string,
@@ -36,14 +36,14 @@ export interface ExpectationFindingInput {
     resultsDisagree: boolean,
   },
   /** The finding's own row among them. */
-  expectations: ReadonlyArray<TestExpectationRow>,
-  fleet: ReadonlyArray<ExpectationFleetTally>,
+  attacks: ReadonlyArray<AttackTestRow>,
+  fleet: ReadonlyArray<AttackFleetTally>,
   edges: ReadonlyArray<EffectiveEdge>,
   definitionControls: ReadonlyArray<DefinitionControl>,
   capabilities: ReadonlyArray<{ id: string, externalId: string, name: string }>,
 }
 
-export interface TestExpectation {
+export interface AttackTest {
   evidenceId: string,
   expectationType: ExpectationType,
   securityPlatformType: string | null,
@@ -56,40 +56,40 @@ export interface TestExpectation {
 
 /**
  * What the finding's result does to a control its definition votes for, as the validation engine reads
- * it: only a fresh verdict, on a technique the control covers for the expectation's function, votes.
+ * it: only a fresh verdict, on a technique the control covers for the attack's function, votes.
  */
-export const EXPECTATION_EFFECTS = ['lowers', 'upholds', 'expired', 'untested', 'not_covered'] as const;
-export type ExpectationEffect = typeof EXPECTATION_EFFECTS[number];
+export const ATTACK_EFFECTS = ['lowers', 'upholds', 'expired', 'untested', 'not_covered'] as const;
+export type AttackEffect = typeof ATTACK_EFFECTS[number];
 
-export interface ExpectationControl {
+export interface AttackControl {
   capabilityId: string,
   externalId: string,
   name: string,
-  effect: ExpectationEffect,
+  effect: AttackEffect,
 }
 
-export interface ExpectationFindingReading {
-  expectations: Array<TestExpectation>,
+export interface AttackFindingReading {
+  attacks: Array<AttackTest>,
   /** The current row's result is then one scenario's, which the finding's state does not follow. */
   resultsDisagree: boolean,
   /** Every control the finding's definition votes for, the ones whose cell it reaches first; empty when it votes for none. */
-  controls: Array<ExpectationControl>,
+  controls: Array<AttackControl>,
 }
 
-const EXPECTATION_ORDER: Record<ExpectationType, number> = { prevention: 0, detection: 1 };
+const ATTACK_ORDER: Record<ExpectationType, number> = { prevention: 0, detection: 1 };
 
-const byExpectationThenFamily = (a: TestExpectation, b: TestExpectation): number =>
-  EXPECTATION_ORDER[a.expectationType] - EXPECTATION_ORDER[b.expectationType]
+const byAttackThenFamily = (a: AttackTest, b: AttackTest): number =>
+  ATTACK_ORDER[a.expectationType] - ATTACK_ORDER[b.expectationType]
   || compareCodePoints(a.securityPlatformType ?? '', b.securityPlatformType ?? '');
 
-const byVoteThenCatalogue = (a: ExpectationControl, b: ExpectationControl): number =>
+const byVoteThenCatalogue = (a: AttackControl, b: AttackControl): number =>
   Number(a.effect === 'not_covered') - Number(b.effect === 'not_covered') || compareCodePoints(a.externalId, b.externalId);
 
 const effectOf = (
-  row: TestExpectationRow,
+  row: AttackTestRow,
   covered: boolean,
   context: { policy: MeasuredValidityPolicy, now: Date },
-): ExpectationEffect => {
+): AttackEffect => {
   if (!covered) {
     return 'not_covered';
   }
@@ -103,13 +103,13 @@ const effectOf = (
   return measured.verdict === 'got_through' ? 'lowers' : 'upholds';
 };
 
-export const readExpectationFinding = (
-  input: ExpectationFindingInput,
+export const readAttackFinding = (
+  input: AttackFindingInput,
   context: { policy: MeasuredValidityPolicy, now: Date },
-): ExpectationFindingReading => {
-  const tallyOf = (row: TestExpectationRow) => input.fleet.find((tally) => tally.expectationType === row.expectationType);
+): AttackFindingReading => {
+  const tallyOf = (row: AttackTestRow) => input.fleet.find((tally) => tally.expectationType === row.expectationType);
 
-  const expectations = input.expectations.map((row): TestExpectation => {
+  const attacks = input.attacks.map((row): AttackTest => {
     const measured = resolveMeasuredResult(row);
     const tally = tallyOf(row);
     return {
@@ -120,16 +120,16 @@ export const readExpectationFinding = (
       result: measured === null ? null : { verdict: measured.verdict, measuredAt: measured.measuredAt },
       estate: tally === undefined || tally.total === 0 ? null : { held: tally.held, total: tally.total },
     };
-  }).toSorted(byExpectationThenFamily);
+  }).toSorted(byAttackThenFamily);
 
-  const own = input.expectations.find((row) => row.evidenceId === input.finding.evidenceId);
+  const own = input.attacks.find((row) => row.evidenceId === input.finding.evidenceId);
   const capabilityIds = own === undefined || own.securityPlatformType === null
     ? []
     : indexDefinitionControls(input.definitionControls).get(input.finding.definitionId) ?? [];
   const scoredEdges = indexScoredEdges(input.edges);
   const capabilityById = new Map(input.capabilities.map((capability) => [capability.id, capability]));
 
-  const controls = own === undefined ? [] : [...new Set(capabilityIds)].flatMap((capabilityId): Array<ExpectationControl> => {
+  const controls = own === undefined ? [] : [...new Set(capabilityIds)].flatMap((capabilityId): Array<AttackControl> => {
     const capability = capabilityById.get(capabilityId);
     if (capability === undefined) {
       return [];
@@ -138,25 +138,25 @@ export const readExpectationFinding = (
     return [{ capabilityId, externalId: capability.externalId, name: capability.name, effect: effectOf(own, covered, context) }];
   }).toSorted(byVoteThenCatalogue);
 
-  return { expectations, resultsDisagree: input.finding.resultsDisagree, controls };
+  return { attacks, resultsDisagree: input.finding.resultsDisagree, controls };
 };
 
 /** A result of the test a finding belongs to, beside that finding. */
-export interface SiblingExpectationRow extends Omit<TestExpectationRow, 'securityPlatformType'> {
+export interface SiblingAttackRow extends Omit<AttackTestRow, 'securityPlatformType'> {
   findingId: string,
 }
 
-export interface TestExpectationResults {
+export interface AttackTestResults {
   evidenceId: string,
   prevention: MeasuredVerdict | null,
   detection: MeasuredVerdict | null,
 }
 
 /**
- * Each finding's own result for its own expectation, and for the other the worst its test left on
+ * Each finding's own result for its own function, and for the other the worst its test left on
  * the asset: one result that got through outweighs another that held.
  */
-export const readTestExpectationResults = (rows: ReadonlyArray<SiblingExpectationRow>): Array<TestExpectationResults> =>
+export const readAttackTestResults = (rows: ReadonlyArray<SiblingAttackRow>): Array<AttackTestResults> =>
   [...Map.groupBy(rows, (row) => row.findingId)].map(([findingId, results]) => {
     const own = results.find((row) => row.evidenceId === findingId);
     const verdictOf = (expectationType: ExpectationType): MeasuredVerdict | null => {
@@ -174,14 +174,14 @@ export const readTestExpectationResults = (rows: ReadonlyArray<SiblingExpectatio
     return { evidenceId: findingId, prevention: verdictOf('prevention'), detection: verdictOf('detection') };
   });
 
-/** The estate's reading of one expectation type on the technique, with what its rows name. */
-export interface ExpectationEstateTally extends ExpectationFleetTally {
+/** The estate's reading of one function on the technique, with what its rows name. */
+export interface AttackEstateTally extends AttackFleetTally {
   securityPlatformTypes: Array<string>,
   lastTestAt: Date | null,
 }
 
-/** The estate's findings still missing the expectation from one security platform, by what their latest test said. */
-export interface MissingExpectationPlatform {
+/** The estate's findings still missing the attack from one security platform, by what their latest test said. */
+export interface MissingTestedControl {
   securityPlatformType: string | null,
   definitionId: string,
   findings: number,
@@ -193,16 +193,16 @@ export interface MissingExpectationPlatform {
 export interface UniqueTechniqueFindingInput {
   technique: { mitreTechniqueId: string, parentTechniqueId: string | null },
   expectationType: ExpectationType,
-  tallies: ReadonlyArray<ExpectationEstateTally>,
+  tallies: ReadonlyArray<AttackEstateTally>,
   missingAssets: ReadonlyArray<{ expectationType: ExpectationType, assetCount: number }>,
-  /** The current expectation's missing findings. */
-  platforms: ReadonlyArray<MissingExpectationPlatform>,
+  /** The current attack's missing findings. */
+  platforms: ReadonlyArray<MissingTestedControl>,
   edges: ReadonlyArray<EffectiveEdge>,
   definitionControls: ReadonlyArray<DefinitionControl>,
   capabilities: ReadonlyArray<{ id: string, externalId: string, name: string }>,
 }
 
-export interface EstateExpectation {
+export interface EstateAttack {
   expectationType: ExpectationType,
   current: boolean,
   /** None where no result of this type ever spoke on the technique. */
@@ -213,23 +213,23 @@ export interface EstateExpectation {
   lastTestAt: Date | null,
 }
 
-export interface UniqueTechniqueControl extends ExpectationControl {
-  /** The security platforms of the missing findings that are read into it. */
+export interface UniqueTechniqueControl extends AttackControl {
+  /** The controls tested of the missing findings that are read into it. */
   securityPlatformTypes: Array<string>,
 }
 
 export interface UniqueTechniqueFindingReading {
   /** Prevention then detection, both always. */
-  expectations: Array<EstateExpectation>,
+  attacks: Array<EstateAttack>,
   /** The controls the missing findings' definitions vote for, the ones whose cell they reach first. */
   controls: Array<UniqueTechniqueControl>,
 }
 
 /**
- * What the missing findings do to a control, as `readExpectationFinding` reads a single one: a fresh
+ * What the missing findings do to a control, as `readAttackFinding` reads a single one: a fresh
  * failure lowers its tested efficacy, an older one has expired.
  */
-const missingEffectOf = (platforms: ReadonlyArray<MissingExpectationPlatform>, covered: boolean): ExpectationEffect => {
+const missingEffectOf = (platforms: ReadonlyArray<MissingTestedControl>, covered: boolean): AttackEffect => {
   if (!covered) {
     return 'not_covered';
   }
@@ -240,7 +240,7 @@ const missingEffectOf = (platforms: ReadonlyArray<MissingExpectationPlatform>, c
 };
 
 export const readUniqueTechniqueFinding = (input: UniqueTechniqueFindingInput): UniqueTechniqueFindingReading => {
-  const expectations = EXPECTATION_TYPE_VALUES.map((expectationType): EstateExpectation => {
+  const attacks = EXPECTATION_TYPE_VALUES.map((expectationType): EstateAttack => {
     const tally = input.tallies.find((entry) => entry.expectationType === expectationType);
     return {
       expectationType,
@@ -250,12 +250,12 @@ export const readUniqueTechniqueFinding = (input: UniqueTechniqueFindingInput): 
       securityPlatformTypes: tally?.securityPlatformTypes ?? [],
       lastTestAt: tally?.lastTestAt ?? null,
     };
-  }).toSorted((a, b) => EXPECTATION_ORDER[a.expectationType] - EXPECTATION_ORDER[b.expectationType]);
+  }).toSorted((a, b) => ATTACK_ORDER[a.expectationType] - ATTACK_ORDER[b.expectationType]);
 
   const controlsByDefinition = indexDefinitionControls(input.definitionControls);
   const scoredEdges = indexScoredEdges(input.edges);
   const capabilityById = new Map(input.capabilities.map((capability) => [capability.id, capability]));
-  const platformsByCapability = new Map<string, Array<MissingExpectationPlatform>>();
+  const platformsByCapability = new Map<string, Array<MissingTestedControl>>();
   for (const platform of input.platforms) {
     const capabilityIds = platform.securityPlatformType === null ? [] : controlsByDefinition.get(platform.definitionId) ?? [];
     for (const capabilityId of new Set(capabilityIds)) {
@@ -286,5 +286,5 @@ export const readUniqueTechniqueFinding = (input: UniqueTechniqueFindingInput): 
       || byVoteThenCatalogue(a.control, b.control))
     .map(({ control }) => control);
 
-  return { expectations, controls };
+  return { attacks, controls };
 };

@@ -138,7 +138,7 @@ describe('Finding definitions', () => {
     expect((await definitionsOfFindings(second)).map((row) => row.definitionId)).toEqual([cveId]);
   });
 
-  it('should file each tls-pqc check under an expectation named as the screens name it, and an unrecognised line under a misconfiguration', async () => {
+  it('should file each tls-pqc check under a compliance check named as the screens name it, and an unrecognised line under a misconfiguration', async () => {
     const assetId = await asset();
 
     await sync([...TLS_PQC_CHECK_KINDS, 'unrecognised_line' as const].map((kind) => observed(assetId, { misconfiguration: { check: 'tls-pqc', kind, port: 443 } })));
@@ -253,7 +253,7 @@ describe('Finding definitions', () => {
   it.each([
     { expectationType: 'detection' as const, testsFunction: 'detect' as const },
     { expectationType: 'prevention' as const, testsFunction: 'prevent' as const },
-  ])('should file a technique test naming no control for $expectationType under its cell, its technique\'s name and what it tests', async ({ testsFunction }) => {
+  ])('should file a technique test naming no control for $function under its cell, its technique\'s name and what it tests', async ({ testsFunction }) => {
     const assetId = await asset();
     const [technique] = await db.select({ name: mitreTechniques.name }).from(mitreTechniques).where(eq(mitreTechniques.id, TECHNIQUE_T1003));
 

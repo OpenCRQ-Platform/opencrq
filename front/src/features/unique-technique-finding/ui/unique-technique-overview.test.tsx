@@ -72,7 +72,7 @@ const FINDING = {
 };
 
 const READING: UniqueTechniqueFindingReading = {
-  expectations: [
+  attacks: [
     {
       expectationType: 'prevention',
       current: true,
@@ -107,7 +107,7 @@ const renderOverview = (reading: UniqueTechniqueFindingReading = READING) =>
   );
 
 describe('UniqueTechniqueOverview', () => {
-  it('should read each expectation across the estate, with the assets that failed it, its platform and its last test', () => {
+  it('should read each attack across the estate, with the assets that failed it, its platform and its last test', () => {
     renderOverview();
 
     const [, prevention, detection] = screen.getAllByRole('row');
@@ -115,23 +115,23 @@ describe('UniqueTechniqueOverview', () => {
     expect(within(prevention).getByText('Prevented 8/12')).toBeTruthy();
     expect(within(prevention).getByText('4 assets not prevented')).toBeTruthy();
     expect(within(detection).getByText('Detected 11/12')).toBeTruthy();
-    expect(within(detection).getByText('2 platforms')).toBeTruthy();
+    expect(within(detection).getByText('2 controls')).toBeTruthy();
   });
 
-  it('should open the other expectation\'s unique finding from its row, and leave the current one unlinked', () => {
+  it('should open the other attack\'s unique finding from its row, and leave the current one unlinked', () => {
     renderOverview();
 
     const [, prevention, detection] = screen.getAllByRole('row');
     expect(within(prevention).queryByRole('link')).toBeNull();
     const link = within(detection).getByText('Detection').closest('a');
-    expect(link?.getAttribute('data-to')).toBe('/$tenantId/{-$organizationId}/findings/attack_simulation/$externalId/$expectationType/overview');
-    expect(JSON.parse(link?.getAttribute('data-params') ?? '{}')).toMatchObject({ externalId: 'T1059.001', expectationType: 'detection' });
+    expect(link?.getAttribute('data-to')).toBe('/$tenantId/{-$organizationId}/findings/attack_simulation/$externalId/$function/overview');
+    expect(JSON.parse(link?.getAttribute('data-params') ?? '{}')).toMatchObject({ externalId: 'T1059.001', function: 'detection' });
   });
 
-  it('should not link an expectation no asset is missing', () => {
+  it('should not link an attack no asset is missing', () => {
     renderOverview({
       ...READING,
-      expectations: READING.expectations.map((expectation) => (expectation.current ? expectation : { ...expectation, missingAssetCount: 0 })),
+      attacks: READING.attacks.map((attack) => (attack.current ? attack : { ...attack, missingAssetCount: 0 })),
     });
 
     expect(screen.getByText('Detection').closest('a')).toBeNull();
@@ -146,10 +146,10 @@ describe('UniqueTechniqueOverview', () => {
     expect(JSON.parse(link?.getAttribute('data-params') ?? '{}')).toMatchObject({ controlId: CONTROL_ID });
   });
 
-  it('should say nothing counts when the platforms are read into no control', () => {
+  it('should say nothing counts when no control the tests name covers the technique', () => {
     renderOverview({ ...READING, controls: [] });
 
-    expect(screen.getByText(/^Nothing: the security platforms of the affected assets/)).toBeTruthy();
+    expect(screen.getByText(/^Nothing: no control these tests name covers this technique/)).toBeTruthy();
     expect(screen.queryByText('See the control')).toBeNull();
   });
 

@@ -43,7 +43,7 @@ describe('findingListStatesParam', () => {
 });
 
 describe('findingListStatesForType', () => {
-  it('should keep Passed for the expectations and every type', () => {
+  it('should keep Passed for the attacks and every type', () => {
     expect(findingListStatesForType(['applicable', 'passed'], 'attack_simulation')).toEqual(['applicable', 'passed']);
     expect(findingListStatesForType(['passed'], 'all')).toEqual(['passed']);
   });

@@ -148,8 +148,8 @@ describe('Dashboard estate figures', () => {
       const posture = await services.withOrigin(adminOrigin).findingScore.getTechniqueTestPosture(null);
 
       expect(posture.testedAssetCount).toBe(2);
-      expect(posture.expectations.prevention).toEqual({ current: { held: 2, total: 3 }, previous: { held: 1, total: 2 } });
-      expect(posture.expectations.detection).toEqual({ current: { held: 0, total: 1 }, previous: null });
+      expect(posture.attacks.prevention).toEqual({ current: { held: 2, total: 3 }, previous: { held: 1, total: 2 } });
+      expect(posture.attacks.detection).toEqual({ current: { held: 0, total: 1 }, previous: null });
     });
 
     it('should read a month ago only the verdicts delivered by then, whatever the date of their test', async () => {
@@ -163,7 +163,7 @@ describe('Dashboard estate figures', () => {
 
       const posture = await services.withOrigin(adminOrigin).findingScore.getTechniqueTestPosture(null);
 
-      expect(posture.expectations.prevention).toEqual({ current: { held: 2, total: 2 }, previous: { held: 1, total: 1 } });
+      expect(posture.attacks.prevention).toEqual({ current: { held: 2, total: 2 }, previous: { held: 1, total: 1 } });
     });
 
     it('should tally a closed scope the way it tallies the tenant, now and a month ago, never on a person decision', async () => {
@@ -192,9 +192,9 @@ describe('Dashboard estate figures', () => {
       const tenant = await services.withOrigin(adminOrigin).findingScore.getTechniqueTestPosture(null);
 
       expect(scoped.testedAssetCount).toBe(2);
-      expect(scoped.expectations.prevention).toEqual({ current: { held: 2, total: 3 }, previous: { held: 1, total: 2 } });
+      expect(scoped.attacks.prevention).toEqual({ current: { held: 2, total: 3 }, previous: { held: 1, total: 2 } });
       expect(tenant.testedAssetCount).toBe(3);
-      expect(tenant.expectations.prevention).toEqual({ current: { held: 3, total: 4 }, previous: { held: 2, total: 3 } });
+      expect(tenant.attacks.prevention).toEqual({ current: { held: 3, total: 4 }, previous: { held: 2, total: 3 } });
     });
 
     it('should read a scope without a result as not tested', async () => {
@@ -207,7 +207,7 @@ describe('Dashboard estate figures', () => {
 
       expect(posture).toEqual({
         testedAssetCount: 0,
-        expectations: {
+        attacks: {
           prevention: { current: null, previous: null },
           detection: { current: null, previous: null },
         },

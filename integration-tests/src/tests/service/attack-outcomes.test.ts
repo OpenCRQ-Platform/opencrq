@@ -31,7 +31,7 @@ const services = createTestServices(db);
 /**
  * The mixture reads an actor's activity as columns. Ingesting without a run of the job that writes
  * them hands the engine an actor no fold has dated, which is a different `rho` from the one every
- * expectation here is written against.
+ * attack here is written against.
  */
 const recomputeActivityFor = async (tenantId: string): Promise<void> => {
   await services.withOrigin({ type: 'job', tenantId, jobKind: 'threat-activity-recompute', interactive: true })

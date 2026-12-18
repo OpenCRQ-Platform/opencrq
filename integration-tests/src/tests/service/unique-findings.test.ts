@@ -227,7 +227,7 @@ describe('Unique findings', () => {
         expect(page.items.find((row) => row.mitreTechniqueExternalId === 'T1003')?.sources).toEqual(['openaev']);
       });
 
-      it('should list each technique and expectation with its own sources', async () => {
+      it('should list each technique and function with its own sources', async () => {
         await techniqueFinding(assetIds[1], defenderConnectorId, { expectationType: 'detection' });
         await storeUnique({ technique: true, expectationType: 'detection' }, { scores: [], affectedAssetCount: 1 });
         await techniqueFinding(assetIds[1], defenderConnectorId, { mitreTechniqueId: TECHNIQUE_T1027 });
@@ -256,7 +256,7 @@ describe('Unique findings', () => {
         expect(page.items.find((row) => row.cveId === 'CVE-2026-4000')).toMatchObject({ score: 70, band: 'high', worstScore: 69, worstBand: 'medium' });
       });
 
-      it('should type a CVE group a vulnerability, a technique and a tls-pqc group expectations and an unrecognised line a misconfiguration', async () => {
+      it('should type a CVE group a vulnerability, a technique group an attack simulation, a tls-pqc group a compliance check and an unrecognised line a misconfiguration', async () => {
         const storeCheck = (identity: { checkName: string } | { misconfigurationCheck: 'tls-pqc', misconfigurationKind: 'unrecognised_line' }) => db.insert(uniqueFindingScores).values([{
           id: uuidv7(), tenantId: adminTenantId, organizationId: null, ...identity,
           score: null, band: null, worstScore: null, affectedAssetCount: 1, firstSeenAt: new Date(),
@@ -277,7 +277,7 @@ describe('Unique findings', () => {
         expect(Object.keys(await typeOf('misconfiguration'))).toEqual(['unrecognised_line']);
       });
 
-      it('should give a technique group no score and its own expectation', async () => {
+      it('should give a technique group no score and its own function', async () => {
         const technique = (await listUnique()).items.find((row) => row.mitreTechniqueExternalId === 'T1003');
 
         expect(technique).toMatchObject({
@@ -699,7 +699,7 @@ describe('Unique findings', () => {
       expect(everyState.total).toBe(4);
     });
 
-    it('should list the findings of one technique in one expectation', async () => {
+    it('should list the findings of one technique in one function', async () => {
       const prevention = await listFindings({ kind: 'technique', externalId: 'T1003', expectationType: 'prevention' });
       const detection = await listFindings({ kind: 'technique', externalId: 'T1003', expectationType: 'detection' });
 
@@ -761,7 +761,7 @@ describe('Unique findings', () => {
       await reportPlatform(assetIds[1], 'windows');
     });
 
-    it('should describe the technique, its expectation and the platforms and sources of its applicable findings', async () => {
+    it('should describe the technique, its function and the platforms and sources of its applicable findings', async () => {
       const technique = await getTechnique();
 
       expect(technique).toMatchObject({
@@ -816,7 +816,7 @@ describe('Unique findings', () => {
       expect(await getTechnique({ mappedToOrganizationId: scopeId })).toMatchObject({ affectedAssetCount: 1, platforms: ['windows'] });
     });
 
-    it('should come back empty for a technique the estate has no finding of in that expectation, and missing for an unknown one', async () => {
+    it('should come back empty for a technique the estate has no finding of in that function, and missing for an unknown one', async () => {
       expect(await getTechnique({ expectationType: 'detection' })).toMatchObject({
         affectedAssetCount: 0, platforms: [], sources: [], firstSeenAt: null, lastSeenAt: null,
       });

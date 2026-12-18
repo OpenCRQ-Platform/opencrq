@@ -19,7 +19,7 @@ import {
   sourceSlugOf,
   subSourceOptionsOf,
   targetLabel,
-  targetsExpectations,
+  targetsAttacks,
   textConditionDisplay,
   toggleRuleTechnique,
   uniqueFindingAddressOf,
@@ -141,7 +141,7 @@ describe('conditionOfDraft', () => {
       .toEqual({ ...NO_CONDITION, source: 'openaev', code: { match: 'regex', value: '^smb' } });
   });
 
-  it('sets the type to expectation when the rule names what it tests', () => {
+  it('sets the type to attack when the rule names what it tests', () => {
     expect(conditionOfDraft({ ...BLANK_DRAFT, conditions: ['kind', 'tests'], kind: 'vulnerability', testsFunction: 'prevent' }))
       .toEqual({ ...NO_CONDITION, kind: 'attack_simulation', testsFunction: 'prevent' });
   });
@@ -152,11 +152,11 @@ describe('conditionOfDraft', () => {
   });
 });
 
-describe('targetsExpectations', () => {
-  it('reads a rule on expectations from its type or from what it tests', () => {
-    expect(targetsExpectations({ ...NO_CONDITION, kind: 'attack_simulation' })).toBe(true);
-    expect(targetsExpectations({ ...NO_CONDITION, testsFunction: 'prevent' })).toBe(true);
-    expect(targetsExpectations({ ...NO_CONDITION, kind: 'vulnerability' })).toBe(false);
+describe('targetsAttacks', () => {
+  it('reads a rule on attacks from its type or from what it tests', () => {
+    expect(targetsAttacks({ ...NO_CONDITION, kind: 'attack_simulation' })).toBe(true);
+    expect(targetsAttacks({ ...NO_CONDITION, testsFunction: 'prevent' })).toBe(true);
+    expect(targetsAttacks({ ...NO_CONDITION, kind: 'vulnerability' })).toBe(false);
   });
 });
 

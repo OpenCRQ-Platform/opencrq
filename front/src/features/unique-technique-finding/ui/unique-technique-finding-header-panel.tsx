@@ -7,13 +7,13 @@ import type { UniqueTechniqueFindingReading } from '../unique-technique-reading-
 import { EntityHero, isOpenableCount, KpiTile, TooltipHint, TooltipHintProvider } from '../../../components/shared';
 import { SourceStack } from '../../integrations/components/source-stack';
 import { formatNumber } from '../../../utils/format-number';
-import { countedControlOf } from '../../finding-detail/expectation-reading-utils';
+import { countedControlOf } from '../../finding-detail/attack-reading-utils';
 import { EstateReadingInfo } from '../../finding-detail/ui/estate-reading-hint';
-import { estateReadingLabel, missingExpectationLabel } from '../../finding-detail/expectation-vocabulary';
+import { estateReadingLabel, missingAttackLabel } from '../../finding-detail/attack-vocabulary';
 import { uniqueFindingTypeOverline } from '../../finding-detail/finding-type-vocabulary';
-import { currentEstateExpectationOf } from '../unique-technique-reading-utils';
+import { currentEstateAttackOf } from '../unique-technique-reading-utils';
 
-const UNIQUE_TECHNIQUE_FINDING_ROUTE = '/$tenantId/{-$organizationId}/findings/attack_simulation/$externalId/$expectationType';
+const UNIQUE_TECHNIQUE_FINDING_ROUTE = '/$tenantId/{-$organizationId}/findings/attack_simulation/$externalId/$function';
 
 const CountsAgainstStat: FunctionComponent<{ tenantId: string, reading: UniqueTechniqueFindingReading }> = ({ tenantId, reading }) => {
   const control = countedControlOf(reading.controls);
@@ -60,8 +60,8 @@ export const UniqueTechniqueFindingHeaderPanel: FunctionComponent<UniqueTechniqu
   reading,
 }) => {
   const affectedAssetsLabel = plural(affectedAssetCount, { one: 'Affected asset', other: 'Affected assets' });
-  const subtitle = missingExpectationLabel(expectationType, affectedAssetCount);
-  const current = reading == null ? null : currentEstateExpectationOf(reading);
+  const subtitle = missingAttackLabel(expectationType, affectedAssetCount);
+  const current = reading == null ? null : currentEstateAttackOf(reading);
 
   return (
     <EntityHero

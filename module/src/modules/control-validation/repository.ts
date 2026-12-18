@@ -91,7 +91,7 @@ const standingVote = ({ views }: Pick<RepositoryContext, 'views'>, since: Date |
 /** The views a vote is read through: one row per scenario's open observation reporting a result. */
 const standingRuns = (ctx: Pick<RepositoryContext, 'db' | 'views'>) => ({ db: ctx.db, views: viewsByTestRun(ctx, { openOnly: true }) });
 
-/** The results the folds read: standing votes of a family and an expectation type, fresh, each with its stored latest verdict. */
+/** The results the folds read: standing votes of a family and an function, fresh, each with its stored latest verdict. */
 const freshResults = (
   { db, views }: Pick<RepositoryContext, 'db' | 'views'>,
   estate: ResolvedEstate,
@@ -112,10 +112,10 @@ const freshResults = (
   };
 };
 
-/** The techniques one control scores, by the expectation type whose function scores them. */
+/** The techniques one control scores, by the function whose function scores them. */
 export type ScoredTechniques = Record<ExpectationType, ReadonlyArray<string>>;
 
-/** An evidence line as the derivation keys it, its function read as the expectation type behind it. */
+/** An evidence line as the derivation keys it, its function read as the function behind it. */
 export interface EvidenceLineKey {
   techniqueId: string,
   expectationType: ExpectationType,
@@ -150,7 +150,7 @@ const voteKeyOf = ({ views }: Pick<RepositoryContext, 'views'>) =>
 
 /**
  * The control's fresh results, each placed on its evidence line: the cell `filing` files it in, the
- * expectation type of its function, its family and its vote key. `lines` keeps the results of those
+ * function of its function, its family and its vote key. `lines` keeps the results of those
  * lines alone.
  */
 const lineResults = (
@@ -541,7 +541,7 @@ export const controlValidationRepository = defineRepository({
   },
 
   /**
-   * The fresh results of the estate the narrowing keeps, per technique, family and expectation type:
+   * The fresh results of the estate the narrowing keeps, per technique, family and function:
    * the fleet's tallies, which add up across whichever of them a control counts.
    */
   findFleetTallies: async (findings, estate: ResolvedEstate, narrowing: ValidationEvidenceNarrowing): Promise<Array<FleetTally>> => {
@@ -568,7 +568,7 @@ export const controlValidationRepository = defineRepository({
 
   /**
    * How many assets of the estate the narrowing keeps were tested, fresh, on each technique by each
-   * set of the tallies' definitions, families and expectation types: one count per set, so an asset a
+   * set of the tallies' definitions, families and functions: one count per set, so an asset a
    * control counts through two of them still counts once.
    */
   findFleetCoverage: async (
@@ -607,7 +607,7 @@ export const controlValidationRepository = defineRepository({
   },
 
   /**
-   * The fresh tests of the estate's hosts, counted per control, expectation type, technique and grain.
+   * The fresh tests of the estate's hosts, counted per control, function, technique and grain.
    * A test is one open observation reporting a result on a host. It counts whole for every control its definition votes for, under its parent technique, and a
    * test on a sub-technique counts in that sub-technique's own row too. A host counts once per row,
    * however many scenarios or platform types reached it.
@@ -764,7 +764,7 @@ export const controlValidationRepository = defineRepository({
       .map((row) => row.id);
   },
 
-  /** {@link findValidationEvidence} for one asset, kept to the expectations whose definition tests a defence. */
+  /** {@link findValidationEvidence} for one asset, kept to the attacks whose definition tests a defence. */
   findAssetValidationEvidence: async (findings, estate: ResolvedEstate, supportingAssetId: string) => {
     const { db } = findings;
     const views = viewsByTestRun(findings);
@@ -800,8 +800,8 @@ export const controlValidationRepository = defineRepository({
       .where(inUuids(views.assetEvidenceSources.assetEvidenceId, evidenceIds));
   },
 
-  /** A technique expectation finding with what names its test, none for a finding of another kind. */
-  findExpectationFinding: async ({ db, views }, evidenceId: string) => {
+  /** A technique attack finding with what names its test, none for a finding of another kind. */
+  findAttackFinding: async ({ db, views }, evidenceId: string) => {
     const observation = views.assetEvidenceSources;
     return (await db
       .select({
@@ -824,8 +824,8 @@ export const controlValidationRepository = defineRepository({
       .limit(1)).at(0);
   },
 
-  /** The expectation results one test left on one asset for one technique: those of its campaign. */
-  findTestExpectations: async (findings, test: {
+  /** The attack results one test left on one asset for one technique: those of its campaign. */
+  findAttackTests: async (findings, test: {
     supportingAssetId: string,
     mitreTechniqueId: string,
     sourceScenarioId: string | null,
@@ -854,10 +854,10 @@ export const controlValidationRepository = defineRepository({
   },
 
   /**
-   * How the estate fared with each expectation of one technique: every spoken result still standing,
+   * How the estate fared with each attack of one technique: every spoken result still standing,
    * of every security platform, whatever its age, held when its latest verdict held.
    */
-  findExpectationEstateTallies: async (findings, estate: ResolvedEstate, mitreTechniqueId: string) => {
+  findAttackEstateTallies: async (findings, estate: ResolvedEstate, mitreTechniqueId: string) => {
     const { db, views } = standingRuns(findings);
     const latestRun = storedFindingVerdict({ views });
     return db
@@ -880,8 +880,8 @@ export const controlValidationRepository = defineRepository({
       .groupBy(views.assetEvidence.expectationType);
   },
 
-  /** The assets of the estate still missing each expectation of one technique, which its unique finding lists. */
-  countAssetsMissingExpectations: async ({ db, views }, estate: ResolvedEstate, mitreTechniqueId: string) => db
+  /** The assets of the estate still missing each attack of one technique, which its unique finding lists. */
+  countAssetsMissingAttacks: async ({ db, views }, estate: ResolvedEstate, mitreTechniqueId: string) => db
     .select({
       expectationType: sql<ExpectationType>`${views.assetEvidence.expectationType}`,
       assetCount: sql<number>`count(distinct ${views.assetEvidence.supportingAssetId})`.mapWith(Number),
@@ -902,11 +902,11 @@ export const controlValidationRepository = defineRepository({
     .limit(1)).at(0),
 
   /**
-   * The estate's findings still standing and missing one expectation of a technique, by security
+   * The estate's findings still standing and missing one attack of a technique, by security
    * platform: how many, how many a test let through, and how many of those the count reads, within
    * the validity window from `since`.
    */
-  findMissingExpectationPlatforms: async (findings, estate: ResolvedEstate, missing: {
+  findMissingTestedControls: async (findings, estate: ResolvedEstate, missing: {
     mitreTechniqueId: string,
     expectationType: ExpectationType,
     since: Date | undefined,
@@ -935,10 +935,10 @@ export const controlValidationRepository = defineRepository({
   },
 
   /**
-   * Beside each given finding, the expectation results its test left on its asset and technique, as
-   * `findExpectationFinding` names one finding's test and `findTestExpectations` reads its results.
+   * Beside each given finding, the attack results its test left on its asset and technique, as
+   * `findAttackFinding` names one finding's test and `findAttackTests` reads its results.
    */
-  findTestExpectationsOf: async (findings, evidenceIds: Array<string>) => {
+  findAttackTestsOf: async (findings, evidenceIds: Array<string>) => {
     if (evidenceIds.length === 0) {
       return [];
     }

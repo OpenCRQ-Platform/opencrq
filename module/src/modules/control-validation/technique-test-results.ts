@@ -3,7 +3,7 @@ import type { ExpectationType } from '../supporting-assets/constants';
 import { compareCodePoints } from '@app/utils';
 import { EXPECTATION_TYPE_TO_FUNCTION } from './constants';
 
-/** What `countTechniqueTests` counts of one control's fresh tests on one technique, expectation type and grain. */
+/** What `countTechniqueTests` counts of one control's fresh tests on one technique, function and grain. */
 export interface TechniqueTestCount {
   capabilityId: string,
   expectationType: ExpectationType,

@@ -92,7 +92,7 @@ export const pertinenceLabel = (pertinence: TechniquePertinence | null, category
     case 'category': return categoryCarriesLabel(categoryLabel);
     case 'vulnerability': return t`Opened by a vulnerability`;
     case 'misconfiguration': return t`Opened by a misconfiguration`;
-    case 'failed_expectation': return t`Opened by a failed compliance check`;
+    case 'failed_test': return t`Opened by a failed compliance check`;
     case null: return verdictLabel('out_of_category');
   }
 };

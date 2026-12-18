@@ -101,7 +101,7 @@ export const storedFindingVerdict = ({ views }: Pick<RepositoryContext, 'views'>
 /**
  * `FINDING_LIST_STATES` read off the stored state and cause, and for a finding a test closed, the
  * kind of its definition: a source closing a vulnerability and a test that held store the same
- * cause, and only an expectation passes.
+ * cause, and only an attack passes.
  *
  * `definitionKind` defaults to a probe per row, for a read of a few findings. A read over the list
  * joins the definition and passes its column: the probe, a correlated subquery, keeps Postgres

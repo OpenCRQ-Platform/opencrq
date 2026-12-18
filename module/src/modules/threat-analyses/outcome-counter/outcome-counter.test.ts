@@ -15,7 +15,7 @@ import {
 } from './outcome-counter';
 import { OUTCOME_COUNTER_MODEL_DIR } from './model-files';
 
-interface ParityExpectation {
+interface ParityCase {
   name: string,
   probabilities: Array<number>,
   hasMinimumEvidence: boolean,
@@ -23,7 +23,7 @@ interface ParityExpectation {
 
 // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion -- the JSON fixtures are typed by their literal shape, not by the record contract
 const records = recordsJson as unknown as Array<OutcomeCounterRecord>;
-const expected: Array<ParityExpectation> = expectedJson;
+const expected: Array<ParityCase> = expectedJson;
 
 const emptyRecord: OutcomeCounterRecord = {
   id: null,
@@ -53,7 +53,7 @@ describe('outcome counter parity with the expected scores', () => {
     expect(OUTCOME_COUNTER_OUTCOMES).toContain(AttackOutcome_HarvestNowDecryptLater);
   });
 
-  it('has one expectation per record', () => {
+  it('has one expected outcome per record', () => {
     expect(expected).toHaveLength(records.length);
   });
 

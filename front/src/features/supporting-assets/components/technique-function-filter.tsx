@@ -12,7 +12,7 @@ interface TechniqueFunctionFilterProps {
   onChange: (kept: Array<CatalogueEdgeFunction>) => void,
 }
 
-/** What counts in the verdicts: a misconfiguration by its function, a test by its expectation. */
+/** What counts in the verdicts: a misconfiguration by its function, a test by the function it tests. */
 export const TechniqueFunctionFilter: FunctionComponent<TechniqueFunctionFilterProps> = ({ value, onChange }) => (
   <FilterPill
     label={t`Function`}

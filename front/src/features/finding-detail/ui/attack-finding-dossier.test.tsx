@@ -5,7 +5,7 @@ import { cleanup, screen } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { renderWithTrpc } from '../../../providers/trpc-test-harness';
-import { ExpectationFindingDossier } from './expectation-finding-dossier';
+import { AttackFindingDossier } from './attack-finding-dossier';
 
 beforeAll(() => {
   i18n.load('en', {});
@@ -52,7 +52,7 @@ const FINDING = {
 
 const READING = {
   resultsDisagree: false,
-  expectations: [
+  attacks: [
     {
       evidenceId: EVIDENCE_ID,
       expectationType: 'prevention',
@@ -72,7 +72,7 @@ const renderDossier = (answers: Record<string, unknown>) => {
   const findingRoute = createRoute({
     getParentRoute: () => rootRoute,
     path: '/$tenantId/{-$organizationId}/findings/$evidenceId',
-    component: (): ReactNode => <ExpectationFindingDossier evidenceId={EVIDENCE_ID} tenantId={TENANT_ID} organizationId={null} />,
+    component: (): ReactNode => <AttackFindingDossier evidenceId={EVIDENCE_ID} tenantId={TENANT_ID} organizationId={null} />,
   });
   const tab = (path: string) => createRoute({ getParentRoute: () => findingRoute, path, component: (): ReactNode => null });
   const router = createRouter({
@@ -82,7 +82,7 @@ const renderDossier = (answers: Record<string, unknown>) => {
   return renderWithTrpc(<RouterProvider router={router} />, {
     answers: {
       'supportingAssets.getEvidenceDetail': FINDING,
-      'controlValidation.getExpectationFindingReading': READING,
+      'controlValidation.getAttackFindingReading': READING,
       'findingScore.getOtherAssetsOfFinding': { impactedAssetCount: 3, passedAssetCount: 12 },
       ...answers,
     },
@@ -91,7 +91,7 @@ const renderDossier = (answers: Record<string, unknown>) => {
 
 const hrefOf = (text: string): string | null | undefined => screen.getByText(text).closest('a')?.getAttribute('href');
 
-describe('ExpectationFindingDossier', () => {
+describe('AttackFindingDossier', () => {
   it('should open on the hero of a technique finding: the technique on its asset and what the test expected and got', async () => {
     renderDossier({});
 
@@ -115,7 +115,7 @@ describe('ExpectationFindingDossier', () => {
 
   it('should say a result read into no covering control counts against nothing, with no link', async () => {
     renderDossier({
-      'controlValidation.getExpectationFindingReading': {
+      'controlValidation.getAttackFindingReading': {
         ...READING,
         controls: [{ ...READING.controls[0], effect: 'not_covered' }],
       },
@@ -128,7 +128,7 @@ describe('ExpectationFindingDossier', () => {
   });
 
   it('should show no single result when the scenarios of the finding disagree', async () => {
-    renderDossier({ 'controlValidation.getExpectationFindingReading': { ...READING, resultsDisagree: true } });
+    renderDossier({ 'controlValidation.getAttackFindingReading': { ...READING, resultsDisagree: true } });
 
     expect(await screen.findByText('Failed')).toBeTruthy();
     expect(screen.queryByText('Not prevented')).toBeNull();

@@ -48,11 +48,11 @@ const UniqueTechniqueFindingAssets = () => {
   ));
 
   const evidenceIds = (data?.items ?? []).map((item) => item.evidenceId);
-  const { data: results } = useQuery(trpc.controlValidation.getTestExpectationResults.queryOptions(
+  const { data: results } = useQuery(trpc.controlValidation.getAttackTestResults.queryOptions(
     { evidenceIds },
     { enabled: evidenceIds.length > 0, placeholderData: keepPreviousData },
   ));
-  const resultsOf = new Map((results ?? []).map(({ evidenceId, ...expectations }) => [evidenceId, expectations]));
+  const resultsOf = new Map((results ?? []).map(({ evidenceId, ...attacks }) => [evidenceId, attacks]));
   const rows = (data?.items ?? []).map((item) => toUniqueTechniqueFindingAssetRow(
     item,
     results === undefined ? undefined : resultsOf.get(item.evidenceId) ?? { prevention: null, detection: null },
@@ -101,7 +101,7 @@ const UniqueTechniqueFindingAssets = () => {
   );
 };
 
-export const Route = createFileRoute('/_auth/$tenantId/{-$organizationId}/findings/attack_simulation/$externalId/$expectationType/assets')({
+export const Route = createFileRoute('/_auth/$tenantId/{-$organizationId}/findings/attack_simulation/$externalId/$function/assets')({
   validateSearch: uniqueTechniqueFindingAssetsListSearchSchema,
   search: { middlewares: [stripSearchParams(UNIQUE_TECHNIQUE_FINDING_ASSETS_LIST_SEARCH_DEFAULTS)] },
   loader: () => ({ crumb: t`Assets` }),

@@ -93,7 +93,7 @@ describe('Unique technique finding reading', () => {
 
     const reading = await read('detection');
 
-    expect(reading?.expectations).toEqual([
+    expect(reading?.attacks).toEqual([
       {
         expectationType: 'prevention',
         current: false,
@@ -113,10 +113,10 @@ describe('Unique technique finding reading', () => {
     ]);
   });
 
-  it('should read a never tested expectation as such', async () => {
+  it('should read a never tested attack as such', async () => {
     await insertResult(await createAsset('Payments portal'), 'applicable');
 
-    const detection = (await read())?.expectations.find((expectation) => expectation.expectationType === 'detection');
+    const detection = (await read())?.attacks.find((attack) => attack.expectationType === 'detection');
     expect(detection).toMatchObject({ estate: null, missingAssetCount: 0, securityPlatformTypes: [], lastTestAt: null });
   });
 
@@ -145,7 +145,7 @@ describe('Unique technique finding reading', () => {
 
     const reading = await read();
 
-    expect(reading?.expectations.find((expectation) => expectation.expectationType === 'prevention')?.estate).toEqual({ held: 1, total: 1 });
+    expect(reading?.attacks.find((attack) => attack.expectationType === 'prevention')?.estate).toEqual({ held: 1, total: 1 });
     expect(reading?.controls).toEqual([]);
   });
 
@@ -162,8 +162,8 @@ describe('Unique technique finding reading', () => {
     expect(await services.withOrigin(adminOrigin).controlValidation.getUniqueTechniqueFindingReading({ externalId: 'T9999', expectationType: 'prevention' })).toBeNull();
   });
 
-  describe('test expectation results', () => {
-    it('should give each finding its own result and the worst its test left for the other expectation', async () => {
+  describe('test attack results', () => {
+    it('should give each finding its own result and the worst its test left for the other attack', async () => {
       const portal = await createAsset('Payments portal');
       const prevention = await insertResult(portal, 'applicable', { injectId: 'inject-1' });
       await insertResult(portal, 'dismissed', { injectId: 'inject-1', expectationType: 'detection', securityPlatformType: 'SIEM' });
@@ -171,7 +171,7 @@ describe('Unique technique finding reading', () => {
       await insertResult(portal, 'dismissed', { injectId: 'inject-2', expectationType: 'detection' });
       const silent = await insertResult(await createAsset('Treasury portal'), 'applicable', { injectId: 'inject-3' });
 
-      const results = await services.withOrigin(adminOrigin).controlValidation.getTestExpectationResults([prevention, silent]);
+      const results = await services.withOrigin(adminOrigin).controlValidation.getAttackTestResults([prevention, silent]);
 
       expect(results.toSorted((a, b) => a.evidenceId.localeCompare(b.evidenceId))).toEqual([
         { evidenceId: prevention, prevention: 'got_through', detection: 'got_through' },
@@ -181,7 +181,7 @@ describe('Unique technique finding reading', () => {
   });
 
   describe('events', () => {
-    it('should list the state changes of the expectation\'s findings newest first, each with the one it followed', async () => {
+    it('should list the state changes of the attack\'s findings newest first, each with the one it followed', async () => {
       const portal = await createAsset('Payments portal');
       const finding = await insertResult(portal, 'applicable', { at: daysAgo(10) });
       await insertSyncedVerdict(finding, 'dismissed', daysAgo(5));
@@ -211,12 +211,12 @@ describe('Unique technique finding reading', () => {
       const originB: EventOrigin = { type: 'client', userId: adminUserId, tenantId: tenantBId };
 
       const reading = await read('prevention', originB);
-      expect(reading?.expectations.map(({ estate, missingAssetCount }) => ({ estate, missingAssetCount }))).toEqual([
+      expect(reading?.attacks.map(({ estate, missingAssetCount }) => ({ estate, missingAssetCount }))).toEqual([
         { estate: null, missingAssetCount: 0 },
         { estate: null, missingAssetCount: 0 },
       ]);
       expect(reading?.controls).toEqual([]);
-      expect(await services.withOrigin(originB).controlValidation.getTestExpectationResults([finding])).toEqual([]);
+      expect(await services.withOrigin(originB).controlValidation.getAttackTestResults([finding])).toEqual([]);
       const events = await services.withOrigin(originB).findingScore.listUniqueTechniqueEvents({
         externalId: 'T1110',
         expectationType: 'prevention',

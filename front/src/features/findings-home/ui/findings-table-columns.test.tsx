@@ -99,7 +99,7 @@ describe('findingsTableColumns type, state and last seen', () => {
     expect(screen.getByText('Passed')).toBeTruthy();
   });
 
-  it('should show the age of a stale expectation in place of its date, and the date of any other row', () => {
+  it('should show the age of a stale attack in place of its date, and the date of any other row', () => {
     renderColumns([
       { ...MISCONFIGURATION_ROW, id: 'a', kind: 'attack_simulation', lastEvaluatedAt: new Date('2026-09-10T12:00:00Z'), staleTest: { since: new Date('2026-09-10T12:00:00Z'), days: 94, afterDays: 35, counts: true } },
       { ...MISCONFIGURATION_ROW, id: 'b', kind: 'vulnerability', lastEvaluatedAt: new Date('2026-08-01T12:00:00Z'), staleTest: null },

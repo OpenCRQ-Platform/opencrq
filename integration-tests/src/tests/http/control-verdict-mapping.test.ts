@@ -109,7 +109,7 @@ describe('A control\'s verdict on an asset, read from the mapping and the observ
     expect(await admin().crqIndicators.getAssetControlVerdict({ supportingAssetId: assetId, capabilityExternalId: 'DIT-PQC' })).toBe('untested');
   });
 
-  it('should age each observation of an expectation on its own against the window, a defect never, and nothing without a window', async () => {
+  it('should age each observation of an attack on its own against the window, a defect never, and nothing without a window', async () => {
     const [mixed, stale] = [await asset(), await asset()];
     await openaev([
       tlsPqcMessage({ id: 'mixed-hybrid', assetId: mixed, observedAt: daysAgo(40), kind: 'no_hybrid_key_exchange', port: 443, failed: true }),
@@ -127,7 +127,7 @@ describe('A control\'s verdict on an asset, read from the mapping and the observ
     expect([await verdict(mixed), await verdict(stale)]).toEqual(['failed', 'failed']);
   });
 
-  it('should drop from the engine count and from the asset\'s protection a failing expectation past the window, never a defect', async () => {
+  it('should drop from the engine count and from the asset\'s protection a failing attack past the window, never a defect', async () => {
     const stale = await asset();
     await openaev([
       tlsPqcMessage({ id: 'stale-hybrid', assetId: stale, observedAt: daysAgo(40), kind: 'no_hybrid_key_exchange', port: 443, failed: true }),
@@ -200,7 +200,7 @@ describe('A control\'s verdict on an asset, read from the mapping and the observ
     expect(await verdictOf(assetId, 'NDR')).toEqual([]);
   });
 
-  it('should count a rule on a source, a sub-source, a code or a name as it counts one on what an expectation tests', async () => {
+  it('should count a rule on a source, a sub-source, a code or a name as it counts one on what an attack tests', async () => {
     const [named, coded, nuclei, checked] = [await asset(), await asset(), await asset(), await asset()];
     const rule = async (name: string, externalId: string, parts: Parameters<typeof ruleInput>[2]) =>
       admin().controlPoints.createMappingRule(ruleInput(name, await capabilityIdOf(externalId), parts));

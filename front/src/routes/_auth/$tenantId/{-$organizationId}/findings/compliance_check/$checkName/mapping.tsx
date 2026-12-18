@@ -5,7 +5,7 @@ import { Route as UniqueComplianceCheckRoute } from './route';
 
 const UniqueComplianceCheckMappingTab = () => {
   const { checkRef } = UniqueComplianceCheckRoute.useLoaderData();
-  return <DefinitionMappingTab address={{ type: 'check', checkName: checkRef.checkName }} groupsExpectations={false} />;
+  return <DefinitionMappingTab address={{ type: 'check', checkName: checkRef.checkName }} groupsAttacks={false} />;
 };
 
 export const Route = createFileRoute('/_auth/$tenantId/{-$organizationId}/findings/compliance_check/$checkName/mapping')({

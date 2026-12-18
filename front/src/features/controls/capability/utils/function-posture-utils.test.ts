@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { CapabilityFunction, EffectiveEdgeState } from '@app/module/client';
 import type { CapabilityEdge } from '../types/capability';
 import type { ValidationCell } from '../types/validation';
-import { creditedExpectations, posturePerFunction } from './function-posture-utils';
+import { creditedAttacks, posturePerFunction } from './function-posture-utils';
 
 const edge = (
   techniqueId: string,
@@ -35,24 +35,24 @@ const cell = (
   latestProofAt,
 });
 
-describe('creditedExpectations', () => {
+describe('creditedAttacks', () => {
   it('counts the techniques the function still covers', () => {
     const edges = [edge('T1059', 'detect'), edge('T1055', 'detect'), edge('T1059', 'prevent')];
 
-    expect(creditedExpectations(edges, 'detect')).toBe(2);
-    expect(creditedExpectations(edges, 'prevent')).toBe(1);
+    expect(creditedAttacks(edges, 'detect')).toBe(2);
+    expect(creditedAttacks(edges, 'prevent')).toBe(1);
   });
 
   it('drops a technique the tenant removed, which the control no longer credits', () => {
     const edges = [edge('T1059', 'detect'), edge('T1055', 'detect', 'removed')];
 
-    expect(creditedExpectations(edges, 'detect')).toBe(1);
+    expect(creditedAttacks(edges, 'detect')).toBe(1);
   });
 
   it('counts a technique the tenant added, which the control now credits', () => {
     const edges = [edge('T1059', 'detect'), edge('T1090', 'detect', 'added')];
 
-    expect(creditedExpectations(edges, 'detect')).toBe(2);
+    expect(creditedAttacks(edges, 'detect')).toBe(2);
   });
 });
 

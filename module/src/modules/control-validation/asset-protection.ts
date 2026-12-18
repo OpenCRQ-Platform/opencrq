@@ -99,7 +99,7 @@ export interface FleetPair {
   expectationType: ExpectationType,
 }
 
-/** The fresh results of one definition, family and expectation type on one technique. */
+/** The fresh results of one definition, family and function on one technique. */
 export interface FleetTally extends FleetPair {
   techniqueId: string,
   held: number,
@@ -107,7 +107,7 @@ export interface FleetTally extends FleetPair {
   lastRunAt: Date | null,
 }
 
-/** How many assets were tested on one technique by exactly these definitions, families and expectation types. */
+/** How many assets were tested on one technique by exactly these definitions, families and functions. */
 export interface FleetCoverage {
   techniqueId: string,
   pairs: Array<FleetPair>,
@@ -207,7 +207,7 @@ const byReadingThenId = (a: ProtectingTechnique, b: ProtectingTechnique): number
  *
  * Every reading counts only what the validation engine attributes to the control: a fresh
  * connector verdict, of a definition the mapping makes vote for it, on a technique it covers for the
- * expectation's function, so the tally a row shows is always the sum of the readings its drawer lists.
+ * attack's function, so the tally a row shows is always the sum of the readings its drawer lists.
  */
 export const deriveAssetProtection = (
   input: AssetProtectionInput,

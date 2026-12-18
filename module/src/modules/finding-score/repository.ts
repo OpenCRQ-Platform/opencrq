@@ -89,7 +89,7 @@ const exploitabilityBandConditions = (tables: ScoredFindingTables): Record<Sever
 };
 
 /**
- * The findings the score reads: those of a vulnerability definition only. An expectation is a
+ * The findings the score reads: those of a vulnerability definition only. An attack is a
  * control's answer to a test, read as the asset's prevention and detection ratios, and scoring it as
  * a vulnerability would count the same verdict twice.
  */
@@ -498,7 +498,7 @@ const uniqueFindingMemberWhere = ({ db, views }: Pick<RepositoryContext, 'db' | 
   findingsOnEstate({ db, views }, mappedToOrganizationId),
 );
 
-/** A technique's expectations make one unique finding by the technique and the function they test, whatever the defence family. */
+/** A technique's attacks make one unique finding by the technique and the function they test, whatever the defence family. */
 const testsATechnique = (views: RepositoryContext['views']) => isNotNull(views.findingDefinitions.testsTechniques);
 
 const techniqueOfDefinition = (views: RepositoryContext['views']) =>
@@ -748,7 +748,7 @@ const readUniqueFindingInputs = async ({ db, views }: Pick<RepositoryContext, 'd
       .where(definitionsGroup.where).groupBy(views.organizationAssets.organizationId, definitionsGroup.by)
     : db.select(definitionFields).from(views.assetEvidence).leftJoin(...scoreJoin)
       .where(definitionsGroup.where).groupBy(definitionsGroup.by));
-  // Expectations alone, few beside the estate's vulnerabilities, so the join to their definitions stays small.
+  // Attacks alone, few beside the estate's vulnerabilities, so the join to their definitions stays small.
   const byTechnique = await (byClosedOrganization
     ? db.select(techniqueFields).from(views.assetEvidence).innerJoin(...organizationMember[0]).innerJoin(...organizationMember[1]).leftJoin(...scoreJoin)
       .innerJoin(techniques, eq(techniques.id, views.assetEvidence.definitionId))
@@ -1156,15 +1156,15 @@ export const findingScoreRepository = defineRepository({
       .groupBy(views.supportingAssets.categoryId, views.supportingAssets.exposure),
 
   /**
-   * What the platform's expectation runs observed on the given techniques, at one scope.
+   * What the platform's attack runs observed on the given techniques, at one scope.
    *
-   * Every row of `asset_evidence` carrying an expectation type is one technique tried on one asset
+   * Every row of `asset_evidence` carrying an function is one technique tried on one asset
    * by one platform, and the tally counts those rows, never their verdicts. A source logs a verdict
    * only when it changes, so counting verdicts would report three identical failed runs as one and
    * would move the tally whenever a result flipped rather than whenever the platform ran.
    *
    * The verdict read is the latest test result, never the finding's state, which a person may have
-   * decided: a dismissed verdict is the expectation holding, which is why `held` counts dismissed.
+   * decided: a dismissed verdict is the attack holding, which is why `held` counts dismissed.
    *
    * `lastRunAt` is the later of the platform's own evaluation date, which advances on every sync,
    * and the verdict's test date.
@@ -1207,7 +1207,7 @@ export const findingScoreRepository = defineRepository({
   },
 
   /**
-   * How many distinct assets carry an expectation on each technique, across every expectation type.
+   * How many distinct assets carry an attack on each technique, across every function.
    *
    * Read on its own rather than off `findTechniqueTestRecords`, whose rows are grouped by type: two
    * disjoint sets of assets, one prevention and one detection, are two counts that neither add nor
@@ -1228,7 +1228,7 @@ export const findingScoreRepository = defineRepository({
   },
 
   /**
-   * Which platform's runs let a technique through on this asset, one row per expectation type.
+   * Which platform's runs let a technique through on this asset, one row per function.
    *
    * `findTechniqueTestRecords` folds the platform away, and a control is disproved only by a run of
    * a platform that implements it: read without the platform, one product failing would strike
@@ -1327,13 +1327,13 @@ export const findingScoreRepository = defineRepository({
 
   /**
    * How many other assets hold a finding of the definitions the finding's unique finding reads, in the
-   * estate: a technique's expectations by the technique and the function they test, any other
+   * estate: a technique's attacks by the technique and the function they test, any other
    * definition alone. Undefined for a finding the caller cannot read.
    *
    * Set-aside findings split here rather than counting alike: an accepted risk is the flaw standing
    * on an asset the organisation chose to live with, where a false positive says the flaw was never
    * there and a connector's dismissal says it is no longer seen. Only the first is an impacted asset.
-   * An asset an expectation passes on, and stands impacted on by no finding, is counted apart.
+   * An asset an attack passes on, and stands impacted on by no finding, is counted apart.
    */
   countOtherAssetsOfDefinition: async (
     { db, views },
@@ -2302,12 +2302,12 @@ export const findingScoreRepository = defineRepository({
 
   /**
    * The listed findings that are no misconfiguration grouped by definition, a vulnerability being one
-   * CVE and an expectation one technique and function: on how many assets each is applicable, on how
+   * CVE and an attack one technique and function: on how many assets each is applicable, on how
    * many it passed, the sources reporting it and its first sighting. A group is kept when one of its
    * findings stands in one of the filter's states; a group none of whose assets is on a family the
    * control protects reads every asset and counts for nothing.
    */
-  // bounded-by: the vulnerability and expectation definitions the mapping decides `filter.countedBy` by, one row each
+  // bounded-by: the vulnerability and attack definitions the mapping decides `filter.countedBy` by, one row each
   findCountedDefinitionGroups: async (
     { db, views },
     filter: ListedFindingsFilter & { countedBy: ReadonlyArray<CountingControlRef> },
@@ -2458,7 +2458,7 @@ export const findingScoreRepository = defineRepository({
 
   /**
    * The heaviest applicable vulnerabilities of the estate, each grouped over the assets it is found
-   * on: a CVE, or a technique with its expectation. A group weighs as much as its worst finding,
+   * on: a CVE, or a technique with its function. A group weighs as much as its worst finding,
    * and names that finding so a row can open it.
    */
   findTopVulnerabilities: async ({ db, views }, params: { mappedToOrganizationId: string | null, limit: number }) => {
@@ -2729,7 +2729,7 @@ export const findingScoreRepository = defineRepository({
     return row?.value ?? 0;
   },
 
-  /** A page of the state changes of a technique expectation's findings in the estate. */
+  /** A page of the state changes of a technique attack's findings in the estate. */
   findUniqueTechniqueEventsPage: async (
     { db, views },
     params: { externalId: string, expectationType: ExpectationType, mappedToOrganizationId: string | null, limit: number, offset: number },
@@ -3318,7 +3318,7 @@ export const findingScoreRepository = defineRepository({
 
   /**
    * Counted as `findTechniqueTestRecords` counts them, one per test: a dismissed verdict is the
-   * expectation holding. A finding whose verdicts no observation reports counts once.
+   * attack holding. A finding whose verdicts no observation reports counts once.
    */
   findTechniqueTestTallies: async (
     { db, views },

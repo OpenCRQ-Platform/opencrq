@@ -23,7 +23,7 @@ const TECHNIQUE_TESTS = [
 
 /**
  * Replays the migration on a database at the schema before it, holding technique tests and `tls-pqc`
- * checks filed as expectations, with what their observations carry and rules of each sort: every test
+ * checks filed under the former kind, with what their observations carry and rules of each sort: every test
  * takes its kind with the identity it had, and what it counts against does not move.
  */
 describe('the migration to the two test kinds', () => {

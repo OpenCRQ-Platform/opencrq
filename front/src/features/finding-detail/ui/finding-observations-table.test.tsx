@@ -169,7 +169,7 @@ describe('FindingObservationsTable', () => {
     expect(screen.getByText('CIS 9.1.1 1.0.0, NIST SC-8')).toBeTruthy();
   });
 
-  it('reads an expectation never tested since the validity as first seen, in place of its date', () => {
+  it('reads an attack never tested since the validity as first seen, in place of its date', () => {
     renderTable(data('attack_simulation', [observation('stale', {
       result: 'pass',
       evaluatedAt: null,
@@ -179,7 +179,7 @@ describe('FindingObservationsTable', () => {
     expect(cell('stale', 'lastSeen').textContent).toContain('First seen 61 days ago');
   });
 
-  it('reads an expectation last tested before the validity as last tested N days ago', () => {
+  it('reads an attack last tested before the validity as last tested N days ago', () => {
     renderTable(data('attack_simulation', [observation('stale', {
       result: 'pass',
       evaluatedAt: '2026-10-13T00:00:00Z',

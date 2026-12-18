@@ -21,7 +21,7 @@ interface FunctionFiguresProps {
   edges: Array<CapabilityEdge>,
   /**
    * Absent when nothing can be measured at all: no simulation connector, or a control the catalogue
-   * maps to no security platform family. The figures then state the credited perimeter alone, since
+   * maps to no control a test ran against. The figures then state the credited perimeter alone, since
    * a coverage of zero would read as a gap someone could close. A posture crediting nothing is
    * treated the same way, for the same reason.
    */

@@ -50,7 +50,7 @@ describe('dismissedStateLabel', () => {
 describe('findingListStateLabel', () => {
   const STATES = ['applicable', 'passed', 'resolved', 'set_aside'] as const;
 
-  it('reads a failing expectation as failed, and a failing defect as applicable', () => {
+  it('reads a failing attack as failed, and a failing defect as applicable', () => {
     expect(STATES.map((state) => findingListStateLabel(state, 'attack_simulation'))).toEqual(['Failed', 'Passed', 'Resolved', 'Set aside']);
     expect(STATES.map((state) => findingListStateLabel(state, 'vulnerability'))).toEqual(['Applicable', 'Passed', 'Resolved', 'Set aside']);
     expect(STATES.map((state) => findingListStateLabel(state, 'misconfiguration'))).toEqual(['Applicable', 'Passed', 'Resolved', 'Set aside']);
@@ -61,7 +61,7 @@ describe('findingListStateLabel', () => {
     expect(dismissedStateLabel({ kind: 'technique', origin: 'undetermined' })).toBe('Undetermined, to check');
   });
 
-  it('reads a technique test or a tls-pqc check as an expectation, a CVE as a defect', () => {
+  it('reads a technique test or a tls-pqc check as an attack, a CVE as a defect', () => {
     expect(applicableStateLabel('technique')).toBe('Failed');
     expect(applicableStateLabel('cve')).toBe('Applicable');
   });
@@ -129,7 +129,7 @@ describe('describeHistoryRow: title', () => {
     expect(getHistoryTitle({ ...row, state: 'dismissed', origin: 'user', dismissalType: 'risk_accepted', dismissalReasonCode: 'wont_fix' }, exposed, 'cve')).toBe('Set aside as Risk accepted: Won\'t fix.');
   });
 
-  it('words a failing expectation as failed, from its first report to a person\'s decisions', () => {
+  it('words a failing attack as failed, from its first report to a person\'s decisions', () => {
     expect(getHistoryTitle({ ...row, state: 'applicable', origin: 'exposed' }, null, 'technique')).toBe('Finding reported as failed.');
     expect(getHistoryTitle({ ...row, state: 'applicable', origin: 'exposed' }, null, 'cve')).toBe('Finding reported as applicable.');
     expect(getHistoryTitle({ ...row, state: 'applicable', origin: 'user' }, { ...exposed, state: 'dismissed', origin: 'not_exposed' }, 'technique')).toBe('State changed to failed by user.');

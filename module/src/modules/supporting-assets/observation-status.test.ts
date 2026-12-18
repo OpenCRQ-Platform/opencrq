@@ -17,7 +17,7 @@ describe('findingIsTest', () => {
 });
 
 describe('observationResult', () => {
-  it('fails an exposed expectation and passes the other', () => {
+  it('fails an exposed attack and passes the other', () => {
     expect(observationResult(true, true)).toBe('fail');
     expect(observationResult(true, false)).toBe('pass');
   });
@@ -47,25 +47,25 @@ describe('exposureOf', () => {
 });
 
 describe('observationStatus', () => {
-  it('keeps an expectation its source still reports open, whatever its result', () => {
-    expect(observationStatus({ ...reported, expectation: true, exposed: true, reporting: true })).toBe('open');
-    expect(observationStatus({ ...reported, expectation: true, exposed: false, reporting: true })).toBe('open');
+  it('keeps an attack its source still reports open, whatever its result', () => {
+    expect(observationStatus({ ...reported, test: true, exposed: true, reporting: true })).toBe('open');
+    expect(observationStatus({ ...reported, test: true, exposed: false, reporting: true })).toBe('open');
   });
 
-  it('retires an expectation its source no longer reports', () => {
-    expect(observationStatus({ ...reported, expectation: true, exposed: true, reporting: false })).toBe('retired');
+  it('retires an attack its source no longer reports', () => {
+    expect(observationStatus({ ...reported, test: true, exposed: true, reporting: false })).toBe('retired');
   });
 
   it('keeps an exposed defect its source still reports open', () => {
-    expect(observationStatus({ ...reported, expectation: false, exposed: true, reporting: true })).toBe('open');
+    expect(observationStatus({ ...reported, test: false, exposed: true, reporting: true })).toBe('open');
   });
 
   it('marks a defect its source no longer reports not reported', () => {
-    expect(observationStatus({ ...reported, expectation: false, exposed: true, reporting: false })).toBe('not_reported');
+    expect(observationStatus({ ...reported, test: false, exposed: true, reporting: false })).toBe('not_reported');
   });
 
   it('marks a withdrawn observation withdrawn, whoever sent it, and one reported fixed fixed', () => {
-    expect(observationStatus({ withdrawn: true, expectation: false, exposed: true, reporting: false })).toBe('withdrawn');
-    expect(observationStatus({ withdrawn: false, expectation: false, exposed: false, reporting: true })).toBe('fixed');
+    expect(observationStatus({ withdrawn: true, test: false, exposed: true, reporting: false })).toBe('withdrawn');
+    expect(observationStatus({ withdrawn: false, test: false, exposed: false, reporting: true })).toBe('fixed');
   });
 });

@@ -74,8 +74,8 @@ const UniqueFindingLink: FunctionComponent<{ row: PreviewedUniqueFinding }> = ({
       return (
         <Link
           from={RULES_ROUTE}
-          to="/$tenantId/{-$organizationId}/findings/attack_simulation/$externalId/$expectationType"
-          params={{ externalId: address.externalId, expectationType: address.expectationType }}
+          to="/$tenantId/{-$organizationId}/findings/attack_simulation/$externalId/$function"
+          params={{ externalId: address.externalId, function: address.expectationType }}
           className={cellLinkClassName}
           onClick={stopRowClick}
         >

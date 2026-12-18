@@ -149,12 +149,12 @@ describe('standingOfObservation', () => {
   it.each<[string, Parameters<typeof standingOfObservation>[0]['status'], 'pass' | 'fail' | 'warning' | null, boolean, boolean, boolean | null]>([
     ['an open defect reports exposed', 'open', null, true, true, true],
     ['a fixed defect reports not exposed', 'fixed', null, false, true, false],
-    ['a failing expectation reports exposed', 'open', 'fail', true, true, true],
-    ['a passing expectation reports not exposed', 'open', 'pass', false, true, false],
+    ['a failing attack reports exposed', 'open', 'fail', true, true, true],
+    ['a passing attack reports not exposed', 'open', 'pass', false, true, false],
     ['a test that could not tell reports neither', 'open', 'warning', false, true, null],
     ['a withdrawn defect no longer reports, keeping its last verdict', 'withdrawn', null, true, false, true],
     ['an unreported defect no longer reports, keeping its last verdict', 'not_reported', null, true, false, true],
-    ['a retired expectation no longer reports, keeping its last verdict', 'retired', 'pass', false, false, false],
+    ['a retired attack no longer reports, keeping its last verdict', 'retired', 'pass', false, false, false],
   ])('reads %s', (_, status, result, isExposed, reporting, standsExposed) => {
     expect(standingOfObservation({ ...observation, status, result, isExposed })).toEqual({ id: 'o', verdictAt: day(4), reporting, exposed: standsExposed, reason: 'r' });
   });

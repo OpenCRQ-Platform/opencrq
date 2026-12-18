@@ -123,7 +123,7 @@ describe('MeasurementRuleDrawer, its conditions', () => {
     expect(screen.getByText(EMPTY_HINT)).toBeTruthy();
   });
 
-  it('shows the type as expectation when asked what a rule tests, and removes what it tests with the type', async () => {
+  it('shows the type as attack when asked what a rule tests, and removes what it tests with the type', async () => {
     renderDrawer();
     await addCondition('What it tests');
     expect(screen.getByRole('group', { name: 'What it tests' })).toBeTruthy();

@@ -99,7 +99,7 @@ interface MeasurementRuleControlsProps {
   control: Control<RuleFormValues>,
   setValue: UseFormSetValue<RuleFormValues>,
   targetOptions: Array<{ value: string, label: string }>,
-  /** The rule targets expectations only, whose pass may measure a control. */
+  /** The rule targets attacks only, whose pass may measure a control. */
   testable: boolean,
   error: string | undefined,
 }

@@ -5,7 +5,7 @@
  * because each split reuses a decomposition the CRQ engine already asserts:
  *  - actor shares come from `crq_indicator_group_scores`, whose shares sum to 1 (the
  *    unattributed `group_key = null` row closes the sum);
- *  - the loss-driver split is a sum of per-driver PERT expectations, which is how SLE is
+ *  - the loss-driver split is a sum of per-driver PERT means, which is how SLE is
  *    defined.
  *
  * The technique stage is the exception and must be read as an ATTRIBUTION, not a
@@ -87,7 +87,7 @@ export interface FlowScenarioInput {
   groups: Array<FlowGroupInput>,
   /** The techniques the run priced, each with what interdicting it is worth. */
   techniques: Array<{ techniqueId: string, value: number }>,
-  driverExpectations: Array<{ driverId: string, name: string, expected: number }>,
+  driverMeans: Array<{ driverId: string, name: string, expected: number }>,
 }
 
 export interface FlowGroupInput {
@@ -267,11 +267,11 @@ export const buildExposureFlow = (
       ? valueShares
       : new Map([[UNATTRIBUTED_TECHNIQUE_ID, 1]]);
 
-    for (const driver of scenario.driverExpectations) {
+    for (const driver of scenario.driverMeans) {
       driverNames.set(`${DRIVER_PREFIX}${driver.driverId}`, driver.name);
     }
     const pertShares = toShares(
-      scenario.driverExpectations,
+      scenario.driverMeans,
       (driver) => `${DRIVER_PREFIX}${driver.driverId}`,
       (driver) => driver.expected,
     );

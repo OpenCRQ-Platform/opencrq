@@ -143,7 +143,7 @@ describe('Control findings (HTTP/tRPC)', () => {
     expect(res.json.result.data.map(kindOf)).toEqual(['no_hybrid_key_exchange']);
   });
 
-  it('should mark an expectation tested before the tenant\'s validity as stale and no longer counting, as the engine then reads it', async () => {
+  it('should mark an attack tested before the tenant\'s validity as stale and no longer counting, as the engine then reads it', async () => {
     const stale = async () => (await list({})).json.result.data.items.map((item: { staleTest: unknown }) => item.staleTest);
     expect(await stale()).toEqual([null, null, null, null, null]);
     expect(await scoped().crqIndicators.getMeasuredControlTests('DIT-PQC')).toMatchObject({ tested: 2, passed: 1, failed: 1 });

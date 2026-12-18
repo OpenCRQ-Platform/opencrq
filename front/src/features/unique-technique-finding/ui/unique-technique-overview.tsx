@@ -6,18 +6,18 @@ import type { ExpectationType } from '@app/module/client';
 import { Link } from '@tanstack/react-router';
 import type { FunctionComponent, ReactElement, ReactNode } from 'react';
 import type { ColumnDefWithOptionsHeader } from '../../../components/ui/data-table-types';
-import type { EstateExpectation, UniqueTechniqueControl, UniqueTechniqueFindingReading } from '../unique-technique-reading-utils';
+import type { EstateAttack, UniqueTechniqueControl, UniqueTechniqueFindingReading } from '../unique-technique-reading-utils';
 import { TooltipHint, TooltipHintProvider } from '../../../components/shared';
 import { DataPageLayout } from '../../../components/ui/data-page-layout';
 import { EmptyValue } from '../../../components/ui/empty-value';
 import { formatDate, getEndpointPlatformLabel, getExpectationTypeLabel } from '../../../utils';
 import { DossierCard, DossierField } from '../../finding-detail';
 import { EstateReadingLabel } from '../../finding-detail/ui/estate-reading-hint';
-import { countedControlOf } from '../../finding-detail/expectation-reading-utils';
-import { estateReadingLabel, expectationEffectLabel, missingAssetsLabel } from '../../finding-detail/expectation-vocabulary';
+import { countedControlOf } from '../../finding-detail/attack-reading-utils';
+import { attackEffectLabel, estateReadingLabel, missingAssetsLabel } from '../../finding-detail/attack-vocabulary';
 import { MitreDescription } from '../../mitre-attack/components/mitre-description';
 
-const COLUMN_SIZES = { current: 132, expectation: 180, estate: 180, missing: 180, platform: 200, lastTest: 160 };
+const COLUMN_SIZES = { current: 132, function: 180, estate: 180, missing: 180, platform: 200, lastTest: 160 };
 
 const linkClassName = 'inline-flex items-center gap-1.5 text-filigran-brand-primary underline-offset-4 hover:underline';
 
@@ -40,7 +40,7 @@ interface UniqueTechnique {
 const WhatItIsCard: FunctionComponent<{ finding: UniqueTechnique }> = ({ finding }) => (
   <DossierCard label={t`What it is`} className="h-full">
     <div className="grid grid-cols-2 gap-x-6 gap-y-4">
-      <DossierField label={t`Expectation`}><Chip label={getExpectationTypeLabel(finding.expectationType)} /></DossierField>
+      <DossierField label={t`Function`}><Chip label={getExpectationTypeLabel(finding.expectationType)} /></DossierField>
       <DossierField label={t`Tactics`}>
         {finding.tactics.length === 0 ? <EmptyValue /> : finding.tactics.map((tactic) => <Chip key={tactic.externalId} label={tactic.name} />)}
       </DossierField>
@@ -78,7 +78,7 @@ const CountsAgainstCard: FunctionComponent<{ tenantId: string, controls: Array<U
     return (
       <DossierCard label={label} className="h-full">
         <Text variant="content-compact" className="text-default-secondary">
-          <Trans>Nothing: the security platforms of the affected assets are read into no control, so these results change no risk figure.</Trans>
+          <Trans>Nothing: no control these tests name covers this technique, so these results change no risk figure.</Trans>
         </Text>
       </DossierCard>
     );
@@ -88,11 +88,11 @@ const CountsAgainstCard: FunctionComponent<{ tenantId: string, controls: Array<U
     <DossierCard label={label} className="h-full">
       <div className="grid grid-cols-2 gap-x-6 gap-y-4">
         <DossierField label={t`Control`} className="col-span-2"><Chip label={controlChipLabel(shown)} /></DossierField>
-        <DossierField label={plural(shown.securityPlatformTypes.length, { one: 'Through its platform', other: 'Through its platforms' })}>
+        <DossierField label={plural(shown.securityPlatformTypes.length, { one: 'Control tested', other: 'Controls tested' })}>
           {shown.securityPlatformTypes.map((platform) => <Chip key={platform} label={platform} />)}
         </DossierField>
         <DossierField label={t`On the affected assets`}>
-          <Chip severity={EFFECT_SEVERITY[shown.effect]} label={expectationEffectLabel(shown.effect)} />
+          <Chip severity={EFFECT_SEVERITY[shown.effect]} label={attackEffectLabel(shown.effect)} />
         </DossierField>
         {others.length > 0 && (
           <DossierField label={t`Also read into`} className="col-span-2">
@@ -102,7 +102,7 @@ const CountsAgainstCard: FunctionComponent<{ tenantId: string, controls: Array<U
       </div>
       {counted === null && (
         <Text variant="content-compact" className="text-default-secondary">
-          <Trans>No control these platforms are read into covers this technique for this expectation, so these results change no risk figure.</Trans>
+          <Trans>No control these tests are read into covers this technique for this function, so these results change no risk figure.</Trans>
         </Text>
       )}
       <CardFooterLink>
@@ -115,7 +115,7 @@ const CountsAgainstCard: FunctionComponent<{ tenantId: string, controls: Array<U
 };
 
 /** A table row is keyed by `id`. */
-type ExpectationRow = EstateExpectation & { id: string };
+type AttackRow = EstateAttack & { id: string };
 
 /** One platform as itself; several as their count, named on hover, so the cell keeps one value. */
 const PlatformCell: FunctionComponent<{ platforms: Array<string> }> = ({ platforms }) => {
@@ -129,13 +129,13 @@ const PlatformCell: FunctionComponent<{ platforms: Array<string> }> = ({ platfor
   return (
     <TooltipHintProvider>
       <TooltipHint hint={platforms.join(', ')}>
-        <span><Chip label={plural(platforms.length, { one: '# platform', other: '# platforms' })} /></span>
+        <span><Chip label={plural(platforms.length, { one: '# control', other: '# controls' })} /></span>
       </TooltipHint>
     </TooltipHintProvider>
   );
 };
 
-const expectationColumns = (externalId: string): Array<ColumnDefWithOptionsHeader<ExpectationRow, unknown>> => [
+const attackColumns = (externalId: string): Array<ColumnDefWithOptionsHeader<AttackRow, unknown>> => [
   {
     id: 'current',
     header: () => <span className="sr-only">{t`This finding`}</span>,
@@ -146,10 +146,10 @@ const expectationColumns = (externalId: string): Array<ColumnDefWithOptionsHeade
     cell: ({ row }): ReactElement | null => (row.original.current ? <Chip label={t`This finding`} /> : null),
   },
   {
-    id: 'expectation',
+    id: 'function',
     accessorFn: (row) => row.expectationType,
-    header: t`Expectation`,
-    size: COLUMN_SIZES.expectation,
+    header: t`Function`,
+    size: COLUMN_SIZES.function,
     cell: ({ row }): ReactElement => {
       const { expectationType, current, missingAssetCount } = row.original;
       const label = getExpectationTypeLabel(expectationType);
@@ -157,8 +157,8 @@ const expectationColumns = (externalId: string): Array<ColumnDefWithOptionsHeade
         ? <span>{label}</span>
         : (
           <Link
-            to="/$tenantId/{-$organizationId}/findings/attack_simulation/$externalId/$expectationType/overview"
-            params={(prev) => ({ ...prev, tenantId: prev.tenantId ?? '', externalId, expectationType })}
+            to="/$tenantId/{-$organizationId}/findings/attack_simulation/$externalId/$function/overview"
+            params={(prev) => ({ ...prev, tenantId: prev.tenantId ?? '', externalId, function: expectationType })}
             className="text-filigran-brand-primary hover:underline focus-visible:underline"
           >
             {label}
@@ -190,7 +190,7 @@ const expectationColumns = (externalId: string): Array<ColumnDefWithOptionsHeade
   {
     id: 'platform',
     accessorFn: (row) => row.securityPlatformTypes.join(','),
-    header: t`Security platform`,
+    header: t`Control tested`,
     size: COLUMN_SIZES.platform,
     cell: ({ row }): ReactElement => <PlatformCell platforms={row.original.securityPlatformTypes} />,
   },
@@ -217,11 +217,11 @@ export const UniqueTechniqueOverview: FunctionComponent<UniqueTechniqueOverviewP
       <WhatItIsCard finding={finding} />
       <CountsAgainstCard tenantId={tenantId} controls={reading.controls} />
     </div>
-    <DossierCard label={t`Expectations across the estate`}>
+    <DossierCard label={t`Attacks across the estate`}>
       <DataPageLayout
-        data={reading.expectations.map((expectation) => ({ ...expectation, id: expectation.expectationType }))}
-        columns={expectationColumns(finding.externalId)}
-        storageKey="unique-technique-finding-expectations"
+        data={reading.attacks.map((attack) => ({ ...attack, id: attack.expectationType }))}
+        columns={attackColumns(finding.externalId)}
+        storageKey="unique-technique-finding-attacks"
         enableSorting={false}
         hideToolbar
         hidePagination

@@ -19,7 +19,7 @@ const techniqueId = (externalId: string): string => TECHNIQUE_ID_BY_EXTERNAL_ID.
 // ISPM implements IDP, which covers T1110 for prevention.
 const ISPM = 'ISPM';
 
-describe('Expectation finding reading', () => {
+describe('Attack finding reading', () => {
   let adminOrigin: EventOrigin;
   let adminUserId: string;
   let tenantId: string;
@@ -68,7 +68,7 @@ describe('Expectation finding reading', () => {
   };
 
   const read = (evidenceId: string, origin: EventOrigin = adminOrigin) =>
-    services.withOrigin(origin).controlValidation.getExpectationFindingReading(evidenceId);
+    services.withOrigin(origin).controlValidation.getAttackFindingReading(evidenceId);
 
   beforeEach(async () => {
     await truncateAllTables(db);
@@ -85,10 +85,10 @@ describe('Expectation finding reading', () => {
 
     const reading = await read(prevention);
 
-    expect(reading?.expectations.map(({ evidenceId, current }) => ({ evidenceId, current }))).toEqual([{ evidenceId: prevention, current: true }]);
+    expect(reading?.attacks.map(({ evidenceId, current }) => ({ evidenceId, current }))).toEqual([{ evidenceId: prevention, current: true }]);
   });
 
-  it('should list the expectations of the finding\'s campaign on its asset and technique, each with the estate\'s tally of its type', async () => {
+  it('should list the attacks of the finding\'s campaign on its asset and technique, each with the estate\'s tally of its type', async () => {
     const prevention = await insertResult('applicable');
     const detection = await insertResult('dismissed', { expectationType: 'detection', securityPlatformType: 'SIEM' });
     await insertResult('dismissed', { expectationType: 'detection', securityPlatformType: 'EDR', scenarioId: 'scenario-2' });
@@ -98,7 +98,7 @@ describe('Expectation finding reading', () => {
 
     const reading = await read(prevention);
 
-    expect(reading?.expectations.map(({ evidenceId, expectationType, securityPlatformType, current, result, estate }) => ({
+    expect(reading?.attacks.map(({ evidenceId, expectationType, securityPlatformType, current, result, estate }) => ({
       evidenceId, expectationType, securityPlatformType, current, verdict: result?.verdict, estate,
     }))).toEqual([
       { evidenceId: prevention, expectationType: 'prevention', securityPlatformType: 'IDP', current: true, verdict: 'got_through', estate: { held: 1, total: 2 } },
@@ -116,13 +116,13 @@ describe('Expectation finding reading', () => {
     expect((await read(finding))?.resultsDisagree).toBe(true);
   });
 
-  it('should tally across the estate every result of the expectation, whatever its age and its platform, as the CVE controls tab does', async () => {
+  it('should tally across the estate every result of the attack, whatever its age and its platform, as the CVE controls tab does', async () => {
     await services.withOrigin(adminOrigin).crqIndicatorSettings.updateCrqIndicatorSettings({ measuredValidityDays: 30 });
     const finding = await insertResult('applicable');
     await insertResult('dismissed', { supportingAssetId: await createAsset('Payments portal'), securityPlatformType: 'EDR' });
     await insertResult('dismissed', { supportingAssetId: await createAsset('Treasury portal'), at: daysAgo(60) });
 
-    const own = (await read(finding))?.expectations.find((expectation) => expectation.current);
+    const own = (await read(finding))?.attacks.find((attack) => attack.current);
     expect(own?.estate).toEqual({ held: 2, total: 3 });
   });
 
@@ -143,7 +143,7 @@ describe('Expectation finding reading', () => {
     }]);
     await insertResult('dismissed', { supportingAssetId: await createAsset('Treasury portal') });
 
-    const own = (await read(finding))?.expectations.find((expectation) => expectation.current);
+    const own = (await read(finding))?.attacks.find((attack) => attack.current);
     expect(own?.estate).toEqual({ held: 1, total: 2 });
   });
 
@@ -166,7 +166,7 @@ describe('Expectation finding reading', () => {
     const detection = await insertResult('applicable', { expectationType: 'detection' });
     await insertResult('applicable', { expectationType: 'detection', securityPlatformType: 'SIEM', scenarioId: 'scenario-2' });
 
-    expect((await read(prevention))?.expectations.map((expectation) => expectation.evidenceId)).toEqual([prevention, detection]);
+    expect((await read(prevention))?.attacks.map((attack) => attack.evidenceId)).toEqual([prevention, detection]);
   });
 
   it('should read nothing for a finding that does not exist', async () => {

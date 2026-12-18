@@ -122,6 +122,10 @@ msgstr "{0, plural, one {# campaign} other {# campaigns}}"
 msgid "{0, plural, one {# citation} other {# citations}}"
 msgstr "{0, plural, one {# citation} other {# citations}}"
 
+#. placeholder {0}: platforms.length
+msgid "{0, plural, one {# control} other {# controls}}"
+msgstr "{0, plural, one {# control} other {# controls}}"
+
 #. placeholder {0}: highlights.critical.length
 msgid "{0, plural, one {# critical} other {# critical}}"
 msgstr "{0, plural, one {# critical} other {# critical}}"
@@ -186,10 +190,6 @@ msgstr "{0, plural, one {# other scenario} other {# other scenarios}}"
 #. placeholder {0}: ordered.length
 msgid "{0, plural, one {# pending change} other {# pending changes}}"
 msgstr "{0, plural, one {# pending change} other {# pending changes}}"
-
-#. placeholder {0}: platforms.length
-msgid "{0, plural, one {# platform} other {# platforms}}"
-msgstr "{0, plural, one {# platform} other {# platforms}}"
 
 #. placeholder {0}: ordered.length
 msgid "{0, plural, one {# primary asset · sorted with the linked first} other {# primary assets · sorted with the linked first}}"
@@ -262,6 +262,10 @@ msgstr "{0, plural, one {Asset reported by # source} other {Asset reported by # 
 #. placeholder {0}: dimensions.length
 msgid "{0, plural, one {carries} other {carry}}"
 msgstr "{0, plural, one {carries} other {carry}}"
+
+#. placeholder {0}: shown.securityPlatformTypes.length
+msgid "{0, plural, one {Control tested} other {Controls tested}}"
+msgstr "{0, plural, one {Control tested} other {Controls tested}}"
 
 #. placeholder {0}: reportingFindingSources.length
 msgid "{0, plural, one {Findings reported by # source} other {Findings reported by # sources}}"
@@ -346,10 +350,6 @@ msgstr "{0, plural, one {The other one counts for less than one asset.} other {T
 #. placeholder {0}: measured.assets
 msgid "{0, plural, one {The scenario's # supporting asset} other {The scenario's # supporting assets}}"
 msgstr "{0, plural, one {The scenario's # supporting asset} other {The scenario's # supporting assets}}"
-
-#. placeholder {0}: shown.securityPlatformTypes.length
-msgid "{0, plural, one {Through its platform} other {Through its platforms}}"
-msgstr "{0, plural, one {Through its platform} other {Through its platforms}}"
 
 msgid "{accessLinkCount, plural, one {XTM One could not email # person who already has an XTM One account. Send them this link instead.} other {XTM One could not email # people who already have an XTM One account. Send them this link instead.}}"
 msgstr "{accessLinkCount, plural, one {XTM One could not email # person who already has an XTM One account. Send them this link instead.} other {XTM One could not email # people who already have an XTM One account. Send them this link instead.}}"
@@ -890,9 +890,6 @@ msgstr "{estateTotal, plural, one {# asset in the tenant} other {# assets in the
 msgid "{estateTotal, plural, one {Measured over every asset of the tenant, # today. The choice of a whole company, or of an entity that shares its estate.} other {Measured over every asset of the tenant, # today. The choice of a whole company, or of an entity that shares its estate.}}"
 msgstr "{estateTotal, plural, one {Measured over every asset of the tenant, # today. The choice of a whole company, or of an entity that shares its estate.} other {Measured over every asset of the tenant, # today. The choice of a whole company, or of an entity that shares its estate.}}"
 
-msgid "{expectationType} of {techniqueId} on {scenarioName}"
-msgstr "{expectationType} of {techniqueId} on {scenarioName}"
-
 msgid "{exposedAssetCount, plural, one {# asset} other {# assets}}"
 msgstr "{exposedAssetCount, plural, one {# asset} other {# assets}}"
 
@@ -970,6 +967,9 @@ msgstr "{fromModeName} → {toModeName}"
 
 msgid "{fromMonth} to {toMonth}"
 msgstr "{fromMonth} to {toMonth}"
+
+msgid "{functionLabel} of {techniqueId} on {scenarioName}"
+msgstr "{functionLabel} of {techniqueId} on {scenarioName}"
 
 msgid "{gaining} / {listed} techniques"
 msgstr "{gaining} / {listed} techniques"
@@ -2147,8 +2147,8 @@ msgstr "A detected attack costs three quarters of an undetected one, the rate th
 msgid "A different grandeur from the annual exposure above: it is drawn against its own total and never compared against it."
 msgstr "A different grandeur from the annual exposure above: it is drawn against its own total and never compared against it."
 
-msgid "A finding is one result, not one asset: an asset tested on several security platforms or in several scenarios counts once per result. And the traffic runs one way: a finding corroborates that a defense misses the technique, it is never an input to the loss simulation."
-msgstr "A finding is one result, not one asset: an asset tested on several security platforms or in several scenarios counts once per result. And the traffic runs one way: a finding corroborates that a defense misses the technique, it is never an input to the loss simulation."
+msgid "A finding is one result, not one asset: an asset tested on several controls or in several scenarios counts once per result. And the traffic runs one way: a finding corroborates that a defense misses the technique, it is never an input to the loss simulation."
+msgstr "A finding is one result, not one asset: an asset tested on several controls or in several scenarios counts once per result. And the traffic runs one way: a finding corroborates that a defense misses the technique, it is never an input to the loss simulation."
 
 msgid "A finding is what an integration reports about your estate: a vulnerability on an asset, a check that did not hold, a control someone assessed. Connect one and its findings land here."
 msgstr "A finding is what an integration reports about your estate: a vulnerability on an asset, a check that did not hold, a control someone assessed. Connect one and its findings land here."
@@ -3667,14 +3667,17 @@ msgstr "Attack vector"
 msgid "Attacker mixture"
 msgstr "Attacker mixture"
 
+msgid "Attacks across the estate"
+msgstr "Attacks across the estate"
+
 msgid "Attacks blocked"
 msgstr "Attacks blocked"
 
 msgid "Attacks evicted"
 msgstr "Attacks evicted"
 
-msgid "Attacks OpenAEV simulated on the techniques this control covers, read from the security platforms that implement it. “Prevented 1/2”: one attack in two was blocked. The fleet gathers every asset of the scope."
-msgstr "Attacks OpenAEV simulated on the techniques this control covers, read from the security platforms that implement it. “Prevented 1/2”: one attack in two was blocked. The fleet gathers every asset of the scope."
+msgid "Attacks OpenAEV simulated on the techniques this control covers, read from the tests that ran against it. “Prevented 1/2”: one attack in two was blocked. The fleet gathers every asset of the scope."
+msgstr "Attacks OpenAEV simulated on the techniques this control covers, read from the tests that ran against it. “Prevented 1/2”: one attack in two was blocked. The fleet gathers every asset of the scope."
 
 msgid "Attacks the run could not score"
 msgstr "Attacks the run could not score"
@@ -4917,8 +4920,8 @@ msgstr "Counts for"
 msgid "Counts for nothing while set aside"
 msgstr "Counts for nothing while set aside"
 
-msgid "Counts the latest result of every security platform that tested this technique across the estate, whatever its age, as the CVE finding's controls tab does."
-msgstr "Counts the latest result of every security platform that tested this technique across the estate, whatever its age, as the CVE finding's controls tab does."
+msgid "Counts the latest result of every control tested on this technique across the estate, whatever its age, as the CVE finding's controls tab does."
+msgstr "Counts the latest result of every control tested on this technique across the estate, whatever its age, as the CVE finding's controls tab does."
 
 msgid "Coverage"
 msgstr "Coverage"
@@ -6408,12 +6411,6 @@ msgstr "Expand all"
 
 msgid "Expand section"
 msgstr "Expand section"
-
-msgid "Expectation"
-msgstr "Expectation"
-
-msgid "Expectations across the estate"
-msgstr "Expectations across the estate"
 
 msgid "Expected"
 msgstr "Expected"
@@ -9463,11 +9460,11 @@ msgstr "No control protecting this asset's family stands against the techniques 
 msgid "No control recommendation yet. Run simulations to compute what-if reductions."
 msgstr "No control recommendation yet. Run simulations to compute what-if reductions."
 
-msgid "No control these platforms are read into covers this technique for this expectation, so these results change no risk figure."
-msgstr "No control these platforms are read into covers this technique for this expectation, so these results change no risk figure."
+msgid "No control these tests are read into covers this technique for this function, so these results change no risk figure."
+msgstr "No control these tests are read into covers this technique for this function, so these results change no risk figure."
 
-msgid "No control this test counts for covers this technique for this expectation, so the result changes no risk figure."
-msgstr "No control this test counts for covers this technique for this expectation, so the result changes no risk figure."
+msgid "No control this test counts for covers this technique for this function, so the result changes no risk figure."
+msgstr "No control this test counts for covers this technique for this function, so the result changes no risk figure."
 
 msgid "No country found"
 msgstr "No country found"
@@ -10498,14 +10495,14 @@ msgstr "Nothing was dated on this CVE over the drawn window. The most recent cit
 msgid "Nothing you can do here. Ask an administrator to add the credentials."
 msgstr "Nothing you can do here. Ask an administrator to add the credentials."
 
+msgid "Nothing: no control these tests name covers this technique, so these results change no risk figure."
+msgstr "Nothing: no control these tests name covers this technique, so these results change no risk figure."
+
 msgid "Nothing: no measurement rule counts this check against a control, so it changes no risk figure."
 msgstr "Nothing: no measurement rule counts this check against a control, so it changes no risk figure."
 
 msgid "Nothing: the control {securityPlatformType} does not count this result, so it changes no risk figure."
 msgstr "Nothing: the control {securityPlatformType} does not count this result, so it changes no risk figure."
-
-msgid "Nothing: the security platforms of the affected assets are read into no control, so these results change no risk figure."
-msgstr "Nothing: the security platforms of the affected assets are read into no control, so these results change no risk figure."
 
 msgid "Nothing: the test named no control, so its result counts nowhere until a rule files it."
 msgstr "Nothing: the test named no control, so its result counts nowhere until a rule files it."
@@ -15553,8 +15550,8 @@ msgstr "The test could not tell again: the finding stays undetermined, to check.
 msgid "The test could not tell: the finding is undetermined, to check."
 msgstr "The test could not tell: the finding is undetermined, to check."
 
-msgid "The test's expectations"
-msgstr "The test's expectations"
+msgid "The test's attacks"
+msgstr "The test's attacks"
 
 msgid "The third party's endpoints are theirs to fix, not yours. Each gain is the annual loss the scenario would lose if the third party fixed every one of its endpoints failing the post-quantum TLS check. The request lists those endpoints and their defects, without any figure of yours, to paste in an email."
 msgstr "The third party's endpoints are theirs to fix, not yours. Each gain is the annual loss the scenario would lose if the third party fixed every one of its endpoints failing the post-quantum TLS check. The request lists those endpoints and their defects, without any figure of yours, to paste in an email."

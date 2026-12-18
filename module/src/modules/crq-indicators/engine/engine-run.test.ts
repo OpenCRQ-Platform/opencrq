@@ -1288,7 +1288,7 @@ describe('the what-if of a flaw', () => {
 
 describe('the annual loss', () => {
   /*
-   * The sampled mean and the ALE estimate the same expectation from different draws. Over ten seeds
+   * The sampled mean and the ALE estimate the same expected value from different draws. Over ten seeds
    * at a thousand worlds their ratio spreads by 1.7%, so 5% is three standard errors.
    */
   it('averages to the ALE of the run', () => {

@@ -1,7 +1,7 @@
 import { t } from '@lingui/core/macro';
 import { createFileRoute, linkOptions, notFound } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
-import { CveFindingDossier, evidenceCheckRefOf, ExpectationFindingDossier, MisconfigurationFindingDossier } from '../../../../../features/finding-detail';
+import { AttackFindingDossier, CveFindingDossier, evidenceCheckRefOf, MisconfigurationFindingDossier } from '../../../../../features/finding-detail';
 import { getFindingTitle } from '../../../../../features/supporting-assets/finding-title';
 import { readByAddress, trpcClient, useTRPC } from '../../../../../lib';
 import { EntityUnavailable } from '../../../../../components/layout';
@@ -27,7 +27,7 @@ const FindingDetailLayout = () => {
   if (checkRef !== null) {
     return <MisconfigurationFindingDossier evidenceId={evidenceId} tenantId={tenantId} checkRef={checkRef} />;
   }
-  return <ExpectationFindingDossier evidenceId={evidenceId} tenantId={tenantId} organizationId={organizationId ?? null} />;
+  return <AttackFindingDossier evidenceId={evidenceId} tenantId={tenantId} organizationId={organizationId ?? null} />;
 };
 
 const FindingNotFound = () => (

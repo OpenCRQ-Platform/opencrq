@@ -6,7 +6,7 @@ import type { ExpectationType } from '@app/module/client';
 import { Link, linkOptions, Outlet } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
 import type { FunctionComponent } from 'react';
-import type { ExpectationFindingReading, TestExpectation } from '../expectation-reading-utils';
+import type { AttackFindingReading, AttackTest } from '../attack-reading-utils';
 import { EntityHero, KpiTile, RouteTabs, TooltipHint, TooltipHintProvider } from '../../../components/shared';
 import { AssetName } from '../../../components/shared/asset-name';
 import { useTRPC } from '../../../lib';
@@ -16,9 +16,9 @@ import { stateDurationLabel } from '../../finding-score';
 import { hasLiveConnectorSource } from '../../supporting-assets/connectors-utils';
 import { getFindingStateSince } from '../../supporting-assets/finding-dates-utils';
 import { latestIsDecision } from '../finding-cause-utils';
-import { countedControlOf, ownResultOf } from '../expectation-reading-utils';
+import { countedControlOf, ownResultOf } from '../attack-reading-utils';
 import { findingTypeOverline } from '../finding-type-vocabulary';
-import { expectationOutcomeLabel, expectationResultLabel } from '../expectation-vocabulary';
+import { attackOutcomeLabel, attackResultLabel } from '../attack-vocabulary';
 import { EvidenceStateChip } from './finding-chips';
 import { FindingStateActions } from './finding-state-actions';
 import { ObservationsTile } from './observations-tile';
@@ -38,7 +38,7 @@ const RESULT_SEVERITY: Record<'held' | 'got_through' | 'none', 'low' | 'critical
   none: 'neutral',
 };
 
-const ResultTile: FunctionComponent<{ expectationType: ExpectationType, result: TestExpectation['result'] }> = ({ expectationType, result }) => {
+const ResultTile: FunctionComponent<{ expectationType: ExpectationType, result: AttackTest['result'] }> = ({ expectationType, result }) => {
   const key = result === null ? 'none' : result.verdict;
   const typeLabel = getExpectationTypeLabel(expectationType);
   const measuredOn = result?.measuredAt == null ? null : formatDate(result.measuredAt);
@@ -46,13 +46,13 @@ const ResultTile: FunctionComponent<{ expectationType: ExpectationType, result: 
     <KpiTile
       icon={RESULT_ICON[key]}
       tone={RESULT_SEVERITY[key]}
-      value={<Chip severity={RESULT_SEVERITY[key]} label={expectationResultLabel(expectationType, result?.verdict ?? null)} />}
+      value={<Chip severity={RESULT_SEVERITY[key]} label={attackResultLabel(expectationType, result?.verdict ?? null)} />}
       caption={measuredOn === null ? typeLabel : t`${typeLabel}, ${measuredOn}`}
     />
   );
 };
 
-const CountsAgainstStat: FunctionComponent<{ tenantId: string, reading: ExpectationFindingReading | null | undefined }> = ({ tenantId, reading }) => {
+const CountsAgainstStat: FunctionComponent<{ tenantId: string, reading: AttackFindingReading | null | undefined }> = ({ tenantId, reading }) => {
   if (reading === undefined) {
     return null;
   }
@@ -78,20 +78,20 @@ const CountsAgainstStat: FunctionComponent<{ tenantId: string, reading: Expectat
   );
 };
 
-interface ExpectationFindingDossierProps {
+interface AttackFindingDossierProps {
   evidenceId: string,
   tenantId: string,
   organizationId: string | null,
 }
 
 /**
- * The page of a technique expectation a test observed, laid out as the CVE finding's: triage in the
+ * The page of a technique attack a test observed, laid out as the CVE finding's: triage in the
  * hero, the evidence under the tabs. It carries no score: the control it counts against carries the risk.
  */
-export const ExpectationFindingDossier: FunctionComponent<ExpectationFindingDossierProps> = ({ evidenceId, tenantId, organizationId }) => {
+export const AttackFindingDossier: FunctionComponent<AttackFindingDossierProps> = ({ evidenceId, tenantId, organizationId }) => {
   const trpc = useTRPC();
   const { data: finding } = useQuery(trpc.supportingAssets.getEvidenceDetail.queryOptions({ evidenceId }));
-  const { data: reading } = useQuery(trpc.controlValidation.getExpectationFindingReading.queryOptions({ evidenceId, organizationId }));
+  const { data: reading } = useQuery(trpc.controlValidation.getAttackFindingReading.queryOptions({ evidenceId, organizationId }));
   const { data: otherAssets } = useQuery(trpc.findingScore.getOtherAssetsOfFinding.queryOptions({ evidenceId, organizationId }));
 
   if (!finding || finding.expectationType === null) {
@@ -101,7 +101,7 @@ export const ExpectationFindingDossier: FunctionComponent<ExpectationFindingDoss
   const latest = finding.history.at(-1);
   const state = finding.currentState ?? 'applicable';
   const own = reading == null ? { result: null } : ownResultOf(reading);
-  const subtitle = reading === undefined || own === null ? null : expectationOutcomeLabel(expectationType, own.result?.verdict ?? null);
+  const subtitle = reading === undefined || own === null ? null : attackOutcomeLabel(expectationType, own.result?.verdict ?? null);
   const categoryLabel = finding.assetCategoryId === null ? null : getAssetCategoryLabel(finding.assetCategoryId);
   const techniqueExternalId = finding.mitreTechniqueExternalId;
   const technique = (
@@ -178,8 +178,8 @@ export const ExpectationFindingDossier: FunctionComponent<ExpectationFindingDoss
             counts={otherAssets}
             link={techniqueExternalId === null ? null : (
               <Link
-                to="/$tenantId/{-$organizationId}/findings/attack_simulation/$externalId/$expectationType"
-                params={(prev) => ({ ...prev, tenantId: prev.tenantId ?? '', externalId: techniqueExternalId, expectationType })}
+                to="/$tenantId/{-$organizationId}/findings/attack_simulation/$externalId/$function"
+                params={(prev) => ({ ...prev, tenantId: prev.tenantId ?? '', externalId: techniqueExternalId, function: expectationType })}
               />
             )}
           />

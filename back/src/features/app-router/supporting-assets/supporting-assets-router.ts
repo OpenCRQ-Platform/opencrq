@@ -725,9 +725,9 @@ export const supportingAssetsRouter = (procedure: TenantProcedure, securityProce
         /** What the source says beyond the contract, each value as text, in the order it sent them. */
         metadata: z.array(z.object({ label: z.string(), value: z.string(), type: z.enum(OBSERVATION_METADATA_TYPES) })),
         observedAt: z.date(),
-        /** When the source last tested it, null for a test never run; an expectation's alone. */
+        /** When the source last tested it, null for a test never run; an attack's alone. */
         evaluatedAt: z.date().nullable(),
-        /** Set on an expectation's open observation last tested before the validity of a test result. */
+        /** Set on an attack's open observation last tested before the validity of a test result. */
         staleTest: z.object({
           since: z.date(),
           days: z.number().int(),

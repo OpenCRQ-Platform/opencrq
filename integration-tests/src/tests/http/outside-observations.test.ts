@@ -432,7 +432,7 @@ describe('Observations posted by an outside source (HTTP)', () => {
     expect((await scoped.getUniqueCveFinding({ cveId: CVE_ID, mappedToOrganizationId: null }))?.sources).toEqual(['acme']);
   });
 
-  it('names an outside source on the page of a unique expectation finding only it reports', async () => {
+  it('names an outside source on the page of a unique attack finding only it reports', async () => {
     const { plainToken } = await register('acme');
     const message = techniqueMessage({ id: 'm-1', assetId, observedAt: new Date(), technique: TECHNIQUE, tested: 'prevent', platformType: 'EDR' });
     expect((await post(plainToken, { messages: [message] })).json()).toEqual({ answers: [{ id: 'm-1', outcome: 'accepted' }] });

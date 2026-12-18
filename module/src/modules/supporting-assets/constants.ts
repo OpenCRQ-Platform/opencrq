@@ -147,7 +147,7 @@ export type EvidenceSourceOrigin = (typeof EVIDENCE_SOURCE_ORIGIN_VALUES)[number
 
 /**
  * Where an observation stands. `fixed`, `withdrawn` and `not_reported` close a vulnerability or a
- * misconfiguration, `retired` an expectation.
+ * misconfiguration, `retired` a test.
  */
 export const OBSERVATION_STATUS_VALUES = ['open', 'fixed', 'withdrawn', 'not_reported', 'retired'] as const;
 export type ObservationStatus = (typeof OBSERVATION_STATUS_VALUES)[number];

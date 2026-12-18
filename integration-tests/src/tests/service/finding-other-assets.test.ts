@@ -66,7 +66,7 @@ describe('The other assets of a finding\'s definition', () => {
     return id;
   };
 
-  const expectation = async (
+  const attack = async (
     supportingAssetId: string,
     state: 'applicable' | 'dismissed',
     options: { expectationType?: 'prevention' | 'detection', securityPlatformType?: string } = {},
@@ -123,19 +123,19 @@ describe('The other assets of a finding\'s definition', () => {
     expect(await otherAssetsOf(own)).toEqual({ impactedAssetCount: 1, passedAssetCount: null });
   });
 
-  it('should count over every expectation testing the technique and function, whatever the defence family', async () => {
-    const own = await expectation(await createAsset('Card Authorization Engine'), 'applicable');
-    await expectation(await createAsset('Payments portal'), 'applicable', { securityPlatformType: 'EDR' });
-    await expectation(await createAsset('Treasury portal'), 'dismissed');
-    await expectation(await createAsset('Branch portal'), 'applicable', { expectationType: 'detection' });
+  it('should count over every attack testing the technique and function, whatever the defence family', async () => {
+    const own = await attack(await createAsset('Card Authorization Engine'), 'applicable');
+    await attack(await createAsset('Payments portal'), 'applicable', { securityPlatformType: 'EDR' });
+    await attack(await createAsset('Treasury portal'), 'dismissed');
+    await attack(await createAsset('Branch portal'), 'applicable', { expectationType: 'detection' });
 
     expect(await otherAssetsOf(own)).toEqual({ impactedAssetCount: 1, passedAssetCount: 1 });
   });
 
-  it('should count an expectation set aside as an accepted risk among the failed assets, and drop a false positive', async () => {
-    const own = await expectation(await createAsset('Card Authorization Engine'), 'applicable');
-    await setAside(await expectation(await createAsset('Archive'), 'applicable'), 'risk_accepted');
-    await setAside(await expectation(await createAsset('Staging'), 'applicable'), 'false_positive');
+  it('should count an attack set aside as an accepted risk among the failed assets, and drop a false positive', async () => {
+    const own = await attack(await createAsset('Card Authorization Engine'), 'applicable');
+    await setAside(await attack(await createAsset('Archive'), 'applicable'), 'risk_accepted');
+    await setAside(await attack(await createAsset('Staging'), 'applicable'), 'false_positive');
 
     expect(await otherAssetsOf(own)).toEqual({ impactedAssetCount: 1, passedAssetCount: 0 });
   });
@@ -160,13 +160,13 @@ describe('The other assets of a finding\'s definition', () => {
   });
 
   it('should leave out of the count an asset the caller\'s clearance hides', async () => {
-    const own = await expectation(await createAsset('Card Authorization Engine'), 'applicable');
-    await expectation(await createAsset('Payments portal'), 'applicable');
+    const own = await attack(await createAsset('Card Authorization Engine'), 'applicable');
+    await attack(await createAsset('Payments portal'), 'applicable');
     const hidden = await createAsset('Treasury portal');
-    await expectation(hidden, 'applicable');
-    await expectation(await createAsset('Branch portal'), 'dismissed');
+    await attack(hidden, 'applicable');
+    await attack(await createAsset('Branch portal'), 'dismissed');
     const hiddenPassed = await createAsset('Vault portal');
-    await expectation(hiddenPassed, 'dismissed');
+    await attack(hiddenPassed, 'dismissed');
     await markRed(hidden);
     await markRed(hiddenPassed);
     const member = await createTenantUser(services, db, adminOrigin);

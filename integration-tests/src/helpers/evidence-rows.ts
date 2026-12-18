@@ -51,7 +51,7 @@ export const evidenceRowsOfAsset = async (supportingAssetId: string) => {
 
 /**
  * What a sync records when a test moves a finding: the history row of the state it argues for and
- * the verdict behind it, both dated `at`, and on a technique expectation the open observation that
+ * the verdict behind it, both dated `at`, and on a technique attack the open observation that
  * reports it, evaluated and last seen at the later of `at` and the finding's evaluation, as a replay
  * refreshes it.
  * A test reading the state and one reading the test results then see the same run. `observed: false`

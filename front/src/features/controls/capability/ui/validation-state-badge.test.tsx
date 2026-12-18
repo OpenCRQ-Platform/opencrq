@@ -42,7 +42,7 @@ describe('ValidationStateBadge', () => {
     expect(screen.getByText('Not detected')).toBeDefined();
   });
 
-  it('names an expectation nothing has tested', () => {
+  it('names an attack nothing has tested', () => {
     render(<ValidationStateBadge capabilityFunction="detect" successRate={null} />);
 
     expect(screen.getByText('Never tested')).toBeDefined();

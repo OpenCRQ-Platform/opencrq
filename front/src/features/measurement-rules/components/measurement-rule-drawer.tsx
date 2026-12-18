@@ -11,7 +11,7 @@ import type { MeasurementRule, MeasurementRulePrefill, RuleCondition } from '../
 import type { RuleFormValues } from './measurement-rule-form-schema';
 import { DrawerForm, DrawerFormActions, FormDrawer, useFormDrawerContext } from '../../../components/shared';
 import { useToast, useTRPC } from '../../../lib';
-import { conditionOfDraft, conditionPatternRefusal, draftOf, targetLabel, targetsExpectations } from '../measurement-rules-utils';
+import { conditionOfDraft, conditionPatternRefusal, draftOf, targetLabel, targetsAttacks } from '../measurement-rules-utils';
 import { ruleTimeoutMessage } from '../measurement-rule-refusals';
 import { RULE_CREATED_MESSAGE, RULE_SAVED_MESSAGE } from '../measurement-rules-vocabulary';
 import { MeasurementRuleConditions } from './measurement-rule-conditions';
@@ -53,7 +53,7 @@ const RuleForm: FunctionComponent<{ rule: MeasurementRule | null, prefill?: Meas
 
   const onSubmit = (values: RuleFormValues) => {
     const submitted = conditionOfDraft(values);
-    const testable = targetsExpectations(submitted);
+    const testable = targetsAttacks(submitted);
     const input = {
       name: values.name,
       enabled: values.enabled,
@@ -120,7 +120,7 @@ const RuleForm: FunctionComponent<{ rule: MeasurementRule | null, prefill?: Meas
         control={form.control}
         setValue={form.setValue}
         targetOptions={targetOptions}
-        testable={targetsExpectations(condition)}
+        testable={targetsAttacks(condition)}
         error={errors.controls?.message ?? errors.controls?.root?.message}
       />
     </DrawerForm>

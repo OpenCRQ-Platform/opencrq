@@ -38,7 +38,7 @@ export const controlFindingName = (
   return finding.cveId ?? finding.mitreTechniqueExternalId;
 };
 
-/** A compliance check is named by its definition, a misconfiguration by its wording or its kind, a vulnerability by its CVE, an expectation by its technique. */
+/** A compliance check is named by its definition, a misconfiguration by its wording or its kind, a vulnerability by its CVE, an attack by its technique. */
 export const controlUniqueFindingName = (finding: Pick<ControlUniqueFindingItem, 'kind' | 'detail' | 'checkTitle' | 'cveId' | 'mitreTechniqueExternalId' | 'mitreTechniqueName'>): string => {
   if (finding.cveId !== null) {
     return finding.cveId;

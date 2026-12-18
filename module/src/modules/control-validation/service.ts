@@ -11,7 +11,7 @@ import type {
   ValidationEvidenceRow,
 } from './engine';
 import type { AssetCheckResult, AssetDefect, ProtectingControl } from './asset-protection';
-import type { ExpectationFindingReading, TestExpectationResults, UniqueTechniqueFindingReading } from './expectation-finding';
+import type { AttackFindingReading, AttackTestResults, UniqueTechniqueFindingReading } from './attack-finding';
 import type { ProvenPostureCounts } from './proven-posture-history';
 import type { EvidenceLineFilters, EvidenceLineKey, EvidenceLinePageQuery, ScoredTechniques, ValidationEvidenceNarrowing } from './repository';
 import type { controlProvenPostureHistory } from './schema';
@@ -50,7 +50,7 @@ import { EXPECTATION_TYPE_VALUES } from '../supporting-assets/constants';
 import { allExpired, decidingChecks, oneObservationPerFinding } from '../control-points/check-runs';
 import { protectedFamilies as familiesProtectedBy } from '../crq-indicators/misconfigured-controls';
 import { deriveAssetProtection } from './asset-protection';
-import { readExpectationFinding, readTestExpectationResults, readUniqueTechniqueFinding } from './expectation-finding';
+import { readAttackFinding, readAttackTestResults, readUniqueTechniqueFinding } from './attack-finding';
 import { EXPECTATION_TYPE_TO_FUNCTION, PROVEN_POSTURE_HISTORY_RETENTION_DAYS } from './constants';
 import { deriveControlValidation } from './engine';
 import {
@@ -490,7 +490,7 @@ const replayProvenPosture = async (
 
 /**
  * The asset's counting observations under each control or layer the mapping decides them by, on an
- * asset of a family it protects, as the control's Findings tab lists them. A check, an expectation
+ * asset of a family it protects, as the control's Findings tab lists them. A check, an attack
  * that tests no defence, is kept only while it decides the asset: the observations `decidingChecks`
  * reads the result from, none once they expired. A defect counts while its observation is open.
  */
@@ -1049,17 +1049,17 @@ export const controlValidationService = defineService(
   },
 
   /**
-   * A technique expectation finding beside the other expectations of its test on the same asset and
+   * A technique attack finding beside the other attacks of its test on the same asset and
    * technique, each with how the scope's estate fared, and what its result does to the controls its
-   * security platform family implements. None for a finding of another kind.
+   * control tested implements. None for a finding of another kind.
    */
-  getExpectationFindingReading: async (
+  getAttackFindingReading: async (
     { repo, deps, eventOrigin },
     evidenceId: string,
     organizationId?: string | null,
-  ): Promise<ExpectationFindingReading | null> => {
+  ): Promise<AttackFindingReading | null> => {
     requireTenantId(eventOrigin);
-    const finding = await repo.findExpectationFinding(evidenceId);
+    const finding = await repo.findAttackFinding(evidenceId);
     if (finding === undefined) {
       return null;
     }
@@ -1072,18 +1072,18 @@ export const controlValidationService = defineService(
     const techniqueIds = finding.parentTechniqueId === null
       ? [finding.mitreTechniqueId]
       : [finding.mitreTechniqueId, finding.parentTechniqueId];
-    const [expectations, fleet, coverage, definitionControls] = await Promise.all([
-      repo.findTestExpectations(finding),
-      repo.findExpectationEstateTallies(estate, finding.mitreTechniqueId),
+    const [attacks, fleet, coverage, definitionControls] = await Promise.all([
+      repo.findAttackTests(finding),
+      repo.findAttackEstateTallies(estate, finding.mitreTechniqueId),
       repo.findEdgesForTechniques(techniqueIds),
       repo.findDefinitionControls(),
     ]);
     const ownDefinitionControls = definitionControls.filter((pair) => pair.definitionId === finding.definitionId);
     const capabilities = await repo.findCapabilities(ownDefinitionControls.map((pair) => pair.capabilityId));
-    return readExpectationFinding(
+    return readAttackFinding(
       {
         finding,
-        expectations,
+        attacks,
         fleet,
         edges: resolveEffectiveEdges(coverage.catalogueEdges, coverage.overrides),
         definitionControls: ownDefinitionControls,
@@ -1094,8 +1094,8 @@ export const controlValidationService = defineService(
   },
 
   /**
-   * A unique technique finding's expectations across the scope's estate, prevention and detection,
-   * each read as `getExpectationFindingReading` reads the estate, and what its missing findings do to
+   * A unique technique finding's attacks across the scope's estate, prevention and detection,
+   * each read as `getAttackFindingReading` reads the estate, and what its missing findings do to
    * the controls their definitions vote for. None for a technique the catalogue does not know.
    */
   getUniqueTechniqueFindingReading: async (
@@ -1116,9 +1116,9 @@ export const controlValidationService = defineService(
       ? [technique.mitreTechniqueId]
       : [technique.mitreTechniqueId, technique.parentTechniqueId];
     const [tallies, missingAssets, platforms, coverage, definitionControls] = await Promise.all([
-      repo.findExpectationEstateTallies(estate, technique.mitreTechniqueId),
-      repo.countAssetsMissingExpectations(estate, technique.mitreTechniqueId),
-      repo.findMissingExpectationPlatforms(estate, { ...technique, expectationType: params.expectationType, since }),
+      repo.findAttackEstateTallies(estate, technique.mitreTechniqueId),
+      repo.countAssetsMissingAttacks(estate, technique.mitreTechniqueId),
+      repo.findMissingTestedControls(estate, { ...technique, expectationType: params.expectationType, since }),
       repo.findEdgesForTechniques(techniqueIds),
       repo.findDefinitionControls(),
     ]);
@@ -1138,12 +1138,12 @@ export const controlValidationService = defineService(
   },
 
   /**
-   * Each given technique expectation finding's result on its asset for prevention and detection: its
-   * own for its own expectation, and for the other the worst its test left there (one result that
+   * Each given technique attack finding's result on its asset for prevention and detection: its
+   * own for its own function, and for the other the worst its test left there (one result that
    * got through outweighs another that held). A finding of another kind is left out.
    */
-  getTestExpectationResults: async ({ repo, eventOrigin }, evidenceIds: Array<string>): Promise<Array<TestExpectationResults>> => {
+  getAttackTestResults: async ({ repo, eventOrigin }, evidenceIds: Array<string>): Promise<Array<AttackTestResults>> => {
     requireTenantId(eventOrigin);
-    return readTestExpectationResults(await repo.findTestExpectationsOf(evidenceIds));
+    return readAttackTestResults(await repo.findAttackTestsOf(evidenceIds));
   },
 });

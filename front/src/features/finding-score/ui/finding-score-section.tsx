@@ -50,7 +50,7 @@ const ControlRow: FunctionComponent<{ control: DeclaredControl, struckDown: bool
 );
 
 /**
- * What the platform's expectation runs observed on the techniques in reach, on this asset.
+ * What the platform's attack runs observed on the techniques in reach, on this asset.
  *
  * The block reports runs, never the finding's own connector history: on a CVE finding that history
  * is the last vulnerability-scanner sync, and reading it as a verdict presents a scan result as a

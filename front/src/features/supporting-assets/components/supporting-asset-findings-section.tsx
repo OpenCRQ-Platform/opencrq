@@ -31,11 +31,11 @@ interface AssetFindingRow extends FindingTableRow {
   hasOpenHandEntry: boolean,
 }
 
-const resultsFilterLabel = (technique: string | undefined, expectation: ExpectationType | undefined): string => {
+const resultsFilterLabel = (technique: string | undefined, attack: ExpectationType | undefined): string => {
   if (technique === undefined) {
-    return expectation === 'detection' ? t`Detection results` : t`Prevention results`;
+    return attack === 'detection' ? t`Detection results` : t`Prevention results`;
   }
-  switch (expectation) {
+  switch (attack) {
     case 'prevention': return t`Prevention results on ${technique}`;
     case 'detection': return t`Detection results on ${technique}`;
     case undefined: return t`Results on ${technique}`;
@@ -81,7 +81,7 @@ export const SupportingAssetFindingsSection: FunctionComponent<SupportingAssetFi
       state: null,
       states,
       mitreTechniqueExternalId: filters.technique ?? null,
-      expectationType: filters.expectation ?? null,
+      expectationType: filters.function ?? null,
       controlExternalIds: controlFilter === undefined ? null : controlFilterIds(controlFilter),
       organizationId: organizationId ?? null,
       search: search === '' ? null : search,
@@ -180,11 +180,11 @@ export const SupportingAssetFindingsSection: FunctionComponent<SupportingAssetFi
                   setPage(1);
                 }}
               />
-              {(filters.technique !== undefined || filters.expectation !== undefined) && (
+              {(filters.technique !== undefined || filters.function !== undefined) && (
                 <Chip
-                  label={resultsFilterLabel(filters.technique, filters.expectation)}
+                  label={resultsFilterLabel(filters.technique, filters.function)}
                   onDelete={() => {
-                    setFilters({ technique: undefined, expectation: undefined });
+                    setFilters({ technique: undefined, function: undefined });
                     setPage(1);
                   }}
                   deleteLabel={t`Clear the technique filter`}

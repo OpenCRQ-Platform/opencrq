@@ -133,7 +133,7 @@ describe('deriveAssetProtection', () => {
       expect(fleet?.assetCount).toBe(2);
     });
 
-    it('counts the assets of the definition that votes, beside another of the same family and expectation type that does not', () => {
+    it('counts the assets of the definition that votes, beside another of the same family and function that does not', () => {
       const voting = { definitionId: ISPM_PREVENTION, platformTypeKey: 'ISPM', expectationType: 'prevention' } as const;
       const silent = { definitionId: XDR_PREVENTION, platformTypeKey: 'ISPM', expectationType: 'prevention' } as const;
       const fleet = fleetOf({

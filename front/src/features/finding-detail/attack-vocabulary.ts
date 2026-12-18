@@ -1,13 +1,13 @@
 import { plural, t } from '@lingui/core/macro';
 import type { ExpectationType } from '@app/module/client';
-import type { ExpectationControl, TestExpectation } from './expectation-reading-utils';
+import type { AttackControl, AttackTest } from './attack-reading-utils';
 
 type EstateTally = { held: number, total: number } | null;
 
-type Verdict = NonNullable<TestExpectation['result']>['verdict'];
+type Verdict = NonNullable<AttackTest['result']>['verdict'];
 
 /** The platform's own verbs, as the connector writes them on a result. */
-export const expectationResultLabel = (expectationType: ExpectationType, verdict: Verdict | null): string => {
+export const attackResultLabel = (expectationType: ExpectationType, verdict: Verdict | null): string => {
   if (verdict === null) {
     return t`Never tested here`;
   }
@@ -18,7 +18,7 @@ export const expectationResultLabel = (expectationType: ExpectationType, verdict
 };
 
 /** What the test expected of the asset and what it got, as one sentence. */
-export const expectationOutcomeLabel = (expectationType: ExpectationType, verdict: Verdict | null): string => {
+export const attackOutcomeLabel = (expectationType: ExpectationType, verdict: Verdict | null): string => {
   if (expectationType === 'prevention') {
     switch (verdict) {
       case null: return t`Prevention expected: no test has spoken yet`;
@@ -34,7 +34,7 @@ export const expectationOutcomeLabel = (expectationType: ExpectationType, verdic
 };
 
 /** What the test expected and on how many assets it did not get it, for a unique technique finding. */
-export const missingExpectationLabel = (expectationType: ExpectationType, assetCount: number): string => (expectationType === 'prevention'
+export const missingAttackLabel = (expectationType: ExpectationType, assetCount: number): string => (expectationType === 'prevention'
   ? plural(assetCount, {
     0: 'Prevention expected: no asset let the execution through',
     one: 'Prevention expected: the execution was not prevented on # asset',
@@ -46,7 +46,7 @@ export const missingExpectationLabel = (expectationType: ExpectationType, assetC
     other: 'Detection expected: the execution was not detected on # assets',
   }));
 
-/** The assets still missing an expectation, in the platform's own verb. */
+/** The assets still missing an attack, in the platform's own verb. */
 export const missingAssetsLabel = (expectationType: ExpectationType, assetCount: number): string => (expectationType === 'prevention'
   ? plural(assetCount, { one: '# asset not prevented', other: '# assets not prevented' })
   : plural(assetCount, { one: '# asset not detected', other: '# assets not detected' }));
@@ -63,7 +63,7 @@ export const estateReadingLabel = (expectationType: ExpectationType, estate: Est
   return expectationType === 'prevention' ? t`Prevented ${held}/${total}` : t`Detected ${held}/${total}`;
 };
 
-export const expectationEffectLabel = (effect: ExpectationControl['effect']): string => {
+export const attackEffectLabel = (effect: AttackControl['effect']): string => {
   switch (effect) {
     case 'lowers': return t`Lowers its tested efficacy`;
     case 'upholds': return t`Upholds its tested efficacy`;

@@ -9,19 +9,19 @@ export interface UniqueTechniqueFindingAssetSource extends FindingTableSource {
 
 export type MeasuredVerdict = 'held' | 'got_through';
 
-/** What the finding's test got on its asset for each expectation, none for one it never heard back on. */
-export type ExpectationResults = Record<ExpectationType, MeasuredVerdict | null>;
+/** What the finding's test got on its asset for each attack, none for one it never heard back on. */
+export type AttackResults = Record<ExpectationType, MeasuredVerdict | null>;
 
 export interface UniqueTechniqueFindingAssetRow extends FindingTableRow {
   assetCriticality: AssetCriticality,
   assetPlatforms: Array<string>,
   /** Undefined while they load. */
-  results: ExpectationResults | undefined,
+  results: AttackResults | undefined,
 }
 
 export const toUniqueTechniqueFindingAssetRow = (
   finding: UniqueTechniqueFindingAssetSource,
-  results: ExpectationResults | undefined,
+  results: AttackResults | undefined,
   now: Date = new Date(),
 ): UniqueTechniqueFindingAssetRow => ({
   ...toFindingTableRow(finding, now),

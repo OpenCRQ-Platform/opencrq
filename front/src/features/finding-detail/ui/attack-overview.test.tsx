@@ -4,7 +4,7 @@ import { cleanup, screen } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { renderWithTrpc } from '../../../providers/trpc-test-harness';
-import { ExpectationOverview } from './expectation-overview';
+import { AttackOverview } from './attack-overview';
 
 interface MockColumn {
   id: string,
@@ -86,7 +86,7 @@ const CONTROL = { capabilityId: CONTROL_ID, externalId: 'EDR', name: 'Endpoint D
 
 const READING = {
   resultsDisagree: false,
-  expectations: [
+  attacks: [
     {
       evidenceId: EVIDENCE_ID,
       expectationType: 'prevention',
@@ -108,22 +108,22 @@ const READING = {
 };
 
 const renderOverview = (answers: Record<string, unknown>) => renderWithTrpc(
-  <ExpectationOverview evidenceId={EVIDENCE_ID} tenantId="tenant-1" organizationId={null} />,
+  <AttackOverview evidenceId={EVIDENCE_ID} tenantId="tenant-1" organizationId={null} />,
   {
     answers: {
       'supportingAssets.getEvidenceDetail': FINDING,
       'integrations.getConnectorsStatus': { openaev: { url: 'https://openaev.example' } },
-      'controlValidation.getExpectationFindingReading': READING,
+      'controlValidation.getAttackFindingReading': READING,
       ...answers,
     },
   },
 );
 
-describe('ExpectationOverview', () => {
-  it('should list the test\'s expectations with their result here, the estate\'s reading and the platform, the finding\'s own marked', async () => {
+describe('AttackOverview', () => {
+  it('should list the test\'s attacks with their result here, the estate\'s reading and the platform, the finding\'s own marked', async () => {
     renderOverview({});
 
-    expect(await screen.findByText('The test\'s expectations')).toBeTruthy();
+    expect(await screen.findByText('The test\'s attacks')).toBeTruthy();
     expect(screen.getByText('Encoded PowerShell execution')).toBeTruthy();
     const marker = screen.getAllByText('This finding').find((element) => element.closest('td') !== null);
     expect(marker?.closest('td')?.textContent).toBe('This finding');
@@ -134,7 +134,7 @@ describe('ExpectationOverview', () => {
     expect(screen.getByText('Never tested anywhere')).toBeTruthy();
   });
 
-  it('should open another expectation\'s own finding from its row', async () => {
+  it('should open another attack\'s own finding from its row', async () => {
     renderOverview({});
 
     const link = (await screen.findByText('Detection')).closest('a');
@@ -170,14 +170,14 @@ describe('ExpectationOverview', () => {
   });
 
   it('should say a control off the technique changes no figure', async () => {
-    renderOverview({ 'controlValidation.getExpectationFindingReading': { ...READING, controls: [{ ...CONTROL, effect: 'not_covered' }] } });
+    renderOverview({ 'controlValidation.getAttackFindingReading': { ...READING, controls: [{ ...CONTROL, effect: 'not_covered' }] } });
 
     expect(await screen.findByText('Does not cover this technique')).toBeTruthy();
     expect(screen.getByText(/^No control this test counts for covers this technique/)).toBeTruthy();
   });
 
   it('should say a control that does not count the result counts against nothing', async () => {
-    renderOverview({ 'controlValidation.getExpectationFindingReading': { ...READING, controls: [] } });
+    renderOverview({ 'controlValidation.getAttackFindingReading': { ...READING, controls: [] } });
 
     expect(await screen.findByText('Nothing: the control EDR does not count this result, so it changes no risk figure.')).toBeTruthy();
     expect(screen.queryByText('See the control')).toBeNull();
@@ -186,7 +186,7 @@ describe('ExpectationOverview', () => {
   it('should say a test naming no control counts nowhere until a rule files it', async () => {
     renderOverview({
       'supportingAssets.getEvidenceDetail': { ...FINDING, securityPlatformType: '' },
-      'controlValidation.getExpectationFindingReading': { ...READING, controls: [] },
+      'controlValidation.getAttackFindingReading': { ...READING, controls: [] },
     });
 
     expect(await screen.findByText('Nothing: the test named no control, so its result counts nowhere until a rule files it.')).toBeTruthy();
