@@ -52,9 +52,9 @@ defineSecurityPolicies(openaevSyncStreams, tenantIsolationPolicy);
 
 // Minimal local copy of the attack observations OpenAEV serves, one row per document: just enough to
 // tell which documents are still current for an (asset, scenario) once the differential stream
-// carries no deletion. `evidenceWrittenAt` and `evidencePlatformTypes` say when, and with which
-// security platform types, the document's evidence was last written; the upsert of a document
-// leaves both alone, so a replay in progress keeps the types of the last `FINISHED` verdict.
+// carries no deletion. `evidenceWrittenAt` and `evidencePlatformTypes` say when, and on which
+// controls (empty for a test naming none), the document's evidence was last written; the upsert of a
+// document leaves both alone, so a replay in progress keeps the controls of the last `FINISHED` verdict.
 export const openaevAttackObservations = pgTable('openaev_attack_observations', {
   tenantId: uuid('tenant_id').notNull().references(() => tenants.id, { onDelete: 'cascade' }),
   connectorId: uuid('connector_id').notNull().references(() => integrationSettings.id, { onDelete: 'cascade' }),

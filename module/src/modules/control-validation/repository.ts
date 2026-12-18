@@ -144,7 +144,7 @@ export type LineFiling = 'scored' | 'tested';
 const filedOn = <T>(filing: LineFiling, cell: SQL<T | null>, own: SQLWrapper): SQL<T | null> =>
   (filing === 'tested' ? sql<T>`coalesce(${cell}, ${own})` : cell);
 
-/** The derivation's `voteKeyOf`. */
+/** What an evidence line gathers across assets: one scenario's results, every vote it holds. */
 const voteKeyOf = ({ views }: Pick<RepositoryContext, 'views'>) =>
   sql<string>`coalesce(${views.assetEvidence.sourceScenarioId}, '')`;
 
@@ -387,12 +387,13 @@ export const controlValidationRepository = defineRepository({
         parentTechniqueId: views.mitreTechniques.parentTechniqueId,
         expectationType: sql<ExpectationType>`${views.assetEvidence.expectationType}`,
         securityPlatformType: views.assetEvidence.securityPlatformType,
-        sourceScenarioId: views.assetEvidence.sourceScenarioId,
         runVerdict: verdictState(sql`bool_or(${views.assetEvidence.latestVerdictExposed})`),
         evaluatedAt: sql<Date | null>`max(${measuredAt({ views })})`.mapWith(views.assetEvidenceSources.evaluatedAt),
         tests: sql<number>`count(*) filter (where ${isHost({ views })})`.mapWith(Number),
         // The rule `countTechniqueTests` counts held tests on.
         heldTests: sql<number>`count(*) filter (where ${isHost({ views })} and ${latestRun.state} <> 'applicable')`.mapWith(Number),
+        votes: sql<number>`count(*)`.mapWith(Number),
+        heldVotes: sql<number>`count(*) filter (where ${latestRun.state} <> 'applicable')`.mapWith(Number),
       })
       .from(views.assetEvidence)
       .innerJoin(views.mitreTechniques, eq(views.assetEvidence.mitreTechniqueId, views.mitreTechniques.id))
@@ -404,9 +405,8 @@ export const controlValidationRepository = defineRepository({
         views.mitreTechniques.parentTechniqueId,
         views.assetEvidence.expectationType,
         views.assetEvidence.securityPlatformType,
-        views.assetEvidence.sourceScenarioId,
       );
-    return rows.map((group) => ({ ...group, runAt: null }));
+    return rows.map((group) => ({ ...group, sourceScenarioId: null, runAt: null }));
   },
 
   /**
@@ -610,8 +610,7 @@ export const controlValidationRepository = defineRepository({
 
   /**
    * The fresh tests of the estate's hosts, counted per control, expectation type, technique and grain.
-   * A test is one finding standing in its scenario: a scenario on a host, technique, expectation type
-   * and platform type. It counts whole for every control its definition votes for, under its parent technique, and a
+   * A test is one open observation reporting a result on a host. It counts whole for every control its definition votes for, under its parent technique, and a
    * test on a sub-technique counts in that sub-technique's own row too. A host counts once per row,
    * however many scenarios or platform types reached it.
    */

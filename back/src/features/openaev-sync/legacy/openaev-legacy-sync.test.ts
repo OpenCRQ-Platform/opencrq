@@ -472,11 +472,10 @@ describe('runLegacySync', () => {
       expect(evidenceWritten()).toEqual([expect.objectContaining({
         asset: { assetId: 'sa-uuid-1' },
         kind: 'attack_simulation',
-        subject: { code: 'T1110.001:detection:SIEM', name: 'Password Guessing' },
-        tests: { techniques: ['T1110.001'], function: 'detect', defenceFamily: 'SIEM' },
+        test: { control: 'SIEM', function: 'detect', technique: 'T1110.001' },
         result: 'fail',
         provenance: { campaign: { id: 'scenario-1', name: 'Credential Harvesting' }, link: 'https://openaev.example.com/oa-tenant-1/admin/simulations/ex-1/injects/inject-1/findings' },
-        id: 'asset-openaev-1:T1110.001:detection:SIEM:scenario-1',
+        id: 'asset-openaev-1:T1110.001:detection:SIEM:scenario-1:SIEM',
         evidence: 'Not detected by SIEM',
       })]);
     });
@@ -496,8 +495,8 @@ describe('runLegacySync', () => {
 
       const rows = evidenceWritten();
       expect(rows).toHaveLength(2);
-      expect(rows.find((row) => row.tests?.defenceFamily === 'EDR')).toMatchObject({ result: 'pass' });
-      expect(rows.find((row) => row.tests?.defenceFamily === 'SIEM')).toMatchObject({ result: 'fail' });
+      expect(rows.find((row) => row.test?.control === 'EDR')).toMatchObject({ result: 'pass' });
+      expect(rows.find((row) => row.test?.control === 'SIEM')).toMatchObject({ result: 'fail' });
     });
 
     it('reads each inject once, however many expectations name it', async () => {

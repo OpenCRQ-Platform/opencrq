@@ -35,7 +35,6 @@ export const tlsPqcCheckEffects = (kind: TlsPqcCheckKind): ObservationEffects =>
     : { ...measured, degrades: defect.techniques.map((technique) => ({ control: defect.control, function: technique.function, technique: technique.id })) };
 };
 
-/** What OpenAEV declares a technique test of a defence family votes on: every control the family implements. */
-export const defenceFamilyEffects = (family: string): ObservationEffects => ({
-  degrades: (Object.hasOwn(SECURITY_PLATFORM_FAMILY_CONTROLS, family) ? SECURITY_PLATFORM_FAMILY_CONTROLS[family] : []).map((control) => ({ control })),
-});
+/** The controls a technique test OpenAEV reports for a defence family tests, one message each. */
+export const defenceFamilyControls = (family: string): ReadonlyArray<string> =>
+  (Object.hasOwn(SECURITY_PLATFORM_FAMILY_CONTROLS, family) ? SECURITY_PLATFORM_FAMILY_CONTROLS[family] ?? [] : []);

@@ -57,7 +57,7 @@ const degradedCellsOf = (message: ValidObservationMessage): Array<DegradedCell> 
 export const effectIdsOf = (message: ValidObservationMessage): { controls: Array<string>, techniques: Array<string> } => {
   const cells = degradedCellsOf(message);
   return {
-    controls: cells.map((cell) => cell.control),
+    controls: [...cells.map((cell) => cell.control), ...(message.test?.control ? [message.test.control] : [])],
     techniques: [
       ...cells.flatMap((cell) => (cell.technique === null ? [] : [cell.technique])),
       ...(message.effects?.techniques ?? []).map((technique) => technique.id),
@@ -93,6 +93,14 @@ export const observationEffectsOf = (
     }
     return capabilityId;
   };
+  // An attack votes on the control its cell tests with no rule naming it.
+  const testedCapabilityId = message.kind === 'attack_simulation' && message.test?.control
+    ? catalogue.capabilityIdByExternalId.get(message.test.control)
+    : undefined;
+  if (testedCapabilityId !== undefined) {
+    const own: ObservationEffectRow = { capabilityId: testedCapabilityId, techniqueExternalId: null, function: null, measures: false, reach: null };
+    rows.set(rowKey(own), own);
+  }
   for (const control of message.effects?.controls ?? []) {
     const capabilityId = capabilityOf(control.id);
     const reach = isTestFindingKind(message.kind) ? control.measures?.reach ?? null : null;

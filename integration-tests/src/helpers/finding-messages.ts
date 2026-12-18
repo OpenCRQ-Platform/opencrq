@@ -1,5 +1,5 @@
 import type { EventOrigin, MisconfigurationKind, ObservationMessage } from '@app/module';
-import { assetEvidenceSources, defenceFamilyEffects, fitDefenceFamily, isTlsPqcCheckKind, OBSERVATION_MESSAGE_VERSION, portMetadata, TLS_PQC_CHECK_CODES, TLS_PQC_CHECK_NAMES, tlsPqcCheckEffects, UNRECOGNISED_LINE_KIND, UNRECOGNISED_LINE_NAME } from '@app/module';
+import { assetEvidenceSources, defenceFamilyControls, fitDefenceFamily, isTlsPqcCheckKind, OBSERVATION_MESSAGE_VERSION, portMetadata, TLS_PQC_CHECK_CODES, TLS_PQC_CHECK_NAMES, tlsPqcCheckEffects, UNRECOGNISED_LINE_KIND, UNRECOGNISED_LINE_NAME } from '@app/module';
 import { and, eq } from 'drizzle-orm';
 import { uuidv7 } from 'uuidv7';
 import type { TestServices } from '../setup/test-context';
@@ -72,21 +72,21 @@ export const cveMessage = (fixture: Observed & {
 });
 
 /**
- * A defence tested on a technique within a campaign (`scenario` is its id), failed unless it passed, with the controls OpenAEV
- * declares for its family: the finding is keyed by all four and the defence family. Without a family
- * the test names no defence and declares no control.
+ * A defence tested on a technique within a campaign (`scenario` is its id), failed unless it passed,
+ * on the cell of the first control its defence family stands for, or of `control`. Without either the
+ * test names no control.
  */
 export const techniqueMessage = (fixture: Observed & {
   technique: string,
   tested: 'detect' | 'prevent',
   family?: string,
+  control?: string,
   scenario?: string,
   campaignName?: string,
   link?: string,
   passed?: boolean,
-  name?: string,
 }): ObservationMessage => {
-  const family = fixture.family === undefined ? undefined : fitDefenceFamily(fixture.family);
+  const [familyControl = null] = fixture.family === undefined ? [] : defenceFamilyControls(fitDefenceFamily(fixture.family));
   return {
     ...observed({
       ...fixture,
@@ -97,11 +97,9 @@ export const techniqueMessage = (fixture: Observed & {
       },
     }),
     kind: 'attack_simulation',
-    subject: { code: `${fixture.technique}:${fixture.tested === 'detect' ? 'detection' : 'prevention'}:${family ?? ''}`, name: fixture.name },
-    tests: { techniques: [fixture.technique], function: fixture.tested, ...(family === undefined ? {} : { defenceFamily: family }) },
+    test: { control: fixture.control ?? familyControl, function: fixture.tested, technique: fixture.technique },
     result: fixture.passed ? 'pass' : 'fail',
     status: 'open',
-    ...(family === undefined ? {} : { effects: defenceFamilyEffects(family) }),
   };
 };
 

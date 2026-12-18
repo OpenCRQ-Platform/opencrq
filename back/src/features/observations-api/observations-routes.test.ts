@@ -39,6 +39,15 @@ describe('POST /api/observations', () => {
     expect(deps.apply).toHaveBeenCalledWith(ACCOUNT, SOURCE, [{ id: 'a' }, { id: 'b' }]);
   });
 
+  it('answers an accepted message that counts nowhere with the note no_control', async () => {
+    const { server } = buildServer({
+      apply: vi.fn().mockResolvedValue([{ id: 'a', answer: { outcome: 'accepted', note: 'no_control' } }, { id: 'b', answer: { outcome: 'accepted' } }]),
+    });
+    const res = await post(server, { messages: [{ id: 'a' }, { id: 'b' }] });
+
+    expect(res.json()).toEqual({ answers: [{ id: 'a', outcome: 'accepted', notes: ['no_control'] }, { id: 'b', outcome: 'accepted' }] });
+  });
+
   it('answers 401 without a bearer or with one no account holds, and 403 for an account registered as no source', async () => {
     expect((await post(buildServer().server, { messages: [] }, null)).statusCode).toBe(401);
     const unknown = buildServer({ authenticate: vi.fn().mockResolvedValue(null) });

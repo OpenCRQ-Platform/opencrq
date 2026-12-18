@@ -137,13 +137,13 @@ describe('OpenAEV evidence retirement', () => {
       expect(stateByType.get('SIEM')).toBe('dismissed');
     });
 
-    it('matches a platform type of its own, the unknown one included', async () => {
+    it('matches a platform type of its own, the one naming no control included', async () => {
       await writeEvidence('unknown');
       await writeEvidence('EDR');
       await pause();
 
       const refreshed = await services.withOrigin(connectorOrigin).supportingAssets.refreshEvidenceSources({
-        connectorId, keys: [key({ securityPlatformTypes: ['unknown'] })], reportedAt: new Date(),
+        connectorId, keys: [key({ securityPlatformTypes: [''] })], reportedAt: new Date(),
       });
 
       expect(refreshed).toBe(1);

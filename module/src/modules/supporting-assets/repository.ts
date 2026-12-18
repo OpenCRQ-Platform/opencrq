@@ -3252,6 +3252,16 @@ export const supportingAssetsRepository = defineRepository({
       .where(inArray(views.mitreTechniques.externalId, [...externalIds]));
     return new Map(rows.map((row) => [row.externalId, row.id]));
   },
+  findTechniqueNamesByExternalIds: async ({ db, views }, externalIds: ReadonlyArray<string>): Promise<Map<string, string>> => {
+    if (externalIds.length === 0) {
+      return new Map();
+    }
+    const rows = await db
+      .select({ name: views.mitreTechniques.name, externalId: views.mitreTechniques.externalId })
+      .from(views.mitreTechniques)
+      .where(inArray(views.mitreTechniques.externalId, [...externalIds]));
+    return new Map(rows.map((row) => [row.externalId, row.name]));
+  },
   /**
    * What each source of these findings holds, which a new observation is compared against before it
    * replaces it: its verdict, and what its journal records a change of. Locked until the transaction

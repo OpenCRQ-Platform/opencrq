@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { ObservationMessage, TlsPqcCheckKind } from '@app/module';
-import { DEFENCE_FAMILY_VALUES, defenceFamilyEffects, TLS_PQC_CHECK_CODES, TLS_PQC_CHECK_KINDS, tlsPqcCheckEffects } from '@app/module';
+import { DEFENCE_FAMILY_VALUES, TLS_PQC_CHECK_CODES, TLS_PQC_CHECK_KINDS, tlsPqcCheckEffects } from '@app/module';
 import pg from 'pg';
 import { uuidv7 } from 'uuidv7';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -16,6 +16,14 @@ const journal = z.object({ entries: z.array(z.object({ tag: z.string() })) }).pa
 const statementsOf = (tag: string): Array<string> => readFileSync(join(MIGRATIONS, `${tag}.sql`), 'utf8')
   .split('--> statement-breakpoint')
   .filter((statement) => statement.trim() !== '');
+
+/** The controls the migration maps each defence family to, as its SQL holds them: the catalogue's own mapping has moved since. */
+const FAMILY_CONTROLS_AT_MIGRATION: Record<string, Array<string>> = {
+  EDR: ['EDR', 'OSH'], XDR: ['EDR', 'NDR', 'SEG'], SIEM: ['SIEM'], NDR: ['NDR', 'IPS'], ISPM: ['IDP', 'IGA'], LLM_FIREWALL: ['AIGW'], AI_GATEWAY: ['AIGW'],
+};
+const defenceFamilyEffects = (family: string): NonNullable<ObservationMessage['effects']> => ({
+  degrades: (Object.hasOwn(FAMILY_CONTROLS_AT_MIGRATION, family) ? FAMILY_CONTROLS_AT_MIGRATION[family] : []).map((control) => ({ control })),
+});
 
 const TENANTS = { withRules: uuidv7(), noRules: uuidv7() };
 const TENANT_KEYS = ['withRules', 'noRules'] as const;

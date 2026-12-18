@@ -184,11 +184,11 @@ describe('control validation derivation', () => {
   });
 
   describe('vote semantics', () => {
-    it('counts one vote per scenario and contradicts the cell as soon as one voted so', () => {
+    it('counts one vote per row and contradicts the cell as soon as one voted so', () => {
       const controls = derive({
         rows: [
-          row({ sourceScenarioId: 'scenario-1', runVerdict: 'dismissed' }),
-          row({ sourceScenarioId: 'scenario-2', runVerdict: 'applicable' }),
+          row({ supportingAssetId: 'asset-1', runVerdict: 'dismissed' }),
+          row({ supportingAssetId: 'asset-2', runVerdict: 'applicable' }),
         ],
         edges: [edge(CAP_EDR, T1078)],
       });
@@ -200,7 +200,7 @@ describe('control validation derivation', () => {
       });
     });
 
-    it('lets one asset that was walked through decide the whole scenario vote', () => {
+    it('counts every row of a scenario as a vote of its own', () => {
       const controls = derive({
         rows: [
           row({ supportingAssetId: 'asset-1', runVerdict: 'dismissed' }),
@@ -212,16 +212,16 @@ describe('control validation derivation', () => {
 
       expect(controls[0].cells[0]).toMatchObject({
         state: 'contradicted',
-        validatedVotes: 0,
-        totalVotes: 1,
+        validatedVotes: 2,
+        totalVotes: 3,
       });
     });
 
-    it('validates the cell when every scenario held', () => {
+    it('validates the cell when every vote held', () => {
       const controls = derive({
         rows: [
-          row({ sourceScenarioId: 'scenario-1' }),
-          row({ sourceScenarioId: 'scenario-2' }),
+          row({ supportingAssetId: 'asset-1' }),
+          row({ supportingAssetId: 'asset-2' }),
         ],
         edges: [edge(CAP_EDR, T1078)],
       });
@@ -233,7 +233,7 @@ describe('control validation derivation', () => {
       });
     });
 
-    it('votes a simulation that names no scenario as a single one-shot scenario', () => {
+    it('votes each row that names no scenario on its own', () => {
       const controls = derive({
         rows: [
           row({ sourceScenarioId: null, supportingAssetId: 'asset-1' }),
@@ -242,7 +242,7 @@ describe('control validation derivation', () => {
         edges: [edge(CAP_EDR, T1078)],
       });
 
-      expect(controls[0].cells[0]).toMatchObject({ totalVotes: 1, validatedVotes: 1 });
+      expect(controls[0].cells[0]).toMatchObject({ totalVotes: 2, validatedVotes: 2 });
     });
 
     it('lets two campaigns vote apart, so one failure does not erase the other', () => {
@@ -257,12 +257,9 @@ describe('control validation derivation', () => {
       expect(controls[0].cells[0]).toMatchObject({ totalVotes: 2, validatedVotes: 1 });
     });
 
-    it('keeps the rows that name no campaign in a single vote', () => {
+    it('counts a result naming no platform type like any other', () => {
       const controls = derive({
-        rows: [
-          row({ sourceScenarioId: null, supportingAssetId: 'asset-1' }),
-          row({ sourceScenarioId: null, supportingAssetId: 'asset-2' }),
-        ],
+        rows: [row({ securityPlatformType: null })],
         edges: [edge(CAP_EDR, T1078)],
       });
 
@@ -425,7 +422,7 @@ describe('control validation derivation', () => {
   });
 
   describe('tests', () => {
-    it('counts every host result as a test, held where it held, though the scenario vote is lost', () => {
+    it('counts every host result as a test, held where it held, as it counts it as a vote', () => {
       const controls = derive({
         rows: [
           row({ supportingAssetId: 'asset-1', runVerdict: 'dismissed' }),
@@ -435,7 +432,7 @@ describe('control validation derivation', () => {
         edges: [edge(CAP_EDR, T1078)],
       });
 
-      expect(controls[0].cells[0]).toMatchObject({ validatedVotes: 0, totalVotes: 1, tests: 3, heldTests: 1 });
+      expect(controls[0].cells[0]).toMatchObject({ validatedVotes: 1, totalVotes: 3, tests: 3, heldTests: 1 });
     });
 
     it('lets a result off a host vote without counting it as a test', () => {
@@ -444,7 +441,7 @@ describe('control validation derivation', () => {
         edges: [edge(CAP_EDR, T1078)],
       });
 
-      expect(controls[0].cells[0]).toMatchObject({ totalVotes: 1, tests: 1, heldTests: 1 });
+      expect(controls[0].cells[0]).toMatchObject({ totalVotes: 2, tests: 1, heldTests: 1 });
     });
 
     it('counts a sub-technique test in one cell only', () => {
@@ -479,10 +476,19 @@ describe('control validation derivation', () => {
         row({ supportingAssetId: 'asset-2', runVerdict: 'applicable', evaluatedAt: daysAgo(1), runAt: daysAgo(2) }),
       ];
       const { supportingAssetId: _, onHost: __, ...shared } = rows[0];
-      const folded: FoldedValidationResults = { ...shared, runVerdict: 'applicable', evaluatedAt: daysAgo(1), runAt: null, tests: 2, heldTests: 1 };
+      const folded: FoldedValidationResults = { ...shared, runVerdict: 'applicable', evaluatedAt: daysAgo(1), runAt: null, tests: 2, heldTests: 1, votes: 2, heldVotes: 1 };
       const edges = [edge(CAP_EDR, T1078)];
 
       expect(derive({ rows: [folded], edges })).toEqual(derive({ rows, edges }));
+    });
+
+    it('counts the votes and the held votes a folded row carries, whatever its own verdict', () => {
+      const { supportingAssetId: _, onHost: __, ...shared } = row();
+      const folded: FoldedValidationResults = { ...shared, runVerdict: 'applicable', evaluatedAt: daysAgo(1), runAt: null, tests: 4, heldTests: 3, votes: 4, heldVotes: 3 };
+
+      const controls = derive({ rows: [folded, row()], edges: [edge(CAP_EDR, T1078)] });
+
+      expect(controls[0].cells[0]).toMatchObject({ state: 'contradicted', validatedVotes: 4, totalVotes: 5 });
     });
   });
 });

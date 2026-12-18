@@ -1,6 +1,5 @@
 import type { ExpectationFunction, FindingDefinitionKind } from './constants';
-import type { ValidObservationMessage } from './observation-message';
-import { isTestFindingKind } from './constants';
+import type { AttackCell, ValidObservationMessage } from './observation-message';
 
 const ASCII_SPACE_RUNS = /[\t\n\v\f\r ]+/g;
 const ASCII_EDGE_SPACES = /^[\t\n\v\f\r ]+|[\t\n\v\f\r ]+$/g;
@@ -30,6 +29,9 @@ export interface FiledDefinition {
   testsTechniques: Array<string> | null,
   testsFunction: ExpectationFunction | null,
   testsFamily: string | null,
+  attackCapabilityId: string | null,
+  attackFunction: ExpectationFunction | null,
+  attackTechnique: string | null,
 }
 
 export type DefinitionTests = Pick<FiledDefinition, 'testsTechniques' | 'testsFunction' | 'testsFamily'>;
@@ -40,19 +42,34 @@ const messageCode = (message: ValidObservationMessage): string | null => {
 };
 
 /**
+ * What an attack's definition is filed under: the levels of its cell down to the last it names, the
+ * control left empty when it names none (`EDR:prevent:T1003.001`, `:prevent:T1003`, `SAT`).
+ */
+export const attackCellIdentifier = (cell: AttackCell): string =>
+  [cell.control ?? '', cell.function, cell.technique].filter((level, index) => index === 0 || level !== null).join(':');
+
+/** The name an attack is shown by: its technique's, else its control and function. */
+const attackName = (cell: AttackCell, techniqueNames: ReadonlyMap<string, string>): string => {
+  const technique = cell.technique === null ? undefined : techniqueNames.get(cell.technique) ?? cell.technique;
+  return technique ?? [cell.control, cell.function].filter((level) => level !== null).join(' ');
+};
+
+const identifierOf = (message: ValidObservationMessage, code: string | null): string | null =>
+  (message.kind === 'attack_simulation' && message.test !== null ? attackCellIdentifier(message.test) : findingDefinitionIdentifier(code, message.subject.name));
+
+/**
  * What a mapping rule's condition reads on a message, as the definition this message alone would
  * file: the definition already on file may hold another name, sent first.
  */
 export const mappingSubjectOfMessage = (message: ValidObservationMessage): MappingSubject => {
-  const code = messageCode(message);
-  const identifier = findingDefinitionIdentifier(code, message.subject.name);
-  const tests = isTestFindingKind(message.kind) ? message.tests : undefined;
+  const code = message.kind === 'attack_simulation' ? null : messageCode(message);
+  const identifier = identifierOf(message, code);
   return {
     kind: message.kind,
     identifier,
-    name: message.subject.name?.trim() || code || identifier,
-    testsFamily: tests?.defenceFamily ?? null,
-    testsFunction: tests?.function ?? null,
+    name: message.kind === 'attack_simulation' ? identifier : message.subject.name?.trim() || code || identifier,
+    testsFamily: null,
+    testsFunction: message.test?.function ?? null,
     subSource: message.subSource ?? null,
   };
 };
@@ -72,25 +89,29 @@ export interface MappingSubject {
  */
 export const findingDefinitionOfMessage = (
   message: ValidObservationMessage,
-  finding: { id: string, cveId: string | null },
+  finding: { id: string, cveId: string | null, attackCapabilityId?: string | null },
+  techniqueNames: ReadonlyMap<string, string> = new Map(),
 ): FiledDefinition | null => {
-  const code = messageCode(message);
-  const identifier = findingDefinitionIdentifier(code, message.subject.name);
+  const cell = message.kind === 'attack_simulation' ? message.test : null;
+  const code = cell === null ? messageCode(message) : null;
+  const identifier = identifierOf(message, code);
   const id = message.kind === 'vulnerability' ? finding.cveId : finding.id;
   if (identifier === null || id === null) {
     return null;
   }
-  const tests = isTestFindingKind(message.kind) ? message.tests : undefined;
   return {
     id,
     kind: message.kind,
     identifier,
     code,
-    name: message.subject.name?.trim() || code || identifier,
+    name: cell === null ? message.subject.name?.trim() || code || identifier : attackName(cell, techniqueNames),
     description: message.subject.description ?? null,
-    testsTechniques: tests?.techniques?.length ? [...tests.techniques] : null,
-    testsFunction: tests?.function ?? null,
-    testsFamily: tests?.defenceFamily ?? null,
+    testsTechniques: cell?.technique ? [cell.technique] : null,
+    testsFunction: cell?.function ?? null,
+    testsFamily: null,
+    attackCapabilityId: cell === null ? null : finding.attackCapabilityId ?? null,
+    attackFunction: cell?.function ?? null,
+    attackTechnique: cell?.technique ?? null,
   };
 };
 

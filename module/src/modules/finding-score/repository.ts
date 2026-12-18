@@ -1127,23 +1127,16 @@ export const findingScoreRepository = defineRepository({
   },
 
   /**
-   * Which controls each security-platform family implements, one row per pair.
-   *
-   * The junction is a platform reference table with no tenant column, so every tenant reads the
-   * same mapping. It is what scopes a test result: a platform's verdict speaks for the controls it
-   * implements and stays silent on the others.
+   * The key each control's test results are filed under, its external id. It is what scopes a test
+   * result: a test speaks for the control its cell names and stays silent on the others.
    */
   findControlsByPlatformType: async ({ db, views }) =>
     db
       .select({
-        platformTypeKey: views.securityPlatformFamilies.platformTypeKey,
-        capabilityId: views.securityPlatformFamilyControls.capabilityId,
+        platformTypeKey: views.controlCapabilities.externalId,
+        capabilityId: views.controlCapabilities.id,
       })
-      .from(views.securityPlatformFamilyControls)
-      .innerJoin(
-        views.securityPlatformFamilies,
-        eq(views.securityPlatformFamilies.id, views.securityPlatformFamilyControls.familyId),
-      ),
+      .from(views.controlCapabilities),
 
   /** The tenant's inventory, by asset family and exposure, which is what weighs each family. */
   findAssetCountsByCategoryAndExposure: async ({ db, views }) =>

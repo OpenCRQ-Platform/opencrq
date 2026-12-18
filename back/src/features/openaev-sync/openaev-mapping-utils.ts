@@ -18,9 +18,8 @@ import {
   ASSET_CATEGORY_VALUES,
   ASSET_SUBCATEGORY_VALUES,
   CLOUD_PROVIDER_VALUES,
-  defenceFamilyEffects,
+  defenceFamilyControls,
   ENDPOINT_ARCH_VALUES,
-  fitDefenceFamily,
   isMdeExecutor,
   OBSERVATION_MESSAGE_VERSION,
   OBSERVATION_TECHNIQUE_ID,
@@ -449,8 +448,9 @@ export const mergeAiTargetDetail = (base: ConnectorAssetInput, detail: AiTargetA
 const CVE_IDENTIFIER_PATTERN = /^CVE-\d{4}-\d{4,}$/i;
 
 /**
- * One per OpenAEV asset, technique, expectation type, security platform type and scenario, the grain
- * of the finding on that asset. The injector contract stays out: it can arrive after the observation.
+ * One per OpenAEV asset, technique, expectation type, security platform type, scenario and control the
+ * platform type stands for, the grain of the observation on that asset. A platform type standing for
+ * no control adds none.
  */
 export const expectationObservationId = (key: {
   openaevAssetId: string,
@@ -458,7 +458,8 @@ export const expectationObservationId = (key: {
   expectationType: string,
   securityPlatformType: string,
   scenarioId: string,
-}): string => `${key.openaevAssetId}:${key.techniqueExternalId}:${key.expectationType}:${key.securityPlatformType}:${key.scenarioId}`;
+  control: string | null,
+}): string => `${key.openaevAssetId}:${key.techniqueExternalId}:${key.expectationType}:${key.securityPlatformType}:${key.scenarioId}${key.control === null ? '' : `:${key.control}`}`;
 
 const TESTED_FUNCTIONS: Readonly<Record<ExpectationType, 'prevent' | 'detect'>> = { prevention: 'prevent', detection: 'detect' };
 
@@ -469,7 +470,8 @@ export interface TechniqueTest {
   observedAt: Date,
   technique: { externalId: string, name: string },
   expectationType: ExpectationType,
-  securityPlatformType: string,
+  /** The control the test ran against, null when its platform type stands for none. */
+  control: string | null,
   isExposed: boolean,
   scenarioId: string,
   scenarioName: string | null,
@@ -502,29 +504,19 @@ export const techniqueTestLink = (
 export const findingLink = (linkTo: OpenaevLinker, findingId: string | null): string | null =>
   findingId === null ? null : linkTo({ kind: 'finding', findingId });
 
-/**
- * The message of a technique test, played in its scenario, the campaign a defence test is voted in. Its
- * code tells two tests of one technique apart by their expectation and security platform types, the
- * platform type cut as the message carries it so the code and the family agree. It votes on the
- * controls the family implements.
- */
-export const techniqueTestMessage = (test: TechniqueTest): ObservationMessage => {
-  const defenceFamily = fitDefenceFamily(test.securityPlatformType);
-  return {
-    version: OBSERVATION_MESSAGE_VERSION,
-    id: test.id,
-    observedAt: test.observedAt,
-    asset: { assetId: test.assetId },
-    kind: 'attack_simulation',
-    subject: { code: `${test.technique.externalId}:${test.expectationType}:${defenceFamily}`, name: test.technique.name },
-    tests: { techniques: [test.technique.externalId], function: TESTED_FUNCTIONS[test.expectationType], defenceFamily },
-    result: test.isExposed ? 'fail' : 'pass',
-    status: 'open',
-    provenance: { campaign: { id: test.scenarioId, name: test.scenarioName }, link: test.link },
-    evidence: test.reason,
-    effects: defenceFamilyEffects(defenceFamily),
-  };
-};
+/** The message of a technique test, played in its scenario, recognized by the cell it tests. */
+export const techniqueTestMessage = (test: TechniqueTest): ObservationMessage => ({
+  version: OBSERVATION_MESSAGE_VERSION,
+  id: test.id,
+  observedAt: test.observedAt,
+  asset: { assetId: test.assetId },
+  kind: 'attack_simulation',
+  test: { control: test.control, function: TESTED_FUNCTIONS[test.expectationType], technique: test.technique.externalId },
+  result: test.isExposed ? 'fail' : 'pass',
+  status: 'open',
+  provenance: { campaign: { id: test.scenarioId, name: test.scenarioName }, link: test.link },
+  evidence: test.reason,
+});
 
 /** The verdict of a CVE or a weakness OpenAEV reports. */
 const REPORTED_BY_OPENAEV = 'Reported by OpenAEV';
@@ -552,7 +544,7 @@ export const openaevCveMessage = (finding: {
 
 /**
  * Builds the messages of attack observations, one per security platform type an observation
- * reports. Skips an observation whose simulation is not `FINISHED` (a running replay leaves the
+ * reports and control that type stands for, one with no control for a type standing for none. Skips an observation whose simulation is not `FINISHED` (a running replay leaves the
  * previous evidence standing), whose asset is not in `assetIdMap`, whose technique OpenCRQ does not
  * hold (`techniqueNames`) or is no ATT&CK id, both reported through `onSkippedTechnique`, or whose
  * expectation type is neither detection nor prevention.
@@ -605,25 +597,29 @@ export const buildAttackMessages = (params: {
       const verb = expectationType === 'prevention'
         ? (isExposed ? 'Not prevented' : 'Prevented')
         : (isExposed ? 'Not detected' : 'Detected');
-      messages.push(techniqueTestMessage({
-        id: expectationObservationId({
-          openaevAssetId: observation.asset_id,
-          techniqueExternalId: observation.attack_pattern_external_id,
+      const controls = defenceFamilyControls(securityPlatformType);
+      for (const control of controls.length === 0 ? [null] : controls) {
+        messages.push(techniqueTestMessage({
+          id: expectationObservationId({
+            openaevAssetId: observation.asset_id,
+            techniqueExternalId: observation.attack_pattern_external_id,
+            expectationType,
+            securityPlatformType,
+            scenarioId: observation.scenario_id,
+            control,
+          }),
+          assetId: supportingAssetId,
+          observedAt: new Date(observation.last_verified_at),
+          technique: { externalId: observation.attack_pattern_external_id, name: techniqueName },
           expectationType,
-          securityPlatformType,
+          control,
+          isExposed,
           scenarioId: observation.scenario_id,
-        }),
-        assetId: supportingAssetId,
-        observedAt: new Date(observation.last_verified_at),
-        technique: { externalId: observation.attack_pattern_external_id, name: techniqueName },
-        expectationType,
-        securityPlatformType,
-        isExposed,
-        scenarioId: observation.scenario_id,
-        scenarioName: observation.scenario_name,
-        link: techniqueTestLink(linkTo, { injectId: observation.last_inject_id, simulationId: observation.last_simulation_id }),
-        reason: `${verb} by ${securityPlatformType}`,
-      }));
+          scenarioName: observation.scenario_name,
+          link: techniqueTestLink(linkTo, { injectId: observation.last_inject_id, simulationId: observation.last_simulation_id }),
+          reason: `${verb} by ${securityPlatformType}`,
+        }));
+      }
     }
   }
 

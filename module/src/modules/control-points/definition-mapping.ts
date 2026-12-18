@@ -1,7 +1,6 @@
 import type { CatalogueEdgeFunction } from '../controls/capability/constants';
 import type { ExpectationFunction, FindingDefinitionKind, ObservationSource } from '../supporting-assets/constants';
 import type { MappingChange, MappingChangeCause, MappingOrigin, MappingRuleMode } from './constants';
-import { isTestFindingKind } from '../supporting-assets/constants';
 
 /**
  * What a value does to its control or layer: a failure lowers it, a test whose mapping
@@ -18,6 +17,8 @@ export interface MappingDefinition {
   testsTechniques: Array<string> | null,
   testsFunction: ExpectationFunction | null,
   testsFamily: string | null,
+  /** The control an attack's cell tests, null on any other kind. */
+  attackCapabilityId: string | null,
   /** The assets its findings sit on. */
   assets: number,
 }
@@ -127,11 +128,14 @@ const reachOf = (rows: ReadonlyArray<ValueRow>): number | null => {
   return reaches.length === 0 ? null : Math.min(...reaches);
 };
 
-const effectOf = (definition: MappingDefinition | undefined, measures: boolean): MappingEffect => {
-  if (measures) {
+/** An attack votes on the control its cell tests and on those a rule files it under; what else it names fails like a defect. */
+const effectOf = (definition: MappingDefinition | undefined, rows: ReadonlyArray<Pick<ValueRow, 'capabilityId' | 'origin' | 'measures'>>): MappingEffect => {
+  if (rows.some((row) => row.measures)) {
     return 'measures';
   }
-  return definition !== undefined && isTestFindingKind(definition.kind) && definition.testsFamily !== null ? 'votes' : 'fails';
+  const votes = definition?.kind === 'attack_simulation'
+    && rows.some((row) => row.capabilityId === definition.attackCapabilityId || row.origin === 'rule');
+  return votes ? 'votes' : 'fails';
 };
 
 /**
@@ -200,7 +204,7 @@ export const findingMappingOf = (input: {
         externalId: first.capabilityExternalId,
         name: first.capabilityName,
         layerOf: first.layerOf,
-        effect: effectOf(definitionById.get(first.definitionId), measures),
+        effect: effectOf(definitionById.get(first.definitionId), rows),
         reach: measures ? reachOf(rows) : null,
       });
     } else {

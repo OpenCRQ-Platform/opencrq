@@ -2,12 +2,14 @@ import type { EventOrigin, IntegrationSource, PostureCrossing, TechniqueTestRead
 import {
   assetEvidence,
   assetEvidenceSources,
+  controlCapabilities,
   controlStateAt,
   controlTechniqueTestResults,
   controlValidationRepository,
   controlWorldSpec,
   crqIndicatorsRepository,
   DECLARED_LEVER,
+  findingDefinitions,
   integrationSettings,
   mitreTechniquesData,
   phishingStageNameOf,
@@ -19,6 +21,7 @@ import {
   TECHNIQUE_T1078,
   testedEfficacy,
 } from '@app/module';
+import { eq, sql } from 'drizzle-orm';
 import { uuidv7 } from 'uuidv7';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { runAttackRun, seedAttackRunScenario } from '../../helpers/attack-run-scenario';
@@ -49,6 +52,8 @@ interface Result {
   mitreTechniqueId?: string,
   expectationType?: 'detection' | 'prevention',
   securityPlatformType?: string,
+  /** The control the cell tests, for one no defence family files first. */
+  control?: string,
   held: boolean,
   at?: Date,
   sourceScenarioId?: string,
@@ -59,11 +64,28 @@ const insertResult = async ({
   mitreTechniqueId = TECHNIQUE_T1055,
   expectationType = 'prevention',
   securityPlatformType = 'EDR',
+  control,
   held,
   at = daysAgo(1),
   sourceScenarioId = 'scenario-1',
   tenantId,
 }: Result & { tenantId: string }) => {
+  if (control !== undefined) {
+    const [technique] = mitreTechniquesData.filter((candidate) => candidate.id === mitreTechniqueId);
+    const fn = expectationType === 'prevention' ? 'prevent' : 'detect';
+    const [capability] = await db.select({ id: controlCapabilities.id }).from(controlCapabilities).where(eq(controlCapabilities.externalId, control));
+    const [definition] = await db.insert(findingDefinitions).values({
+      id: uuidv7(), tenantId, kind: 'attack_simulation', identifier: `${control}:${fn}:${technique.externalId}`, name: technique.name,
+      testsTechniques: [technique.externalId], testsFunction: fn, attackCapabilityId: capability.id, attackFunction: fn, attackTechnique: technique.externalId,
+    }).onConflictDoUpdate({ target: [findingDefinitions.tenantId, findingDefinitions.kind, findingDefinitions.identifier], set: { updatedAt: sql`${findingDefinitions.updatedAt}` } }).returning({ id: findingDefinitions.id });
+    const evidenceId = uuidv7();
+    const [{ id }] = await db.insert(assetEvidence).values({
+      id: evidenceId, supportingAssetId, tenantId, definitionId: definition.id, mitreTechniqueId, expectationType, attackCapabilityId: capability.id, attackFunction: fn,
+      attackTechnique: technique.externalId, securityPlatformType: control, sourceScenarioId, sourceScenarioName: 'Endpoint drill', evaluatedAt: at,
+    }).onConflictDoUpdate({ target: [assetEvidence.supportingAssetId, assetEvidence.definitionId], set: { updatedAt: sql`${assetEvidence.updatedAt}` } }).returning({ id: assetEvidence.id });
+    await insertSyncedVerdict(id, held ? 'dismissed' : 'applicable', at, { scope: id === evidenceId ? '' : sourceScenarioId });
+    return;
+  }
   const { id, scope } = await fileTechniqueResult({
     id: uuidv7(),
     supportingAssetId,
@@ -273,11 +295,11 @@ describe('per-technique test results', () => {
       expect(await edrResults(TECHNIQUE_T1055, null)).toEqual([expect.objectContaining({ rate: 0.5, tests: 4, heldTests: 2, hostsTested: 2 })]);
     });
 
-    it('counts the findings of every platform type implementing a control as tests of their own, a host both reached counting once', async () => {
-      // XDR implements the EDR as EDR does; a platform type implementing no control counts nowhere.
+    it('counts the scenarios testing a control as tests of their own, a host both reached counting once', async () => {
+      // A platform type naming no control counts nowhere.
       await insert({ supportingAssetId: hosts[0], held: false });
-      await insert({ supportingAssetId: hosts[0], securityPlatformType: 'XDR', held: true });
-      await insert({ supportingAssetId: hosts[1], securityPlatformType: 'XDR', held: true });
+      await insert({ supportingAssetId: hosts[0], held: true, sourceScenarioId: 'scenario-2' });
+      await insert({ supportingAssetId: hosts[1], held: true });
       await insert({ supportingAssetId: hosts[2], securityPlatformType: 'NO_SUCH_PLATFORM', held: false });
 
       await measure();
@@ -401,13 +423,13 @@ describe('per-technique test results', () => {
       const everyHost = [...hosts, ...labVms];
       const seg = (crossings: ReadonlyArray<PostureCrossing>) => crossings.filter((crossing) => crossing.capabilityId === segId);
       for (const supportingAssetId of everyHost) {
-        await insert({ supportingAssetId, mitreTechniqueId: TECHNIQUE_T1566, securityPlatformType: 'XDR', held: true, at: daysAgo(3) });
+        await insert({ supportingAssetId, mitreTechniqueId: TECHNIQUE_T1566, control: 'SEG', held: true, at: daysAgo(3) });
       }
       expect(seg((await measure()).crossings)).toEqual([]);
 
       // 20 held of 36 tests: 56 %, above the shared scale's 50 % at L2 / L2, 12 points below the delivery anchor's 68 %.
       for (const supportingAssetId of everyHost.slice(0, 16)) {
-        await insert({ supportingAssetId, mitreTechniqueId: TECHNIQUE_T1566, securityPlatformType: 'XDR', held: false, sourceScenarioId: 'scenario-2' });
+        await insert({ supportingAssetId, mitreTechniqueId: TECHNIQUE_T1566, control: 'SEG', held: false, sourceScenarioId: 'scenario-2' });
       }
       expect(seg((await measure()).crossings)).toEqual([{ capabilityId: segId, axes: [], organizationIds: [scopeId] }]);
     });

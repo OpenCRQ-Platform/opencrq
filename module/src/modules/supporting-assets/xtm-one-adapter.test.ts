@@ -85,7 +85,7 @@ describe('xtmOnePushMessages, name and description', () => {
       { ...weakness, description: '  ' },
       { ...weakness, description: null },
       weakness,
-    ]).map((message) => message.subject.description);
+    ]).map((message) => message.subject?.description);
 
     expect(subjects).toEqual(['Remote code execution.', 'Public bucket.', null, null, null]);
   });

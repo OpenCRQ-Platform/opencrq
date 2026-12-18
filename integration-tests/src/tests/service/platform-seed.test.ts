@@ -975,14 +975,14 @@ describe('Platform Seed', () => {
 
   it('should create asset findings with state history', async () => {
     const evidences = await db.select().from(assetEvidence);
-    // 45 vulnerabilities and 14 expectations: every scenario testing one defence on a host is an observation of one finding.
-    expect(evidences).toHaveLength(59);
+    // 45 vulnerabilities and 17 attacks: every scenario testing one control on a host is an observation of one finding.
+    expect(evidences).toHaveLength(62);
     const sources = await db.select().from(assetEvidenceSources);
     const evidenceIdsWithSource = new Set(sources.map((s) => s.assetEvidenceId));
     expect(evidences.every((e) => e.userId !== null || evidenceIdsWithSource.has(e.id))).toBe(true);
 
     const history = await db.select().from(assetEvidenceHistory);
-    expect(history).toHaveLength(100); // 59 applicable + 31 dismissals + 10 reopens
+    expect(history).toHaveLength(113); // 62 applicable, then the dismissals and reopens of their findings
 
     const dismissed = history.filter((h) => h.state === 'dismissed');
     expect(dismissed.length).toBeGreaterThan(0);

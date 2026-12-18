@@ -1,4 +1,4 @@
-import type { ExpectationType, MisconfigurationCheck, MisconfigurationKind, ObservationSource, TlsPqcCheckKind } from './constants';
+import type { ExpectationFunction, ExpectationType, MisconfigurationCheck, MisconfigurationKind, ObservationSource, TlsPqcCheckKind } from './constants';
 import type { ValidObservationMessage } from './observation-message';
 import { RESERVED_FINDING_SOURCE_TYPES, TESTED_MISCONFIGURATION_CHECK, TLS_PQC_CHECK_CODES, TLS_PQC_CHECK_KINDS, UNRECOGNISED_LINE_KIND } from './constants';
 
@@ -7,17 +7,28 @@ export interface FindingColumns {
   cveId: string | null,
   mitreTechniqueId: string | null,
   expectationType: ExpectationType | null,
+  /**
+   * The defence a test ran against: the external id of its cell's control, empty when the catalogue
+   * holds none, so the test reaches only the controls a rule files it under.
+   */
   securityPlatformType: string | null,
   sourceScenarioId: string | null,
   misconfigurationCheck: MisconfigurationCheck | null,
   misconfigurationKind: MisconfigurationKind | null,
   misconfigurationDetail: string | null,
+  attackCapabilityId: string | null,
+  attackFunction: ExpectationFunction | null,
+  attackTechnique: string | null,
 }
 
-/** OpenCRQ's rows for what messages name by their published code: a CVE id, an ATT&CK technique id. */
+/**
+ * OpenCRQ's rows for what messages name by their published code: a CVE id, an ATT&CK technique id,
+ * a control's external id.
+ */
 export interface MessageReferences {
   cveIds: ReadonlyMap<string, string>,
   techniqueIds: ReadonlyMap<string, string>,
+  capabilityIds: ReadonlyMap<string, string>,
 }
 
 /** The check whose defects a source's weaknesses are filed as, for a source that reports weaknesses. */
@@ -39,7 +50,40 @@ const none: FindingColumns = {
   misconfigurationCheck: null,
   misconfigurationKind: null,
   misconfigurationDetail: null,
+  attackCapabilityId: null,
+  attackFunction: null,
+  attackTechnique: null,
 };
+
+/** What an attack's cell keys its finding by: null when it names a technique ATT&CK does not hold, or neither a technique nor a known control. */
+const attackColumnsOf = (message: ValidObservationMessage, references: MessageReferences): FindingColumns | null => {
+  const cell = message.test;
+  if (cell === null) {
+    return null;
+  }
+  const mitreTechniqueId = cell.technique === null ? null : references.techniqueIds.get(cell.technique);
+  const attackCapabilityId = cell.control === null ? null : references.capabilityIds.get(cell.control) ?? null;
+  if (mitreTechniqueId === undefined || (mitreTechniqueId === null && attackCapabilityId === null)) {
+    return null;
+  }
+  return {
+    ...none,
+    mitreTechniqueId,
+    // The technique readers key a test by its technique and function, so a cell naming no technique keeps its function to itself.
+    expectationType: mitreTechniqueId === null || cell.function === null ? null : TESTED_FUNCTIONS[cell.function],
+    securityPlatformType: attackCapabilityId === null ? '' : cell.control,
+    sourceScenarioId: message.provenance?.campaign?.id ?? null,
+    attackCapabilityId,
+    attackFunction: cell.function,
+    attackTechnique: cell.technique,
+  };
+};
+
+/** The techniques and controls a batch's attacks name, to resolve in one read each. */
+export const attackReferenceIdsOf = (messages: ReadonlyArray<ValidObservationMessage>): { techniques: Array<string>, controls: Array<string> } => ({
+  techniques: [...new Set(messages.flatMap((message) => (message.test?.technique ? [message.test.technique] : [])))],
+  controls: [...new Set(messages.flatMap((message) => (message.test?.control ? [message.test.control] : [])))],
+});
 
 const tlsPqcKindOf = (message: ValidObservationMessage): MisconfigurationKind | undefined => {
   const code = message.subject.code?.trim() ?? '';
@@ -52,11 +96,14 @@ const tlsPqcKindOf = (message: ValidObservationMessage): MisconfigurationKind | 
 /**
  * The finding a message observes, from its kind, its sub-source and its subject: a CVE by its id, an
  * OpenAEV `tls-pqc` check by its code, a weakness by its name under the
- * check of its source, an external connector's by its code else its name, a technique a defence was tested on by the technique, the function and the
- * defence family it tests, with the campaign it was played in. Null when the message names nothing the
- * tenant holds or the source can file.
+ * check of its source, an external connector's by its code else its name, an attack by its cell, with
+ * the campaign it was first played in. Null when the message names nothing the tenant holds or the
+ * source can file.
  */
 export const findingColumnsOf = (source: ObservationSource, message: ValidObservationMessage, references: MessageReferences): FindingColumns | null => {
+  if (message.kind === 'attack_simulation') {
+    return attackColumnsOf(message, references);
+  }
   if (message.kind === 'vulnerability') {
     const cveId = references.cveIds.get(message.subject.code?.trim() ?? '');
     return cveId === undefined ? null : { ...none, cveId };
@@ -77,17 +124,5 @@ export const findingColumnsOf = (source: ObservationSource, message: ValidObserv
     const detail = message.subject.name?.trim();
     return weakness === undefined || !detail ? null : { ...none, misconfigurationCheck: weakness.check, misconfigurationKind: weakness.kind, misconfigurationDetail: detail };
   }
-  const [technique] = message.tests?.techniques ?? [];
-  const mitreTechniqueId = technique === undefined ? undefined : references.techniqueIds.get(technique);
-  const tested = message.tests?.function;
-  if (mitreTechniqueId === undefined || tested === undefined || tested === null) {
-    return null;
-  }
-  return {
-    ...none,
-    mitreTechniqueId,
-    expectationType: TESTED_FUNCTIONS[tested],
-    securityPlatformType: message.tests?.defenceFamily ?? null,
-    sourceScenarioId: message.provenance?.campaign?.id ?? null,
-  };
+  return null;
 };

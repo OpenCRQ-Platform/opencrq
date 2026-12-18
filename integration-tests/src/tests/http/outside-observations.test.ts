@@ -111,9 +111,9 @@ describe('Observations posted by an outside source (HTTP)', () => {
     expect(await mapping()).toEqual([]);
   });
 
-  it('maps no control for a technique test naming a family it declares nothing for, and the controls a rule of the tenant gives its next message', async () => {
+  it('maps the control a technique test names for its cell, none for a test naming no known control, and the controls a rule of the tenant gives its next message', async () => {
     const { plainToken } = await register('acme');
-    const message = { ...techniqueMessage({ id: 'm-1', assetId, observedAt: new Date(Date.now() - 60_000), technique: TECHNIQUE, tested: 'prevent', family: 'EDR' }), effects: undefined };
+    const sent = (id: string, family: string) => ({ ...techniqueMessage({ id, assetId, observedAt: new Date(Date.now() - 60_000), technique: TECHNIQUE, tested: 'prevent', family }), effects: undefined });
     const controls = async () => (await db
       .select({ origin: findingDefinitionMappings.origin, control: controlCapabilities.externalId })
       .from(findingDefinitionMappings)
@@ -121,14 +121,17 @@ describe('Observations posted by an outside source (HTTP)', () => {
       .where(eq(findingDefinitionMappings.tenantId, tenantId)))
       .map((row) => `${row.origin}:${row.control}`).sort();
 
-    expect((await post(plainToken, { messages: [message] })).json()).toEqual({ answers: [{ id: 'm-1', outcome: 'accepted' }] });
+    expect((await post(plainToken, { messages: [sent('m-1', 'mainframe')] })).json()).toEqual({ answers: [{ id: 'm-1', outcome: 'accepted', notes: ['no_control'] }] });
     expect(await controls()).toEqual([]);
 
-    const [{ id: capabilityId }] = await db.select({ id: controlCapabilities.id }).from(controlCapabilities).where(eq(controlCapabilities.externalId, 'EDR'));
-    await services.withOrigin(adminOrigin).controlPoints.createMappingRule(ruleInput('EDR family', capabilityId, { kind: 'attack_simulation', testsFamily: 'EDR' }));
-    expect(await controls()).toEqual([]);
-    await post(plainToken, { messages: [{ ...message, observedAt: new Date() }] });
-    expect(await controls()).toEqual(['rule:EDR']);
+    expect((await post(plainToken, { messages: [sent('m-2', 'EDR')] })).json()).toEqual({ answers: [{ id: 'm-2', outcome: 'accepted' }] });
+    expect(await controls()).toEqual(['source:EDR']);
+
+    const [{ id: capabilityId }] = await db.select({ id: controlCapabilities.id }).from(controlCapabilities).where(eq(controlCapabilities.externalId, 'OSH'));
+    await services.withOrigin(adminOrigin).controlPoints.createMappingRule(ruleInput('EDR tests', capabilityId, { kind: 'attack_simulation', testsFunction: 'prevent' }));
+    expect(await controls()).toEqual(['source:EDR']);
+    await post(plainToken, { messages: [{ ...sent('m-2', 'EDR'), observedAt: new Date() }] });
+    expect(await controls()).toEqual(['rule:OSH', 'source:EDR']);
   });
 
   it('changes nothing when a call is sent again', async () => {
@@ -431,7 +434,7 @@ describe('Observations posted by an outside source (HTTP)', () => {
 
   it('names an outside source on the page of a unique expectation finding only it reports', async () => {
     const { plainToken } = await register('acme');
-    const message = techniqueMessage({ id: 'm-1', assetId, observedAt: new Date(), technique: TECHNIQUE, tested: 'prevent', family: 'endpoint' });
+    const message = techniqueMessage({ id: 'm-1', assetId, observedAt: new Date(), technique: TECHNIQUE, tested: 'prevent', family: 'EDR' });
     expect((await post(plainToken, { messages: [message] })).json()).toEqual({ answers: [{ id: 'm-1', outcome: 'accepted' }] });
 
     const page = await services.withOrigin(adminOrigin).findingScore.getUniqueTechniqueFinding({ externalId: TECHNIQUE, expectationType: 'prevention', mappedToOrganizationId: null });

@@ -101,7 +101,7 @@ describe('Expectation finding reading', () => {
     expect(reading?.expectations.map(({ evidenceId, expectationType, securityPlatformType, current, result, estate }) => ({
       evidenceId, expectationType, securityPlatformType, current, verdict: result?.verdict, estate,
     }))).toEqual([
-      { evidenceId: prevention, expectationType: 'prevention', securityPlatformType: ISPM, current: true, verdict: 'got_through', estate: { held: 1, total: 2 } },
+      { evidenceId: prevention, expectationType: 'prevention', securityPlatformType: 'IDP', current: true, verdict: 'got_through', estate: { held: 1, total: 2 } },
       { evidenceId: detection, expectationType: 'detection', securityPlatformType: 'SIEM', current: false, verdict: 'held', estate: { held: 2, total: 2 } },
     ]);
   });
@@ -147,12 +147,11 @@ describe('Expectation finding reading', () => {
     expect(own?.estate).toEqual({ held: 1, total: 2 });
   });
 
-  it('should say the result lowers the tested efficacy of the control its family implements, and not of one off the technique', async () => {
+  it('should say the result lowers the tested efficacy of the control its cell tests', async () => {
     const reading = await read(await insertResult('applicable'));
 
     expect(reading?.controls.map(({ externalId, effect }) => ({ externalId, effect }))).toEqual([
       { externalId: 'IDP', effect: 'lowers' },
-      { externalId: 'IGA', effect: 'not_covered' },
     ]);
   });
 

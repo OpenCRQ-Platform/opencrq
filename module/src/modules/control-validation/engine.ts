@@ -19,7 +19,7 @@ export interface ValidationEvidenceRow {
   /** Parent of the tested technique, which carries the fallback cell when no exact edge exists. */
   parentTechniqueId: string | null,
   expectationType: ExpectationType,
-  /** The platform family that ran the test; a result naming none reaches no control. */
+  /** The control the test ran against, by external id; a result naming none counts only where a rule files it. */
   securityPlatformType: string | null,
   sourceScenarioId: string | null,
   evaluatedAt: Date | null,
@@ -31,8 +31,8 @@ export interface ValidationEvidenceRow {
 }
 
 /**
- * The results that agree on everything a vote reads but their asset, as one: the worst verdict and
- * the latest measurement among them, each fresh.
+ * The results that agree on everything a vote reads but their asset and their observation, as one:
+ * the worst verdict and the latest measurement among them, each fresh, and the votes they cast.
  */
 export interface FoldedValidationResults extends Omit<ValidationEvidenceRow, 'supportingAssetId' | 'evaluatedAt' | 'runAt' | 'onHost'> {
   /** The latest measurement date among the results, each the later of its evaluation and its verdict. */
@@ -41,6 +41,8 @@ export interface FoldedValidationResults extends Omit<ValidationEvidenceRow, 'su
   runAt: null,
   tests: number,
   heldTests: number,
+  votes: number,
+  heldVotes: number,
 }
 
 export type ValidationResult = ValidationEvidenceRow | FoldedValidationResults;
@@ -101,18 +103,7 @@ export interface ControlValidation {
 
 // ─── Derivation ────────────────────────────────────────────────────────────────
 
-/** Vote key of a row that names no campaign: every such row of a cell shares one vote. */
-const UNSCOPED_RUN = '';
-
-const voteKeyOf = (row: ValidationResult): string =>
-  row.sourceScenarioId ?? UNSCOPED_RUN;
-
-const SEVERITY: Record<ProvenVerdict, number> = { validated: 0, contradicted: 1 };
-
 const provenVerdictOf = (verdict: MeasuredVerdict): ProvenVerdict => (verdict === 'got_through' ? 'contradicted' : 'validated');
-
-const worstVerdict = (left: ProvenVerdict, right: ProvenVerdict): ProvenVerdict =>
-  (SEVERITY[right] > SEVERITY[left] ? right : left);
 
 const laterDate = (left: Date | null, right: Date | null): Date | null => {
   if (left === null) {
@@ -132,8 +123,9 @@ const edgeKey = (capabilityId: string, techniqueId: string, fn: CapabilityFuncti
 interface CellAccumulator {
   techniqueId: string,
   function: CapabilityFunction,
-  /** One entry per scenario: its vote is the worst verdict any of its rows carried. */
-  scenarioVotes: Map<string, ProvenVerdict>,
+  /** One vote per open observation, each its latest result. */
+  validatedVotes: number,
+  totalVotes: number,
   tests: number,
   heldTests: number,
   latestMeasuredAt: Date | null,
@@ -189,6 +181,9 @@ const testsOf = (row: ValidationResult, verdict: ProvenVerdict): { tests: number
   return row.onHost ? { tests: 1, heldTests: verdict === 'validated' ? 1 : 0 } : { tests: 0, heldTests: 0 };
 };
 
+const votesOf = (row: ValidationResult, verdict: ProvenVerdict): { votes: number, heldVotes: number } =>
+  ('votes' in row ? { votes: row.votes, heldVotes: row.heldVotes } : { votes: 1, heldVotes: verdict === 'validated' ? 1 : 0 });
+
 const recordVote = (
   control: ControlAccumulator,
   row: ValidationResult,
@@ -200,7 +195,8 @@ const recordVote = (
   const accumulator = control.cells.get(key) ?? {
     techniqueId: cell.techniqueId,
     function: cell.function,
-    scenarioVotes: new Map<string, ProvenVerdict>(),
+    validatedVotes: 0,
+    totalVotes: 0,
     tests: 0,
     heldTests: 0,
     latestMeasuredAt: null,
@@ -211,31 +207,24 @@ const recordVote = (
   accumulator.tests += tests.tests;
   accumulator.heldTests += tests.heldTests;
 
-  const scenarioKey = voteKeyOf(row);
-  const previousVote = accumulator.scenarioVotes.get(scenarioKey);
-  accumulator.scenarioVotes.set(
-    scenarioKey,
-    previousVote === undefined ? verdict : worstVerdict(previousVote, verdict),
-  );
+  const votes = votesOf(row, verdict);
+  accumulator.totalVotes += votes.votes;
+  accumulator.validatedVotes += votes.heldVotes;
 
   control.latestProofAt = laterDate(control.latestProofAt, measuredAt);
 };
 
-const buildCell = (accumulator: CellAccumulator, techniqueExternalId: string): ValidationCell => {
-  const votes = [...accumulator.scenarioVotes.values()];
-  const validatedVotes = votes.filter((vote) => vote === 'validated').length;
-  return {
-    techniqueId: accumulator.techniqueId,
-    techniqueExternalId,
-    function: accumulator.function,
-    state: validatedVotes === votes.length ? 'validated' : 'contradicted',
-    validatedVotes,
-    totalVotes: votes.length,
-    tests: accumulator.tests,
-    heldTests: accumulator.heldTests,
-    latestProofAt: accumulator.latestMeasuredAt,
-  };
-};
+const buildCell = (accumulator: CellAccumulator, techniqueExternalId: string): ValidationCell => ({
+  techniqueId: accumulator.techniqueId,
+  techniqueExternalId,
+  function: accumulator.function,
+  state: accumulator.validatedVotes === accumulator.totalVotes ? 'validated' : 'contradicted',
+  validatedVotes: accumulator.validatedVotes,
+  totalVotes: accumulator.totalVotes,
+  tests: accumulator.tests,
+  heldTests: accumulator.heldTests,
+  latestProofAt: accumulator.latestMeasuredAt,
+});
 
 /** Worst-of across a technique's function cells, which is what the summary counts. */
 const rollUpTechniqueStates = (cells: ReadonlyArray<ValidationCell>): Array<ValidationState> => {
@@ -306,7 +295,7 @@ export const deriveControlValidation = (
       continue;
     }
     const capabilityIds = capabilitiesByDefinition.get(row.definitionId);
-    if (row.securityPlatformType === null || capabilityIds === undefined) {
+    if (capabilityIds === undefined) {
       continue;
     }
     const fn = EXPECTATION_TYPE_TO_FUNCTION[row.expectationType];

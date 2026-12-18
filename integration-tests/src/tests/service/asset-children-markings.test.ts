@@ -470,7 +470,8 @@ describe('Reads of the tables hanging off an asset or a finding follow its marki
 
     it.each([
       { finding: 'a tls-pqc check, which carries its misconfiguration kind', row: { misconfigurationCheck: 'tls-pqc', misconfigurationKind: 'legacy_protocol' } },
-      { finding: 'a technique test of no defence family, which carries none', row: { mitreTechniqueId: 'T1003', expectationType: 'prevention', securityPlatformType: null } },
+      { finding: 'a technique test whose cell control the mapping does not name, which carries no misconfiguration kind', row: { mitreTechniqueId: 'T1003', expectationType: 'prevention', securityPlatformType: 'EDR' } },
+      { finding: 'a technique test naming no control, which carries none', row: { mitreTechniqueId: 'T1003', expectationType: 'prevention', securityPlatformType: null } },
     ] as const)('should open the same techniques through $finding whether the reader sees it or its markings hide it', async ({ row }) => {
       const findingId = uuidv7();
       const [technique] = row.mitreTechniqueId === undefined ? [] : await db.select({ id: mitreTechniques.id }).from(mitreTechniques).where(eq(mitreTechniques.externalId, row.mitreTechniqueId));

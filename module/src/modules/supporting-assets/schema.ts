@@ -583,7 +583,8 @@ export const findingDefinitions = pgTable('finding_definitions', {
   testsFamily: text('tests_family'),
   /**
    * The cell an attack is recognized by: a control, then a function, a technique and a procedure, each
-   * level set only under the one above it. Null on any other kind.
+   * level below the function set only under the one above it. The control is null on an attack naming
+   * none the catalogue holds. Null on any other kind.
    */
   attackCapabilityId: uuid('attack_capability_id').references(() => controlCapabilities.id),
   attackFunction: text('attack_function').$type<ExpectationFunction>(),
@@ -606,7 +607,6 @@ export const findingDefinitions = pgTable('finding_definitions', {
   check('finding_definitions_tests_ck', sql`${table.kind} IN (${literals(TEST_FINDING_KIND_VALUES)}) OR (${table.testsTechniques} IS NULL AND ${table.testsFunction} IS NULL AND ${table.testsFamily} IS NULL)`),
   check('finding_definitions_attack_function_ck', sql`${table.attackFunction} IN (${literals(EXPECTATION_FUNCTION_VALUES)})`),
   check('finding_definitions_attack_ck', sql`(${table.kind} = 'attack_simulation' OR num_nonnulls(${table.attackCapabilityId}, ${table.attackFunction}, ${table.attackTechnique}, ${table.attackProcedureId}, ${table.attackProcedureName}) = 0)
-    AND (${table.attackFunction} IS NULL OR ${table.attackCapabilityId} IS NOT NULL)
     AND (${table.attackTechnique} IS NULL OR ${table.attackFunction} IS NOT NULL)
     AND (${table.attackProcedureId} IS NULL OR ${table.attackTechnique} IS NOT NULL)
     AND (${table.attackProcedureId} IS NULL) = (${table.attackProcedureName} IS NULL)`),
@@ -713,18 +713,19 @@ export const assetEvidence = pgTable('asset_evidence', {
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 }, (table) => [
-  // A finding is a CVE, a technique a defence was tested on, a misconfiguration, the cell of an attack
-  // (a control, then a function, a technique and a procedure, each under the one above it), or a check
-  // by its name: exactly one of the five.
+  // A finding is a CVE, a technique a defence was tested on, a misconfiguration, an attack on a cell
+  // naming no technique, or a check by its name: exactly one of the five. A technique test that is an
+  // attack's cell carries its function and technique twice, as the technique readers and as the cell,
+  // and its control when the catalogue holds it.
   check(
     'asset_evidence_fk_exclusive_chk',
     sql`(${table.cveId} IS NOT NULL AND ${table.mitreTechniqueId} IS NULL AND ${table.expectationType} IS NULL AND ${table.misconfigurationCheck} IS NULL AND ${table.misconfigurationKind} IS NULL AND num_nonnulls(${table.attackCapabilityId}, ${table.attackFunction}, ${table.attackTechnique}, ${table.attackProcedureId}, ${table.checkName}) = 0)
-    OR (${table.cveId} IS NULL AND ${table.mitreTechniqueId} IS NOT NULL AND ${table.expectationType} IS NOT NULL AND ${table.misconfigurationCheck} IS NULL AND ${table.misconfigurationKind} IS NULL AND num_nonnulls(${table.attackCapabilityId}, ${table.attackFunction}, ${table.attackTechnique}, ${table.attackProcedureId}, ${table.checkName}) = 0)
+    OR (${table.cveId} IS NULL AND ${table.mitreTechniqueId} IS NOT NULL AND ${table.expectationType} IS NOT NULL AND ${table.misconfigurationCheck} IS NULL AND ${table.misconfigurationKind} IS NULL AND ${table.checkName} IS NULL
+      AND (num_nonnulls(${table.attackCapabilityId}, ${table.attackFunction}, ${table.attackTechnique}, ${table.attackProcedureId}) = 0
+        OR (${table.attackFunction} IS NOT NULL AND ${table.attackTechnique} IS NOT NULL)))
     OR (${table.cveId} IS NULL AND ${table.mitreTechniqueId} IS NULL AND ${table.expectationType} IS NULL AND ${table.misconfigurationCheck} IS NOT NULL AND ${table.misconfigurationKind} IS NOT NULL AND num_nonnulls(${table.attackCapabilityId}, ${table.attackFunction}, ${table.attackTechnique}, ${table.attackProcedureId}, ${table.checkName}) = 0)
-    OR (num_nonnulls(${table.cveId}, ${table.mitreTechniqueId}, ${table.expectationType}, ${table.misconfigurationCheck}, ${table.misconfigurationKind}, ${table.misconfigurationDetail}, ${table.checkName}) = 0
-      AND ${table.attackCapabilityId} IS NOT NULL
-      AND (${table.attackTechnique} IS NULL OR ${table.attackFunction} IS NOT NULL)
-      AND (${table.attackProcedureId} IS NULL OR ${table.attackTechnique} IS NOT NULL))
+    OR (num_nonnulls(${table.cveId}, ${table.mitreTechniqueId}, ${table.expectationType}, ${table.misconfigurationCheck}, ${table.misconfigurationKind}, ${table.misconfigurationDetail}, ${table.attackTechnique}, ${table.attackProcedureId}, ${table.checkName}) = 0
+      AND ${table.attackCapabilityId} IS NOT NULL)
     OR (num_nonnulls(${table.cveId}, ${table.mitreTechniqueId}, ${table.expectationType}, ${table.misconfigurationCheck}, ${table.misconfigurationKind}, ${table.misconfigurationDetail}, ${table.attackCapabilityId}, ${table.attackFunction}, ${table.attackTechnique}, ${table.attackProcedureId}) = 0
       AND ${table.checkName} IS NOT NULL)`,
   ),

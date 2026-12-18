@@ -368,7 +368,7 @@ describe('Mapping rules on what a source says', () => {
     await check();
     await technique();
     await scoped().createMappingRule(ruleInput('The tls-pqc checks measure the network', ndr, { kind: 'compliance_check', subSource: 'tls-pqc' }, { measures: 0.8 }));
-    await scoped().createMappingRule(ruleInput('EDR tests vote on identity', idp, { kind: 'attack_simulation', testsFamily: 'EDR' }));
+    await scoped().createMappingRule(ruleInput('Prevention tests vote on identity', idp, { kind: 'attack_simulation', testsFunction: 'prevent' }));
 
     expect(await state()).toEqual({ measured: false, votable: false });
     await check();

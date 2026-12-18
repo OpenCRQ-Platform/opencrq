@@ -459,13 +459,14 @@ export const controlPointsRepository = defineRepository({
         testsTechniques: definitions.testsTechniques,
         testsFunction: definitions.testsFunction,
         testsFamily: definitions.testsFamily,
+        attackCapabilityId: definitions.attackCapabilityId,
         assets: countDistinct(views.assetEvidence.supportingAssetId),
       })
       .from(definitions)
       .leftJoin(views.assetEvidence, eq(views.assetEvidence.definitionId, definitions.id))
       .where(inArray(definitions.id, [...ids]))
       .groupBy(definitions.id, definitions.kind, definitions.identifier, definitions.code, definitions.name,
-        definitions.testsTechniques, definitions.testsFunction, definitions.testsFamily)
+        definitions.testsTechniques, definitions.testsFunction, definitions.testsFamily, definitions.attackCapabilityId)
       .orderBy(asc(definitions.testsFamily), asc(definitions.identifier));
   },
 

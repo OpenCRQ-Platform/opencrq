@@ -4712,6 +4712,9 @@ msgstr "Catalogue de contrôles"
 msgid "Control or layer"
 msgstr "Contrôle ou couche"
 
+msgid "Control tested"
+msgstr "Contrôle testé"
+
 msgid "Control unavailable"
 msgstr "Contrôle indisponible"
 
@@ -9457,6 +9460,9 @@ msgstr "Aucun contrôle du catalogue ne prévient cette technique."
 msgid "No control is overridden on this scope."
 msgstr "Aucun contrôle n'est forcé sur ce périmètre."
 
+msgid "No control named"
+msgstr "Aucun contrôle nommé"
+
 msgid "No control of this scope moved during the period."
 msgstr "Aucun contrôle de ce périmètre n'a progressé dans l'exercice."
 
@@ -9472,8 +9478,8 @@ msgstr "Aucune recommandation de contrôle pour l'instant. Lancez des simulation
 msgid "No control these platforms are read into covers this technique for this expectation, so these results change no risk figure."
 msgstr "Aucun contrôle dans lequel ces plateformes sont lues ne couvre cette technique pour cette attente, ces résultats ne changent donc aucun chiffre de risque."
 
-msgid "No control this platform is read into covers this technique for this expectation, so the result changes no risk figure."
-msgstr "Aucun contrôle dans lequel cette plateforme est lue ne couvre cette technique pour cette attente : le résultat ne change aucun chiffre de risque."
+msgid "No control this test counts for covers this technique for this expectation, so the result changes no risk figure."
+msgstr "Aucun contrôle pour lequel ce test compte ne couvre cette technique pour cette attente : le résultat ne change aucun chiffre de risque."
 
 msgid "No country found"
 msgstr "Aucun pays trouvé"
@@ -10507,14 +10513,14 @@ msgstr "Rien à faire de votre côté. Demandez à un administrateur d'ajouter l
 msgid "Nothing: no measurement rule counts this check against a control, so it changes no risk figure."
 msgstr "Rien : aucune règle de mesure ne compte cette vérification contre un contrôle, elle ne change donc aucun chiffre de risque."
 
-msgid "Nothing: the security platform {securityPlatformType} is read into no control, so this result changes no risk figure."
-msgstr "Rien : la plateforme de sécurité {securityPlatformType} n'est lue dans aucun contrôle, ce résultat ne change donc aucun chiffre de risque."
+msgid "Nothing: the control {securityPlatformType} does not count this result, so it changes no risk figure."
+msgstr "Rien : le contrôle {securityPlatformType} ne compte pas ce résultat, qui ne change donc aucun chiffre de risque."
 
 msgid "Nothing: the security platforms of the affected assets are read into no control, so these results change no risk figure."
 msgstr "Rien : les plateformes de sécurité des actifs touchés ne sont lues dans aucun contrôle, ces résultats ne changent donc aucun chiffre de risque."
 
-msgid "Nothing: the test named no security platform, so its result is read into no control and changes no risk figure."
-msgstr "Rien : le test ne nomme aucune plateforme de sécurité, son résultat n'est donc lu dans aucun contrôle et ne change aucun chiffre de risque."
+msgid "Nothing: the test named no control, so its result counts nowhere until a rule files it."
+msgstr "Rien : le test ne nomme aucun contrôle, son résultat ne compte donc nulle part tant qu'une règle ne le classe pas."
 
 msgid "Notifications"
 msgstr "Notifications"
@@ -16274,9 +16280,6 @@ msgstr "Seuil appliqué"
 msgid "Through"
 msgstr "Par"
 
-msgid "Through its platform"
-msgstr "Par sa plateforme"
-
 msgid "Through XTM One"
 msgstr "Via XTM One"
 
@@ -16607,9 +16610,6 @@ msgstr "Criticité inconnue"
 
 msgid "Unknown exposure"
 msgstr "Exposition inconnue"
-
-msgid "Unknown platform"
-msgstr "Plateforme inconnue"
 
 msgid "Unknown source"
 msgstr "Source inconnue"

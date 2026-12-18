@@ -35,21 +35,23 @@ describe('supportingAssets.getOpenaevPosture (HTTP/tRPC)', () => {
   const posture = (supportingAssetId: string, asTenantId = tenantId) =>
     client.query('supportingAssets.getOpenaevPosture', { supportingAssetId }, { tenantId: asTenantId });
 
-  // asset_evidence is unique per (asset, technique, expectation, security platform): each finding of
-  // a test gets its own security platform so several findings can sit on one asset.
+  // asset_evidence is unique per (asset, control, technique, function): each finding of a test gets
+  // the family of its own control so several findings can sit on one asset.
+  const FAMILIES = ['EDR', 'SIEM', 'NDR', 'ISPM', 'LLM_FIREWALL'];
   let findingSeq = 0;
 
   /** One OpenAEV finding of the asset, its latest test as given (`held` = not exposed); `null` = never tested. */
   const openaevFinding = async (assetId: string, held: boolean | null, connectorId = openaevConnectorId): Promise<void> => {
     const at = new Date(Date.now() - 60_000);
     findingSeq += 1;
-    const evidenceId = await fixtures.attachTechnique(assetId, at, connectorId, { securityPlatformType: `EDR-${findingSeq}` });
+    const evidenceId = await fixtures.attachTechnique(assetId, at, connectorId, { securityPlatformType: FAMILIES[findingSeq % FAMILIES.length] });
     if (held !== null) {
       await insertSyncedVerdict(evidenceId, held ? 'dismissed' : 'applicable', at, { connectorId });
     }
   };
 
   beforeEach(async () => {
+    findingSeq = 0;
     await truncateAllTables(db);
     client = createTrpcTestClient(await getTestServer());
 

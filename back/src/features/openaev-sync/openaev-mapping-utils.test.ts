@@ -525,34 +525,61 @@ describe('buildAttackMessages', () => {
     assetIdMap: new Map([['asset-1', 'sa-1']]),
     techniqueNames: new Map([['T1110.001', 'Password Guessing']]),
   };
-  const verdict = (message: ObservationMessage) => ({ family: message.tests?.defenceFamily, result: message.result });
+  const verdict = (message: ObservationMessage) => ({ control: message.test?.control, result: message.result });
 
   it('sends the test of the technique in its scenario as the campaign, with a link to its inject', () => {
     const rows = buildAttackMessages({ ...baseParams, observations: [observation()] });
     expect(rows).toEqual([{
       version: '1.0',
-      id: 'asset-1:T1110.001:detection:SIEM:scenario-1',
+      id: 'asset-1:T1110.001:detection:SIEM:scenario-1:SIEM',
       observedAt: new Date('2026-05-02T09:30:00Z'),
       asset: { assetId: 'sa-1' },
       kind: 'attack_simulation',
-      subject: { code: 'T1110.001:detection:SIEM', name: 'Password Guessing' },
-      tests: { techniques: ['T1110.001'], function: 'detect', defenceFamily: 'SIEM' },
+      test: { control: 'SIEM', function: 'detect', technique: 'T1110.001' },
       result: 'fail',
       status: 'open',
       provenance: { campaign: { id: 'scenario-1', name: 'Credential Harvesting' }, link: INJECT_LINK },
       evidence: 'Not detected by SIEM',
-      effects: { degrades: [{ control: 'SIEM' }] },
     }]);
     expect(parsed(rows[0])).toHaveProperty('message');
   });
 
-  it('votes on the controls the family implements, and on none for a family the catalogue does not name', () => {
+  it('sends one message per control the platform type stands for, and one with no control for a type the catalogue does not name', () => {
     const rows = buildAttackMessages({ ...baseParams, observations: [observation({ platform_types_reporting: ['XDR', 'CASB'] })] });
 
-    expect(rows.map((row) => [row.tests?.defenceFamily, row.effects?.degrades?.map((cell) => cell.control)])).toEqual([
-      ['XDR', ['EDR', 'NDR', 'SEG']],
-      ['CASB', []],
+    expect(rows.map((row) => row.test?.control)).toEqual(['EDR', 'NDR', 'SEG', null]);
+    expect(rows.map((row) => row.id)).toEqual([
+      'asset-1:T1110.001:detection:XDR:scenario-1:EDR',
+      'asset-1:T1110.001:detection:XDR:scenario-1:NDR',
+      'asset-1:T1110.001:detection:XDR:scenario-1:SEG',
+      'asset-1:T1110.001:detection:CASB:scenario-1',
     ]);
+    for (const row of rows) {
+      expect(row.test).toMatchObject({ function: 'detect', technique: 'T1110.001' });
+      expect(parsed(row)).toHaveProperty('message');
+    }
+  });
+
+  it('gives an XDR verdict to the three controls it stands for, one message each', () => {
+    const rows = buildAttackMessages({
+      ...baseParams,
+      observations: [observation({ platform_types_reporting: ['XDR'], platform_types_succeeded: ['XDR'] })],
+    });
+
+    expect(rows.map(verdict)).toEqual([
+      { control: 'EDR', result: 'pass' },
+      { control: 'NDR', result: 'pass' },
+      { control: 'SEG', result: 'pass' },
+    ]);
+    expect(rows.map((row) => row.evidence)).toEqual(Array(3).fill('Detected by XDR'));
+  });
+
+  it('sends a message with no subject, no tests and no effects', () => {
+    const [row] = buildAttackMessages({ ...baseParams, observations: [observation()] });
+
+    expect(row).not.toHaveProperty('subject');
+    expect(row).not.toHaveProperty('tests');
+    expect(row).not.toHaveProperty('effects');
   });
 
   it('gives every platform type its own id', () => {
@@ -602,13 +629,12 @@ describe('buildAttackMessages', () => {
     expect(onSkippedTechnique).toHaveBeenCalledExactlyOnceWith('TA0006');
   });
 
-  it('files two long platform types that share their start as two tests, the code and the family cut alike', () => {
+  it('files two long platform types that share their start as two messages with their own ids', () => {
     const long = 'P'.repeat(300);
     const rows = buildAttackMessages({ ...baseParams, observations: [observation({ platform_types_reporting: [`${long}-a`, `${long}-b`] })] });
 
-    expect(new Set(rows.map((row) => row.tests?.defenceFamily)).size).toBe(2);
+    expect(new Set(rows.map((row) => row.id)).size).toBe(2);
     for (const row of rows) {
-      expect(row.subject.code).toBe(`T1110.001:detection:${row.tests?.defenceFamily}`);
       expect(parsed(row)).toHaveProperty('message');
     }
   });
@@ -632,7 +658,7 @@ describe('buildAttackMessages', () => {
         observation({ id: 'b', expectation_type: 'PREVENTION', platform_types_reporting: ['EDR'], platform_types_succeeded: [] }),
       ],
     });
-    expect(rows.map((row) => [row.tests?.function, row.result, row.evidence])).toEqual([
+    expect(rows.map((row) => [row.test?.function, row.result, row.evidence])).toEqual([
       ['prevent', 'pass', 'Prevented by EDR'],
       ['prevent', 'fail', 'Not prevented by EDR'],
     ]);
@@ -648,11 +674,11 @@ describe('buildAttackMessages', () => {
       })],
     });
     expect(rows).toHaveLength(2);
-    expect(rows.find((row) => row.tests?.defenceFamily === 'EDR')).toMatchObject({
+    expect(rows.find((row) => row.test?.control === 'EDR')).toMatchObject({
       result: 'pass',
       evidence: 'Detected by EDR',
     });
-    expect(rows.find((row) => row.tests?.defenceFamily === 'SIEM')).toMatchObject({
+    expect(rows.find((row) => row.test?.control === 'SIEM')).toMatchObject({
       result: 'fail',
       evidence: 'Not detected by SIEM',
     });
@@ -663,7 +689,7 @@ describe('buildAttackMessages', () => {
       ...baseParams,
       observations: [observation({ platform_types_reporting: [' EDR '], platform_types_succeeded: ['EDR  '] })],
     });
-    expect(rows.map(verdict)).toEqual([{ family: 'EDR', result: 'pass' }]);
+    expect(rows.map(verdict)).toEqual([{ control: 'EDR', result: 'pass' }]);
   });
 
   it('collapses duplicate platform types and ignores blank ones', () => {
@@ -671,7 +697,7 @@ describe('buildAttackMessages', () => {
       ...baseParams,
       observations: [observation({ platform_types_reporting: ['EDR', ' EDR', '', '   ', 'EDR'] })],
     });
-    expect(rows.map((row) => row.tests?.defenceFamily)).toEqual(['EDR']);
+    expect(rows.map((row) => row.test?.control)).toEqual(['EDR']);
   });
 
   it('sends one message per technique-bearing observation, not per observation of the same scenario', () => {
@@ -683,7 +709,7 @@ describe('buildAttackMessages', () => {
         observation({ id: 'b', attack_pattern_external_id: 'T1078' }),
       ],
     });
-    expect(rows.map((row) => row.tests?.techniques)).toEqual([['T1110.001'], ['T1078']]);
+    expect(rows.map((row) => row.test?.technique)).toEqual(['T1110.001', 'T1078']);
   });
 
   describe('with no platform type reporting', () => {
@@ -692,7 +718,7 @@ describe('buildAttackMessages', () => {
         ...baseParams,
         observations: [observation({ expectation_status: status, platform_types_reporting: [], platform_types_succeeded: [] })],
       });
-      expect(rows.map(verdict)).toEqual([{ family: 'unknown', result: 'fail' }]);
+      expect(rows.map(verdict)).toEqual([{ control: null, result: 'fail' }]);
     });
 
     it('sends one passed unknown test for a SUCCESS expectation', () => {
@@ -700,8 +726,18 @@ describe('buildAttackMessages', () => {
         ...baseParams,
         observations: [observation({ expectation_status: 'SUCCESS', platform_types_reporting: [], platform_types_succeeded: [] })],
       });
-      expect(rows.map(verdict)).toEqual([{ family: 'unknown', result: 'pass' }]);
+      expect(rows.map(verdict)).toEqual([{ control: null, result: 'pass' }]);
       expect(rows[0].evidence).toBe('Detected by unknown');
+    });
+
+    it('sends the unknown test with no control and a key of its own, whatever the technique', () => {
+      const [row] = buildAttackMessages({
+        ...baseParams,
+        observations: [observation({ platform_types_reporting: [], platform_types_succeeded: [] })],
+      });
+
+      expect(row.id).toBe('asset-1:T1110.001:detection:unknown:scenario-1');
+      expect(row.test).toEqual({ control: null, function: 'detect', technique: 'T1110.001' });
     });
 
     it('treats a list of blanks as no platform type', () => {
@@ -709,7 +745,7 @@ describe('buildAttackMessages', () => {
         ...baseParams,
         observations: [observation({ expectation_status: 'SUCCESS', platform_types_reporting: [' ', ''] })],
       });
-      expect(rows.map(verdict)).toEqual([{ family: 'unknown', result: 'pass' }]);
+      expect(rows.map(verdict)).toEqual([{ control: null, result: 'pass' }]);
     });
   });
 
@@ -968,7 +1004,7 @@ describe('buildWeaknessMessages', () => {
       ...baseParams,
       observations: [weakness(), weakness({ id: 'vobs-w2' }), weakness({ id: 'vobs-w3', finding_value: 'Telnet open' })],
     });
-    expect(rows.map((row) => row.subject.name)).toEqual(['SMB signing not required', 'Telnet open']);
+    expect(rows.map((row) => row.subject?.name)).toEqual(['SMB signing not required', 'Telnet open']);
   });
 });
 

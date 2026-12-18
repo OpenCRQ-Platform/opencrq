@@ -9,6 +9,8 @@ import {
   deriveControlValidation,
   EVIDENCE_LINE_SORT_KEYS,
   EXPECTATION_TYPE_TO_FUNCTION,
+  findingDefinitionMappings,
+  findingDefinitions,
   indexScoredEdges,
   isFreshMeasurement,
   mitreTechniques,
@@ -25,7 +27,7 @@ import {
   TECHNIQUE_T1055,
   TECHNIQUE_T1055_012,
 } from '@app/module';
-import { eq } from 'drizzle-orm';
+import { and, eq, ne } from 'drizzle-orm';
 import { uuidv7 } from 'uuidv7';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { declareFamilyEffects, fileTechniqueResult, insertSyncedVerdict } from '../../helpers/evidence-rows';
@@ -107,6 +109,19 @@ describe('Control Validation Service', () => {
       },
     });
     return id;
+  };
+
+  /** A rule of the tenant files every attack of another control's cell under the EDR control too, which a result read there needs. */
+  const votesForEdr = async (): Promise<void> => {
+    const definitions = await db.select({ id: findingDefinitions.id }).from(findingDefinitions)
+      .where(and(eq(findingDefinitions.tenantId, adminTenantId), eq(findingDefinitions.kind, 'attack_simulation'), ne(findingDefinitions.attackCapabilityId, edrCapabilityId)));
+    const ruleId = uuidv7();
+    if (definitions.length === 0) {
+      return;
+    }
+    await db.insert(findingDefinitionMappings).values(definitions.map(({ id }) => ({
+      id: uuidv7(), tenantId: adminTenantId, definitionId: id, capabilityId: edrCapabilityId, origin: 'rule' as const, ruleId, ruleName: 'Attacks vote for EDR', ruleMode: 'add' as const,
+    })));
   };
 
   // Mirrors the worst-of roll-up of the engine: one contradicted technique contradicts the control.
@@ -216,7 +231,7 @@ describe('Control Validation Service', () => {
       });
     });
 
-    it('lets one asset that was walked through decide the whole scenario vote', async () => {
+    it('counts the vote of each asset reporting a scenario, and contradicts the cell when one was walked through', async () => {
       const held = await createAsset('Held workstation');
       const breached = await createAsset('Breached workstation');
       await insertMeasuredResult('dismissed', { supportingAssetId: held });
@@ -224,7 +239,7 @@ describe('Control Validation Service', () => {
 
       const detail = await services.withOrigin(adminOrigin)
         .controlValidation.getControlValidation(edrCapabilityId);
-      expect(detail.cells[0]).toMatchObject({ state: 'contradicted', validatedVotes: 0, totalVotes: 1 });
+      expect(detail.cells[0]).toMatchObject({ state: 'contradicted', validatedVotes: 1, totalVotes: 2 });
     });
 
     it('validates the control when every scenario held', async () => {
@@ -336,7 +351,7 @@ describe('Control Validation Service', () => {
       const serverId = await createAsset('Server');
       const laptopId = await createAsset('Laptop');
       const tabletId = await createAsset('Tablet');
-      const grid = ['EDR', 'XDR', 'NDR', 'SIEM', 'ISPM'].flatMap((securityPlatformType) =>
+      const grid = ['EDR', 'LLM_FIREWALL', 'NDR', 'SIEM', 'ISPM'].flatMap((securityPlatformType) =>
         [TECHNIQUE_T1003, TECHNIQUE_T1003_006, TECHNIQUE_T1027, TECHNIQUE_T1027_002].flatMap((mitreTechniqueId) =>
           (['prevention', 'detection'] as const).map((expectationType) => ({ securityPlatformType, mitreTechniqueId, expectationType }))));
       // A result may name a campaign or none, and every result naming none shares one vote.
@@ -366,6 +381,7 @@ describe('Control Validation Service', () => {
         });
         await insertResult({ ...result, supportingAssetId: tabletId, evaluatedAt: daysAgo(0) });
       }
+      await votesForEdr();
 
       const context = repositoryContextOf(db, adminOrigin);
       const definitionControls = await controlValidationRepository.findDefinitionControls(context);
@@ -498,7 +514,7 @@ describe('Control Validation Service', () => {
         expect(reference.some(({ capabilityId }) =>
           expectedLines(capabilityId, measuredValidityDays, now, 'tested', storedOf(capabilityId)).length
             > expectedLines(capabilityId, measuredValidityDays, now, 'scored').length)).toBe(true);
-        expect(reference.length).toBeGreaterThan(4);
+        expect(reference.length).toBeGreaterThan(2);
       }
     });
   });
@@ -600,19 +616,20 @@ describe('Control Validation Service', () => {
       await insertMeasuredResult('applicable', { supportingAssetId: breached });
       await insertMeasuredResult('dismissed', { supportingAssetId: held, mitreTechniqueId: TECHNIQUE_T1003, expectationType: 'detection' });
       await insertMeasuredResult('applicable', {
-        supportingAssetId: breached, mitreTechniqueId: TECHNIQUE_T1003, expectationType: 'detection', securityPlatformType: 'XDR', scenarioId: 'scenario-2', scenarioName: 'Credential theft',
+        supportingAssetId: breached, mitreTechniqueId: TECHNIQUE_T1003, expectationType: 'detection', securityPlatformType: 'SIEM', scenarioId: 'scenario-2', scenarioName: 'Credential theft',
       });
       const read = services.withOrigin(adminOrigin).controlValidation;
+      await votesForEdr();
       const filteredOn = async (filters: { function?: 'prevent' | 'detect', result?: 'validated' | 'contradicted', securityPlatformType?: string }) => {
         const page = await read.listControlValidationEvidence(edrCapabilityId, undefined, { page: 1, limit: 50, sortBy: 'scenario', sortDesc: false, ...filters });
         return { total: page.total, unfilteredTotal: page.unfilteredTotal, lines: page.items.map((line) => `${line.techniqueExternalId} ${line.function} ${line.securityPlatformType}`) };
       };
 
-      expect(await filteredOn({ function: 'detect' })).toEqual({ total: 2, unfilteredTotal: 3, lines: ['T1003 detect XDR', 'T1003 detect EDR'] });
+      expect(await filteredOn({ function: 'detect' })).toEqual({ total: 2, unfilteredTotal: 3, lines: ['T1003 detect SIEM', 'T1003 detect EDR'] });
       expect(await filteredOn({ function: 'prevent' })).toEqual({ total: 1, unfilteredTotal: 3, lines: ['T1027 prevent EDR'] });
-      expect(await filteredOn({ result: 'contradicted' })).toEqual({ total: 2, unfilteredTotal: 3, lines: ['T1003 detect XDR', 'T1027 prevent EDR'] });
+      expect(await filteredOn({ result: 'contradicted' })).toEqual({ total: 2, unfilteredTotal: 3, lines: ['T1003 detect SIEM', 'T1027 prevent EDR'] });
       expect(await filteredOn({ result: 'validated' })).toEqual({ total: 1, unfilteredTotal: 3, lines: ['T1003 detect EDR'] });
-      expect(await filteredOn({ securityPlatformType: 'XDR' })).toEqual({ total: 1, unfilteredTotal: 3, lines: ['T1003 detect XDR'] });
+      expect(await filteredOn({ securityPlatformType: 'SIEM' })).toEqual({ total: 1, unfilteredTotal: 3, lines: ['T1003 detect SIEM'] });
       expect(await filteredOn({ function: 'detect', result: 'contradicted', securityPlatformType: 'EDR' })).toEqual({ total: 0, unfilteredTotal: 3, lines: [] });
     });
 
@@ -711,12 +728,13 @@ describe('Control Validation Service', () => {
       await insertMeasuredResult('applicable', { supportingAssetId: first, scenarioId: 'scenario-a', scenarioName: 'Alpha', evaluatedAt: daysAgo(3) });
       await insertMeasuredResult('dismissed', { supportingAssetId: second, scenarioId: 'scenario-a', scenarioName: 'Alpha', evaluatedAt: daysAgo(3) });
       await insertMeasuredResult('dismissed', {
-        supportingAssetId: first, scenarioId: 'scenario-b', scenarioName: 'beta', mitreTechniqueId: TECHNIQUE_T1003, expectationType: 'detection', securityPlatformType: 'XDR', evaluatedAt: daysAgo(1),
+        supportingAssetId: first, scenarioId: 'scenario-b', scenarioName: 'beta', mitreTechniqueId: TECHNIQUE_T1003, expectationType: 'detection', securityPlatformType: 'SIEM', evaluatedAt: daysAgo(1),
       });
       for (const assetId of [first, second, third]) {
         await insertMeasuredResult('dismissed', { supportingAssetId: assetId, scenarioId: 'scenario-g', scenarioName: 'Gamma', mitreTechniqueId: TECHNIQUE_T1003, evaluatedAt: daysAgo(2) });
       }
       const read = services.withOrigin(adminOrigin).controlValidation;
+      await votesForEdr();
       const order = async (sortBy: EvidenceLineSortKey, sortDesc: boolean) => (await read.listControlValidationEvidence(edrCapabilityId, undefined, { page: 1, limit: 50, sortBy, sortDesc }))
         .items.map((line) => line.scenarioName);
 

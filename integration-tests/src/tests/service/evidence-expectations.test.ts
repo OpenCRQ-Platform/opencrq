@@ -120,8 +120,8 @@ describe('a test a connector sends as an expectation', () => {
 
     expect((await send(messages)).map(({ answer }) => answer.outcome)).toEqual(['accepted']);
     expect((await observations()).map(({ sourceFindingId, status, result }) => ({ sourceFindingId, status, result })))
-      .toEqual([{ sourceFindingId: techniqueId(), status: 'open', result: 'fail' }]);
-    expect(await runsOf(techniqueId())).toEqual([{ isExposed: true, observedAt: day(1) }]);
+      .toEqual([{ sourceFindingId: `${techniqueId()}:EDR`, status: 'open', result: 'fail' }]);
+    expect(await runsOf(`${techniqueId()}:EDR`)).toEqual([{ isExposed: true, observedAt: day(1) }]);
   });
 
   it('follows an id that comes back on another subject: the old observation retires and the new subject opens', async () => {
