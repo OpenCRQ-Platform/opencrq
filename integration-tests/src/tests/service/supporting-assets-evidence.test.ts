@@ -623,11 +623,11 @@ describe('Supporting Assets Service', () => {
       await fileObservations(services.withOrigin(adminOrigin), connectorId, [
         techniqueMessage({
           id: 'finding-1', assetId, observedAt: new Date(), technique: 'T1003', tested: 'detect', family: 'SIEM',
-          scenario: 'scenario-1', provenance: { run: 'ex-1', inject: 'inject-1' },
+          scenario: 'scenario-1',
         }),
         techniqueMessage({
           id: 'f2', assetId, observedAt: new Date(), technique: 'T1003', tested: 'detect', family: 'SIEM',
-          scenario: 'scenario-1', provenance: { run: 'ex-2', inject: 'inject-2' }, passed: true,
+          scenario: 'scenario-1', passed: true,
         }),
       ]);
 
@@ -660,7 +660,6 @@ describe('Supporting Assets Service', () => {
           tested: 'detect',
           family: 'SIEM',
           scenario: 'scenario-1',
-          provenance: { run: 'sim-1', inject: 'inject-1' },
           passed: !row.isExposed,
         })));
 
@@ -696,11 +695,11 @@ describe('Supporting Assets Service', () => {
       await fileObservations(services.withOrigin(adminOrigin), connectorId, [
         techniqueMessage({
           id: 'finding-newer', assetId, observedAt: newer, technique: 'T1003', tested: 'detect', family: 'SIEM',
-          scenario: 'scenario-1', provenance: { run: 'ex-1', inject: 'inject-1' }, passed: false,
+          scenario: 'scenario-1', passed: false,
         }),
         techniqueMessage({
           id: 'finding-older', assetId, observedAt: older, technique: 'T1003', tested: 'detect', family: 'SIEM',
-          scenario: 'scenario-1', provenance: { run: 'ex-2', inject: 'inject-2' }, passed: false,
+          scenario: 'scenario-1', passed: false,
         }),
       ]);
 
@@ -715,12 +714,11 @@ describe('Supporting Assets Service', () => {
       const observation = (
         isExposed: boolean,
         evaluatedAt: string,
-        extra: { sourceSimulationId?: string, sourceInjectId?: string, reason?: string, sourceInjectorContractId?: string | null } = {},
+        extra: { reason?: string } = {},
       ) => techniqueMessage({
         id: 'scenario-scenario-1', assetId, observedAt: new Date(evaluatedAt), technique: 'T1003', tested: 'detect', family: 'SIEM', scenario: 'scenario-1',
         passed: !isExposed,
         evidence: extra.reason,
-        provenance: { run: extra.sourceSimulationId, inject: extra.sourceInjectId, injectorContract: extra.sourceInjectorContractId },
       });
 
       const sync = (...messages: Array<ReturnType<typeof observation>>) => fileObservations(services.withOrigin(adminOrigin), connectorId, messages);
@@ -796,50 +794,35 @@ describe('Supporting Assets Service', () => {
         expect((await findingsOf(adminOrigin, assetId))[0].currentState).toBe('dismissed');
       });
 
-      it('keeps the first source proof IDs when a re-sync keeps the same state', async () => {
-        await sync(observation(true, '2026-01-01T00:00:00Z', { sourceSimulationId: 'sim-1', sourceInjectId: 'inject-1' }));
-        await sync(observation(true, '2026-01-10T00:00:00Z', { sourceSimulationId: 'sim-2', sourceInjectId: 'inject-2' }));
+      it('keeps one history line when a re-sync keeps the same state', async () => {
+        await sync(observation(true, '2026-01-01T00:00:00Z'));
+        await sync(observation(true, '2026-01-10T00:00:00Z'));
 
-        const found = await detail();
-        expect(found.history).toHaveLength(1);
-        expect(found.sourceSimulationId).toBe('sim-1');
-        expect(found.sourceInjectId).toBe('inject-1');
+        expect((await detail()).history).toHaveLength(1);
       });
 
-      it('updates the source proof IDs when the state changes', async () => {
-        await sync(observation(true, '2026-01-01T00:00:00Z', { sourceSimulationId: 'sim-1', sourceInjectId: 'inject-1' }));
-        await sync(observation(false, '2026-01-10T00:00:00Z', { sourceSimulationId: 'sim-2', sourceInjectId: 'inject-2' }));
+      it('writes a history line when the state changes', async () => {
+        await sync(observation(true, '2026-01-01T00:00:00Z'));
+        await sync(observation(false, '2026-01-10T00:00:00Z'));
 
         const found = await detail();
         expect(found.history.map((h) => h.state)).toEqual(['applicable', 'dismissed']);
         expect(found.sourceScenarioId).toBe('scenario-1');
-        expect(found.sourceSimulationId).toBe('sim-2');
-        expect(found.sourceInjectId).toBe('inject-2');
       });
 
-      it('drops the source proof IDs when the state changes with a message naming none', async () => {
-        await sync(observation(true, '2026-01-01T00:00:00Z', { sourceSimulationId: 'sim-1', sourceInjectId: 'inject-1' }));
-        await sync(observation(false, '2026-01-10T00:00:00Z'));
-
-        const found = await detail();
-        expect(found.currentState).toBe('dismissed');
-        expect(found.sourceSimulationId).toBeNull();
-        expect(found.sourceInjectId).toBeNull();
-      });
-
-      it('moves the finding\'s updated_at when its state changes with the same proof IDs', async () => {
+      it('moves the finding\'s updated_at when its state changes at the same date', async () => {
         // At one instant a failing test outweighs a passing one, so the state moves while the date of the test does not.
-        await sync(observation(false, '2026-01-10T00:00:00Z', { sourceSimulationId: 'sim-1', sourceInjectId: 'inject-1' }));
+        await sync(observation(false, '2026-01-10T00:00:00Z'));
         const [before] = await db.select({ updatedAt: assetEvidence.updatedAt }).from(assetEvidence);
-        await sync(observation(true, '2026-01-10T00:00:00Z', { sourceSimulationId: 'sim-1', sourceInjectId: 'inject-1' }));
+        await sync(observation(true, '2026-01-10T00:00:00Z'));
 
         const [after] = await db.select({ updatedAt: assetEvidence.updatedAt, evaluatedAt: assetEvidence.evaluatedAt }).from(assetEvidence);
-        expect(await detail()).toMatchObject({ currentState: 'applicable', sourceSimulationId: 'sim-1', sourceInjectId: 'inject-1' });
+        expect(await detail()).toMatchObject({ currentState: 'applicable' });
         expect(after.evaluatedAt).toEqual(new Date('2026-01-10T00:00:00Z'));
         expect(after.updatedAt.getTime()).toBeGreaterThan(before.updatedAt.getTime());
       });
 
-      it('writes no proof IDs over a finding it just opened, and writes them when an existing finding changes state', async () => {
+      it('writes no scenario reference over a finding it just opened, and writes it when an existing finding changes state', async () => {
         const statements: Array<string> = [];
         const recorded = createTestServices(drizzle(pool, { schema, logger: { logQuery: (query) => statements.push(query) } }));
         const referenceWrites = () => statements.filter((query) => query.startsWith('update "asset_evidence" set "source_scenario_id"')).length;
@@ -914,7 +897,7 @@ describe('Supporting Assets Service', () => {
         const retirementPass = async () => {
           await new Promise((resolve) => setTimeout(resolve, 5));
           const svc = services.withOrigin(adminOrigin).supportingAssets;
-          await svc.applyStatement({ connectorId, pairs: [{ supportingAssetId: assetId, scope: 'scenario-1' }], asOf: new Date(), reason: 'No longer reported' });
+          await svc.applyStatement({ connectorId, pairs: [{ supportingAssetId: assetId, campaignId: 'scenario-1' }], asOf: new Date(), reason: 'No longer reported' });
         };
 
         it('retires a finding its source left out, once, with the retirement\'s wording', async () => {
@@ -956,57 +939,14 @@ describe('Supporting Assets Service', () => {
           .from(assetEvidenceSources);
         expect(sources).toEqual([{ isExposed: false, lastSeenAt: new Date('2026-01-10T00:00:00Z'), reason: 'Prevented on the 10th' }]);
       });
-
-      describe('the injector contract of the source', () => {
-        const contractOf = async () => (await db
-          .select({ contract: assetEvidenceSources.sourceInjectorContractId })
-          .from(assetEvidenceSources)).map(({ contract }) => contract);
-
-        it('stores the contract read, and the same one when the same inject is read again', async () => {
-          await sync(observation(true, '2026-01-10T00:00:00Z', { sourceInjectorContractId: 'contract-a' }));
-          await sync(observation(true, '2026-01-10T00:00:00Z', { sourceInjectorContractId: 'contract-a' }));
-
-          expect(await contractOf()).toEqual(['contract-a']);
-        });
-
-        it('replaces the contract when a newer observation names another one', async () => {
-          await sync(observation(true, '2026-01-10T00:00:00Z', { sourceInjectorContractId: 'contract-a' }));
-          await sync(observation(true, '2026-01-12T00:00:00Z', { sourceInjectorContractId: 'contract-b' }));
-
-          expect(await contractOf()).toEqual(['contract-b']);
-        });
-
-        it('keeps the contract held when a later read finds none', async () => {
-          await sync(observation(true, '2026-01-10T00:00:00Z', { sourceInjectorContractId: 'contract-a' }));
-          await sync(observation(true, '2026-01-12T00:00:00Z', { sourceInjectorContractId: null }));
-
-          expect(await contractOf()).toEqual(['contract-a']);
-        });
-
-        it('keeps the contract of the newer observation when an older one is replayed', async () => {
-          await sync(observation(true, '2026-01-12T00:00:00Z', { sourceInjectorContractId: 'contract-b' }));
-          await send(observation(true, '2026-01-10T00:00:00Z', { sourceInjectorContractId: 'contract-a' }));
-
-          expect(await contractOf()).toEqual(['contract-b']);
-        });
-
-        it('fills the contract of a source written before any was read, at the redelivery of the same observation', async () => {
-          await sync(observation(true, '2026-01-10T00:00:00Z'));
-          expect(await contractOf()).toEqual([null]);
-
-          await sync(observation(true, '2026-01-10T00:00:00Z', { sourceInjectorContractId: 'contract-a' }));
-
-          expect(await contractOf()).toEqual(['contract-a']);
-        });
-      });
     });
 
     describe('messages and the retirement pass over sources that disagree', () => {
       let connectorId: string;
 
-      const observation = (sourceFindingId: string, isExposed: boolean, evaluatedAt: string, run?: string) => techniqueMessage({
+      const observation = (sourceFindingId: string, isExposed: boolean, evaluatedAt: string, scenario?: string) => techniqueMessage({
         id: sourceFindingId, assetId, observedAt: new Date(evaluatedAt), technique: 'T1003', tested: 'detect', family: 'SIEM', passed: !isExposed,
-        provenance: { run },
+        ...(scenario === undefined ? {} : { scenario }),
       });
 
       const sync = (...messages: Array<ReturnType<typeof observation>>) => fileObservations(services.withOrigin(adminOrigin), connectorId, messages);
@@ -1043,15 +983,15 @@ describe('Supporting Assets Service', () => {
         expect(await historyOf()).toEqual(['applicable/exposed']);
       });
 
-      it('points the finding at the simulation agreeing with its new state, not at the batch\'s latest', async () => {
+      it('points the finding at the campaign agreeing with its new state, not at the batch\'s latest', async () => {
         await sync(
-          observation('source-a', true, '2026-01-01T00:00:00Z', 'sim-exposing'),
-          observation('source-b', false, '2026-01-02T00:00:00Z', 'sim-holding'),
+          observation('source-a', true, '2026-01-01T00:00:00Z', 'campaign-exposing'),
+          observation('source-b', false, '2026-01-02T00:00:00Z', 'campaign-holding'),
         );
 
         const [finding] = await findingsOf(adminOrigin, assetId);
         const detail = await services.withOrigin(adminOrigin).supportingAssets.getEvidenceDetail(finding.evidenceId);
-        expect(detail).toMatchObject({ currentState: 'applicable', sourceSimulationId: 'sim-exposing' });
+        expect(detail).toMatchObject({ currentState: 'applicable', sourceScenarioId: 'campaign-exposing' });
       });
 
       it('closes the finding once the last source reporting it exposed says otherwise', async () => {

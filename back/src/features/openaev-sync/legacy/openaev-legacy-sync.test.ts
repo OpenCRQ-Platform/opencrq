@@ -4,6 +4,7 @@ import type { OpenaevSyncPayload, OpenaevSyncState } from '../openaev-types';
 import type { LegacySyncDeps } from './openaev-legacy-sync';
 import { DESCRIPTION_FETCH_BUDGET } from '../openaev-description-phase';
 import { OpenaevNotFoundError } from '../openaev-api-client';
+import { openaevLinker } from '../openaev-mapping-utils';
 import { runLegacySync } from './openaev-legacy-sync';
 
 vi.mock('../../../utils/logger', () => ({
@@ -96,6 +97,7 @@ const makeDeps = (overrides: Partial<LegacySyncDeps> = {}): LegacySyncDeps => ({
     searchFindings: mocks.searchFindings,
   } as unknown as LegacySyncDeps['client'],
   openaevTenants: [TENANT_1],
+  linkerFor: (openaevTenantId) => openaevLinker('https://openaev.example.com', openaevTenantId),
   buildTenantInventory: mocks.buildTenantInventory,
   syncTenantDescriptions: mocks.syncTenantDescriptions,
   syncTenantTlsPqcChecks: mocks.syncTenantTlsPqcChecks,
@@ -406,7 +408,7 @@ describe('runLegacySync', () => {
 
       await runLegacySync(makeDeps());
 
-      expect(evidenceWritten()).toEqual([expect.objectContaining({ scope: 'scenario-1', provenance: expect.objectContaining({ scenario: null }) })]);
+      expect(evidenceWritten()).toEqual([expect.objectContaining({ provenance: expect.objectContaining({ campaign: { id: 'scenario-1', name: null } }) })]);
     });
 
     it('lets any other error fail the run, and records no completion', async () => {
@@ -428,7 +430,7 @@ describe('runLegacySync', () => {
       await runLegacySync(makeDeps());
 
       expect(mocks.getScenario).not.toHaveBeenCalled();
-      expect(evidenceWritten()).toEqual([expect.objectContaining({ scope: 'ex-1' })]);
+      expect(evidenceWritten()).toEqual([expect.objectContaining({ provenance: expect.objectContaining({ campaign: { id: 'ex-1', name: null } }) })]);
     });
   });
 
@@ -473,21 +475,10 @@ describe('runLegacySync', () => {
         subject: { code: 'T1110.001:detection:SIEM', name: 'Password Guessing' },
         tests: { techniques: ['T1110.001'], function: 'detect', defenceFamily: 'SIEM' },
         result: 'fail',
-        provenance: { scenario: 'Credential Harvesting', run: 'ex-1', runName: null, inject: 'inject-1', injectorContract: null },
+        provenance: { campaign: { id: 'scenario-1', name: 'Credential Harvesting' }, link: 'https://openaev.example.com/oa-tenant-1/admin/simulations/ex-1/injects/inject-1/findings' },
         id: 'asset-openaev-1:T1110.001:detection:SIEM:scenario-1',
-        scope: 'scenario-1',
         evidence: 'Not detected by SIEM',
       })]);
-    });
-
-    it('carries the injector contract the inject read names, with no call of its own', async () => {
-      mocks.getExerciseExpectations.mockResolvedValueOnce([makeExpectation()]);
-      mocks.getInject.mockResolvedValueOnce({ ...injectWith('T1110.001'), inject_injector_contract: { injector_contract_id: 'contract-a' } });
-
-      await runLegacySync(makeDeps());
-
-      expect(mocks.getInject).toHaveBeenCalledOnce();
-      expect(evidenceWritten()).toEqual([expect.objectContaining({ provenance: expect.objectContaining({ inject: 'inject-1', injectorContract: 'contract-a' }) })]);
     });
 
     it('takes the best score of a platform type, and gives each family its own verdict', async () => {
@@ -530,7 +521,7 @@ describe('runLegacySync', () => {
 
       expect(mocks.applyStatement).toHaveBeenCalledWith({
         connectorId: CONNECTOR_ID,
-        pairs: [{ supportingAssetId: 'sa-uuid-1', scope: 'scenario-1' }],
+        pairs: [{ supportingAssetId: 'sa-uuid-1', campaignId: 'scenario-1' }],
         asOf: expect.any(Date),
         reason: 'No longer reported by OpenAEV',
       });
@@ -569,16 +560,16 @@ describe('runLegacySync', () => {
         status: 'open',
         scope: 'asset-openaev-1',
         id: 'asset-openaev-1:CVE-2024-1234',
-        provenance: { run: 'ex-1', runName: 'Exercise 1', inject: 'inject-1', link: 'finding-1' },
+        provenance: { link: 'https://openaev.example.com/oa-tenant-1/admin/findings?open=finding-1' },
       })]);
     });
 
-    it('ingests a CVE from an atomic test, with no simulation in the evidence or the reason', async () => {
+    it('ingests a CVE from an atomic test, linked to its finding', async () => {
       mocks.searchFindings.mockResolvedValueOnce(page([cveFinding({ finding_inject: { inject_id: 'inject-atomic-1' } })]));
 
       await runLegacySync(makeDeps());
 
-      expect(evidenceWritten()).toEqual([expect.objectContaining({ provenance: expect.objectContaining({ run: null, inject: 'inject-atomic-1' }), evidence: 'Reported by OpenAEV' })]);
+      expect(evidenceWritten()).toEqual([expect.objectContaining({ provenance: { link: 'https://openaev.example.com/oa-tenant-1/admin/findings?open=finding-1' }, evidence: 'Reported by OpenAEV' })]);
     });
 
     it('ingests a vulnerability finding whose name names a CVE, and ignores one whose name does not', async () => {
@@ -637,7 +628,10 @@ describe('runLegacySync', () => {
       await runLegacySync(makeDeps());
 
       expect(mocks.applyObservations).toHaveBeenCalledOnce();
-      expect(mocks.applyObservations.mock.calls[0][0].map((message: ObservationMessage) => message.provenance?.link)).toEqual(['finding-newer', 'finding-older']);
+      expect(mocks.applyObservations.mock.calls[0][0].map((message: ObservationMessage) => message.provenance?.link)).toEqual([
+        'https://openaev.example.com/oa-tenant-1/admin/findings?open=finding-newer',
+        'https://openaev.example.com/oa-tenant-1/admin/findings?open=finding-older',
+      ]);
     });
 
     it('skips the findings phase on a resumed job that already completed it', async () => {
@@ -724,8 +718,8 @@ describe('runLegacySync', () => {
       await runLegacySync(makeDeps());
 
       // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion -- vi mock.calls is unknown[][]; cast needed to read the typed argument
-      const statements = mocks.applyStatement.mock.calls as Array<[{ pairs: Array<{ scope: string }> }]>;
-      expect(statements.map(([{ pairs }]) => pairs.map((pair) => pair.scope))).toEqual([['scenario-1']]);
+      const statements = mocks.applyStatement.mock.calls as Array<[{ pairs: Array<{ campaignId: string }> }]>;
+      expect(statements.map(([{ pairs }]) => pairs.map((pair) => pair.campaignId))).toEqual([['scenario-1']]);
     });
   });
 

@@ -12,11 +12,9 @@ import { CutText, TooltipHintProvider } from '../../../components/shared';
 import { DataPageLayout } from '../../../components/ui/data-page-layout';
 import { EmptyValue } from '../../../components/ui/empty-value';
 import { GapIcon } from '../../../components/ui/gap-icon';
-import { cn, formatDate } from '../../../utils';
+import { cn, formatDate, sourceLinkOf } from '../../../utils';
 import { LastSeenCell } from '../../findings-home/ui/last-seen-cell';
 import { ReportingSourceLabel } from '../../integrations/components/source-stack';
-import { buildLinks } from '../../supporting-assets/connectors-utils';
-import { testLinkOf } from '../misconfiguration-reading-utils';
 import {
   byObservationReading,
   isClosedObservation,
@@ -157,6 +155,14 @@ const observationColumns = (): Array<ColumnDefWithOptionsHeader<ObservationRow, 
     cell: ({ row }) => valueCell(row.original.scope, isClosedObservation(row.original.status)),
   },
   {
+    id: 'campaign',
+    accessorFn: (row) => row.campaign ?? undefined,
+    sortUndefined: 'last',
+    header: t`Campaign`,
+    size: 200,
+    cell: ({ row }) => valueCell(row.original.campaign, isClosedObservation(row.original.status)),
+  },
+  {
     id: 'tags',
     accessorFn: (row) => row.tagsText ?? undefined,
     sortUndefined: 'last',
@@ -229,13 +235,12 @@ const observationColumns = (): Array<ColumnDefWithOptionsHeader<ObservationRow, 
 interface FindingObservationsTableProps {
   data: EvidenceObservations | undefined,
   isLoading: boolean,
-  openaevUrl: string | null,
   chip: ObservationChip,
   onChipChange: (chip: ObservationChip) => void,
 }
 
 /** One row per observation, one datum per cell, whatever the finding's type. */
-export const FindingObservationsTable: FunctionComponent<FindingObservationsTableProps> = ({ data, isLoading, openaevUrl, chip, onChipChange }) => {
+export const FindingObservationsTable: FunctionComponent<FindingObservationsTableProps> = ({ data, isLoading, chip, onChipChange }) => {
   const expectation = isTestFindingKind(data?.findingKind);
   const rows: Array<ObservationRow> = (data?.observations ?? []).map((observation) => {
     const parts = observationMetadataParts(observation.metadata, { yes: t`Yes`, no: t`No`, formatDate });
@@ -245,16 +250,7 @@ export const FindingObservationsTable: FunctionComponent<FindingObservationsTabl
       metadataLine: observationMetadataLine(parts),
       tagsText: listText(observation.tags),
       techniquesText: listText(observation.techniques.map(({ techniqueExternalId, role }) => `${techniqueExternalId} (${techniqueRoleLabel(role)})`)),
-      link: testLinkOf(buildLinks({
-        connectorSource: observation.source,
-        sourceSimulationId: observation.runId,
-        sourceInjectId: observation.injectId,
-        sourceFindingId: observation.sourceFindingId,
-        externalReference: observation.externalReference,
-        openaevUrl,
-        openaevTenantId: observation.openaevTenantId,
-        subSource: observation.subSource,
-      })),
+      link: sourceLinkOf(observation.link),
     };
   }).sort(byObservationReading);
   const chips = observationChipsOf(expectation);
@@ -283,7 +279,7 @@ export const FindingObservationsTable: FunctionComponent<FindingObservationsTabl
           isLoading={isLoading}
           initialPageSize={10}
           fixedColumnWidths
-          search={{ placeholder: t`Search observations...`, texts: (row) => [row.metadataLine, row.scope, row.tagsText, row.techniquesText] }}
+          search={{ placeholder: t`Search observations...`, texts: (row) => [row.metadataLine, row.scope, row.campaign, row.tagsText, row.techniquesText] }}
         />
       </div>
     </TooltipHintProvider>

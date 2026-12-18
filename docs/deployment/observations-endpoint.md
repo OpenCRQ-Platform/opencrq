@@ -44,7 +44,7 @@ any field the schema does not know, is refused.
 | Field | Required | Meaning | Kept |
 | --- | --- | --- | --- |
 | `version` | yes | `"1.0"`. | Checked, kept nowhere. |
-| `id` | yes | The source's own id for this observation, stable across calls. Sending the same id again updates the observation rather than adding one, and for another subject (another code or name) closes it as `not_reported`, or `retired` for a test, and files the observation under the new subject. | On the observation, as its key. |
+| `id` | yes | The source's own id for this observation, stable across calls. Sending the same id again updates the observation rather than adding one, and for another subject (another code or name) closes it as `not_reported`, or `retired` for a test, and files the observation under the new subject. | On the observation, as its key with `provenance.campaign.id`. |
 | `observedAt` | no | When the source made the observation, ISO 8601 with an offset. The time of the call when absent. | On the observation. |
 | `status` | no | `open` (default), `fixed`, `withdrawn` or `not_reported` for a vulnerability or a misconfiguration, `open` or `retired` for an attack simulation or a compliance check. | On the observation. |
 | `asset` | yes | The asset the observation is on, named one of two ways: see [Naming the asset](#naming-the-asset). | To find the asset. A `sourceAssetId` is kept as the pairing it makes, the hints nowhere. |
@@ -61,37 +61,31 @@ any field the schema does not know, is refused.
 | `metadata` | no | Whatever else the source says about the observation, up to 64 entries, each `{ "label", "value", "type" }`: a port, a protocol, an agent, a plugin id. See [Metadata](#metadata). | On the observation, shown as sent. Nothing names, groups or counts a finding by it. |
 | `software` | no | The products, as `vendor`, `name` and `version`, that carry the finding. | On the observation. |
 | `versions` | no | `installed`, `fixed`, `fixAvailable`, and `read` when the source reads installed versions. | On the observation. |
-| `evidence` | no | Why the source reports it, naming no run: `provenance.runName` names it. | On the observation, and in the history line the observation writes on its finding. |
+| `evidence` | no | Why the source reports it, naming no campaign: `provenance.campaign.name` names it. | On the observation, and in the history line the observation writes on its finding. |
 | `remediation` | no | How to fix it, in the source's words. | On the observation. |
 | `tags` | no | The source's own labels. | On the observation. Its finding carries the tags of its open observations, and its unique finding those of its findings. |
 | `tests` | for a test | `techniques`, `function` and `defenceFamily`: the defence tested. | On the definition, from the first message. |
-| `provenance.product` | no | The source's product that made the observation. | On the observation. |
-| `provenance.link` | no | A link back to the observation at the source. | On the observation. |
-| `provenance.injectorContract` | no | The injector contract that ran the test. | On the observation. A message naming none leaves the one held: see below. |
-| `provenance.scenario` | no | The name of the scenario the test was played in. | On the observation, the finding and its verdict history. |
-| `provenance.run` | no | The identifier of the run the test was played in. | On the observation, the finding and its verdict history. |
-| `provenance.runName` | no | The name of that run. | On the observation, and in the history line the observation writes on its finding: see below. |
-| `provenance.inject` | no | The identifier of the inject the test was played in. | On the observation, the finding and its verdict history. |
+| `provenance.campaign.id` | with a campaign | The plan a test was played in, whatever the source calls it. One `id` sent in two campaigns is two observations of one finding. | On the observation, as part of its key, and on its verdicts. |
+| `provenance.campaign.name` | no | The campaign's name. | On the observation, and in the history line the observation writes on its finding: see below. |
+| `provenance.link` | no | The web address of the result at the source. Every link to the source on OpenCRQ's pages is this one; a link that is no `http` or `https` address is kept and not shown as a link. | On the observation. |
 | `subSource` | no | The tool behind the source. | On the observation. |
 
 The observation keeps what the latest message sent for it says: a later message without a field
 clears it, `effects`, `metadata` and `software` included, so a message lists everything the source
-knows of the observation each time. An empty list and a missing key both mean none. The one
-exception is `provenance.injectorContract`, which a message naming none leaves as held: a source
-reads it apart from the test itself, and a read that found none says nothing of the one held. A
+knows of the observation each time. An empty list and a missing key both mean none. A
 message that closes the observation with a status other than `fixed` changes its status and dates
 alone. A message older than the one the observation holds is answered `ignored` and changes nothing it says:
 it only moves two dates, the source's last report and, when it is earlier, the first sighting. A
 definition keeps what its first message said: a later message naming it otherwise changes nothing on
 it. An empty `tags` list is kept as no tags, and read back as none rather than as an empty list.
-`severity.level`, `severity.cvss`, `remediation` and `provenance.product` are kept and shown
-on no page yet. The finding's **Observations** tab lists each observation's tags.
+`severity.level`, `severity.cvss` and `remediation` are kept and shown
+on no page yet. The finding's **Observations** tab lists each observation's campaign and tags.
 
 When an observation changes the state of its finding, the line it adds to the finding's history reads
-its `evidence` followed by `in simulation` and its `provenance.runName`, or its `evidence` alone when
-it gives no name or a blank one. A source sending `provenance.run` without `provenance.runName` gets its
-`evidence` alone: the run identifier never enters the line. The line is worded when it is written: a later
-message naming another run changes the observation, never a line already written.
+its `evidence` followed by `in campaign` and its `provenance.campaign.name`, or its `evidence` alone when
+it gives no name or a blank one: the campaign identifier never enters the line. The line is worded when
+it is written: a later message naming the campaign otherwise changes the observation, never a line
+already written.
 
 ### Metadata
 

@@ -1,4 +1,4 @@
-import { Button, Chip, HeroStat, Icon, Text } from '@filigran/design-system';
+import { Chip, HeroStat, Text } from '@filigran/design-system';
 import type { IconName } from '@filigran/design-system';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
@@ -13,13 +13,12 @@ import { useTRPC } from '../../../lib';
 import { formatDate, getAssetCategoryLabel, getExpectationTypeLabel } from '../../../utils';
 import { assetNameDisplay } from '../../../utils/asset-name-utils';
 import { stateDurationLabel } from '../../finding-score';
-import { buildLinks, hasLiveConnectorSource } from '../../supporting-assets/connectors-utils';
+import { hasLiveConnectorSource } from '../../supporting-assets/connectors-utils';
 import { getFindingStateSince } from '../../supporting-assets/finding-dates-utils';
 import { latestIsDecision } from '../finding-cause-utils';
 import { countedControlOf, ownResultOf } from '../expectation-reading-utils';
 import { findingTypeOverline } from '../finding-type-vocabulary';
 import { expectationOutcomeLabel, expectationResultLabel } from '../expectation-vocabulary';
-import { rerunLinkOf } from '../misconfiguration-reading-utils';
 import { EvidenceStateChip } from './finding-chips';
 import { FindingStateActions } from './finding-state-actions';
 import { ObservationsTile } from './observations-tile';
@@ -92,7 +91,6 @@ interface ExpectationFindingDossierProps {
 export const ExpectationFindingDossier: FunctionComponent<ExpectationFindingDossierProps> = ({ evidenceId, tenantId, organizationId }) => {
   const trpc = useTRPC();
   const { data: finding } = useQuery(trpc.supportingAssets.getEvidenceDetail.queryOptions({ evidenceId }));
-  const { data: connectorsStatus } = useQuery(trpc.integrations.getConnectorsStatus.queryOptions());
   const { data: reading } = useQuery(trpc.controlValidation.getExpectationFindingReading.queryOptions({ evidenceId, organizationId }));
   const { data: otherAssets } = useQuery(trpc.findingScore.getOtherAssetsOfFinding.queryOptions({ evidenceId, organizationId }));
 
@@ -102,18 +100,6 @@ export const ExpectationFindingDossier: FunctionComponent<ExpectationFindingDoss
   const { expectationType } = finding;
   const latest = finding.history.at(-1);
   const state = finding.currentState ?? 'applicable';
-  // Sources come back oldest-first, so the one shown does not change between two identical requests.
-  const primarySource = finding.sources.at(0) ?? null;
-  const rerunLink = rerunLinkOf(buildLinks({
-    connectorSource: primarySource?.source ?? null,
-    sourceScenarioId: finding.sourceScenarioId,
-    sourceSimulationId: finding.sourceSimulationId,
-    sourceInjectId: finding.sourceInjectId,
-    sourceFindingId: primarySource?.sourceFindingId ?? null,
-    externalReference: primarySource?.externalReference ?? null,
-    openaevUrl: connectorsStatus?.openaev.url ?? null,
-    openaevTenantId: primarySource?.openaevTenantId ?? null,
-  }));
   const own = reading == null ? { result: null } : ownResultOf(reading);
   const subtitle = reading === undefined || own === null ? null : expectationOutcomeLabel(expectationType, own.result?.verdict ?? null);
   const categoryLabel = finding.assetCategoryId === null ? null : getAssetCategoryLabel(finding.assetCategoryId);
@@ -158,14 +144,6 @@ export const ExpectationFindingDossier: FunctionComponent<ExpectationFindingDoss
         )}
         actions={(
           <div className="flex items-center gap-2">
-            {rerunLink !== null && (
-              <Button priority="secondary" asChild>
-                <a href={rerunLink} target="_blank" rel="noopener noreferrer">
-                  {t`Rerun in OpenAEV`}
-                  <Icon name="external-link" size={16} />
-                </a>
-              </Button>
-            )}
             <FindingStateActions
               evidenceId={evidenceId}
               currentState={state}

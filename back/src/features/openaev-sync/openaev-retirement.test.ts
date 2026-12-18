@@ -44,7 +44,7 @@ const makeAttackDeps = (
       connectorId: CONNECTOR_ID,
       assetIdMap: new Map([['asset-1', 'sa-1'], ['asset-2', 'sa-2']]),
       mirrorPairs: [{ sourceAssetId: 'asset-1', scenarioId: 'scenario-1' }],
-      extraScopePairs: [],
+      extraCampaignPairs: [],
       now,
       ...overrides,
     },
@@ -55,7 +55,7 @@ const statedPairsOf = (svc: ReturnType<typeof makeSvc>) => {
   expect(svc.supportingAssets.applyStatement).toHaveBeenCalledOnce();
   const [{ pairs, ...statement }] = svc.supportingAssets.applyStatement.mock.calls[0];
   expect(statement).toEqual({ connectorId: CONNECTOR_ID, asOf: NOW, reason: REASON });
-  return pairs.map((pair) => `${pair.supportingAssetId}:${pair.scope}`).sort();
+  return pairs.map((pair) => `${pair.supportingAssetId}:${'campaignId' in pair ? pair.campaignId : pair.scope}`).sort();
 };
 
 const judgedPairsOf = (svc: ReturnType<typeof makeSvc>) =>
@@ -101,11 +101,11 @@ describe('retireAttackEvidence', () => {
       expect(judgedPairsOf(svc)).toEqual(['asset-1:scenario-1']);
     });
 
-    it('states and judges the extra scope pairs, which are already OpenCRQ ids, through the OpenAEV assets that map to them', async () => {
+    it('states and judges the extra campaign pairs, which are already OpenCRQ ids, through the OpenAEV assets that map to them', async () => {
       const { svc, deps } = makeAttackDeps([], {
         assetIdMap: new Map([['asset-9', 'sa-9']]),
         mirrorPairs: [],
-        extraScopePairs: [{ supportingAssetId: 'sa-9', scope: 'scenario-9' }],
+        extraCampaignPairs: [{ supportingAssetId: 'sa-9', campaignId: 'scenario-9' }],
       });
 
       await retireAttackEvidence(deps);
@@ -114,10 +114,10 @@ describe('retireAttackEvidence', () => {
       expect(judgedPairsOf(svc)).toEqual(['asset-9:scenario-9']);
     });
 
-    it('judges nothing, and still states, an extra scope pair no OpenAEV asset maps to', async () => {
+    it('judges nothing, and still states, an extra campaign pair no OpenAEV asset maps to', async () => {
       const { svc, deps } = makeAttackDeps([], {
         mirrorPairs: [],
-        extraScopePairs: [{ supportingAssetId: 'sa-9', scope: 'scenario-9' }],
+        extraCampaignPairs: [{ supportingAssetId: 'sa-9', campaignId: 'scenario-9' }],
       });
 
       await retireAttackEvidence(deps);
@@ -128,9 +128,9 @@ describe('retireAttackEvidence', () => {
 
     it('states a pair given by both the mirror and the extra pairs only once', async () => {
       const { svc, deps } = makeAttackDeps([], {
-        extraScopePairs: [
-          { supportingAssetId: 'sa-1', scope: 'scenario-1' },
-          { supportingAssetId: 'sa-3', scope: 'scenario-1' },
+        extraCampaignPairs: [
+          { supportingAssetId: 'sa-1', campaignId: 'scenario-1' },
+          { supportingAssetId: 'sa-3', campaignId: 'scenario-1' },
         ],
       });
 
@@ -192,7 +192,7 @@ describe('retireAttackEvidence', () => {
 
       expect(svc.supportingAssets.refreshEvidenceSources).toHaveBeenCalledWith({
         connectorId: CONNECTOR_ID,
-        keys: [{ supportingAssetId: 'sa-1', scope: 'scenario-1', mitreTechniqueId: 'tech-2', expectationType: 'detection', securityPlatformTypes: ['EDR'] }],
+        keys: [{ supportingAssetId: 'sa-1', campaignId: 'scenario-1', mitreTechniqueId: 'tech-2', expectationType: 'detection', securityPlatformTypes: ['EDR'] }],
         reportedAt: NOW,
       });
     });
@@ -204,7 +204,7 @@ describe('retireAttackEvidence', () => {
           { sourceAssetId: 'asset-1', scenarioId: 'scenario-1' },
           { sourceAssetId: 'asset-1b', scenarioId: 'scenario-1' },
         ],
-        extraScopePairs: [{ supportingAssetId: 'sa-1', scope: 'scenario-1' }],
+        extraCampaignPairs: [{ supportingAssetId: 'sa-1', campaignId: 'scenario-1' }],
       });
 
       await retireAttackEvidence(deps);
@@ -221,7 +221,7 @@ describe('retireAttackEvidence', () => {
 
       expect(svc.supportingAssets.refreshEvidenceSources).toHaveBeenCalledWith({
         connectorId: CONNECTOR_ID,
-        keys: [{ supportingAssetId: 'sa-1', scope: 'scenario-1', mitreTechniqueId: 'tech-1', expectationType: 'detection', securityPlatformTypes: ['EDR', 'SIEM'] }],
+        keys: [{ supportingAssetId: 'sa-1', campaignId: 'scenario-1', mitreTechniqueId: 'tech-1', expectationType: 'detection', securityPlatformTypes: ['EDR', 'SIEM'] }],
         reportedAt: NOW,
       });
     });
@@ -257,7 +257,7 @@ describe('retireAttackEvidence', () => {
       expect(statedPairsOf(svc)).toEqual(['sa-1:scenario-1']);
     });
 
-    it('resolves the expectation type, and gives each document the scenario as its scope', async () => {
+    it('resolves the expectation type, and gives each document the scenario as its campaign', async () => {
       const { svc, deps } = makeAttackDeps(
         [
           makeCurrent({ expectationType: 'PREVENTION' }),
@@ -275,8 +275,8 @@ describe('retireAttackEvidence', () => {
 
       const [{ keys }] = svc.supportingAssets.refreshEvidenceSources.mock.calls[0];
       expect(keys).toEqual([
-        expect.objectContaining({ supportingAssetId: 'sa-1', scope: 'scenario-1', mitreTechniqueId: 'tech-1', expectationType: 'prevention' }),
-        expect.objectContaining({ supportingAssetId: 'sa-2', scope: 'scenario-2', mitreTechniqueId: 'tech-1', expectationType: 'detection' }),
+        expect.objectContaining({ supportingAssetId: 'sa-1', campaignId: 'scenario-1', mitreTechniqueId: 'tech-1', expectationType: 'prevention' }),
+        expect.objectContaining({ supportingAssetId: 'sa-2', campaignId: 'scenario-2', mitreTechniqueId: 'tech-1', expectationType: 'detection' }),
       ]);
     });
 
@@ -327,7 +327,7 @@ describe('retireAttackEvidence', () => {
           { sourceAssetId: 'asset-1', scenarioId: 'scenario-2' },
           { sourceAssetId: 'asset-2', scenarioId: 'scenario-1' },
         ],
-        extraScopePairs: [{ supportingAssetId: 'sa-9', scope: 'scenario-9' }],
+        extraCampaignPairs: [{ supportingAssetId: 'sa-9', campaignId: 'scenario-9' }],
       });
 
       await retireAttackEvidence(deps);
@@ -338,7 +338,7 @@ describe('retireAttackEvidence', () => {
 
   describe('nothing to retire', () => {
     it('calls no service for empty pair lists', async () => {
-      const { svc, now, deps } = makeAttackDeps([], { mirrorPairs: [], extraScopePairs: [] });
+      const { svc, now, deps } = makeAttackDeps([], { mirrorPairs: [], extraCampaignPairs: [] });
 
       await retireAttackEvidence(deps);
 

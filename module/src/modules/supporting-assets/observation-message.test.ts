@@ -39,7 +39,7 @@ const everyField = {
   },
   scope: 'oaev-asset-7:8443',
   metadata: [{ label: 'Port', value: 8443, type: 'number' }, { label: 'Protocol', value: 'tcp', type: 'text' }],
-  provenance: { scenario: 'Ransomware PME', inject: 'inj-91', injectorContract: 'contract-55', run: 'sim-12', product: 'OpenAEV', link: 'https://openaev.example/' },
+  provenance: { campaign: { id: 'scn-7', name: 'Ransomware PME' }, link: 'https://openaev.example/' },
   severity: { level: 'high', reported: 'High', cvss: 7.5 },
   software: [{ vendor: 'openssl', name: 'openssl', version: '3.0.7' }],
   versions: { installed: '3.0.7', fixed: '3.0.13', fixAvailable: true, read: true },
@@ -94,6 +94,11 @@ describe('parseObservationMessage', () => {
     expect(refusal({ ...vulnerability, subject: { code: 'CVE-2024-38063', namespace: 'cve' } })).toBe('invalid_message');
     expect(refusal({ ...attack, tests: { ...attack.tests, platform: 'EDR' } })).toBe('invalid_message');
     expect(refusal({ ...everyField, provenance: { ...everyField.provenance, simulation: 'sim-12' } })).toBe('invalid_message');
+    for (const field of ['scenario', 'run', 'runName', 'inject', 'injectorContract', 'product']) {
+      expect(refusal({ ...everyField, provenance: { ...everyField.provenance, [field]: 'x' } }), field).toBe('invalid_message');
+    }
+    expect(refusal({ ...everyField, provenance: { campaign: { name: 'A campaign with no id' } } })).toBe('invalid_message');
+    expect(refusal({ ...everyField, provenance: { campaign: { id: '' } } })).toBe('invalid_message');
   });
 
   it('refuses as an invalid message a value out of its type or its closed list', () => {

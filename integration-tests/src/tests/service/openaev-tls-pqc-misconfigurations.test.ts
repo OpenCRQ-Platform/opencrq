@@ -2,6 +2,7 @@ import type { EventOrigin } from '@app/module';
 import { assetEvidence, controlCapabilities, crqIndicatorsRepository, findingDefinitions, findingScores } from '@app/module';
 import type { OpenaevInjectDetail, OpenaevInjectFinding } from '@app/back/src/features/openaev-sync/openaev-tls-pqc';
 import type { OpenaevTlsPqcClient } from '@app/back/src/features/openaev-sync/openaev-tls-pqc-client';
+import { openaevLinker } from '@app/back/src/features/openaev-sync/openaev-mapping-utils';
 import { syncTlsPqcChecks } from '@app/back/src/features/openaev-sync/openaev-tls-pqc-phase';
 import { and, eq } from 'drizzle-orm';
 import { uuidv7 } from 'uuidv7';
@@ -67,6 +68,7 @@ describe('OpenAEV tls-pqc misconfigurations', () => {
       svc: services.withOrigin(connectorOrigin),
       connectorId,
       openaevTenantId: 'oaev-tenant',
+      linkTo: openaevLinker('https://openaev.test', 'oaev-tenant'),
       assetIdMap,
       ensureInventory: () => Promise.resolve(null),
       signal: new AbortController().signal,
@@ -122,7 +124,8 @@ describe('OpenAEV tls-pqc misconfigurations', () => {
       lastEvaluatedAt: finishedAt,
     })]);
     const detail = await services.withOrigin(adminOrigin).supportingAssets.getEvidenceDetail(items[0].evidenceId);
-    expect(detail).toMatchObject({ misconfigurationKind: 'no_tls13', misconfigurationCheck: 'tls-pqc', sourceInjectId: 'inject-1', assetCategoryId: 'host' });
+    expect(detail).toMatchObject({ misconfigurationKind: 'no_tls13', misconfigurationCheck: 'tls-pqc', assetCategoryId: 'host' });
+    expect(detail!.sources[0].link).toContain('inject-1');
     expect(detail!.sources[0].reason).toBe('portal.example:443: TLS 1.3 not supported');
     const observed = await services.withOrigin(adminOrigin).supportingAssets.listEvidenceObservations(items[0].evidenceId);
     expect(observed?.observations.map(({ metadata }) => metadata)).toEqual([[{ label: 'Port', value: '443', type: 'number' }]]);

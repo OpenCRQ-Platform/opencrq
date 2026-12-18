@@ -4,6 +4,7 @@ import type { OpenaevInjectDetail, OpenaevInjectFinding } from './openaev-tls-pq
 import type { OpenaevTlsPqcClient } from './openaev-tls-pqc-client';
 import type { TlsPqcPhaseServices } from './openaev-tls-pqc-phase';
 import { OpenaevNotFoundError } from './openaev-api-client';
+import { openaevLinker } from './openaev-mapping-utils';
 import { syncTlsPqcChecks } from './openaev-tls-pqc-phase';
 
 const { logWarn, logFromError } = vi.hoisted(() => ({ logWarn: vi.fn(), logFromError: vi.fn() }));
@@ -44,6 +45,7 @@ const mocks = {
   getSimulation: vi.fn(),
   getTlsPqcState: vi.fn(),
   saveTlsPqcState: vi.fn(),
+  recordCheckRuns: vi.fn(),
   ensureInventory: vi.fn(),
   applyObservations: vi.fn(),
   applyStatement: vi.fn(),
@@ -68,6 +70,7 @@ const svc: TlsPqcPhaseServices = {
   openaevConnector: {
     getTlsPqcState: mocks.getTlsPqcState,
     saveTlsPqcState: mocks.saveTlsPqcState,
+    recordCheckRuns: mocks.recordCheckRuns,
   },
   supportingAssets: {
     applyObservations: mocks.applyObservations,
@@ -79,6 +82,7 @@ const svc: TlsPqcPhaseServices = {
 const sync = (overrides: { signal?: AbortSignal, assetIdMap?: Map<string, string> } = {}) => syncTlsPqcChecks({
   client,
   svc,
+  linkTo: openaevLinker('https://openaev.example.com', 'oa-tenant-1'),
   connectorId: 'connector-1',
   openaevTenantId: 'oa-tenant-1',
   assetIdMap: overrides.assetIdMap ?? new Map([['asset-a', 'sa-a'], ['asset-b', 'sa-b']]),
@@ -105,13 +109,15 @@ const resetMocks = () => {
   mocks.ensureInventory.mockResolvedValue(null);
   mocks.findMisconfigurationObservedAtByScope.mockResolvedValue(new Map());
   mocks.applyObservations.mockResolvedValue([]);
+  mocks.recordCheckRuns.mockResolvedValue(undefined);
 };
 
 const readingState = (overrides: Partial<TlsPqcReadingState> = {}): TlsPqcReadingState => ({ cursor: '2026-12-04T00:00:00.000Z', leftOutInjectIds: [], refusedAssetIds: [], inventoryAskedAt: null, ...overrides });
 const savedState = (): TlsPqcReadingState | undefined => mocks.saveTlsPqcState.mock.calls.at(-1)?.[0];
 
 const writtenRows = (): Array<ObservationMessage> => mocks.applyObservations.mock.calls.flatMap(([, messages]: Array<Array<ObservationMessage>>) => messages);
-const injectOf = (inject: string) => expect.objectContaining({ provenance: expect.objectContaining({ inject }) });
+const injectOf = (inject: string) => expect.objectContaining({ provenance: { link: expect.stringMatching(new RegExp(`/${inject}$`)) } });
+const injectIdOf = (row: ObservationMessage) => row.provenance?.link?.split('/').pop();
 
 describe('syncTlsPqcChecks', () => {
   beforeEach(() => {
@@ -126,7 +132,7 @@ describe('syncTlsPqcChecks', () => {
 
     await sync();
 
-    expect(writtenRows()).toEqual([expect.objectContaining({ asset: { assetId: 'sa-a' }, id: 'asset-a:tls-pqc:no_tls13:443', metadata: [{ label: 'Port', value: 443, type: 'number' }], provenance: expect.objectContaining({ inject: 'inject-1' }) })]);
+    expect(writtenRows()).toEqual([expect.objectContaining({ asset: { assetId: 'sa-a' }, id: 'asset-a:tls-pqc:no_tls13:443', metadata: [{ label: 'Port', value: 443, type: 'number' }], provenance: { link: 'https://openaev.example.com/oa-tenant-1/admin/atomic_testings/inject-1' } })]);
   });
 
   it('skips a finding on an asset OpenCRQ does not know, and one on a target with no asset', async () => {
@@ -186,7 +192,7 @@ describe('syncTlsPqcChecks', () => {
 
       await sync();
 
-      expect(writtenRows()).toEqual([expect.objectContaining({ asset: { assetId: 'sa-new' }, provenance: expect.objectContaining({ inject: 'inject-1', runName: 'Weekly TLS run' }) })]);
+      expect(writtenRows()).toEqual([expect.objectContaining({ asset: { assetId: 'sa-new' }, provenance: { link: 'https://openaev.example.com/oa-tenant-1/admin/simulations/simulation-1/injects/inject-1' } })]);
       expect(savedState()).toMatchObject({ leftOutInjectIds: [], refusedAssetIds: [] });
     });
 
@@ -333,7 +339,7 @@ describe('syncTlsPqcChecks', () => {
 
     await sync();
 
-    expect(writtenRows()).toEqual([expect.objectContaining({ id: expect.stringContaining(':tls-pqc:no_tls13:'), provenance: expect.objectContaining({ inject: 'inject-old' }) })]);
+    expect(writtenRows()).toEqual([expect.objectContaining({ id: expect.stringContaining(':tls-pqc:no_tls13:'), provenance: { link: expect.stringMatching(/\/inject-old$/) } })]);
     expect(mocks.applyStatement).toHaveBeenCalledWith(expect.objectContaining({
       pairs: [{ supportingAssetId: 'sa-a', scope: 'tls-pqc:asset-a' }, { supportingAssetId: 'sa-a', scope: 'tls-pqc:asset-a:443' }],
     }));
@@ -452,7 +458,7 @@ describe('the checks of syncTlsPqcChecks', () => {
     asset_id: assetId, port, reachable: true, hybrid_pqc: true, negotiated_group: 'X25519MLKEM768', accepted_versions: ['TLSv1.3'], ...overrides,
   });
   const states = (): Array<string> => writtenRows()
-    .map((row) => `${row.provenance?.inject} ${'assetId' in row.asset ? row.asset.assetId : ''} ${row.id.split(':')[2]}:${row.metadata?.find((entry) => entry.label === 'Port')?.value ?? ''} ${row.result === 'pass' ? 'passed' : 'failed'}`);
+    .map((row) => `${injectIdOf(row)} ${'assetId' in row.asset ? row.asset.assetId : ''} ${row.id.split(':')[2]}:${row.metadata?.find((entry) => entry.label === 'Port')?.value ?? ''} ${row.result === 'pass' ? 'passed' : 'failed'}`);
 
   it('writes every check of every port the report proves tested, failed where the run reported its defect, with its run', async () => {
     mocks.searchFinishedSimulations.mockResolvedValue(page([{ exercise_id: 'simulation-1', exercise_name: 'Weekly TLS run', exercise_updated_at: '2026-12-04T00:00:00Z' }]));
@@ -471,10 +477,25 @@ describe('the checks of syncTlsPqcChecks', () => {
       'inject-1 sa-a key_below_transition_floor:443 passed',
       'inject-1 sa-a weak_certificate:443 passed',
     ]);
-    expect(writtenRows()).toEqual(expect.arrayContaining([expect.objectContaining({ provenance: expect.objectContaining({ run: 'simulation-1', runName: 'Weekly TLS run', inject: 'inject-1' }) })]));
+    expect(writtenRows()).toEqual(expect.arrayContaining([expect.objectContaining({ provenance: { link: 'https://openaev.example.com/oa-tenant-1/admin/simulations/simulation-1/injects/inject-1' } })]));
     expect(mocks.applyStatement).toHaveBeenCalledWith(expect.objectContaining({
       pairs: [{ supportingAssetId: 'sa-a', scope: 'tls-pqc:asset-a' }, { supportingAssetId: 'sa-a', scope: 'tls-pqc:asset-a:443' }],
     }));
+  });
+
+  it('records the inject and simulation of each run for each asset it tested, before its rows are written', async () => {
+    givenInjects([tlsPqcInject('inject-1', '2026-12-04T10:00:00Z', ['asset-a'], { inject_exercise: 'simulation-1' })], {
+      'inject-1': [{ finding_id: 'e-1', finding_type: 'cve', finding_value: 'TLS-PQC-CLASSICAL-KEY-EXCHANGE', finding_asset: { asset_id: 'asset-a' } }],
+    });
+    mocks.getInjectStatusAllTraces.mockResolvedValue(report([reached('asset-a', 443)]));
+
+    await sync();
+
+    expect(mocks.recordCheckRuns).toHaveBeenCalledWith({
+      connectorId: 'connector-1',
+      runs: [{ supportingAssetId: 'sa-a', injectId: 'inject-1', simulationId: 'simulation-1' }],
+    });
+    expect(mocks.recordCheckRuns.mock.invocationCallOrder[0]).toBeLessThan(mocks.applyObservations.mock.invocationCallOrder[0]);
   });
 
   it('writes every run of the window that tested an asset, oldest first, as an occurrence of its checks', async () => {

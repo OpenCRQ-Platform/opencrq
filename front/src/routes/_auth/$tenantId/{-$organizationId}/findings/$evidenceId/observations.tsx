@@ -11,12 +11,10 @@ const FindingObservationsTab = () => {
   const { evidenceId } = Route.useParams();
   const { filters, setFilters } = useUrlListFilters(findingObservationsListSearchSchema);
   const { data, isLoading } = useQuery(trpc.supportingAssets.listEvidenceObservations.queryOptions({ evidenceId }));
-  const { data: connectorsStatus } = useQuery(trpc.integrations.getConnectorsStatus.queryOptions());
   return (
     <FindingObservationsTable
       data={data ?? undefined}
       isLoading={isLoading}
-      openaevUrl={connectorsStatus?.openaev.url ?? null}
       chip={filters.filter ?? 'all'}
       onChipChange={(chip) => setFilters({ filter: chip === 'all' ? undefined : chip })}
     />

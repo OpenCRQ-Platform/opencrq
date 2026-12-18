@@ -412,8 +412,8 @@ export const findAssetFindingVerdicts = async (
 
 /** The run a finding was last reported by, to open in the source. */
 export interface FindingRun {
-  injectId: string,
-  simulationId: string | null,
+  /** Where the source shows the run's result, as its observation carries it; null when it carries none. */
+  link: string | null,
   openaevAssetId: string,
   openaevTenantId: string | null,
   openaevAssetIsEndpoint: boolean,
@@ -425,18 +425,24 @@ const findLatestRunsOf = async ({ db, views }: ReadContext, evidenceIds: Readonl
     return new Map();
   }
   const runs = views.assetEvidenceVerdicts;
+  const observation = views.assetEvidenceSources;
   const evidence = views.assetEvidence;
   const assets = views.openaevAssets;
   // One probe of `asset_evidence_verdicts_evidence_observed_idx` per finding.
   const run = db
     .select({
-      injectId: runs.sourceInjectId,
-      simulationId: runs.sourceSimulationId,
+      link: observation.link,
       connectorId: runs.connectorId,
       sourceFindingId: runs.sourceFindingId,
     })
     .from(runs)
-    .where(and(sql`${runs.assetEvidenceId} = ${evidence.id}`, sql`${runs.sourceInjectId} is not null`))
+    .leftJoin(observation, and(
+      sql`${observation.assetEvidenceId} = ${runs.assetEvidenceId}`,
+      sql`${observation.connectorId} is not distinct from ${runs.connectorId}`,
+      sql`${observation.sourceFindingId} is not distinct from ${runs.sourceFindingId}`,
+      sql`${observation.campaignId} is not distinct from ${runs.campaignId}`,
+    ))
+    .where(sql`${runs.assetEvidenceId} = ${evidence.id}`)
     .orderBy(desc(runs.observedAt), desc(runs.recordedAt), desc(runs.id))
     .limit(1)
     .as('latest_finding_run');
@@ -444,8 +450,7 @@ const findLatestRunsOf = async ({ db, views }: ReadContext, evidenceIds: Readonl
   const rows = await db
     .select({
       evidenceId: evidence.id,
-      injectId: run.injectId,
-      simulationId: run.simulationId,
+      link: run.link,
       openaevAssetId,
       openaevTenantId: assets.openaevTenantId,
       openaevAssetIsEndpoint: assets.isEndpoint,
@@ -454,9 +459,7 @@ const findLatestRunsOf = async ({ db, views }: ReadContext, evidenceIds: Readonl
     .innerJoinLateral(run, LATERAL_ON)
     .leftJoin(assets, and(sql`${assets.connectorId} = ${run.connectorId}`, sql`${assets.sourceAssetId} = ${openaevAssetId}`))
     .where(inUuids(evidence.id, [...evidenceIds]));
-  return new Map(rows.flatMap(({ evidenceId, injectId, openaevAssetIsEndpoint, ...row }) => (injectId === null
-    ? []
-    : [[evidenceId, { ...row, injectId, openaevAssetIsEndpoint: openaevAssetIsEndpoint ?? false }] as const])));
+  return new Map(rows.map(({ evidenceId, openaevAssetIsEndpoint, ...row }) => [evidenceId, { ...row, openaevAssetIsEndpoint: openaevAssetIsEndpoint ?? false }] as const));
 };
 
 /**

@@ -13,6 +13,7 @@ import {
   UNRECOGNISED_LINE_KIND,
   UNRECOGNISED_LINE_NAME,
 } from '@app/module';
+import type { OpenaevLinker } from './openaev-mapping-utils';
 
 /** The statuses of an inject that has not run to its end. */
 const UNFINISHED_STATUSES = new Set(['DRAFT', 'QUEUING', 'EXECUTING', 'PENDING']);
@@ -435,8 +436,6 @@ export const tlsPqcScope = (openaevAssetId: string, port: number | null = null):
 /** The asset scope a `tls-pqc` scope belongs to, its port left out. */
 export const tlsPqcAssetScopeOf = (scope: string): string => scope.split(':').slice(0, 2).join(':');
 
-const byCodeUnits = (a: string, b: string): number => Number(a > b) - Number(a < b);
-
 // The injector lists TLS 1.0 and 1.1 as `TLSv1.0` and `TLSv1.1` and probes no SSL, which a report would list as `SSLv2` or `SSLv3`.
 const LEGACY_VERSION = /^(?:TLSv1(?:\.[01])?|SSLv[23])$/i;
 
@@ -484,11 +483,12 @@ const exposurePortsOf = (kind: MisconfigurationKind, tested: ReadonlyMap<number,
  */
 const tlsPqcCheckMessage = (
   run: TlsPqcInjectRun,
+  link: string | null,
   openaevAssetId: string,
   supportingAssetId: string,
   kind: MisconfigurationKind,
   port: number | null,
-  exposure: { findingId: string, reason: string } | null,
+  exposure: { reason: string } | null,
 ): ObservationMessage => {
   const base = {
     version: OBSERVATION_MESSAGE_VERSION,
@@ -500,7 +500,7 @@ const tlsPqcCheckMessage = (
     status: 'open' as const,
     scope: tlsPqcScope(openaevAssetId, port),
     ...(port === null ? {} : { metadata: [portMetadata(port)] }),
-    provenance: { run: run.simulationId, runName: run.simulationName, inject: run.injectId, link: exposure?.findingId ?? null },
+    provenance: { link },
     evidence: exposure?.reason ?? null,
   };
   if (isTlsPqcCheckKind(kind)) {
@@ -529,15 +529,17 @@ const tlsPqcCheckMessage = (
  */
 export const buildTlsPqcMessages = (params: {
   run: TlsPqcInjectRun,
+  linkTo: OpenaevLinker,
   openaevAssetId: string,
   supportingAssetId: string,
 }): Array<ObservationMessage> => {
-  const { run, openaevAssetId, supportingAssetId } = params;
+  const { run, linkTo, openaevAssetId, supportingAssetId } = params;
+  const link = linkTo({ kind: 'inject', injectId: run.injectId, simulationId: run.simulationId, findingsTab: false });
   const messages = new Map<string, ObservationMessage>();
-  const toMessage = (kind: MisconfigurationKind, port: number | null, exposure: { findingId: string, reason: string } | null) =>
-    tlsPqcCheckMessage(run, openaevAssetId, supportingAssetId, kind, port, exposure);
+  const toMessage = (kind: MisconfigurationKind, port: number | null, exposure: { reason: string } | null) =>
+    tlsPqcCheckMessage(run, link, openaevAssetId, supportingAssetId, kind, port, exposure);
   const tested = testedPortsOf(run, openaevAssetId);
-  const unrecognised: Array<{ findingId: string, value: string }> = [];
+  const unrecognised: Array<string> = [];
   for (const finding of run.findings) {
     if (!isOnAsset(finding, openaevAssetId)) {
       continue;
@@ -546,7 +548,7 @@ export const buildTlsPqcMessages = (params: {
     if (defect === null) {
       const value = unrecognisedValueOf(finding);
       if (value !== null) {
-        unrecognised.push({ findingId: finding.finding_id, value });
+        unrecognised.push(value);
       }
       continue;
     }
@@ -557,7 +559,7 @@ export const buildTlsPqcMessages = (params: {
     for (const port of placed.length > 0 ? placed : [defect.port]) {
       const key = `${defect.kind}:${port ?? ''}`;
       if (!messages.has(key)) {
-        messages.set(key, toMessage(defect.kind, port, { findingId: finding.finding_id, reason: defect.line }));
+        messages.set(key, toMessage(defect.kind, port, { reason: defect.line }));
       }
     }
   }
@@ -571,13 +573,11 @@ export const buildTlsPqcMessages = (params: {
       }
     }
   }
-  // OpenAEV lists findings in no stable order: the smallest line names the row, so identical lines keep one reference.
-  const [first] = unrecognised.toSorted((a, b) => byCodeUnits(a.value, b.value) || byCodeUnits(a.findingId, b.findingId));
-  if (first === undefined) {
+  if (unrecognised.length === 0) {
     return [...messages.values()];
   }
-  const lines = [...new Set(unrecognised.map(({ value }) => value))].sort();
-  return [...messages.values(), toMessage(UNRECOGNISED_LINE_KIND, null, { findingId: first.findingId, reason: lines.join('\n') })];
+  const lines = [...new Set(unrecognised)].sort();
+  return [...messages.values(), toMessage(UNRECOGNISED_LINE_KIND, null, { reason: lines.join('\n') })];
 };
 
 /**

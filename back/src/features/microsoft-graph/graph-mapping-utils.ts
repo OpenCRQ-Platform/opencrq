@@ -158,6 +158,11 @@ export const mapExposure = (isInternetFacing: string): SupportingAssetExposure =
 export const defenderObservationId = (deviceId: string, mergedToDeviceId: string | null, cveId: string): string =>
   `${mergedToDeviceId && mergedToDeviceId !== deviceId ? mergedToDeviceId : deviceId}:${cveId}`;
 
+const DEFENDER_VULNERABILITIES_URL = 'https://security.microsoft.com/vulnerabilities/vulnerability';
+
+/** The page of a CVE in Microsoft Defender vulnerability management. */
+export const defenderCveLink = (cveId: string): string => `${DEFENDER_VULNERABILITIES_URL}/${encodeURIComponent(cveId)}/overview`;
+
 interface FindingSoftwareRow {
   DeviceId: string,
   CveId: string,
@@ -207,9 +212,7 @@ export const defenderVulnerabilityMessages = (read: {
       kind: 'vulnerability',
       subject: { code: finding.CveId },
       status: 'open',
-      // Defender's own device id, the only one its pages answer to; of two merged devices the row
-      // kept by the upsert's dedupe decides, and either one resolves.
-      provenance: { link: finding.DeviceId },
+      provenance: { link: defenderCveLink(finding.CveId) },
       severity: { reported: finding.VulnerabilitySeverityLevel ?? null },
       software: [...finding.software],
       evidence: 'Reported by Microsoft Defender',

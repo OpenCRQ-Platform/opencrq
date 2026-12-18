@@ -22,7 +22,6 @@ export interface ValidationEvidenceRow {
   /** The platform family that ran the test; a result naming none reaches no control. */
   securityPlatformType: string | null,
   sourceScenarioId: string | null,
-  sourceSimulationId: string | null,
   evaluatedAt: Date | null,
   /** The finding's latest logged test verdict; a person's decision is never one. */
   runVerdict: EvidenceState | null,
@@ -102,19 +101,11 @@ export interface ControlValidation {
 
 // ─── Derivation ────────────────────────────────────────────────────────────────
 
-/**
- * Vote key of a row that names no scenario: its simulation, and only a row naming neither falls
- * into the shared bucket.
- *
- * Two distinct one-off simulations are two tests. Merging them into a single worst-of vote lets one
- * failure erase nine successes, which is the whole-control defect this derivation exists to undo,
- * reappearing one level down at the vote. Grouping by simulation never over-splits either: rows of
- * one simulation still share a key.
- */
+/** Vote key of a row that names no campaign: every such row of a cell shares one vote. */
 const UNSCOPED_RUN = '';
 
 const voteKeyOf = (row: ValidationResult): string =>
-  row.sourceScenarioId ?? row.sourceSimulationId ?? UNSCOPED_RUN;
+  row.sourceScenarioId ?? UNSCOPED_RUN;
 
 const SEVERITY: Record<ProvenVerdict, number> = { validated: 0, contradicted: 1 };
 

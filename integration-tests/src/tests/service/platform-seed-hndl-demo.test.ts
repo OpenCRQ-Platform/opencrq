@@ -103,14 +103,12 @@ describe('Platform Seed - harvest now, decrypt later profile', { timeout: 120_00
       supportingAssetId: assetEvidence.supportingAssetId,
       kind: assetEvidence.misconfigurationKind,
       isExposed: assetEvidenceVerdicts.isExposed,
-      injectId: assetEvidenceVerdicts.sourceInjectId,
     }).from(assetEvidenceVerdicts)
       .innerJoin(assetEvidence, eq(assetEvidence.id, assetEvidenceVerdicts.assetEvidenceId))
       .where(and(eq(assetEvidence.tenantId, tenantId), eq(assetEvidence.misconfigurationCheck, 'tls-pqc')));
     expect(runs).toHaveLength(72);
     expect(new Set(runs.map((row) => row.supportingAssetId)).size).toBe(9);
     expect(runs.filter((row) => row.kind === 'no_hybrid_key_exchange' && row.isExposed)).toHaveLength(6);
-    expect(runs.every((row) => row.injectId !== null)).toBe(true);
   });
 
   it('should hold every check of every tested port, passed or failed, a failure fixed by the later wave reading as passed', async () => {
@@ -276,30 +274,6 @@ describe('Platform Seed - harvest now, decrypt later profile', { timeout: 120_00
       [{ capabilityExternalId: 'DIT-PQC', assets: 6, passed: 0, failed: 4, untested: 2, coverage: expect.closeTo((0.7 * 2) / 6, 12) }],
       [{ capabilityExternalId: 'DIT-PQC', assets: 4, passed: 2, failed: 1, untested: 1, coverage: expect.closeTo((2 * (0.8 + 0.2 * 0.7) + 0.7) / 4, 12) }],
     ]);
-  });
-
-  it('should not price a harvest scenario differently whatever run its checks came from', async () => {
-    const engine = services.withOrigin({ type: 'system' }).crqIndicators;
-    const figures = async () => Promise.all(HNDL_SCENARIO_IDS.map(async (riskScenarioId) => {
-      const run = await engine.runAttackRunEngine(riskScenarioId, tenantId, undefined, PRICE_RUN_PROFILE);
-      const measured = (await scoped().crqIndicators.getScenarioMeasuredControls(riskScenarioId))!
-        .map(({ coverage, strengthRung, passed, failed, untested }) => ({ coverage, strengthRung, passed, failed, untested }));
-      return { riskScenarioId, aleMean: run !== null && 'aleAfter' in run ? run.aleAfter : null, measured };
-    }));
-
-    const before = await figures();
-    const runs = await db.select({ id: assetEvidenceVerdicts.id, simulationId: assetEvidenceVerdicts.sourceSimulationId }).from(assetEvidenceVerdicts)
-      .innerJoin(assetEvidence, eq(assetEvidence.id, assetEvidenceVerdicts.assetEvidenceId))
-      .where(eq(assetEvidence.misconfigurationCheck, 'tls-pqc'));
-    const runIds = runs.map((row) => row.id);
-    await db.update(assetEvidenceVerdicts).set({ sourceSimulationId: null }).where(inArray(assetEvidenceVerdicts.id, runIds));
-    const fromAtomicTestings = await figures();
-    for (const [simulationId, rows] of Map.groupBy(runs, (row) => row.simulationId)) {
-      await db.update(assetEvidenceVerdicts).set({ sourceSimulationId: simulationId }).where(inArray(assetEvidenceVerdicts.id, rows.map((row) => row.id)));
-    }
-
-    expect(before.every((scenario) => scenario.aleMean !== null && scenario.measured.length === 1)).toBe(true);
-    expect(fromAtomicTestings).toEqual(before);
   });
 
   it('should move no figure of any scenario whatever techniques the checks declare', { timeout: 600_000 }, async () => {

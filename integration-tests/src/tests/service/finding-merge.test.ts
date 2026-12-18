@@ -83,7 +83,7 @@ describe('one finding per asset and definition, merged at run time', () => {
     return id;
   };
 
-  const observation = async (findingId: string, port: number, observedAt: Date, options: { exposed?: boolean, findingTenantId?: string, sourceFindingId?: string, status?: 'open' | 'fixed' | 'not_reported', reason?: string, runId?: string, runName?: string } = {}) => {
+  const observation = async (findingId: string, port: number, observedAt: Date, options: { exposed?: boolean, findingTenantId?: string, sourceFindingId?: string, status?: 'open' | 'fixed' | 'not_reported', reason?: string, campaignId?: string, campaignName?: string } = {}) => {
     const id = uuidv7();
     const exposed = options.exposed ?? true;
     await db.insert(assetEvidenceSources).values({
@@ -101,8 +101,8 @@ describe('one finding per asset and definition, merged at run time', () => {
       evaluatedAt: observedAt,
       scope: `tls-pqc:oaev-asset:${port}`,
       reason: options.reason ?? null,
-      runId: options.runId ?? null,
-      runName: options.runName ?? null,
+      campaignId: options.campaignId ?? null,
+      campaignName: options.campaignName ?? null,
     });
     return id;
   };
@@ -324,7 +324,7 @@ describe('one finding per asset and definition, merged at run time', () => {
   });
 
   /** The reason of the line a merge hands a finding back with, its one observation stored as given. */
-  const handedBackReason = async (stored: { reason: string, runId?: string, runName?: string }) => {
+  const handedBackReason = async (stored: { reason: string, campaignId?: string, campaignName?: string }) => {
     let survivor = '';
     await upgradeFrom(async () => {
       survivor = await checkFinding(at(1));
@@ -341,14 +341,14 @@ describe('one finding per asset and definition, merged at run time', () => {
     return handedBack.reason;
   };
 
-  it('words the line it hands a finding back with the run its observation names', async () => {
-    expect(await handedBackReason({ reason: 'pay.example:443: TLS 1.3 not supported', runId: 'run-1', runName: 'Weekly TLS run' }))
-      .toBe('pay.example:443: TLS 1.3 not supported in simulation Weekly TLS run');
+  it('words the line it hands a finding back with the campaign its observation names', async () => {
+    expect(await handedBackReason({ reason: 'pay.example:443: TLS 1.3 not supported', campaignId: 'campaign-1', campaignName: 'Weekly TLS run' }))
+      .toBe('pay.example:443: TLS 1.3 not supported in campaign Weekly TLS run');
   });
 
-  it('hands a finding back with the reason alone when its observation names its run by identifier only, as one stored before runs had a name', async () => {
-    expect(await handedBackReason({ reason: 'pay.example:443: TLS 1.3 not supported in simulation Weekly TLS run', runId: 'run-1' }))
-      .toBe('pay.example:443: TLS 1.3 not supported in simulation Weekly TLS run');
+  it('hands a finding back with the reason alone when its observation names its campaign by identifier only', async () => {
+    expect(await handedBackReason({ reason: 'pay.example:443: TLS 1.3 not supported', campaignId: 'campaign-1' }))
+      .toBe('pay.example:443: TLS 1.3 not supported');
   });
 
   it('hands a finding only people observed back to the state nobody decided on, never to one person\'s dismissal', async () => {

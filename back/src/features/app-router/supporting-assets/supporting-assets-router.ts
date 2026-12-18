@@ -735,13 +735,12 @@ export const supportingAssetsRouter = (procedure: TenantProcedure, securityProce
           counts: z.boolean(),
         }).nullable(),
         sourceFindingId: z.string().nullable(),
-        externalReference: z.string().nullable(),
-        /** The run and the inject the observation's latest message named. */
-        runId: z.string().nullable(),
-        injectId: z.string().nullable(),
+        /** The page of the result at its source, the one the observation's latest message named. */
+        link: z.string().nullable(),
+        /** The campaign a test was played in, by its name, else its id. */
+        campaign: z.string().nullable(),
         tags: z.array(z.string()),
         techniques: z.array(z.object({ techniqueExternalId: z.string(), role: z.enum(TECHNIQUE_ROLE_VALUES) })),
-        openaevTenantId: z.string().nullable(),
       })),
     }).nullable())
     .query(async ({ input, ctx: { services, origin } }) => {

@@ -513,7 +513,7 @@ describe('Microsoft Graph sync + materialization', () => {
       provenance: { link: deviceId },
     })));
 
-    it('keeps one source for the two sides of a merge, carrying one of their device ids', async () => {
+    it('keeps one source for the two sides of a merge, carrying the link of one of them', async () => {
       const seed = await seedMergedDevices();
 
       await report(seed, ['old-device', 'new-device']);
@@ -521,21 +521,21 @@ describe('Microsoft Graph sync + materialization', () => {
       const sources = await sourcesOf(seed.supportingAssetId);
       expect(sources).toHaveLength(1);
       expect(sources[0].sourceFindingId).toBe(`${seed.supportingAssetId}:CVE-2024-001`);
-      expect(['old-device', 'new-device']).toContain(sources[0].externalReference);
+      expect(['old-device', 'new-device']).toContain(sources[0].link);
     });
 
-    it('fills in the device id on a source an earlier run wrote without one', async () => {
+    it('fills in the link on a source an earlier run wrote without one', async () => {
       const seed = await seedMergedDevices();
       await fileObservations(svc(), seed.connectorId, [
         cveMessage({ id: `${seed.supportingAssetId}:CVE-2024-001`, assetId: seed.supportingAssetId, observedAt: new Date(), cve: 'CVE-2024-001' }),
       ]);
-      expect((await sourcesOf(seed.supportingAssetId))[0].externalReference).toBeNull();
+      expect((await sourcesOf(seed.supportingAssetId))[0].link).toBeNull();
 
       await report(seed, ['new-device']);
 
       const sources = await sourcesOf(seed.supportingAssetId);
       expect(sources).toHaveLength(1);
-      expect(sources[0].externalReference).toBe('new-device');
+      expect(sources[0].link).toBe('new-device');
     });
   });
 

@@ -1,5 +1,6 @@
 import type { JobContext, ObservationAnswer, ObservationMessage } from '@app/module';
 import { tallyUnapplied } from '@app/module';
+import type { OpenaevLinker } from '../openaev-mapping-utils';
 import type { OpenaevSyncPayload, OpenaevSyncState, TenantOutput } from '../openaev-types';
 import type { OpenaevLegacyClient } from './openaev-legacy-client';
 import type { InjectResponse, LegacyExerciseEntry, OpenaevCveRawRow } from './openaev-legacy-types';
@@ -38,7 +39,7 @@ export interface LegacySyncServices {
     getInventoryAssetIdMap: (connectorId: string) => Promise<Map<string, string>>,
     applyObservations: (connectorId: string, messages: ReadonlyArray<ObservationMessage>) => Promise<ReadonlyArray<{ answer: ObservationAnswer }>>,
     findCveScopePairsSince: (connectorId: string, since: Date) => Promise<Array<{ supportingAssetId: string, scope: string }>>,
-    applyStatement: (params: { connectorId: string, pairs: Array<{ supportingAssetId: string, scope: string }>, asOf: Date, reason: string }) => Promise<unknown>,
+    applyStatement: (params: { connectorId: string, pairs: Array<{ supportingAssetId: string } & ({ scope: string } | { campaignId: string })>, asOf: Date, reason: string }) => Promise<unknown>,
   },
   mitreAttack: {
     getTechniqueNamesByExternalIds: (externalIds: Array<string>) => Promise<Map<string, string>>,
@@ -52,6 +53,8 @@ export interface LegacySyncDeps {
   connectorId: string,
   client: OpenaevLegacyClient,
   openaevTenants: ReadonlyArray<TenantOutput>,
+  /** Builds the links of the results read in one OpenAEV tenant. */
+  linkerFor: (openaevTenantId: string) => OpenaevLinker,
   /** The whole-inventory pass of one OpenAEV tenant, which resolves to its OpenAEV asset id to supporting asset id map. */
   buildTenantInventory: (openaevTenantId: string) => Promise<Map<string, string>>,
   /** The description phase of one OpenAEV tenant, spending at most `budget` calls. */
@@ -77,7 +80,7 @@ export interface LegacySyncDeps {
  * exercises already done, by the state it checkpointed.
  */
 export const runLegacySync = async (deps: LegacySyncDeps): Promise<void> => {
-  const { ctx, svc, connectorId, client, openaevTenants, buildTenantInventory, syncTenantDescriptions, syncTenantTlsPqcChecks, inCveFindingsTransaction } = deps;
+  const { ctx, svc, connectorId, client, openaevTenants, linkerFor, buildTenantInventory, syncTenantDescriptions, syncTenantTlsPqcChecks, inCveFindingsTransaction } = deps;
 
   await svc.openaevConnector.forgetSnapshotState(connectorId);
 
@@ -117,14 +120,13 @@ export const runLegacySync = async (deps: LegacySyncDeps): Promise<void> => {
   };
 
   // Returns the resolved supportingAssetId map so the caller can mark it enumerated under the
-  // scenario's scope once the expectation evidence above is written.
+  // scenario's campaign once the expectation evidence above is written.
   const processExpectationsPhase = async (
     exerciseId: string,
     openaevTenantId: string,
     scenarioId: string,
     scenarioName: string | null,
     exerciseUpdatedAt: string | null,
-    exerciseName: string | null,
     tenantAssetMap: Map<string, string>,
   ): Promise<Map<string, string>> => {
     const expectations = await client.getExerciseExpectations(openaevTenantId, exerciseId);
@@ -143,14 +145,9 @@ export const runLegacySync = async (deps: LegacySyncDeps): Promise<void> => {
     const injectIds = [...new Set(relevant.map((e) => e.inject_expectation_inject!))];
     logTrace('Injects', { exerciseId, total: injectIds.length });
     const exerciseInjectPatterns = new Map<string, Array<string>>();
-    const injectorContractIdMap = new Map<string, string>();
     await mapWithConcurrency(injectIds, FETCH_CONCURRENCY, async (injectId) => {
       const inject = await getInjectData(openaevTenantId, injectId);
       exerciseInjectPatterns.set(injectId, inject.inject_attack_patterns.map((ap) => ap.attack_pattern_external_id));
-      const contractId = inject.inject_injector_contract?.injector_contract_id;
-      if (contractId) {
-        injectorContractIdMap.set(injectId, contractId);
-      }
     }, ctx.signal);
     if (ctx.signal.aborted) {
       return new Map();
@@ -169,15 +166,14 @@ export const runLegacySync = async (deps: LegacySyncDeps): Promise<void> => {
     const skippedTechniques = new Set<string>();
     const evidenceRows = buildExpectationMessages({
       relevant,
+      linkTo: linkerFor(openaevTenantId),
       assetIdMap,
       exerciseInjectPatterns,
-      injectorContractIdMap,
       techniqueNames,
       scenarioId,
       scenarioName,
       exerciseId,
       exerciseUpdatedAt,
-      exerciseName,
       onSkippedTechnique: (externalId) => skippedTechniques.add(externalId),
     });
     const unapplied = new Map<string, number>();
@@ -233,7 +229,7 @@ export const runLegacySync = async (deps: LegacySyncDeps): Promise<void> => {
       const cveEvidenceRows = await inCveFindingsTransaction(async (tx) => {
         await tx.cve.upsertCves(uniqueCveIds.map((cveId) => ({ cveId })));
         const heldCves = new Set((await tx.cve.getCveIdMap(uniqueCveIds)).keys());
-        const rows = buildCveMessages({ rawCveRows: chunk, heldCves, cveAssetIdMap });
+        const rows = buildCveMessages({ rawCveRows: chunk, linkTo: linkerFor(openaevTenantId), heldCves, cveAssetIdMap });
         if (rows.length > 0) {
           tallyUnapplied(unapplied, await tx.supportingAssets.applyObservations(connectorId, rows));
         }
@@ -374,7 +370,6 @@ export const runLegacySync = async (deps: LegacySyncDeps): Promise<void> => {
         scenarioId,
         scenarioName,
         exerciseUpdatedAt,
-        exerciseName,
         tenantAssetMap,
       );
       if (ctx.signal.aborted) {
@@ -389,7 +384,7 @@ export const runLegacySync = async (deps: LegacySyncDeps): Promise<void> => {
       if (assetIdMap.size > 0) {
         await svc.supportingAssets.applyStatement({
           connectorId,
-          pairs: [...new Set(assetIdMap.values())].map((supportingAssetId) => ({ supportingAssetId, scope: scenarioId })),
+          pairs: [...new Set(assetIdMap.values())].map((supportingAssetId) => ({ supportingAssetId, campaignId: scenarioId })),
           asOf: enumeratedAt,
           reason: 'No longer reported by OpenAEV',
         });

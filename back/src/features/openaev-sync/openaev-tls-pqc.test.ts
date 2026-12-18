@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { ObservationMessage } from '@app/module';
 import { parseObservationMessage } from '@app/module';
 import type { OpenaevExecutionTrace, OpenaevInjectDetail, OpenaevInjectFinding, TlsPqcEndpoint, TlsPqcInjectRun } from './openaev-tls-pqc';
+import { openaevLinker } from './openaev-mapping-utils';
 import {
   assetsCheckedBy,
   buildTlsPqcMessages,
@@ -288,8 +289,10 @@ describe('tlsPqcEndpointsOf', () => {
 });
 
 describe('buildTlsPqcMessages', () => {
+  const LINK = 'https://openaev.example.com/tenant-1/admin/simulations/simulation-9/injects/inject-9';
   const build = (findings: Array<OpenaevInjectFinding>, endpoints: TlsPqcInjectRun['endpoints'] = null) => buildTlsPqcMessages({
     run: run({ injectId: 'inject-9', simulationId: 'simulation-9', simulationName: 'Weekly TLS run', findings, endpoints }),
+    linkTo: openaevLinker('https://openaev.example.com', 'tenant-1'),
     openaevAssetId: 'asset-a',
     supportingAssetId: 'sa-a',
   });
@@ -301,7 +304,7 @@ describe('buildTlsPqcMessages', () => {
   });
   const states = (rows: ReturnType<typeof build>) => rows.map((row) => `${kindOf(row)}:${portOf(row) ?? ''}:${failed(row) ? 'failed' : 'passed'}`);
 
-  it('sends a failed check on the asset, under the tls-pqc sub-source, with its code, its port and the run it came from', () => {
+  it('sends a failed check on the asset, under the tls-pqc sub-source, with its code, its port and a link to the inject that ran it', () => {
     const messages = build([finding('example.com:443: TLS 1.3 not supported [no TLS 1.3]', ['asset-a'], 'finding-7')]);
     expect(messages).toEqual([{
       version: '1.0',
@@ -312,7 +315,7 @@ describe('buildTlsPqcMessages', () => {
       status: 'open',
       scope: 'tls-pqc:asset-a:443',
       metadata: [{ label: 'Port', value: 443, type: 'number' }],
-      provenance: { run: 'simulation-9', runName: 'Weekly TLS run', inject: 'inject-9', link: 'finding-7' },
+      provenance: { link: LINK },
       evidence: 'example.com:443: TLS 1.3 not supported',
       kind: 'compliance_check',
       subject: { code: 'tls13_supported', name: 'TLS 1.3 supported' },
@@ -353,7 +356,7 @@ describe('buildTlsPqcMessages', () => {
       'key_below_transition_floor:443:passed',
       'weak_certificate:443:passed',
     ]);
-    expect(rows[1]).toEqual(expect.objectContaining({ provenance: expect.objectContaining({ link: null }), scope: 'tls-pqc:asset-a:443', id: 'asset-a:tls-pqc:no_hybrid_key_exchange:443', result: 'pass' }));
+    expect(rows[1]).toEqual(expect.objectContaining({ provenance: { link: LINK }, scope: 'tls-pqc:asset-a:443', id: 'asset-a:tls-pqc:no_hybrid_key_exchange:443', result: 'pass' }));
   });
 
   it('words a passed check as its name on its port, which the history line of its finding then reads, as a failed one reads the injector\'s line', () => {
@@ -389,7 +392,6 @@ describe('buildTlsPqcMessages', () => {
 
     expect(states(rows).filter((state) => state.endsWith('failed'))).toEqual(['no_hybrid_key_exchange:8443:failed', 'legacy_protocol:8443:failed']);
     expect(states(rows)).toContain('no_hybrid_key_exchange:443:passed');
-    expect(rows.find((row) => kindOf(row) === 'no_hybrid_key_exchange' && failed(row))?.provenance?.link).toBe('e-1');
   });
 
   it('passes no check of a port the run reports a failed handshake or no check on, whatever its report says', () => {
@@ -432,10 +434,10 @@ describe('buildTlsPqcMessages', () => {
       { finding_id: 'e-1', finding_type: 'cve', finding_value: 'TLS-PQC-LEGACY-PROTOCOL', finding_assets: [{ asset_id: 'asset-a' }] },
     ]);
 
-    expect(rows.map((row) => [kindOf(row), portOf(row), row.provenance?.link])).toEqual([
-      ['weak_certificate', 443, 'w-1'],
-      ['key_below_transition_floor', 443, 'n-1'],
-      ['legacy_protocol', null, 'e-1'],
+    expect(rows.map((row) => [kindOf(row), portOf(row)])).toEqual([
+      ['weak_certificate', 443],
+      ['key_below_transition_floor', 443],
+      ['legacy_protocol', null],
     ]);
     expect(rows[0].evidence).toBe('api.example.com:443: certificate \'CN=api\' is weak: signed with sha1WithRSAEncryption');
   });
@@ -463,9 +465,9 @@ describe('buildTlsPqcMessages', () => {
       finding('example.com:443: hybrid key agreement missing', ['asset-a'], 'u-3'),
     ]);
 
-    expect(rows.map((row) => [kindOf(row), portOf(row), row.provenance?.link])).toEqual([
-      ['no_tls13', 443, 'd-1'],
-      ['unrecognised_line', null, 'u-1'],
+    expect(rows.map((row) => [kindOf(row), portOf(row)])).toEqual([
+      ['no_tls13', 443],
+      ['unrecognised_line', null],
     ]);
     expect(rows[1].id).toBe('asset-a:tls-pqc:unrecognised_line:');
     expect(rows[1].evidence).toBe('CVE-2024-1234 [open]\nexample.com:443: hybrid key agreement missing');
@@ -477,15 +479,26 @@ describe('buildTlsPqcMessages', () => {
     expect(states(rows)).toEqual(['unrecognised_line::failed']);
   });
 
-  it('names the unrecognised row after the finding of its smallest line, whatever order the run lists them in', () => {
+  it('words the unrecognised row the same whatever order the run lists its lines in', () => {
     const findings = [
       finding('example.com:443: hybrid key agreement missing', ['asset-a'], 'u-2'),
       finding('CVE-2024-1234 [open]', ['asset-a'], 'u-9'),
-      finding('CVE-2024-1234 [open]', ['asset-a'], 'u-1'),
     ];
-    const references = [findings, findings.toReversed()].map((listed) => build(listed).map((row) => row.provenance?.link));
 
-    expect(references).toEqual([['u-1'], ['u-1']]);
+    expect(build(findings.toReversed())).toEqual(build(findings));
+  });
+
+  it('links every row of a run to the inject page, without its findings tab, and to nothing when OpenAEV has no browser URL', () => {
+    const rows = build([finding('example.com:443: TLS 1.3 not supported', ['asset-a'])], [endpoint(443)]);
+    expect(new Set(rows.map((row) => row.provenance?.link))).toEqual(new Set([LINK]));
+
+    const unlinked = buildTlsPqcMessages({
+      run: run({ injectId: 'inject-9', simulationId: 'simulation-9' }),
+      linkTo: openaevLinker(null, 'tenant-1'),
+      openaevAssetId: 'asset-a',
+      supportingAssetId: 'sa-a',
+    });
+    expect(unlinked.every((row) => row.provenance?.link === null)).toBe(true);
   });
 });
 

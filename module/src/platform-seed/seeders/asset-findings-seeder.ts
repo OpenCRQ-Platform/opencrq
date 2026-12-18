@@ -163,9 +163,6 @@ registerPlatformSeed('asset-findings', async ({ db, services, now }) => {
       securityPlatformType: spec.securityPlatformType,
       failed,
       scenario: { id: spec.sourceScenarioId, name: spec.sourceScenarioName },
-      // OpenAEV names a simulation after the scenario it runs.
-      simulation: { id: spec.sourceSimulationId, name: spec.sourceScenarioName },
-      injectId: spec.sourceInjectId,
     }]);
     send(IntegrationSetting_AcmeOpenaev, createdAt, verdict(createdAt, true));
     if (spec.dismissalDaysAfterCreation === undefined) {

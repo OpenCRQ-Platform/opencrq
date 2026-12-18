@@ -1,7 +1,6 @@
 import type { TRPCRouter } from '@app/back/src/types/trpc-router';
 import type { inferRouterOutputs } from '@trpc/server';
-import type { ExternalFindingLinks } from '../supporting-assets/connectors-utils';
-import { buildLinks } from '../supporting-assets/connectors-utils';
+import { sourceLinkOf } from '../../utils';
 
 type RouterOutputs = inferRouterOutputs<TRPCRouter>;
 export type MisconfigurationTarget = RouterOutputs['measurementRules']['getMisconfigurationTargets'][number];
@@ -41,35 +40,6 @@ export const latestReasonOf = (sources: ReadonlyArray<{ reason: string | null, e
   return latest?.reason ?? null;
 };
 
-interface TestedFinding {
-  misconfigurationCheck: string | null,
-  sourceScenarioId: string | null,
-  sourceSimulationId: string | null,
-  sourceInjectId: string | null,
-  sources: ReadonlyArray<{ source: string | null, sourceFindingId: string | null, externalReference: string | null, openaevTenantId: string | null }>,
-}
-
-/** The OpenAEV objects of the test behind a finding, read from its first source. */
-export const testLinksOf = (finding: TestedFinding, openaevUrl: string | null): ExternalFindingLinks => {
-  // Sources come back oldest-first, so the one read does not change between two identical requests.
-  const primarySource = finding.sources.at(0) ?? null;
-  return buildLinks({
-    connectorSource: primarySource?.source ?? null,
-    sourceScenarioId: finding.sourceScenarioId,
-    sourceSimulationId: finding.sourceSimulationId,
-    sourceInjectId: finding.sourceInjectId,
-    sourceFindingId: primarySource?.sourceFindingId ?? null,
-    externalReference: primarySource?.externalReference ?? null,
-    openaevUrl,
-    openaevTenantId: primarySource?.openaevTenantId ?? null,
-    subSource: finding.misconfigurationCheck,
-  });
-};
-
-/** The most precise OpenAEV object the test can be opened at: the inject, then what it ran in. */
-export const testLinkOf = (links: ExternalFindingLinks): string | null =>
-  links.inject ?? links.simulation ?? links.scenario ?? links.finding ?? null;
-
-/** Where the test is launched again: its scenario, else the simulation, else the atomic testing itself. */
-export const rerunLinkOf = (links: ExternalFindingLinks): string | null =>
-  links.scenario ?? links.simulation ?? links.inject ?? null;
+/** The result of a test at its source: the link of the first source that carries a web address. */
+export const testLinkOf = (sources: ReadonlyArray<{ link: string | null }>): string | null =>
+  sources.reduce<string | null>((found, source) => found ?? sourceLinkOf(source.link), null);

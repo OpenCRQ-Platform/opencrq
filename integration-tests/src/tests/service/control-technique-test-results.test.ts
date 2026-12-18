@@ -73,7 +73,6 @@ const insertResult = async ({
     securityPlatformType,
     sourceScenarioId,
     sourceScenarioName: 'Endpoint drill',
-    sourceSimulationId: 'simulation-1',
     evaluatedAt: at,
   });
   await insertSyncedVerdict(id, held ? 'dismissed' : 'applicable', at, { scope });

@@ -12,6 +12,8 @@ import {
   OPENAEV_STREAMS,
   openaevAssets,
   openaevAttackObservations,
+  openaevCheckRuns,
+  openaevPendingLinks,
   openaevScanMeasurements,
   openaevSyncStreams,
   TLS_PQC_STREAM,
@@ -21,25 +23,24 @@ import {
  * Whether a scan measurement counts for patch management: a vulnerability scanner reported it,
  * whatever scenario ran it, and it is no check's expectation. A check such as the post-quantum one
  * registers as a vulnerability scanner too, and its VULNERABILITY expectation says nothing of
- * patching: the inject that raised it wrote the check's verdicts. A measurement that names no inject
+ * patching: the inject that raised it is one of the check's runs. A measurement that names no inject
  * is told apart by its run and asset.
  */
 const countsForPatch = (
   { db, views }: Pick<RepositoryContext, 'db' | 'views'>,
   scans: RepositoryContext['views']['openaevScanMeasurements'],
 ) => {
-  const checkVerdicts = (match: SQL) => db
+  const checkRuns = (match: SQL) => db
     .select({ one: sql`1` })
-    .from(views.assetEvidenceVerdicts)
-    .innerJoin(views.assetEvidence, eq(views.assetEvidence.id, views.assetEvidenceVerdicts.assetEvidenceId))
-    .where(and(match, isNotNull(views.assetEvidence.misconfigurationCheck)));
+    .from(views.openaevCheckRuns)
+    .where(match);
   return and(
     arrayContains(scans.platformTypes, [VULNERABILITY_SCANNER_PLATFORM_TYPE]),
     or(
-      and(isNotNull(scans.injectId), notExists(checkVerdicts(sql`${views.assetEvidenceVerdicts.sourceInjectId} = ${scans.injectId}`))),
-      and(isNull(scans.injectId), notExists(checkVerdicts(and(
-        sql`${views.assetEvidenceVerdicts.sourceSimulationId} = ${scans.simulationId}`,
-        sql`${views.assetEvidence.supportingAssetId} = ${scans.supportingAssetId}`,
+      and(isNotNull(scans.injectId), notExists(checkRuns(sql`${views.openaevCheckRuns.injectId} = ${scans.injectId}`))),
+      and(isNull(scans.injectId), notExists(checkRuns(and(
+        sql`${views.openaevCheckRuns.simulationId} = ${scans.simulationId}`,
+        sql`${views.openaevCheckRuns.supportingAssetId} = ${scans.supportingAssetId}`,
       )!))),
     ),
   );
@@ -86,6 +87,13 @@ export interface EvidenceWrittenEntry {
 }
 
 /** One finished vulnerability scan of a supporting asset, as the sync writes it. */
+/** One OpenAEV run that tested a check or reported a weakness on an asset (`openaevCheckRuns`). */
+export interface CheckRunInput {
+  supportingAssetId: string,
+  injectId: string | null,
+  simulationId: string | null,
+}
+
 export interface ScanMeasurementInput {
   supportingAssetId: string,
   scenarioId: string,
@@ -642,7 +650,44 @@ export const openaevConnectorRepository = defineRepository({
     await db.delete(openaevAttackObservations).where(eq(openaevAttackObservations.connectorId, connectorId));
   },
 
+  /** A page of the observations of this connector still waiting for their link, oldest key first. */
+  findPendingLinks: ({ db, views }, connectorId: string, limit: number) =>
+    db.select({
+      assetEvidenceSourceId: views.openaevPendingLinks.assetEvidenceSourceId,
+      openaevTenantId: views.openaevPendingLinks.openaevTenantId,
+      injectId: views.openaevPendingLinks.injectId,
+      simulationId: views.openaevPendingLinks.simulationId,
+      findingId: views.openaevPendingLinks.findingId,
+      findingsTab: views.openaevPendingLinks.findingsTab,
+    })
+      .from(views.openaevPendingLinks)
+      .where(eq(views.openaevPendingLinks.connectorId, connectorId))
+      .orderBy(asc(views.openaevPendingLinks.assetEvidenceSourceId))
+      .limit(limit),
+
+  deletePendingLinks: async ({ db }, connectorId: string, assetEvidenceSourceIds: ReadonlyArray<string>): Promise<void> => {
+    if (assetEvidenceSourceIds.length === 0) {
+      return;
+    }
+    await db.delete(openaevPendingLinks).where(and(
+      eq(openaevPendingLinks.connectorId, connectorId),
+      inArray(openaevPendingLinks.assetEvidenceSourceId, [...assetEvidenceSourceIds]),
+    ));
+  },
+
+  /** Records each run once; a run already recorded is left as it is. */
+  insertCheckRuns: async ({ db }, tenantId: string, connectorId: string, runs: ReadonlyArray<CheckRunInput>): Promise<void> => {
+    const named = runs.filter((run) => run.injectId !== null || run.simulationId !== null);
+    for (const chunk of chunked(named, UPSERT_CHUNK_SIZE)) {
+      await db.insert(openaevCheckRuns)
+        .values(chunk.map((run) => ({ ...run, tenantId, connectorId })))
+        .onConflictDoNothing();
+    }
+  },
+
   deleteConnectorState: async ({ db }, connectorId: string): Promise<void> => {
+    await db.delete(openaevCheckRuns).where(eq(openaevCheckRuns.connectorId, connectorId));
+    await db.delete(openaevPendingLinks).where(eq(openaevPendingLinks.connectorId, connectorId));
     await db.delete(openaevSyncStreams).where(eq(openaevSyncStreams.connectorId, connectorId));
     await db.delete(openaevAttackObservations).where(eq(openaevAttackObservations.connectorId, connectorId));
     await db.delete(openaevAssets).where(eq(openaevAssets.connectorId, connectorId));

@@ -2,6 +2,7 @@ import type { EventOrigin, MisconfigurationKind } from '@app/module';
 import { assetEvidence, assetEvidenceSourceMetadata, assetEvidenceSources, assetEvidenceVerdicts, supportingAssetSources } from '@app/module';
 import type { OpenaevExecutionTrace, OpenaevInjectDetail, OpenaevInjectFinding, OpenaevInjectStatus } from '@app/back/src/features/openaev-sync/openaev-tls-pqc';
 import type { OpenaevTlsPqcClient } from '@app/back/src/features/openaev-sync/openaev-tls-pqc-client';
+import { openaevLinker } from '@app/back/src/features/openaev-sync/openaev-mapping-utils';
 import { OpenaevNotFoundError } from '@app/back/src/features/openaev-sync/openaev-api-client';
 import { syncTlsPqcChecks } from '@app/back/src/features/openaev-sync/openaev-tls-pqc-phase';
 import { and, asc, eq, isNotNull, sql } from 'drizzle-orm';
@@ -135,6 +136,7 @@ describe('OpenAEV tls-pqc checks', () => {
       svc: services.withOrigin(connectorOrigin),
       connectorId,
       openaevTenantId: 'oaev-tenant',
+      linkTo: openaevLinker('https://openaev.test', 'oaev-tenant'),
       assetIdMap: inventory.assetIdMap ?? knownAssets(),
       ensureInventory: inventory.ensureInventory ?? (() => Promise.resolve(null)),
       signal: new AbortController().signal,
@@ -153,7 +155,7 @@ describe('OpenAEV tls-pqc checks', () => {
 
   /** The runs of one check of an asset on one port, oldest first. */
   const runsOf = async (supportingAssetId: string, kind: MisconfigurationKind, port: number) => db
-    .select({ injectId: assetEvidenceVerdicts.sourceInjectId, isExposed: assetEvidenceVerdicts.isExposed })
+    .select({ isExposed: assetEvidenceVerdicts.isExposed })
     .from(assetEvidenceVerdicts)
     .innerJoin(assetEvidence, eq(assetEvidence.id, assetEvidenceVerdicts.assetEvidenceId))
     .innerJoin(assetEvidenceSources, and(
@@ -251,7 +253,7 @@ describe('OpenAEV tls-pqc checks', () => {
     await sync(fakeOpenaev([check('inject-1', hoursAgo(3), { assets: ['oaev-portal'] }, [finding(['oaev-portal'], NO_HYBRID)], undefined, [endpoint('oaev-portal', 443, { hybrid_pqc: false })])]));
     await sync(fakeOpenaev([check('inject-2', hoursAgo(1), { assets: ['oaev-portal'] }, [], undefined, [endpoint('oaev-portal', 443)])]));
 
-    expect(await runsOf(portalId, 'no_hybrid_key_exchange', 443)).toEqual([{ injectId: 'inject-1', isExposed: true }, { injectId: 'inject-2', isExposed: false }]);
+    expect(await runsOf(portalId, 'no_hybrid_key_exchange', 443)).toEqual([{ isExposed: true }, { isExposed: false }]);
     const [hybrid] = await db.select({ id: assetEvidence.id }).from(assetEvidence)
       .where(and(eq(assetEvidence.supportingAssetId, portalId), eq(assetEvidence.misconfigurationKind, 'no_hybrid_key_exchange')));
     const detail = await services.withOrigin(adminOrigin).supportingAssets.getEvidenceDetail(hybrid.id);
@@ -263,7 +265,7 @@ describe('OpenAEV tls-pqc checks', () => {
     await sync(fakeOpenaev([check('inject-1', hoursAgo(3), { assets: ['oaev-portal'] }, [], undefined, [endpoint('oaev-portal', 443)])]));
     await sync(fakeOpenaev([check('inject-2', hoursAgo(1), { assets: ['oaev-portal'] }, [], undefined, [endpoint('oaev-portal', 443)])]));
 
-    expect(await runsOf(portalId, 'no_tls13', 443)).toEqual([{ injectId: 'inject-1', isExposed: false }, { injectId: 'inject-2', isExposed: false }]);
+    expect(await runsOf(portalId, 'no_tls13', 443)).toEqual([{ isExposed: false }, { isExposed: false }]);
   });
 
   it('leaves the checks of a port the run could not reach, and of an asset it skipped, as they were', async () => {
@@ -278,8 +280,8 @@ describe('OpenAEV tls-pqc checks', () => {
     ])]));
 
     expect((await checksOf(portalId)).filter((state) => state.startsWith('no_hybrid'))).toEqual(['no_hybrid_key_exchange:443 dismissed', 'no_hybrid_key_exchange:993 applicable']);
-    expect(await runsOf(portalId, 'no_hybrid_key_exchange', 993)).toEqual([{ injectId: 'inject-1', isExposed: true }]);
-    expect(await runsOf(mailId, 'no_hybrid_key_exchange', 443)).toEqual([{ injectId: 'inject-1', isExposed: false }]);
+    expect(await runsOf(portalId, 'no_hybrid_key_exchange', 993)).toEqual([{ isExposed: true }]);
+    expect(await runsOf(mailId, 'no_hybrid_key_exchange', 443)).toEqual([{ isExposed: false }]);
   });
 
   it('leaves the transition floor of a port whose certificate the run reports weak as it was', async () => {
@@ -298,7 +300,7 @@ describe('OpenAEV tls-pqc checks', () => {
       assetId: portalId,
       observedAt: migratedAt,
       scope: 'tls-pqc:oaev-portal',
-      provenance: { inject: 'inject-migrated' },
+      provenance: { link: 'https://openaev.test/injects/inject-migrated' },
       kind: 'no_hybrid_key_exchange',
       port: null,
       failed: true,
@@ -319,7 +321,7 @@ describe('OpenAEV tls-pqc checks', () => {
       assetId: portalId,
       observedAt: hoursAgo(48),
       scope: 'tls-pqc:oaev-portal',
-      provenance: { inject: 'inject-migrated' },
+      provenance: { link: 'https://openaev.test/injects/inject-migrated' },
       kind: 'no_hybrid_key_exchange',
       port: null,
       failed: false,
@@ -377,7 +379,7 @@ describe('OpenAEV tls-pqc checks', () => {
     const [misconfiguration] = await db.select({ id: assetEvidence.id }).from(assetEvidence)
       .where(and(eq(assetEvidence.supportingAssetId, portalId), isNotNull(assetEvidence.misconfigurationKind)));
     const detail = await services.withOrigin(adminOrigin).supportingAssets.getEvidenceDetail(misconfiguration.id);
-    expect(detail?.sources).toEqual([expect.objectContaining({ connectorId, openaevTenantId: 'oaev-tenant' })]);
+    expect(detail?.sources).toEqual([expect.objectContaining({ connectorId, link: expect.stringContaining('/oaev-tenant/admin/') })]);
   });
 
   it('shows the result of a control on an asset to its own tenant only', async () => {
@@ -401,13 +403,21 @@ describe('OpenAEV tls-pqc checks', () => {
     expect(await definitionMappingState()).toEqual(mapping);
   });
 
-  it('should name the simulation in the history line of a check, passed or failed, as a technique test does', async () => {
+  it('should link every observation of a check to the page of its inject, in its simulation when it ran in one', async () => {
     const inject = check('inject-1', hoursAgo(1), { assets: ['oaev-portal'] }, [finding(['oaev-portal'], NO_TLS13)], undefined, [endpoint('oaev-portal', 443, { accepted_versions: ['TLSv1.2'] })]);
-    await sync(fakeOpenaev([{ ...inject, inject: { ...inject.inject, inject_exercise: 'simulation-1' }, simulation: { id: 'simulation-1', name: 'Weekly TLS run' } }]));
-    const lineOf = async (kind: MisconfigurationKind) => (await services.withOrigin(adminOrigin).supportingAssets.getEvidenceDetail(await findingOf(portalId, kind)))?.history.at(-1)?.reason;
+    const atomic = check('inject-2', hoursAgo(2), { assets: ['oaev-mail'] }, [], undefined, [endpoint('oaev-mail', 443)]);
+    await sync(fakeOpenaev([
+      { ...inject, inject: { ...inject.inject, inject_exercise: 'simulation-1' }, simulation: { id: 'simulation-1', name: 'Weekly TLS run' } },
+      atomic,
+    ]));
+    const linksOf = async (supportingAssetId: string) => (await db
+      .select({ link: assetEvidenceSources.link })
+      .from(assetEvidenceSources)
+      .innerJoin(assetEvidence, eq(assetEvidence.id, assetEvidenceSources.assetEvidenceId))
+      .where(eq(assetEvidence.supportingAssetId, supportingAssetId))).map(({ link }) => link);
 
-    expect(await lineOf('no_tls13')).toBe('portal.example:443: TLS 1.3 not supported in simulation Weekly TLS run');
-    expect(await lineOf('no_hybrid_key_exchange')).toBe('Hybrid key exchange on port 443 in simulation Weekly TLS run');
+    expect(new Set(await linksOf(portalId))).toEqual(new Set(['https://openaev.test/oaev-tenant/admin/simulations/simulation-1/injects/inject-1']));
+    expect(new Set(await linksOf(mailId))).toEqual(new Set(['https://openaev.test/oaev-tenant/admin/atomic_testings/inject-2']));
   });
 
   describe('an asset OpenCRQ does not know', () => {
@@ -429,19 +439,19 @@ describe('OpenAEV tls-pqc checks', () => {
       });
 
       expect(inventories).toBe(1);
-      expect(await runsOf(mailId, 'no_tls13', 443)).toEqual([{ injectId: 'inject-1', isExposed: false }]);
+      expect(await runsOf(mailId, 'no_tls13', 443)).toEqual([{ isExposed: false }]);
     });
 
     it('should file a run left out at the next reading once its asset is known, filing nothing twice on the others', async () => {
       const openaev = fakeOpenaev([portalAndMail(hoursAgo(1))]);
       await sync(openaev, { assetIdMap: withoutMail() });
-      expect(await runsOf(portalId, 'no_tls13', 443)).toEqual([{ injectId: 'inject-1', isExposed: false }]);
+      expect(await runsOf(portalId, 'no_tls13', 443)).toEqual([{ isExposed: false }]);
       expect(await checksOf(mailId)).toEqual([]);
 
       await sync(openaev);
 
-      expect(await runsOf(mailId, 'no_tls13', 443)).toEqual([{ injectId: 'inject-1', isExposed: false }]);
-      expect(await runsOf(portalId, 'no_tls13', 443)).toEqual([{ injectId: 'inject-1', isExposed: false }]);
+      expect(await runsOf(mailId, 'no_tls13', 443)).toEqual([{ isExposed: false }]);
+      expect(await runsOf(portalId, 'no_tls13', 443)).toEqual([{ isExposed: false }]);
     });
 
     it('should file once a run left out at one reading, its asset still unknown at the next, known three readings later', async () => {
@@ -461,8 +471,8 @@ describe('OpenAEV tls-pqc checks', () => {
 
       await sync(openaev);
 
-      expect(await runsOf(mailId, 'no_tls13', 443)).toEqual([{ injectId: 'inject-1', isExposed: false }]);
-      expect(await runsOf(portalId, 'no_tls13', 443)).toEqual([{ injectId: 'inject-1', isExposed: false }]);
+      expect(await runsOf(mailId, 'no_tls13', 443)).toEqual([{ isExposed: false }]);
+      expect(await runsOf(portalId, 'no_tls13', 443)).toEqual([{ isExposed: false }]);
       expect(await readingState()).toMatchObject({ leftOutInjectIds: [], refusedAssetIds: [] });
     });
 
@@ -470,11 +480,11 @@ describe('OpenAEV tls-pqc checks', () => {
       const openaev = fakeOpenaev([portalAndMail(hoursAgo(1))]);
 
       await sync(openaev, { assetIdMap: withoutMail(), ensureInventory: () => Promise.reject(new Error('OpenAEV answered 502')) });
-      expect(await runsOf(portalId, 'no_tls13', 443)).toEqual([{ injectId: 'inject-1', isExposed: false }]);
+      expect(await runsOf(portalId, 'no_tls13', 443)).toEqual([{ isExposed: false }]);
       expect(await readingState()).toMatchObject({ leftOutInjectIds: ['inject-1'], refusedAssetIds: [], inventoryAskedAt: null });
 
       await sync(openaev, { assetIdMap: withoutMail(), ensureInventory: () => Promise.resolve(knownAssets()) });
-      expect(await runsOf(mailId, 'no_tls13', 443)).toEqual([{ injectId: 'inject-1', isExposed: false }]);
+      expect(await runsOf(mailId, 'no_tls13', 443)).toEqual([{ isExposed: false }]);
     });
   });
 
@@ -491,6 +501,6 @@ describe('OpenAEV tls-pqc checks', () => {
     await sync(openaev);
     await sync(openaev);
 
-    expect(await runsOf(portalId, 'no_tls13', 443)).toEqual([{ injectId: 'inject-1', isExposed: false }]);
+    expect(await runsOf(portalId, 'no_tls13', 443)).toEqual([{ isExposed: false }]);
   });
 });

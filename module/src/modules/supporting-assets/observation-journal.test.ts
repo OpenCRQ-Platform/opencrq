@@ -18,10 +18,8 @@ const said: JournaledObservation = {
   cvssScore: 7.5,
   remediation: 'Upgrade',
   tags: ['pci'],
-  reportingProduct: 'Scanner',
   reportedCweIds: ['CWE-79'],
-  sourceInjectorContractId: 'contract-1',
-  scenarioName: null,
+  campaignName: null,
 };
 
 const held: HeldObservation = { ...said, origin: 'connector', observedAt: new Date('2026-12-01T09:00:00Z'), createdBy: null };
@@ -56,10 +54,6 @@ describe('journalOfMessage', () => {
   it('writes nothing for an older message, and the changes of a newer one', () => {
     expect(journalOfMessage(held, { ...sent, cvssScore: 9.8, observedAt: new Date('2026-11-30T09:00:00Z') })).toEqual([]);
     expect(journalOfMessage(held, { ...sent, cvssScore: 9.8, observedAt: new Date('2026-12-02T09:00:00Z') }).map((line) => line.field)).toEqual(['cvss_score']);
-  });
-
-  it('keeps the injector contract held when a newer message names none', () => {
-    expect(journalOfMessage(held, { ...sent, sourceInjectorContractId: null, observedAt: new Date('2026-12-02T09:00:00Z') })).toEqual([]);
   });
 
   it('applies a report over a closing the statement wrote, whatever its date', () => {

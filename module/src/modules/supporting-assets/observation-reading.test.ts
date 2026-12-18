@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { observationScope } from './observation-reading';
 
 describe('observationScope', () => {
-  const observation = { origin: 'connector' as const, scope: '', createdByName: null, scopeAssetName: null, scenarioName: null };
+  const observation = { origin: 'connector' as const, scope: '', createdByName: null, scopeAssetName: null };
 
   it('names the person who added the finding by hand', () => {
     expect(observationScope({ ...observation, origin: 'manual', createdByName: 'Alex Martin' })).toBe('Alex Martin');
@@ -13,12 +13,7 @@ describe('observationScope', () => {
     expect(observationScope({ ...observation, scopeAssetName: 'CUST-API-01' })).toBe('CUST-API-01');
   });
 
-  it('names the scenario its own message named, whichever scenario the finding holds', () => {
-    expect(observationScope({ ...observation, scope: 'scn-1', scenarioName: 'Ransomware PME' })).toBe('Ransomware PME');
-    expect(observationScope({ ...observation, scope: 'scn-2', scenarioName: 'Credential theft' })).toBe('Credential theft');
-  });
-
-  it('keeps the scenario id when its message named no name', () => {
+  it('keeps a scope the asset does not name as the source stored it', () => {
     expect(observationScope({ ...observation, scope: 'scn-1' })).toBe('scn-1');
   });
 

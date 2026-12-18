@@ -157,7 +157,41 @@ describe('Observations posted by an outside source (HTTP)', () => {
     expect(await observationsOfAsset()).toEqual([{ source: 'acme', sourceFindingId: 'acme:m-1', status: 'open', origin: 'connector' }]);
   });
 
-  it('keeps every field of the latest message on its observation, the injector contract apart, of which an older message moves only the dates of first sighting and last report', async () => {
+  it.each([
+    ['a scenario', { scenario: 'Weekly drill' }],
+    ['a run', { run: 'run-1' }],
+    ['a run name', { runName: 'Spring drill' }],
+    ['an inject', { inject: 'inject-1' }],
+    ['an injector contract', { injectorContract: 'contract-a' }],
+    ['a reporting product', { product: 'Acme Scanner 4.2' }],
+  ])('refuses a message whose provenance names %s, and writes nothing for it', async (_name, provenance) => {
+    const { plainToken } = await register('acme');
+
+    const res = await post(plainToken, { messages: [cve('m-1'), { ...cve('m-2'), provenance }] });
+
+    expect(res.json()).toEqual({ answers: [
+      { id: 'm-1', outcome: 'accepted' },
+      { id: 'm-2', outcome: 'refused', reason: 'invalid_message' },
+    ] });
+    expect(await observationsOfAsset()).toEqual([{ source: 'acme', sourceFindingId: 'acme:m-1', status: 'open', origin: 'connector' }]);
+  });
+
+  it('stores the link a message carries and reads it back on the observation, as the finding sources and the observations list serve it', async () => {
+    const { plainToken } = await register('acme');
+    const link = 'https://scanner.example/findings/1';
+
+    await post(plainToken, { messages: [{ ...cve('m-1'), provenance: { link } }] });
+
+    const stored = await db.select({ sourceFindingId: assetEvidenceSources.sourceFindingId, link: assetEvidenceSources.link, evidenceId: assetEvidenceSources.assetEvidenceId })
+      .from(assetEvidenceSources).orderBy(asc(assetEvidenceSources.sourceFindingId));
+    expect(stored.map((row) => [row.sourceFindingId, row.link])).toEqual([['acme:m-1', link]]);
+    const read = await services.withOrigin(adminOrigin).supportingAssets.listEvidenceObservations(stored[0].evidenceId);
+    expect(read?.observations.map((observation) => observation.link)).toEqual([link]);
+    const detail = await services.withOrigin(adminOrigin).supportingAssets.getEvidenceDetail(stored[0].evidenceId);
+    expect(detail?.sources.map((source) => source.link)).toEqual([link]);
+  });
+
+  it('keeps every field of the latest message on its observation, of which an older message moves only the dates of first sighting and last report', async () => {
     const { plainToken } = await register('acme');
     const at = (minutes: number) => new Date(Date.UTC(2026, 11, 1, 12, minutes));
     const message = (minutes: number, sent: Partial<ObservationMessage>): ObservationMessage => ({ ...cveMessage({ id: 'm-1', assetId, observedAt: at(minutes), cve: CVE_ID }), ...sent });
@@ -167,7 +201,7 @@ describe('Observations posted by an outside source (HTTP)', () => {
       severity: { level: 'high', reported: 'Important', cvss: 8.1 },
       remediation: 'Upgrade httpd to 2.4.62.',
       tags: ['internet-facing', 'pci'],
-      provenance: { product: 'Acme Scanner 4.2', injectorContract: 'contract-a' },
+      provenance: { link: 'https://scanner.example/findings/1' },
       versions: { installed: '2.4.1' },
       software: [{ vendor: 'acme', name: 'httpd', version: '2.4.1' }],
       metadata: [
@@ -184,11 +218,10 @@ describe('Observations posted by an outside source (HTTP)', () => {
         cvssScore: assetEvidenceSources.cvssScore,
         remediation: assetEvidenceSources.remediation,
         tags: assetEvidenceSources.tags,
-        reportingProduct: assetEvidenceSources.reportingProduct,
+        link: assetEvidenceSources.link,
         scope: assetEvidenceSources.scope,
         subSource: assetEvidenceSources.subSource,
         readsVersion: assetEvidenceSources.readsVersion,
-        injectorContract: assetEvidenceSources.sourceInjectorContractId,
         firstSeenAt: assetEvidenceSources.firstSeenAt,
         lastReportedAt: assetEvidenceSources.lastReportedAt,
         updatedAt: assetEvidenceSources.updatedAt,
@@ -222,11 +255,10 @@ describe('Observations posted by an outside source (HTTP)', () => {
       cvssScore: 8.1,
       remediation: 'Upgrade httpd to 2.4.62.',
       tags: ['internet-facing', 'pci'],
-      reportingProduct: 'Acme Scanner 4.2',
+      link: 'https://scanner.example/findings/1',
       scope: 'web',
       subSource: 'acme-web',
       readsVersion: true,
-      injectorContract: 'contract-a',
       metadata: [
         { label: 'Port', value: '443', type: 'number' },
         { label: 'Protocol', value: 'tcp', type: 'text' },
@@ -266,11 +298,10 @@ describe('Observations posted by an outside source (HTTP)', () => {
       cvssScore: null,
       remediation: null,
       tags: null,
-      reportingProduct: null,
+      link: null,
       scope: '',
       subSource: null,
       readsVersion: false,
-      injectorContract: 'contract-a',
       metadata: [],
       software: [],
       effects: [],

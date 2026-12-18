@@ -139,7 +139,7 @@ const readRun = (): TlsPqcInjectRun => {
 };
 const run = readRun();
 
-const checksOf = (openaevAssetId: string) => buildTlsPqcMessages({ run, openaevAssetId, supportingAssetId: `sa-${openaevAssetId}` })
+const checksOf = (openaevAssetId: string) => buildTlsPqcMessages({ run, linkTo: () => null, openaevAssetId, supportingAssetId: `sa-${openaevAssetId}` })
   .map((message) => `${message.id.split(':')[2]}:${message.metadata?.find((entry) => entry.label === 'Port')?.value ?? ''} ${message.result === 'pass' ? 'passed' : 'failed'}`)
   .sort();
 

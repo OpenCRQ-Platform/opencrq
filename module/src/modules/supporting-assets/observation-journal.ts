@@ -11,8 +11,8 @@ import { originActor } from '../../security';
 import { supersedesObservation } from './observation-ordering';
 
 /**
- * What the journal keeps of an observation, with the name a line stores. The dates, and the run, its
- * name, the inject and the tool's reference of a test, move at every run and are left out.
+ * What the journal keeps of an observation, with the name a line stores. The dates and the link to
+ * the result at the source move at every run and are left out.
  */
 export const OBSERVATION_JOURNAL_FIELDS = {
   status: 'status',
@@ -29,10 +29,8 @@ export const OBSERVATION_JOURNAL_FIELDS = {
   cvssScore: 'cvss_score',
   remediation: 'remediation',
   tags: 'tags',
-  reportingProduct: 'reporting_product',
   reportedCweIds: 'reported_cwe_ids',
-  sourceInjectorContractId: 'source_injector_contract_id',
-  scenarioName: 'scenario_name',
+  campaignName: 'campaign_name',
 } as const;
 
 /** What an observation holds as a set of values, a line per value added or removed. */
@@ -132,8 +130,8 @@ export interface HeldObservation extends JournaledObservation {
 
 /**
  * Applies in memory the rule the source upsert (`upsertAssetEvidenceSourceBatch`) applies in SQL, and
- * must stay in step with it: a message naming no injector contract keeps the one held, and a newer
- * message of a person moves `created_by` to them, which a sender line keeps when nothing else changed.
+ * must stay in step with it: a newer message of a person moves `created_by` to them, which a sender
+ * line keeps when nothing else changed.
  */
 export const journalOfMessage = (
   held: HeldObservation | undefined,
@@ -145,7 +143,7 @@ export const journalOfMessage = (
   if (!supersedesObservation(sent, held)) {
     return [];
   }
-  const changes = journalChanges(held, { ...sent, sourceInjectorContractId: sent.sourceInjectorContractId ?? held.sourceInjectorContractId });
+  const changes = journalChanges(held, sent);
   return changes.length === 0 && sent.createdBy !== null && sent.createdBy !== held.createdBy ? [SENDER_LINE] : changes;
 };
 

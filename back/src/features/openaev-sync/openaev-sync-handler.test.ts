@@ -22,7 +22,7 @@ const {
   mockGetInventoryAssetIdMap,
   mockGetReportedOverviewFields,
   mockFindCveScopePairsSince,
-  mockFindEvidenceScopePairsForConnector,
+  mockFindEvidenceCampaignPairsForConnector,
   mockGetConnectorId,
   mockGetIntegrationSettings,
   mockMarkSynced,
@@ -39,6 +39,9 @@ const {
   mockListUnreportedAssets,
   mockPruneAssets,
   mockRetireConnectorSources,
+  mockFindPendingLinks,
+  mockClearPendingLinks,
+  mockFillObservationLinks,
   mockWithOrigin,
   mockSyncMarkingDefinitions,
   mockCreateOpenaevClient,
@@ -58,7 +61,10 @@ const {
   const getInventoryAssetIdMap = vi.fn().mockResolvedValue(new Map());
   const getReportedOverviewFields = vi.fn().mockResolvedValue(new Map());
   const findCveScopePairsSince = vi.fn().mockResolvedValue([]);
-  const findEvidenceScopePairsForConnector = vi.fn().mockResolvedValue([]);
+  const findEvidenceCampaignPairsForConnector = vi.fn().mockResolvedValue([]);
+  const findPendingLinks = vi.fn().mockResolvedValue([]);
+  const clearPendingLinks = vi.fn().mockResolvedValue(undefined);
+  const fillObservationLinks = vi.fn().mockResolvedValue(undefined);
   const retireConnectorSources = vi.fn().mockResolvedValue({ sources: 0, assets: 0 });
   const getConnectorId = vi.fn().mockResolvedValue('connector-id-abc');
   const getIntegrationSettings = vi.fn().mockResolvedValue({ lastReportedAt: null });
@@ -104,8 +110,9 @@ const {
       getInventoryAssetIdMap,
       getReportedOverviewFields,
       findCveScopePairsSince,
-      findEvidenceScopePairsForConnector,
+      findEvidenceCampaignPairsForConnector,
       retireConnectorSources,
+      fillObservationLinks,
     },
     openaevConnector: {
       upsertAssets: upsertOpenaevAssets,
@@ -119,6 +126,8 @@ const {
       getStreamStates,
       listUnreportedAssets,
       pruneAssets,
+      findPendingLinks,
+      clearPendingLinks,
     },
   });
 
@@ -131,7 +140,7 @@ const {
     mockGetInventoryAssetIdMap: getInventoryAssetIdMap,
     mockGetReportedOverviewFields: getReportedOverviewFields,
     mockFindCveScopePairsSince: findCveScopePairsSince,
-    mockFindEvidenceScopePairsForConnector: findEvidenceScopePairsForConnector,
+    mockFindEvidenceCampaignPairsForConnector: findEvidenceCampaignPairsForConnector,
     mockGetConnectorId: getConnectorId,
     mockGetIntegrationSettings: getIntegrationSettings,
     mockMarkSynced: markSynced,
@@ -148,6 +157,9 @@ const {
     mockListUnreportedAssets: listUnreportedAssets,
     mockPruneAssets: pruneAssets,
     mockRetireConnectorSources: retireConnectorSources,
+    mockFindPendingLinks: findPendingLinks,
+    mockClearPendingLinks: clearPendingLinks,
+    mockFillObservationLinks: fillObservationLinks,
     mockWithOrigin: withOrigin,
     mockSyncMarkingDefinitions: syncMarkingDefinitions,
     mockCreateOpenaevClient: createOpenaevClient,
@@ -198,6 +210,9 @@ vi.mock('@app/module', async (importOriginal) => {
 });
 
 vi.mock('../../engines/db', () => ({ dbEngine: { db: {} } }));
+
+const { mockResolveBrowserUrl } = vi.hoisted(() => ({ mockResolveBrowserUrl: vi.fn() }));
+vi.mock('../app-router/xtm/public-product-urls', () => ({ publicProductUrls: { resolve: mockResolveBrowserUrl } }));
 
 vi.mock('../../utils', async (importOriginal) => ({
   ...(await importOriginal<typeof Utils>()),
@@ -362,10 +377,12 @@ describe('openaevSyncHandler', () => {
     mockReadMarkingFeature.mockResolvedValue({ active: true });
     mockSyncMarkingDefinitions.mockResolvedValue({ synced: 0, skipped: 0 });
     mockGetConnectorId.mockResolvedValue('connector-id-abc');
+    mockResolveBrowserUrl.mockResolvedValue('https://openaev.example.com');
+    mockFindPendingLinks.mockResolvedValue([]);
     inventorySyncedHoursAgo(null);
     mockBulkUpsertAssets.mockResolvedValue(new Map([['asset-openaev-1', 'sa-uuid-1']]));
     mockFindCveScopePairsSince.mockResolvedValue([]);
-    mockFindEvidenceScopePairsForConnector.mockResolvedValue([]);
+    mockFindEvidenceCampaignPairsForConnector.mockResolvedValue([]);
     mockUpsertTagVocabulary.mockResolvedValue(new Map());
     mockSetAssetTags.mockResolvedValue(undefined);
     mockGetInventoryAssetIdMap.mockResolvedValue(new Map([['asset-openaev-1', 'sa-uuid-1']]));
@@ -1709,7 +1726,7 @@ describe('openaevSyncHandler', () => {
         expect(mockRetireAttackEvidence.mock.calls[1][0]).toMatchObject({
           connectorId: 'connector-id-abc',
           mirrorPairs: [{ sourceAssetId: 'asset-of-oa-tenant-2', scenarioId: 'scenario-1' }],
-          extraScopePairs: [],
+          extraCampaignPairs: [],
         });
         expect(mockFindCveScopePairsSince).toHaveBeenCalledWith('connector-id-abc', reconcileFrom, expect.anything());
         expect(mockRetireCveEvidence.mock.calls[0][0]).toMatchObject({ connectorId: 'connector-id-abc', enumeratedAt: reconcileFrom });
@@ -1792,7 +1809,7 @@ describe('openaevSyncHandler', () => {
 
         expect(mockDeleteObservationsNotReportedSince).not.toHaveBeenCalled();
         expect(mockListObservationPairs).not.toHaveBeenCalled();
-        expect(mockFindEvidenceScopePairsForConnector).not.toHaveBeenCalled();
+        expect(mockFindEvidenceCampaignPairsForConnector).not.toHaveBeenCalled();
         expect(mockRetireAttackEvidence).toHaveBeenCalledOnce();
         expect(mockRetireCveEvidence).toHaveBeenCalledOnce();
         expect(mockCompleteFullWalk).not.toHaveBeenCalled();
@@ -1829,7 +1846,7 @@ describe('openaevSyncHandler', () => {
         const registry = new Map([['asset-a', 'sa-a'], ['asset-b', 'sa-b']]);
         mockSyncObservationStreams.mockResolvedValueOnce({ ...noFullWalk, attack: readyWalk(walkStart) });
         mockListObservationPairs.mockResolvedValueOnce([{ sourceAssetId: 'asset-a', scenarioId: 'scenario-1' }]);
-        mockFindEvidenceScopePairsForConnector.mockResolvedValueOnce([{ supportingAssetId: 'sa-b', scope: 'scenario-2' }]);
+        mockFindEvidenceCampaignPairsForConnector.mockResolvedValueOnce([{ supportingAssetId: 'sa-b', campaignId: 'scenario-2' }]);
         mockGetInventoryAssetIdMap.mockResolvedValue(registry);
         mockDeleteObservationsNotReportedSince.mockImplementation(() => {
           callOrder.push('delete');
@@ -1857,23 +1874,23 @@ describe('openaevSyncHandler', () => {
           connectorId: 'connector-id-abc',
           assetIdMap: registry,
           mirrorPairs: [{ sourceAssetId: 'asset-a', scenarioId: 'scenario-1' }],
-          extraScopePairs: [{ supportingAssetId: 'sa-b', scope: 'scenario-2' }],
+          extraCampaignPairs: [{ supportingAssetId: 'sa-b', campaignId: 'scenario-2' }],
         });
         expect(mockListObservationPairs).toHaveBeenCalledWith('connector-id-abc');
-        expect(mockFindEvidenceScopePairsForConnector).toHaveBeenCalledWith('connector-id-abc');
+        expect(mockFindEvidenceCampaignPairsForConnector).toHaveBeenCalledWith('connector-id-abc');
         expect(mockListObservationPairsReportedSince).not.toHaveBeenCalled();
         expect(mockCompleteFullWalk).toHaveBeenCalledWith({ ...key('attack'), completedAt: expect.any(Date), ready: true });
       });
 
       describe('evidence with no mirror document', () => {
-        const extraPairs = [{ supportingAssetId: 'sa-a', scope: 'scenario-2' }, { supportingAssetId: 'sa-b', scope: 'scenario-2' }];
+        const extraPairs = [{ supportingAssetId: 'sa-a', campaignId: 'scenario-2' }, { supportingAssetId: 'sa-b', campaignId: 'scenario-2' }];
         const attackState = (openaevTenantId: string, lastFullWalkCompletedAt: Date | null, stream: 'attack' | 'vulnerability' = 'attack') =>
           ({ openaevTenantId, stream, lastFullWalkCompletedAt });
 
         beforeEach(() => {
           mockSyncObservationStreams.mockResolvedValueOnce({ ...noFullWalk, attack: readyWalk(walkStart) });
           mockGetInventoryAssetIdMap.mockResolvedValue(new Map([['asset-a', 'sa-a'], ['asset-b', 'sa-b']]));
-          mockFindEvidenceScopePairsForConnector.mockResolvedValueOnce(extraPairs);
+          mockFindEvidenceCampaignPairsForConnector.mockResolvedValueOnce(extraPairs);
           mockGetAssetTenantMap.mockResolvedValue(new Map([['asset-a', 'oa-tenant-1'], ['asset-b', 'oa-tenant-2']]));
         });
 
@@ -1882,7 +1899,7 @@ describe('openaevSyncHandler', () => {
 
           await openaevSyncHandler(makeCtx());
 
-          expect(mockRetireAttackEvidence.mock.calls[0][0].extraScopePairs).toEqual([{ supportingAssetId: 'sa-a', scope: 'scenario-2' }]);
+          expect(mockRetireAttackEvidence.mock.calls[0][0].extraCampaignPairs).toEqual([{ supportingAssetId: 'sa-a', campaignId: 'scenario-2' }]);
         });
 
         it('is judged on the assets of another tenant once its attack walk completed', async () => {
@@ -1891,7 +1908,7 @@ describe('openaevSyncHandler', () => {
           await openaevSyncHandler(makeCtx());
 
           expect(mockGetStreamStates).toHaveBeenCalledWith('connector-id-abc');
-          expect(mockRetireAttackEvidence.mock.calls[0][0].extraScopePairs).toEqual(extraPairs);
+          expect(mockRetireAttackEvidence.mock.calls[0][0].extraCampaignPairs).toEqual(extraPairs);
         });
 
         it('is not judged on the assets of a tenant whose attack walk never completed, nor on a completed vulnerability walk', async () => {
@@ -1902,7 +1919,7 @@ describe('openaevSyncHandler', () => {
 
           await openaevSyncHandler(makeCtx());
 
-          expect(mockRetireAttackEvidence.mock.calls[0][0].extraScopePairs).toEqual([{ supportingAssetId: 'sa-a', scope: 'scenario-2' }]);
+          expect(mockRetireAttackEvidence.mock.calls[0][0].extraCampaignPairs).toEqual([{ supportingAssetId: 'sa-a', campaignId: 'scenario-2' }]);
         });
 
         it('is not judged on an OpenCRQ asset one of whose OpenAEV assets belongs to a tenant with an incomplete mirror', async () => {
@@ -1911,7 +1928,7 @@ describe('openaevSyncHandler', () => {
 
           await openaevSyncHandler(makeCtx());
 
-          expect(mockRetireAttackEvidence.mock.calls[0][0].extraScopePairs).toEqual([{ supportingAssetId: 'sa-b', scope: 'scenario-2' }]);
+          expect(mockRetireAttackEvidence.mock.calls[0][0].extraCampaignPairs).toEqual([{ supportingAssetId: 'sa-b', campaignId: 'scenario-2' }]);
         });
 
         it('is not judged on an OpenAEV asset of unknown tenant while a tenant of the run is incomplete', async () => {
@@ -1923,7 +1940,7 @@ describe('openaevSyncHandler', () => {
 
           await openaevSyncHandler(makeCtx());
 
-          expect(mockRetireAttackEvidence.mock.calls[0][0].extraScopePairs).toEqual([{ supportingAssetId: 'sa-a', scope: 'scenario-2' }]);
+          expect(mockRetireAttackEvidence.mock.calls[0][0].extraCampaignPairs).toEqual([{ supportingAssetId: 'sa-a', campaignId: 'scenario-2' }]);
         });
 
         it('is judged on an OpenAEV asset of unknown tenant once every tenant of the run is complete', async () => {
@@ -1936,7 +1953,7 @@ describe('openaevSyncHandler', () => {
 
           await openaevSyncHandler(makeCtx());
 
-          expect(mockRetireAttackEvidence.mock.calls[0][0].extraScopePairs).toEqual(extraPairs);
+          expect(mockRetireAttackEvidence.mock.calls[0][0].extraCampaignPairs).toEqual(extraPairs);
         });
 
         it('drops the mirror pairs of an asset held by a tenant whose mirror is not complete, as for evidence', async () => {
@@ -1973,7 +1990,7 @@ describe('openaevSyncHandler', () => {
         expect(mockDeleteObservationsNotReportedSince).not.toHaveBeenCalled();
         expect(mockListObservationPairsReportedSince).toHaveBeenCalledWith({ connectorId: 'connector-id-abc', openaevTenantId: 'oa-tenant-1', since: reconcileFrom });
         expect(mockRetireAttackEvidence).toHaveBeenCalledOnce();
-        expect(mockRetireAttackEvidence.mock.calls[0][0]).toMatchObject({ extraScopePairs: [] });
+        expect(mockRetireAttackEvidence.mock.calls[0][0]).toMatchObject({ extraCampaignPairs: [] });
         expect(mockRetireCveEvidence).not.toHaveBeenCalled();
         expect(mockCompleteFullWalk).toHaveBeenCalledWith({ ...key('attack'), completedAt: expect.any(Date), ready: false });
         expect(mockCompleteFullWalk).toHaveBeenCalledWith({ ...key('vulnerability'), completedAt: expect.any(Date), ready: false });
@@ -2065,7 +2082,7 @@ describe('openaevSyncHandler', () => {
         expect(mockRetireAttackEvidence).toHaveBeenCalledOnce();
         expect(mockRetireAttackEvidence.mock.calls[0][0]).toMatchObject({
           mirrorPairs: [{ sourceAssetId: 'asset-a', scenarioId: 'scenario-1' }],
-          extraScopePairs: [],
+          extraCampaignPairs: [],
         });
         expect(mockRetireCveEvidence).toHaveBeenCalledOnce();
         expect(mockCompleteFullWalk).not.toHaveBeenCalled();
@@ -2286,6 +2303,51 @@ describe('openaevSyncHandler', () => {
 
         expect(mockRetireAttackEvidence).not.toHaveBeenCalled();
         expect(mockRetireCveEvidence).not.toHaveBeenCalled();
+      });
+    });
+  });
+
+  describe('links to OpenAEV', () => {
+    it('gives each phase a link builder on the browser URL of OpenAEV and the tenant it reads', async () => {
+      mockResolveBrowserUrl.mockResolvedValue('https://openaev.public.example.com/base');
+
+      await openaevSyncHandler(makeCtx());
+
+      expect(mockResolveBrowserUrl).toHaveBeenCalledWith('openaev', { url: 'https://openaev.example.com', token: 'test-token' });
+      const observationDeps: ObservationPhaseDeps = mockSyncObservationStreams.mock.calls[0][0];
+      expect(observationDeps.linkTo({ kind: 'finding', findingId: 'finding-1' })).toBe('https://openaev.public.example.com/base/oa-tenant-1/admin/findings?open=finding-1');
+      const tlsPqcDeps: { linkTo: ObservationPhaseDeps['linkTo'] } = mockSyncTlsPqcChecks.mock.calls[0][0];
+      expect(tlsPqcDeps.linkTo({ kind: 'simulation', simulationId: 'sim-1' })).toBe('https://openaev.public.example.com/base/oa-tenant-1/admin/simulations/sim-1');
+    });
+
+    describe('observations held from before a message carried one', () => {
+      const row = (overrides: Record<string, unknown> = {}) => ({
+        assetEvidenceSourceId: 'source-1', openaevTenantId: 'oa-tenant-1', injectId: 'inject-1', simulationId: 'sim-1', findingId: null, findingsTab: true, ...overrides,
+      });
+
+      it('writes the link of each page, clears the page, and reads again until none is left', async () => {
+        mockFindPendingLinks
+          .mockResolvedValueOnce([row(), row({ assetEvidenceSourceId: 'source-2', injectId: null, simulationId: null, findingId: null })])
+          .mockResolvedValueOnce([]);
+
+        await openaevSyncHandler(makeCtx());
+
+        expect(mockFindPendingLinks).toHaveBeenCalledWith({ connectorId: 'connector-id-abc', limit: 1000 });
+        expect(mockFillObservationLinks).toHaveBeenCalledWith({
+          connectorId: 'connector-id-abc',
+          links: [{ id: 'source-1', link: 'https://openaev.example.com/oa-tenant-1/admin/simulations/sim-1/injects/inject-1/findings' }],
+        });
+        expect(mockClearPendingLinks).toHaveBeenCalledWith({ connectorId: 'connector-id-abc', assetEvidenceSourceIds: ['source-1', 'source-2'] });
+      });
+
+      it('leaves the rows for a run that knows the browser URL when it is not known', async () => {
+        mockResolveBrowserUrl.mockResolvedValue(null);
+        mockFindPendingLinks.mockResolvedValue([row()]);
+
+        await openaevSyncHandler(makeCtx());
+
+        expect(mockFindPendingLinks).not.toHaveBeenCalled();
+        expect(mockClearPendingLinks).not.toHaveBeenCalled();
       });
     });
   });

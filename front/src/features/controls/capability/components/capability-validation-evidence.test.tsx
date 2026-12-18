@@ -81,9 +81,7 @@ const LINE: ValidationEvidenceLine = {
   function: 'prevent',
   scenarioId: 'scenario-1',
   scenarioName: 'Ransomware drill',
-  simulationId: 'simulation-1',
-  injectId: 'inject-1',
-  openaevTenantId: 'oa-tenant-1',
+  link: 'https://openaev.example.com/oa-tenant-1/admin/simulations/simulation-1/injects/inject-1/findings',
   securityPlatformType: 'EDR',
   verdict: 'validated',
   evaluatedAt: '2026-10-27T00:00:00.000Z',
@@ -98,12 +96,12 @@ const answer = (items: Array<ValidationEvidenceLine>, unfilteredTotal = items.le
 
 const LINES_PATH = 'controlValidation.listControlValidationEvidence';
 
-const evidence = (openaevUrl: string | null) => (
-  <CapabilityValidationEvidence capabilityId="00000000-0000-0000-0000-0000000000c1" securityPlatformFamilies={FAMILIES} openaevUrl={openaevUrl} />
+const evidence = () => (
+  <CapabilityValidationEvidence capabilityId="00000000-0000-0000-0000-0000000000c1" securityPlatformFamilies={FAMILIES} />
 );
 
-const renderEvidence = (lines: unknown = answer([LINE]), openaevUrl: string | null = null) => {
-  const rendered = renderWithTrpc(evidence(openaevUrl), {
+const renderEvidence = (lines: unknown = answer([LINE])) => {
+  const rendered = renderWithTrpc(evidence(), {
     answers: {
       [LINES_PATH]: lines,
       'controlValidation.listControlValidationEvidenceTechniques': TECHNIQUES,
@@ -128,17 +126,22 @@ describe('CapabilityValidationEvidence', () => {
     expect(detected?.className).toContain('text-feedback-error-primary');
   });
 
-  it('should open a line at the inject of its latest result, in its run, else at the run', async () => {
-    renderEvidence(answer([LINE, { ...LINE, function: 'detect', injectId: null }]), 'https://openaev.example.com');
+  it('should open a line at the link its result carries, and show nothing when it is null or not a web address', async () => {
+    renderEvidence(answer([
+      LINE,
+      { ...LINE, function: 'detect', link: null },
+      { ...LINE, function: 'prevent', scenarioId: 'scenario-2', link: 'javascript:alert(1)' },
+    ]));
 
     const links = await waitFor(() => {
-      const found = screen.getAllByTestId('row').map((row) => row.querySelector('[data-column="source"] a')?.getAttribute('href'));
-      expect(found).toHaveLength(2);
-      return found;
+      const rows = screen.getAllByTestId('row');
+      expect(rows).toHaveLength(3);
+      return rows.map((row) => row.querySelector('[data-column="source"] a')?.getAttribute('href') ?? null);
     });
     expect(links).toEqual([
       'https://openaev.example.com/oa-tenant-1/admin/simulations/simulation-1/injects/inject-1/findings',
-      'https://openaev.example.com/oa-tenant-1/admin/simulations/simulation-1',
+      null,
+      null,
     ]);
   });
 
@@ -182,7 +185,7 @@ describe('CapabilityValidationEvidence', () => {
     await waitFor(() => expect(askedInput()).toMatchObject({ page: 2 }));
 
     search = { result: 'contradicted' };
-    rerender(evidence(null));
+    rerender(evidence());
 
     await waitFor(() => expect(askedInput()).toMatchObject({ result: 'contradicted', page: 1 }));
   });

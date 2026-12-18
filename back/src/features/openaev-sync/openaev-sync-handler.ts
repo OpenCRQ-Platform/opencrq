@@ -7,6 +7,7 @@ import { dbEngine } from '../../engines/db';
 import { mapWithConcurrency } from '../../utils';
 import { createLogger } from '../../utils/logger';
 import { connectorSyncOrigin } from '../connector-sync-origin';
+import { publicProductUrls } from '../app-router/xtm/public-product-urls';
 import { createOpenaevClient, paginateAll } from './openaev-api-client';
 import { createOpenaevLegacyClient } from './legacy/openaev-legacy-client';
 import { createOpenaevTlsPqcClient } from './openaev-tls-pqc-client';
@@ -19,11 +20,13 @@ import {
   linkedPersonNameOf,
   mergeAiTargetDetail,
   mergeMachineDetail,
+  openaevLinker,
 } from './openaev-mapping-utils';
 import { DESCRIPTION_FETCH_BUDGET, descriptionBudgetShare, syncDescriptions } from './openaev-description-phase';
 import { syncAssetGroups } from './openaev-group-phase';
 import { syncAttackPaths } from './openaev-attack-path-phase';
 import { syncOpenaevMarkings } from './openaev-marking-phase';
+import { drainPendingLinks } from './openaev-pending-links';
 import { syncObservationStreams } from './openaev-observation-phase';
 import { onCompleteMirrors } from './openaev-reconciliation-scope';
 import { retireAttackEvidence, retireCveEvidence } from './openaev-retirement';
@@ -399,6 +402,10 @@ export const openaevSyncHandler: JobHandler<OpenaevSyncPayload, OpenaevSyncState
     }),
   });
 
+  // Resolved once the run knows it may read, so an account that may not reads nothing.
+  let browserUrl: string | null = null;
+  const linkerFor = (openaevTenantId: string) => openaevLinker(browserUrl, openaevTenantId);
+
   // A tenant whose checks cannot be read keeps its checks and reading state as they
   // are, without taking the rest of the run down: the next run reads the same window again.
   const syncTenantTlsPqcChecks = async (
@@ -407,7 +414,7 @@ export const openaevSyncHandler: JobHandler<OpenaevSyncPayload, OpenaevSyncState
     ensureInventory: () => Promise<ReadonlyMap<string, string> | null>,
   ): Promise<void> => {
     try {
-      const { written } = await syncTlsPqcChecks({ client: tlsPqcClient, svc, connectorId, openaevTenantId, assetIdMap, ensureInventory, signal: ctx.signal, now: () => new Date() });
+      const { written } = await syncTlsPqcChecks({ client: tlsPqcClient, svc, linkTo: linkerFor(openaevTenantId), connectorId, openaevTenantId, assetIdMap, ensureInventory, signal: ctx.signal, now: () => new Date() });
       findingCounts.written += written;
     } catch (err) {
       logFromError(err, 'OpenAEV tls-pqc checks could not be read, leaving the checks of this tenant untouched', { openaevTenantId });
@@ -418,19 +425,31 @@ export const openaevSyncHandler: JobHandler<OpenaevSyncPayload, OpenaevSyncState
     const openaevTenants = await client.listTenants();
     logTrace(`OpenAEV tenants: ${openaevTenants.length}`);
 
+    const resolveLinks = async (): Promise<void> => {
+      // `resolve` never rejects: a product it cannot ask answers with the connection URL.
+      browserUrl = await publicProductUrls.resolve('openaev', openaevConfig);
+      const drained = await drainPendingLinks(svc, connectorId, browserUrl);
+      if (drained > 0) {
+        logTrace('OpenAEV links written for observations held before they carried one', { observations: drained });
+      }
+    };
+
     // Fallback for an OpenAEV whose `BULK_SNAPSHOT_EXPORT` preview flag is off, to delete with
     // `legacy/` once none is. The flag is instance-wide, so one tenant's answer stands for
     // them all.
     if (openaevTenants.length > 0) {
       const probedTenantId = openaevTenants[0].tenant_id;
       if (await legacyClient.probeSnapshotExport(probedTenantId) === 'unavailable') {
+        await resolveLinks();
         logWarn('OpenAEV answers 404 on the snapshot routes, its BULK_SNAPSHOT_EXPORT preview feature is off: reading exercises and findings instead', { openaevTenantId: probedTenantId });
         // The legacy path runs the inventory of every tenant before its checks, so none is left to ask for.
         const syncLegacyTlsPqcChecks = (openaevTenantId: string, assetIdMap: ReadonlyMap<string, string>) => syncTenantTlsPqcChecks(openaevTenantId, assetIdMap, () => Promise.resolve(null));
-        await runLegacySync({ ctx, svc, inCveFindingsTransaction, connectorId, client: legacyClient, openaevTenants, buildTenantInventory, syncTenantDescriptions, syncTenantTlsPqcChecks: syncLegacyTlsPqcChecks });
+        await runLegacySync({ ctx, svc, inCveFindingsTransaction, connectorId, client: legacyClient, openaevTenants, linkerFor, buildTenantInventory, syncTenantDescriptions, syncTenantTlsPqcChecks: syncLegacyTlsPqcChecks });
         return;
       }
     }
+
+    await resolveLinks();
 
     // 1. Inventory, when due. `last_reported_at` is the end of the last inventory, so a connector
     // that never completed one, whose last is older than a day, or whose administrator asked for one
@@ -500,8 +519,8 @@ export const openaevSyncHandler: JobHandler<OpenaevSyncPayload, OpenaevSyncState
         client: {
           searchAttackObservations: client.searchAttackObservations,
           searchVulnerabilityObservations: client.searchVulnerabilityObservations,
-          searchSimulationInjects: tlsPqcClient.searchSimulationInjects,
         },
+        linkTo: linkerFor(openaevTenantId),
         svc,
         inCveFindingsTransaction,
         connectorId,
@@ -547,8 +566,8 @@ export const openaevSyncHandler: JobHandler<OpenaevSyncPayload, OpenaevSyncState
       const mirrorPairs = attackWalk?.ready
         ? await svc.openaevConnector.listObservationPairs(connectorId)
         : await svc.openaevConnector.listObservationPairsReportedSince({ connectorId, openaevTenantId, since: result.attack.reconcileFrom });
-      const evidenceScopePairs = attackWalk?.ready ? await svc.supportingAssets.findEvidenceScopePairsForConnector(connectorId) : [];
-      if (mirrorPairs.length > 0 || evidenceScopePairs.length > 0) {
+      const evidenceCampaignPairs = attackWalk?.ready ? await svc.supportingAssets.findEvidenceCampaignPairsForConnector(connectorId) : [];
+      if (mirrorPairs.length > 0 || evidenceCampaignPairs.length > 0) {
         const registry = await svc.supportingAssets.getInventoryAssetIdMap(connectorId);
         // Another tenant's mirror may be empty after a reset or a fallback run, or half read.
         const judgeable = onCompleteMirrors({
@@ -570,7 +589,7 @@ export const openaevSyncHandler: JobHandler<OpenaevSyncPayload, OpenaevSyncState
             const supportingAssetId = registry.get(pair.sourceAssetId);
             return supportingAssetId !== undefined && judgeable(supportingAssetId);
           }),
-          extraScopePairs: evidenceScopePairs.filter((pair) => judgeable(pair.supportingAssetId)),
+          extraCampaignPairs: evidenceCampaignPairs.filter((pair) => judgeable(pair.supportingAssetId)),
           now: () => new Date(),
         });
       }

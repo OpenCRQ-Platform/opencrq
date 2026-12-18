@@ -101,7 +101,6 @@ describe('OpenAEV snapshot sync against a fake OpenAEV', () => {
     state: string,
     reason: string | null,
     evaluatedAt: Date | null,
-    simulationId: string | null,
   }
 
   /** Every evidence of an asset, by `attackLabel` for a technique, by CVE identifier, or `weakness:<value>` for an OpenAEV weakness. */
@@ -119,7 +118,6 @@ describe('OpenAEV snapshot sync against a fake OpenAEV', () => {
         state: row.currentState ?? 'none',
         reason: row.stateReason,
         evaluatedAt: row.evaluatedAt,
-        simulationId: row.sourceSimulationId,
       },
     ]));
   };
@@ -237,11 +235,11 @@ describe('OpenAEV snapshot sync against a fake OpenAEV', () => {
       expect(fake.requestsTo('POST', '/snapshot/vulnerability-observations/search', OAEV_TENANT).map((request) => request.body)).toEqual([{ page_size: 1000 }]);
 
       const server1 = await evidenceOf('ep-1');
-      expect(server1.get(attackLabel('T1003'))).toMatchObject({ state: 'applicable', reason: 'Not detected by EDR in simulation Simulation sim-1' });
-      expect(server1.get(attackLabel('T1059', 'EDR', 'scn-1', 'prevention'))).toMatchObject({ state: 'applicable', reason: 'Not prevented by EDR in simulation Simulation sim-1' });
-      expect(server1.get(attackLabel('T1059', 'SIEM', 'scn-1', 'prevention'))).toMatchObject({ state: 'dismissed', reason: 'Prevented by SIEM in simulation Simulation sim-1' });
+      expect(server1.get(attackLabel('T1003'))).toMatchObject({ state: 'applicable', reason: 'Not detected by EDR in campaign Scenario scn-1' });
+      expect(server1.get(attackLabel('T1059', 'EDR', 'scn-1', 'prevention'))).toMatchObject({ state: 'applicable', reason: 'Not prevented by EDR in campaign Scenario scn-1' });
+      expect(server1.get(attackLabel('T1059', 'SIEM', 'scn-1', 'prevention'))).toMatchObject({ state: 'dismissed', reason: 'Prevented by SIEM in campaign Scenario scn-1' });
       expect(server1.get('CVE-2024-1111')).toMatchObject({ state: 'applicable' });
-      expect(await stateOf('ep-2', attackLabel('T1566'))).toEqual({ state: 'applicable', reason: 'Not detected by EDR in simulation Simulation sim-1' });
+      expect(await stateOf('ep-2', attackLabel('T1566'))).toEqual({ state: 'applicable', reason: 'Not detected by EDR in campaign Scenario scn-1' });
       // No watermark: a verdict older than a week is written all the same, with its own date.
       expect(server1.get(attackLabel('T1003'))?.evaluatedAt?.getTime()).toBeLessThan(daysAgo(19).getTime());
 
@@ -287,10 +285,10 @@ describe('OpenAEV snapshot sync against a fake OpenAEV', () => {
       main.putAttack(attackDoc({ technique: 'T1003', simulationId: 'sim-2', simulationStartDate: NEW_START }));
       await runSync();
 
-      expect(await stateOf('ep-1', attackLabel('T1003'))).toMatchObject({ state: 'applicable', reason: 'Not detected by EDR in simulation Simulation sim-1' });
+      expect(await stateOf('ep-1', attackLabel('T1003'))).toMatchObject({ state: 'applicable', reason: 'Not detected by EDR in campaign Scenario scn-1' });
       expect(await stateOf('ep-1', attackLabel('T1059'))).toEqual({ state: 'dismissed', reason: RETIRED });
       expect(await historyOf('ep-1', attackLabel('T1059'))).toEqual([
-        { state: 'applicable', reason: 'Not detected by EDR in simulation Simulation sim-1' },
+        { state: 'applicable', reason: 'Not detected by EDR in campaign Scenario scn-1' },
         { state: 'dismissed', reason: RETIRED },
       ]);
 
@@ -314,7 +312,7 @@ describe('OpenAEV snapshot sync against a fake OpenAEV', () => {
       main.putAttack(attackDoc({ technique: 'T1003', succeeded: ['EDR'], verifiedAt: new Date() }));
       await runSync();
 
-      expect(await stateOf('ep-1', attackLabel('T1003'))).toEqual({ state: 'dismissed', reason: 'Detected by EDR in simulation Simulation sim-1' });
+      expect(await stateOf('ep-1', attackLabel('T1003'))).toEqual({ state: 'dismissed', reason: 'Detected by EDR in campaign Scenario scn-1' });
       expect(await stateOf('ep-1', attackLabel('T1059'))).toMatchObject({ state: 'applicable' });
       expect(await historyOf('ep-1', attackLabel('T1059'))).toHaveLength(1);
       // Kept alive by the retirement rather than rewritten.
@@ -330,16 +328,14 @@ describe('OpenAEV snapshot sync against a fake OpenAEV', () => {
       main.putAttack(attackDoc({ technique: 'T1003', simulationId: 'sim-2', simulationStartDate: NEW_START, status: 'RUNNING', succeeded: ['EDR'] }));
       await runSync();
 
-      expect(await stateOf('ep-1', attackLabel('T1003'))).toEqual({ state: 'applicable', reason: 'Not detected by EDR in simulation Simulation sim-1' });
-      expect((await evidenceOf('ep-1')).get(attackLabel('T1003'))?.simulationId).toBe('sim-1');
+      expect(await stateOf('ep-1', attackLabel('T1003'))).toEqual({ state: 'applicable', reason: 'Not detected by EDR in campaign Scenario scn-1' });
       expect(await historyOf('ep-1', attackLabel('T1003'))).toHaveLength(1);
       expect((await mirrorRows()).map((row) => row.simulationStatus)).toEqual(['RUNNING']);
 
       main.putAttack(attackDoc({ technique: 'T1003', simulationId: 'sim-2', simulationStartDate: NEW_START, status: 'FINISHED', succeeded: ['EDR'] }));
       await runSync();
 
-      expect(await stateOf('ep-1', attackLabel('T1003'))).toEqual({ state: 'dismissed', reason: 'Detected by EDR in simulation Simulation sim-2' });
-      expect((await evidenceOf('ep-1')).get(attackLabel('T1003'))?.simulationId).toBe('sim-2');
+      expect(await stateOf('ep-1', attackLabel('T1003'))).toEqual({ state: 'dismissed', reason: 'Detected by EDR in campaign Scenario scn-1' });
       expect((await historyOf('ep-1', attackLabel('T1003'))).map((row) => row.state)).toEqual(['applicable', 'dismissed']);
       expect((await mirrorRows()).map((row) => row.simulationStatus)).toEqual(['FINISHED']);
     });
@@ -431,7 +427,7 @@ describe('OpenAEV snapshot sync against a fake OpenAEV', () => {
       main.putAttack(attackDoc({ technique: 'T1059', succeeded: ['EDR'], verifiedAt: new Date() }));
       await runSync();
 
-      expect(await stateOf('ep-1', attackLabel('T1059'))).toEqual({ state: 'dismissed', reason: 'Detected by EDR in simulation Simulation sim-1' });
+      expect(await stateOf('ep-1', attackLabel('T1059'))).toEqual({ state: 'dismissed', reason: 'Detected by EDR in campaign Scenario scn-1' });
       expect(await stateOf('ep-1', attackLabel('T1003', 'SIEM'))).toEqual({ state: 'dismissed', reason: RETIRED });
       expect(await historyOf('ep-1', attackLabel('T1003', 'SIEM'))).toHaveLength(2);
       expect(await stateOf('ep-1', attackLabel('T1003', 'EDR'))).toMatchObject({ state: 'applicable' });
@@ -503,7 +499,7 @@ describe('OpenAEV snapshot sync against a fake OpenAEV', () => {
       main.putAttack(attackDoc({ assetId: 'ep-1', technique: 'T1003', succeeded: ['EDR'], verifiedAt: new Date() }));
       await runSync();
 
-      expect(await stateOf('ep-1', attackLabel('T1003'))).toEqual({ state: 'dismissed', reason: 'Detected by EDR in simulation Simulation sim-1' });
+      expect(await stateOf('ep-1', attackLabel('T1003'))).toEqual({ state: 'dismissed', reason: 'Detected by EDR in campaign Scenario scn-1' });
       expect(await stateOf('ep-1', attackLabel('T1059'))).toMatchObject({ state: 'applicable' });
       expect(await historyOf('ep-1', attackLabel('T1059'))).toHaveLength(1);
     });

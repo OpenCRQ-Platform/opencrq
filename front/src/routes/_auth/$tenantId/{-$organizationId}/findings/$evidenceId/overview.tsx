@@ -14,8 +14,8 @@ import {
 } from '../../../../../../features/finding-detail';
 import { reportingSourceNamesOf } from '../../../../../../features/finding-detail/observations-utils';
 import { stateDurationLabel } from '../../../../../../features/finding-score';
-import { buildLinks } from '../../../../../../features/supporting-assets/connectors-utils';
 import { useTRPC } from '../../../../../../lib';
+import { sourceLinkOf } from '../../../../../../utils';
 
 const CveOverviewTab = () => {
   const trpc = useTRPC();
@@ -30,7 +30,6 @@ const CveOverviewTab = () => {
     { cveId: finding?.cveId ?? '' },
     { enabled: finding?.cveId != null },
   ));
-  const { data: connectorsStatus } = useQuery(trpc.integrations.getConnectorsStatus.queryOptions());
 
   if (!finding || !scored) {
     return null;
@@ -38,16 +37,6 @@ const CveOverviewTab = () => {
 
   // Sources come back oldest-first, so the one shown does not change between two identical requests.
   const primarySource = finding.sources.at(0) ?? null;
-  const externalLinks = buildLinks({
-    connectorSource: primarySource?.source ?? null,
-    sourceScenarioId: finding.sourceScenarioId,
-    sourceSimulationId: finding.sourceSimulationId,
-    sourceInjectId: finding.sourceInjectId,
-    sourceFindingId: primarySource?.sourceFindingId ?? null,
-    externalReference: primarySource?.externalReference ?? null,
-    openaevUrl: connectorsStatus?.openaev.url ?? null,
-    openaevTenantId: primarySource?.openaevTenantId ?? null,
-  });
 
   return (
     <div className="flex flex-col gap-5">
@@ -69,8 +58,8 @@ const CveOverviewTab = () => {
                 ? null
                 : groupAttackRows(scored.columns.techniques.rows),
             }}
-            sourceFindingId={primarySource?.externalReference ?? primarySource?.sourceFindingId ?? null}
-            sourceFindingUrl={externalLinks.finding ?? null}
+            sourceFindingId={primarySource?.sourceFindingId ?? null}
+            sourceFindingUrl={sourceLinkOf(primarySource?.link)}
           />
         )}
         <FindingInstanceCard

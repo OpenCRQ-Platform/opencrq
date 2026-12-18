@@ -1,10 +1,9 @@
-import type { AttackObservationMirror, EvidenceWrittenEntry, FullWalkTimestamps, ObservationAnswer, ObservationMessage, ObservationPair, OpenaevStream, ScanMeasurementInput } from '@app/module';
+import type { AttackObservationMirror, CheckRunInput, EvidenceWrittenEntry, FullWalkTimestamps, ObservationAnswer, ObservationMessage, ObservationPair, OpenaevStream, ScanMeasurementInput } from '@app/module';
 import { isFullWalkDue, tallyUnapplied } from '@app/module';
 import type { createOpenaevClient } from './openaev-api-client';
 import type { CveFindingsTransaction } from './cve-findings-transaction';
-import type { OpenaevTlsPqcClient } from './openaev-tls-pqc-client';
+import type { OpenaevLinker } from './openaev-mapping-utils';
 import type { AttackObservation, SnapshotPage, VulnerabilityObservation } from './openaev-types';
-import { mapWithConcurrency } from '../../utils';
 import { createLogger } from '../../utils/logger';
 import {
   buildAttackMessages,
@@ -12,16 +11,10 @@ import {
   buildVulnerabilityMessages,
   buildWeaknessMessages,
   cveIdentifierOfObservation,
-  injectorContractsOf,
-  simulationsOfInjects,
   weaknessOfObservation,
-  withInjectorContracts,
 } from './openaev-mapping-utils';
 
 const { logTrace } = createLogger({ feature: 'openaev-sync' });
-
-const MAX_INJECT_PAGES = 1_000;
-const FETCH_CONCURRENCY = 8;
 
 export type ObservationStreamState = FullWalkTimestamps & {
   openaevTenantId: string,
@@ -52,6 +45,7 @@ export interface ObservationPhaseServices {
     findCurrentObservations: (input: { connectorId: string, pairs: Array<ObservationPair> }) => Promise<Array<{ observationId: string }>>,
     markEvidenceWritten: (input: { connectorId: string, entries: Array<EvidenceWrittenEntry>, writtenAt: Date }) => Promise<void>,
     upsertScanMeasurements: (input: { connectorId: string, measurements: Array<ScanMeasurementInput> }) => Promise<void>,
+    recordCheckRuns: (input: { connectorId: string, runs: Array<CheckRunInput> }) => Promise<void>,
   },
   supportingAssets: {
     applyObservations: (connectorId: string, messages: ReadonlyArray<ObservationMessage>) => Promise<ReadonlyArray<{ answer: ObservationAnswer }>>,
@@ -70,8 +64,9 @@ export interface ObservationPhaseProgress {
 }
 
 export interface ObservationPhaseDeps {
-  client: Pick<ReturnType<typeof createOpenaevClient>, 'searchAttackObservations' | 'searchVulnerabilityObservations'>
-    & Pick<OpenaevTlsPqcClient, 'searchSimulationInjects'>,
+  client: Pick<ReturnType<typeof createOpenaevClient>, 'searchAttackObservations' | 'searchVulnerabilityObservations'>,
+  /** Builds the links of the results read in this OpenAEV tenant. */
+  linkTo: OpenaevLinker,
   svc: ObservationPhaseServices,
   inCveFindingsTransaction: CveFindingsTransaction,
   connectorId: string,
@@ -140,6 +135,19 @@ const toMirror = (observation: AttackObservation): AttackObservationMirror => {
   };
 };
 
+/** The simulations that reported a weakness on each asset, which `countsForPatch` sets apart from vulnerability scans. */
+const weaknessCheckRuns = (observations: ReadonlyArray<VulnerabilityObservation>, assetIdMap: ReadonlyMap<string, string>): Array<CheckRunInput> => {
+  const runs = new Map<string, CheckRunInput>();
+  for (const observation of observations) {
+    const supportingAssetId = assetIdMap.get(observation.asset_id);
+    if (supportingAssetId === undefined || observation.last_simulation_id === null || weaknessOfObservation(observation) === null) {
+      continue;
+    }
+    runs.set(`${supportingAssetId}\u0000${observation.last_simulation_id}`, { supportingAssetId, injectId: null, simulationId: observation.last_simulation_id });
+  }
+  return [...runs.values()];
+};
+
 /**
  * Reads the attack stream, then the vulnerability stream, of one OpenAEV tenant and writes what they
  * carry. A stream resumes from its stored cursor; it restarts from the beginning, as a full walk,
@@ -153,8 +161,6 @@ const toMirror = (observation: AttackObservation): AttackObservationMirror => {
  * a superseded document, such as an old one a full walk delivers again, writes nothing —
  * `evidence_written_at` and the platform types of the documents that produced evidence, then the
  * stream cursor. A crash between two of them redelivers the page, which every write tolerates.
- * Before the evidence is written, the inject search of each simulation it names is read once per
- * phase, for the injector contract of the inject behind each row.
  * An asset missing from the map triggers `ensureInventory` once per call and the page is resolved
  * again against the map it returns; an asset still missing afterwards is skipped, never holding the
  * cursor back. An abort stops the phase without reporting a walk as completed.
@@ -163,7 +169,7 @@ const toMirror = (observation: AttackObservation): AttackObservationMirror => {
  * the cursor on the last page written.
  */
 export const syncObservationStreams = async (deps: ObservationPhaseDeps): Promise<ObservationPhaseResult> => {
-  const { svc, client, connectorId, openaevTenantId, runStartedAt, signal, now, onProgress, inCveFindingsTransaction } = deps;
+  const { svc, client, linkTo, connectorId, openaevTenantId, runStartedAt, signal, now, onProgress, inCveFindingsTransaction } = deps;
   const assets = { map: deps.assetIdMap, inventoryRan: false };
   const counts: ObservationPhaseCounts = { read: 0, written: 0, skipped: 0 };
   const unapplied = new Map<string, number>();
@@ -179,39 +185,6 @@ export const syncObservationStreams = async (deps: ObservationPhaseDeps): Promis
       }
     }
     return assets.map;
-  };
-
-  // Kept for the whole phase: a full walk names the same simulations page after page.
-  const contractsBySimulation = new Map<string, ReadonlyMap<string, string>>();
-  const readInjectorContracts = async (simulationIds: ReadonlyArray<string>): Promise<void> => {
-    const unread = simulationIds.filter((simulationId) => !contractsBySimulation.has(simulationId));
-    await mapWithConcurrency(unread, FETCH_CONCURRENCY, async (simulationId) => {
-      const contracts = new Map<string, string>();
-      try {
-        for (let page = 0; page < MAX_INJECT_PAGES && !signal.aborted; page++) {
-          const result = await client.searchSimulationInjects(openaevTenantId, simulationId, page);
-          for (const [injectId, contractId] of injectorContractsOf(result.content)) {
-            contracts.set(injectId, contractId);
-          }
-          if (result.last || result.content.length === 0) {
-            break;
-          }
-        }
-      } catch (err) {
-        if (signal.aborted) {
-          throw err;
-        }
-        // The contract only enriches the evidence: a failed read leaves it empty until a later run.
-        logTrace('OpenAEV simulation injects unreadable, its evidence is written without injector contracts', {
-          openaevTenantId,
-          simulationId,
-          errorName: err instanceof Error ? err.name : typeof err,
-        });
-      }
-      if (!signal.aborted) {
-        contractsBySimulation.set(simulationId, contracts);
-      }
-    }, signal);
   };
 
   const writeAttackPage = async (observations: Array<AttackObservation>): Promise<boolean> => {
@@ -241,7 +214,7 @@ export const syncObservationStreams = async (deps: ObservationPhaseDeps): Promis
     const externalIds = [...new Set(observations.map((observation) => observation.attack_pattern_external_id))];
     const techniqueNames = await svc.mitreAttack.getTechniqueNamesByExternalIds(externalIds);
     const skippedTechniques = new Set<string>();
-    const uncontracted: Array<ObservationMessage> = [];
+    const evidenceRows: Array<ObservationMessage> = [];
     const written: Array<EvidenceWrittenEntry> = [];
     // One call per observation, so the observations that yield evidence are known without the
     // messages having to carry their origin.
@@ -251,20 +224,16 @@ export const syncObservationStreams = async (deps: ObservationPhaseDeps): Promis
       }
       const messages = buildAttackMessages({
         observations: [observation],
+        linkTo,
         assetIdMap,
         techniqueNames,
         onSkippedTechnique: (externalId) => skippedTechniques.add(externalId),
       });
       if (messages.length > 0) {
-        uncontracted.push(...messages);
+        evidenceRows.push(...messages);
         written.push({ observationId: observation.id, platformTypes: messages.flatMap((message) => message.tests?.defenceFamily ?? []) });
       }
     }
-    await readInjectorContracts(simulationsOfInjects(uncontracted));
-    if (signal.aborted) {
-      return false;
-    }
-    const evidenceRows = withInjectorContracts(uncontracted, contractsBySimulation);
     if (evidenceRows.length > 0) {
       tallyUnapplied(unapplied, await svc.supportingAssets.applyObservations(connectorId, evidenceRows));
       await svc.openaevConnector.markEvidenceWritten({ connectorId, entries: written, writtenAt: now() });
@@ -303,8 +272,9 @@ export const syncObservationStreams = async (deps: ObservationPhaseDeps): Promis
     const cveIds = [...new Set(usable.flatMap((observation) => cveIdentifierOfObservation(observation) ?? []))];
     counts.read += observations.length;
     // A weakness is a misconfiguration, never a CVE: it needs no CVE row, and is never scored.
-    const weaknessRows = buildWeaknessMessages({ observations: usable, assetIdMap });
+    const weaknessRows = buildWeaknessMessages({ observations: usable, linkTo, assetIdMap });
     if (weaknessRows.length > 0) {
+      await svc.openaevConnector.recordCheckRuns({ connectorId, runs: weaknessCheckRuns(usable, assetIdMap) });
       tallyUnapplied(unapplied, await svc.supportingAssets.applyObservations(connectorId, weaknessRows));
     }
     counts.written += weaknessRows.length;
@@ -318,7 +288,7 @@ export const syncObservationStreams = async (deps: ObservationPhaseDeps): Promis
       // The observations carry no CVSS or exploit data, so those fields stay null.
       await tx.cve.upsertCves(cveIds.map((cveId) => ({ cveId })));
       const heldCves = new Set((await tx.cve.getCveIdMap(cveIds)).keys());
-      const rows = buildVulnerabilityMessages({ observations: usable, heldCves, assetIdMap });
+      const rows = buildVulnerabilityMessages({ observations: usable, linkTo, heldCves, assetIdMap });
       if (rows.length > 0) {
         tallyUnapplied(unapplied, await tx.supportingAssets.applyObservations(connectorId, rows));
       }

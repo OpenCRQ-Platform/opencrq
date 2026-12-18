@@ -14,17 +14,19 @@ import {
   descriptionOf,
   endpointToMachineProperties,
   enrichmentRouteOf,
-  injectorContractsOf,
   mapExpectationType,
   mapOpenaevCriticality,
   mergeAiTargetDetail,
   mergeMachineDetail,
+  openaevLinker,
   resolveOpenaevCategory,
-  simulationsOfInjects,
+  techniqueTestLink,
   WEAKNESS_DETAIL_MAX_LENGTH,
   weaknessOfObservation,
-  withInjectorContracts,
 } from './openaev-mapping-utils';
+
+const linkTo = openaevLinker('https://openaev.example.com', 'tenant-1');
+const INJECT_LINK = 'https://openaev.example.com/tenant-1/admin/simulations/sim-1/injects/inject-1/findings';
 
 // The fixtures name assets by short labels, where a message names an OpenCRQ asset by its UUID.
 const parsed = (message: ObservationMessage) => parseObservationMessage({ ...message, asset: { assetId: '0193f2a0-0000-7000-8000-000000000001' } });
@@ -171,73 +173,30 @@ describe('buildScanMeasurements (opencrq #332)', () => {
   it('never turns a scan into technique evidence', () => {
     expect(buildAttackMessages({
       observations: [scan()],
+      linkTo,
       assetIdMap,
       techniqueNames: new Map([['T1595.002', 'Vulnerability Scanning']]),
     })).toEqual([]);
   });
 });
 
-describe('injector contracts of attack evidence', () => {
-  const detection = (overrides: Partial<AttackObservation> = {}): AttackObservation => ({
-    id: 'obs-1',
-    updated_at: '2026-11-20T10:00:00.000Z',
-    asset_id: 'asset-1',
-    scenario_id: 'scenario-1',
-    scenario_name: 'Credential Harvesting',
-    last_simulation_id: 'sim-1',
-    last_simulation_name: 'Run 1',
-    last_simulation_start_date: '2026-11-20T09:00:00.000Z',
-    last_simulation_status: 'FINISHED',
-    last_inject_id: 'inject-1',
-    attack_pattern_external_id: 'T1110.001',
-    expectation_type: 'DETECTION',
-    expectation_status: 'FAILED',
-    platform_types_reporting: ['SIEM'],
-    platform_types_succeeded: [],
-    last_verified_at: '2026-11-20T10:00:00.000Z',
-    ...overrides,
-  });
-  const rowsOf = (observations: Array<AttackObservation>) => buildAttackMessages({
-    observations,
-    assetIdMap: new Map([['asset-1', 'sa-1']]),
-    techniqueNames: new Map([['T1110.001', 'Password Guessing']]),
+describe('techniqueTestLink', () => {
+  it('opens the inject in its simulation, on its findings', () => {
+    expect(techniqueTestLink(linkTo, { injectId: 'inject-1', simulationId: 'sim-1' })).toBe(INJECT_LINK);
   });
 
-  it('builds a message with no contract until one is read', () => {
-    expect(rowsOf([detection()]).map((message) => message.provenance?.injectorContract)).toEqual([null]);
+  it('opens the atomic testing when the inject has no simulation', () => {
+    expect(techniqueTestLink(linkTo, { injectId: 'inject-1', simulationId: null }))
+      .toBe('https://openaev.example.com/tenant-1/admin/atomic_testings/inject-1/findings');
   });
 
-  it('keeps the contract of each inject that names one', () => {
-    expect(injectorContractsOf([
-      { inject_id: 'inject-1', inject_injector_contract: { injector_contract_id: 'contract-a' } },
-      { inject_id: 'inject-2', inject_injector_contract: null },
-      { inject_id: 'inject-3', inject_injector_contract: { injector_contract_id: null } },
-      { inject_id: 'inject-4' },
-    ])).toEqual(new Map([['inject-1', 'contract-a']]));
+  it('opens the simulation when the inject was deleted', () => {
+    expect(techniqueTestLink(linkTo, { injectId: null, simulationId: 'sim-1' })).toBe('https://openaev.example.com/tenant-1/admin/simulations/sim-1');
   });
 
-  it('names the simulations of the messages that name an inject, once each', () => {
-    const rows = rowsOf([
-      detection(),
-      detection({ id: 'obs-2', scenario_id: 'scenario-2', last_inject_id: 'inject-2' }),
-      detection({ id: 'obs-3', scenario_id: 'scenario-3', last_simulation_id: 'sim-3', last_inject_id: null }),
-      detection({ id: 'obs-4', scenario_id: 'scenario-4', last_simulation_id: null }),
-    ]);
-
-    expect(simulationsOfInjects(rows)).toEqual(['sim-1']);
-  });
-
-  it('sets the contract the message\'s simulation names for its inject, and none when it names none or is unknown', () => {
-    const rows = rowsOf([
-      detection(),
-      detection({ id: 'obs-2', scenario_id: 'scenario-2', last_inject_id: 'inject-gone' }),
-      detection({ id: 'obs-3', scenario_id: 'scenario-3', last_simulation_id: 'sim-unread' }),
-      detection({ id: 'obs-4', scenario_id: 'scenario-4', last_inject_id: null }),
-    ]);
-
-    const contracts = withInjectorContracts(rows, new Map([['sim-1', new Map([['inject-1', 'contract-a']])]]));
-
-    expect(contracts.map((message) => message.provenance?.injectorContract)).toEqual(['contract-a', null, null, null]);
+  it('opens nothing when both were pruned, or when OpenAEV has no browser URL', () => {
+    expect(techniqueTestLink(linkTo, { injectId: null, simulationId: null })).toBeNull();
+    expect(techniqueTestLink(openaevLinker(null, 'tenant-1'), { injectId: 'inject-1', simulationId: 'sim-1' })).toBeNull();
   });
 });
 
@@ -562,12 +521,13 @@ describe('buildAttackMessages', () => {
   });
 
   const baseParams = {
+    linkTo,
     assetIdMap: new Map([['asset-1', 'sa-1']]),
     techniqueNames: new Map([['T1110.001', 'Password Guessing']]),
   };
   const verdict = (message: ObservationMessage) => ({ family: message.tests?.defenceFamily, result: message.result });
 
-  it('sends the test of the technique, scoped by its scenario, with the simulation provenance', () => {
+  it('sends the test of the technique in its scenario as the campaign, with a link to its inject', () => {
     const rows = buildAttackMessages({ ...baseParams, observations: [observation()] });
     expect(rows).toEqual([{
       version: '1.0',
@@ -579,8 +539,7 @@ describe('buildAttackMessages', () => {
       tests: { techniques: ['T1110.001'], function: 'detect', defenceFamily: 'SIEM' },
       result: 'fail',
       status: 'open',
-      scope: 'scenario-1',
-      provenance: { scenario: 'Credential Harvesting', run: 'sim-1', runName: 'Spring Drill', inject: 'inject-1', injectorContract: null },
+      provenance: { campaign: { id: 'scenario-1', name: 'Credential Harvesting' }, link: INJECT_LINK },
       evidence: 'Not detected by SIEM',
       effects: { degrades: [{ control: 'SIEM' }] },
     }]);
@@ -755,20 +714,25 @@ describe('buildAttackMessages', () => {
   });
 
   describe('evidence', () => {
-    it('names the run in the provenance alone, never in the evidence, and no name when the simulation has none', () => {
-      const rows = buildAttackMessages({ ...baseParams, observations: [observation({ last_simulation_name: null })] });
-      expect(rows[0]).toMatchObject({ evidence: 'Not detected by SIEM', provenance: { run: 'sim-1', runName: null } });
+    it('links the simulation alone when the inject was deleted', () => {
+      const rows = buildAttackMessages({ ...baseParams, observations: [observation({ last_inject_id: null })] });
+      expect(rows[0].provenance?.link).toBe('https://openaev.example.com/tenant-1/admin/simulations/sim-1');
     });
 
-    it('keeps the provenance null when the simulation was pruned', () => {
+    it('keeps the link null when the simulation was pruned', () => {
       const rows = buildAttackMessages({
         ...baseParams,
         observations: [observation({ last_simulation_id: null, last_simulation_name: null, last_inject_id: null })],
       });
       expect(rows[0]).toMatchObject({
         evidence: 'Not detected by SIEM',
-        provenance: { run: null, runName: null, inject: null },
+        provenance: { campaign: { id: 'scenario-1' }, link: null },
       });
+    });
+
+    it('sends no scope: the platform keys the test by its campaign', () => {
+      const rows = buildAttackMessages({ ...baseParams, observations: [observation()] });
+      expect(rows[0]).not.toHaveProperty('scope');
     });
 
     it('never names an inject', () => {
@@ -779,7 +743,7 @@ describe('buildAttackMessages', () => {
 
   it('keeps a null scenario name null', () => {
     const rows = buildAttackMessages({ ...baseParams, observations: [observation({ scenario_name: null })] });
-    expect(rows[0].provenance?.scenario).toBeNull();
+    expect(rows[0].provenance?.campaign?.name).toBeNull();
   });
 });
 
@@ -838,6 +802,7 @@ describe('buildVulnerabilityMessages', () => {
   });
 
   const baseParams = {
+    linkTo,
     heldCves: new Set(['CVE-2024-1234']),
     assetIdMap: new Map([['asset-1', 'sa-1']]),
   };
@@ -853,7 +818,7 @@ describe('buildVulnerabilityMessages', () => {
       subject: { code: 'CVE-2024-1234' },
       status: 'open',
       scope: 'asset-1',
-      provenance: { run: 'sim-1', runName: 'Spring Drill', inject: null, link: 'finding-1' },
+      provenance: { link: 'https://openaev.example.com/tenant-1/admin/findings?open=finding-1' },
       evidence: 'Reported by OpenAEV',
     }]);
     expect(parsed(rows[0])).toHaveProperty('message');
@@ -895,19 +860,6 @@ describe('buildVulnerabilityMessages', () => {
   it('skips an observation whose asset could not be resolved to a UUID', () => {
     const rows = buildVulnerabilityMessages({ ...baseParams, assetIdMap: new Map(), observations: [vulnerability()] });
     expect(rows).toHaveLength(0);
-  });
-
-  it('names no run name when the simulation has none', () => {
-    const rows = buildVulnerabilityMessages({ ...baseParams, observations: [vulnerability({ last_simulation_name: null })] });
-    expect(rows[0]).toMatchObject({ provenance: { run: 'sim-1', runName: null }, evidence: 'Reported by OpenAEV' });
-  });
-
-  it('names no run when the simulation was pruned', () => {
-    const rows = buildVulnerabilityMessages({
-      ...baseParams,
-      observations: [vulnerability({ last_simulation_id: null, last_simulation_name: null })],
-    });
-    expect(rows[0]).toMatchObject({ provenance: { run: null, runName: null }, evidence: 'Reported by OpenAEV' });
   });
 
   it('keeps a null last_finding_id as a null link', () => {
@@ -964,7 +916,7 @@ describe('buildWeaknessMessages', () => {
     injector_type: 'openaev_nmap',
     ...overrides,
   });
-  const baseParams = { assetIdMap: new Map([['asset-1', 'sa-1']]) };
+  const baseParams = { linkTo, assetIdMap: new Map([['asset-1', 'sa-1']]) };
 
   it('sends a weakness of any injector as an open misconfiguration named by its value on its asset, never a CVE', () => {
     const messages = buildWeaknessMessages({ ...baseParams, observations: [weakness()] });
@@ -977,7 +929,7 @@ describe('buildWeaknessMessages', () => {
       subject: { name: 'SMB signing not required' },
       status: 'open',
       scope: 'asset-1',
-      provenance: { run: 'sim-1', runName: 'Winter Drill', link: 'finding-w1' },
+      provenance: { link: 'https://openaev.example.com/tenant-1/admin/findings?open=finding-w1' },
       evidence: 'Reported by OpenAEV',
     }]);
     expect(parsed(messages[0])).toHaveProperty('message');

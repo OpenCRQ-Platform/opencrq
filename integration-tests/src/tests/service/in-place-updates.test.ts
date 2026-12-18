@@ -17,7 +17,7 @@ const LATER = '\'2100-01-01\'';
  */
 const SYNC_WRITES: Record<string, string> = {
   asset_evidence: `evaluated_at = ${LATER}, updated_at = ${LATER}`,
-  asset_evidence_sources: `scope = 'changed', is_exposed = NOT is_exposed, reason = 'changed', external_reference = 'changed',
+  asset_evidence_sources: `scope = 'changed', is_exposed = NOT is_exposed, reason = 'changed', link = 'changed',
     reported_severity = 'changed', first_seen_at = ${LATER}, last_seen_at = ${LATER}, last_reported_at = ${LATER},
     evaluated_at = ${LATER}, updated_at = ${LATER}`,
   cve: `cvss = 1.5, cvss_vector = 'changed', cvss_updated_at = ${LATER}, epss = 0.123, epss_updated_at = ${LATER},

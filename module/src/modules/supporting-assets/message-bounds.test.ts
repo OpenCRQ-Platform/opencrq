@@ -28,7 +28,7 @@ describe('fitObservationMessage', () => {
     const message = fitObservationMessage({
       ...technique,
       scope: 'scenario\u0000-1',
-      provenance: { product: 'Acme\u0000' },
+      provenance: { campaign: { id: 'c-1', name: 'Cred\u0000 theft' } },
       software: [{ vendor: 'ac\u0000me', name: 'httpd\u0000', version: '2.4\u0000' }],
       remediation: 'a\u0000b',
       tags: ['\u0000', 'p\u0000ci'],
@@ -36,7 +36,7 @@ describe('fitObservationMessage', () => {
 
     expect(message).toMatchObject({
       scope: 'scenario-1',
-      provenance: { product: 'Acme' },
+      provenance: { campaign: { id: 'c-1', name: 'Cred theft' } },
       software: [{ vendor: 'acme', name: 'httpd', version: '2.4' }],
       remediation: 'ab',
       tags: ['pci'],
@@ -50,7 +50,7 @@ describe('fitObservationMessage', () => {
       subject: { code: long(600), name: long(600), description: long(5000), cwe: ['CWE-79', 'not a CWE', 'CWE-1234567890123456'] },
       tests: { techniques: ['T1059.001', 'TA0001'], function: 'prevent', defenceFamily: long(100) },
       scope: long(3000),
-      provenance: { scenario: long(3000), run: 'sim-12', link: long(3000) },
+      provenance: { campaign: { id: 'c-12', name: long(3000) }, link: long(3000) },
       severity: { reported: long(100) },
       software: Array.from({ length: 300 }, () => ({ vendor: long(600), name: long(600), version: long(600) })),
       versions: { installed: long(300), fixed: long(300), fixAvailable: true },
@@ -59,7 +59,7 @@ describe('fitObservationMessage', () => {
     });
 
     expect(parseObservationMessage(message)).toHaveProperty('message');
-    expect(message).toMatchObject({ subject: { cwe: ['CWE-79'] }, tests: { techniques: ['T1059.001'] }, provenance: { run: 'sim-12' } });
+    expect(message).toMatchObject({ subject: { cwe: ['CWE-79'] }, tests: { techniques: ['T1059.001'] }, provenance: { campaign: { id: 'c-12' } } });
   });
 
   it('cuts two long defence families that share their start into two families, never one', () => {

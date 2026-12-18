@@ -79,7 +79,6 @@ describe('Control Validation Service', () => {
       securityPlatformType?: string,
       scenarioId?: string | null,
       scenarioName?: string | null,
-      simulationId?: string | null,
       evaluatedAt?: Date,
       tenantId?: string,
     },
@@ -92,7 +91,6 @@ describe('Control Validation Service', () => {
     securityPlatformType: options.securityPlatformType ?? EDR_PLATFORM_TYPE,
     sourceScenarioId: options.scenarioId === undefined ? 'scenario-1' : options.scenarioId,
     sourceScenarioName: options.scenarioName === undefined ? 'Ransomware drill' : options.scenarioName,
-    sourceSimulationId: options.simulationId === undefined ? 'simulation-1' : options.simulationId,
     evaluatedAt: options.evaluatedAt ?? daysAgo(1),
   });
 
@@ -103,10 +101,9 @@ describe('Control Validation Service', () => {
     const { id, scope } = await insertResult(options);
     await insertSyncedVerdict(id, state, options.evaluatedAt ?? daysAgo(1), {
       scope,
-      run: {
-        scenarioName: options.scenarioName === undefined ? 'Ransomware drill' : options.scenarioName,
-        runId: options.simulationId === undefined ? 'simulation-1' : options.simulationId,
-        injectId: null,
+      campaign: {
+        id: options.scenarioId === undefined ? 'scenario-1' : options.scenarioId,
+        name: options.scenarioName === undefined ? 'Ransomware drill' : options.scenarioName,
       },
     });
     return id;
@@ -342,12 +339,12 @@ describe('Control Validation Service', () => {
       const grid = ['EDR', 'XDR', 'NDR', 'SIEM', 'ISPM'].flatMap((securityPlatformType) =>
         [TECHNIQUE_T1003, TECHNIQUE_T1003_006, TECHNIQUE_T1027, TECHNIQUE_T1027_002].flatMap((mitreTechniqueId) =>
           (['prevention', 'detection'] as const).map((expectationType) => ({ securityPlatformType, mitreTechniqueId, expectationType }))));
-      // Each run of a scenario names its simulation, and a result may name only a simulation, or neither.
+      // A result may name a campaign or none, and every result naming none shares one vote.
       const runs = [
-        { scenarioId: 'scenario-1', scenarioName: 'Ransomware drill (replay)', simulationId: 'simulation-2', evaluatedAt: daysAgo(3) },
-        { scenarioId: null, scenarioName: null, simulationId: 'simulation-9', evaluatedAt: daysAgo(2) },
-        { scenarioId: null, scenarioName: null, simulationId: null, evaluatedAt: daysAgo(4) },
-        { scenarioId: 'scenario-2', scenarioName: 'Credential theft', simulationId: 'simulation-3', evaluatedAt: daysAgo(1) },
+        { scenarioId: 'scenario-1', scenarioName: 'Ransomware drill (replay)', evaluatedAt: daysAgo(3) },
+        { scenarioId: null, scenarioName: null, evaluatedAt: daysAgo(2) },
+        { scenarioId: null, scenarioName: null, evaluatedAt: daysAgo(4) },
+        { scenarioId: 'scenario-2', scenarioName: 'Credential theft', evaluatedAt: daysAgo(1) },
       ];
       // Each result tested fresh on one asset, on another either inside the window or past it, on the
       // third under another run, and on the fourth found later but not tested yet.
@@ -385,7 +382,6 @@ describe('Control Validation Service', () => {
           definitionId: assetEvidence.definitionId,
           scenarioId: assetEvidence.sourceScenarioId,
           scenarioName: assetEvidence.sourceScenarioName,
-          simulationId: assetEvidence.sourceSimulationId,
           evaluatedAt: assetEvidence.evaluatedAt,
           exposed: assetEvidence.latestVerdictExposed,
           observedAt: assetEvidence.latestVerdictObservedAt,
@@ -396,7 +392,7 @@ describe('Control Validation Service', () => {
       const externalIds = new Map(mitreTechniquesData.map((technique) => [technique.id, technique.externalId]));
       // The rule the evidence lines are read on, stated over every result of the estate: a line is
       // a (cell, function, family, vote key), contradicted where one of its assets is, dated and named
-      // on its latest result, the greater simulation id then name breaking a tie. Filed `tested`, a
+      // on its latest result, the greater name breaking a tie. Filed `tested`, a
       // result in no cell of the control is on its own technique, read when the control scores it or
       // holds a stored result on it, or on its parent.
       const expectedLines = (
@@ -414,7 +410,7 @@ describe('Control Validation Service', () => {
         const definitions = new Set(definitionControls.filter((pair) => pair.capabilityId === capabilityId).map((pair) => pair.definitionId));
         const lines = new Map<string, {
           techniqueId: string, function: 'detect' | 'prevent', securityPlatformType: string, scenarioId: string | null,
-          latest: { at: Date, simulationId: string | null, scenarioName: string | null } | null,
+          latest: { at: Date, scenarioName: string | null } | null,
           assets: Map<string, 'validated' | 'contradicted'>,
         }>();
         for (const result of rawResults) {
@@ -433,13 +429,13 @@ describe('Control Validation Service', () => {
           if (techniqueId === null) {
             continue;
           }
-          const key = `${techniqueId}:${fn}:${result.securityPlatformType}:${result.scenarioId ?? result.simulationId ?? ''}`;
+          const key = `${techniqueId}:${fn}:${result.securityPlatformType}:${result.scenarioId ?? ''}`;
           const line = lines.get(key) ?? {
             techniqueId, function: fn, securityPlatformType: result.securityPlatformType, scenarioId: result.scenarioId, latest: null, assets: new Map(),
           };
-          const candidate = { at: measured.measuredAt, simulationId: result.simulationId, scenarioName: result.scenarioName };
+          const candidate = { at: measured.measuredAt, scenarioName: result.scenarioName };
           const later = (a: typeof candidate, b: typeof candidate) => a.at.getTime() - b.at.getTime()
-            || (a.simulationId ?? '').localeCompare(b.simulationId ?? '') || (a.scenarioName ?? '').localeCompare(b.scenarioName ?? '');
+            || (a.scenarioName ?? '').localeCompare(b.scenarioName ?? '');
           line.latest = line.latest === null || later(candidate, line.latest) > 0 ? candidate : line.latest;
           const verdict = measured.verdict === 'got_through' ? 'contradicted' : 'validated';
           line.assets.set(result.supportingAssetId, line.assets.get(result.supportingAssetId) === 'contradicted' ? 'contradicted' : verdict);
@@ -452,9 +448,7 @@ describe('Control Validation Service', () => {
             ...line,
             techniqueExternalId: externalIds.get(line.techniqueId),
             scenarioName: latest!.scenarioName,
-            simulationId: latest!.simulationId,
-            injectId: null,
-            openaevTenantId: null,
+            link: null,
             verdict: contradicted > 0 ? 'contradicted' : 'validated',
             evaluatedAt: latest!.at,
             assetCounts: { validated: verdicts.length - contradicted, contradicted },
@@ -462,8 +456,8 @@ describe('Control Validation Service', () => {
           };
         });
       };
-      const byKey = (line: { techniqueId: string, function: string, securityPlatformType: string, scenarioId: string | null, simulationId: string | null }) =>
-        `${line.techniqueId}:${line.function}:${line.securityPlatformType}:${line.scenarioId ?? line.simulationId ?? ''}`;
+      const byKey = (line: { techniqueId: string, function: string, securityPlatformType: string, scenarioId: string | null }) =>
+        `${line.techniqueId}:${line.function}:${line.securityPlatformType}:${line.scenarioId ?? ''}`;
       const read = services.withOrigin(adminOrigin).controlValidation;
       for (const measuredValidityDays of [30, null]) {
         await services.withOrigin(adminOrigin).crqIndicatorSettings.updateCrqIndicatorSettings({ measuredValidityDays });
@@ -524,7 +518,7 @@ describe('Control Validation Service', () => {
         function: 'prevent',
         scenarioId: 'scenario-1',
         scenarioName: 'Ransomware drill',
-        simulationId: 'simulation-1',
+        link: null,
         securityPlatformType: EDR_PLATFORM_TYPE,
         verdict: 'contradicted',
       });
@@ -697,20 +691,19 @@ describe('Control Validation Service', () => {
       ]);
     });
 
-    it('names a line after its latest replay, the greater simulation on a tie', async () => {
+    it('names a line after its latest replay, the greater name on a tie', async () => {
       const assetId = await createAsset('Workstation');
       const at = daysAgo(2);
-      await insertMeasuredResult('dismissed', { supportingAssetId: assetId, simulationId: 'simulation-a', scenarioName: 'Drill (first run)', evaluatedAt: daysAgo(5) });
+      await insertMeasuredResult('dismissed', { supportingAssetId: assetId, scenarioName: 'Drill (first run)', evaluatedAt: daysAgo(5) });
       const otherAssetId = await createAsset('Server');
-      await insertMeasuredResult('dismissed', { supportingAssetId: otherAssetId, simulationId: 'simulation-b', scenarioName: 'Drill (replay b)', evaluatedAt: at });
+      await insertMeasuredResult('dismissed', { supportingAssetId: otherAssetId, scenarioName: 'Drill (replay a)', evaluatedAt: at });
       const thirdAssetId = await createAsset('Laptop');
-      // Its name sorts before the other replay's, so only the simulation id can pick it.
-      await insertMeasuredResult('dismissed', { supportingAssetId: thirdAssetId, simulationId: 'simulation-c', scenarioName: 'Drill (replay a)', evaluatedAt: at });
+      await insertMeasuredResult('dismissed', { supportingAssetId: thirdAssetId, scenarioName: 'Drill (replay b)', evaluatedAt: at });
 
       const { items } = await services.withOrigin(adminOrigin)
         .controlValidation.listControlValidationEvidence(edrCapabilityId, undefined, { page: 1, limit: 50, sortDesc: false });
       expect(items).toHaveLength(1);
-      expect(items[0]).toMatchObject({ scenarioId: 'scenario-1', simulationId: 'simulation-c', scenarioName: 'Drill (replay a)', evaluatedAt: at });
+      expect(items[0]).toMatchObject({ scenarioId: 'scenario-1', scenarioName: 'Drill (replay b)', evaluatedAt: at });
     });
 
     it('orders the lines on each sort key, both ways, then on their key', async () => {
@@ -754,7 +747,6 @@ describe('Control Validation Service', () => {
         securityPlatformType: EDR_PLATFORM_TYPE,
         sourceScenarioId: 'scenario-0',
         sourceScenarioName: 'Scenario 0',
-        sourceSimulationId: 'simulation-0',
         evaluatedAt: runAt(500),
       }]));
       await db.insert(assetEvidenceVerdicts).values([{
@@ -766,7 +758,7 @@ describe('Control Validation Service', () => {
         assetEvidenceId: id,
         source: 'openaev' as const,
         sourceFindingId: `openaev:${id}:${index}`,
-        scope: `scenario-${index}`,
+        campaignId: `scenario-${index}`,
         result: 'pass' as const,
         isExposed: false,
         observedAt: runAt(index),
@@ -861,7 +853,7 @@ describe('Control Validation Service', () => {
       expect(scoped.cells[0]).toMatchObject({ state: 'contradicted', validatedVotes: 1, totalVotes: 2 });
     });
 
-    it('derives never_tested on a closed scope no simulation has reached', async () => {
+    it('derives never_tested on a closed scope no campaign has reached', async () => {
       const tested = await createAsset('Tested workstation');
       const untouched = await createAsset('Untouched workstation');
       await insertMeasuredResult('applicable', { supportingAssetId: tested });

@@ -72,7 +72,7 @@ export const cveMessage = (fixture: Observed & {
 });
 
 /**
- * A defence tested on a technique within a scenario, failed unless it passed, with the controls OpenAEV
+ * A defence tested on a technique within a campaign (`scenario` is its id), failed unless it passed, with the controls OpenAEV
  * declares for its family: the finding is keyed by all four and the defence family. Without a family
  * the test names no defence and declares no control.
  */
@@ -81,12 +81,21 @@ export const techniqueMessage = (fixture: Observed & {
   tested: 'detect' | 'prevent',
   family?: string,
   scenario?: string,
+  campaignName?: string,
+  link?: string,
   passed?: boolean,
   name?: string,
 }): ObservationMessage => {
   const family = fixture.family === undefined ? undefined : fitDefenceFamily(fixture.family);
   return {
-    ...observed({ ...fixture, scope: fixture.scenario ?? fixture.scope }),
+    ...observed({
+      ...fixture,
+      provenance: {
+        ...fixture.provenance,
+        ...(fixture.scenario === undefined ? {} : { campaign: { id: fixture.scenario, ...(fixture.campaignName === undefined ? {} : { name: fixture.campaignName }) } }),
+        ...(fixture.link === undefined ? {} : { link: fixture.link }),
+      },
+    }),
     kind: 'attack_simulation',
     subject: { code: `${fixture.technique}:${fixture.tested === 'detect' ? 'detection' : 'prevention'}:${family ?? ''}`, name: fixture.name },
     tests: { techniques: [fixture.technique], function: fixture.tested, ...(family === undefined ? {} : { defenceFamily: family }) },

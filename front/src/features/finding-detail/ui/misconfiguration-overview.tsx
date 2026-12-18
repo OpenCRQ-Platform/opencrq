@@ -18,7 +18,7 @@ import { stateDurationLabel } from '../../finding-score';
 import { ProtectingControlDrawer } from '../../supporting-assets/components/protecting-control-drawer';
 import { getFindingStateSince } from '../../supporting-assets/finding-dates-utils';
 import { targetDrawerControlId } from '../finding-controls-utils';
-import { latestReasonOf, testLinkOf, testLinksOf } from '../misconfiguration-reading-utils';
+import { latestReasonOf, testLinkOf } from '../misconfiguration-reading-utils';
 import { isPostedWeakness, misconfigurationFlawKind, unrecognisedLinesText } from '../misconfiguration-vocabulary';
 import { observationStackSources } from '../observations-utils';
 import { CheckActivityCard, CheckResultChip, ConfigurationCheckCard, DossierCardFooter, dossierLinkClassName, OpenTestLink } from './configuration-check-cards';
@@ -179,7 +179,6 @@ export const MisconfigurationOverview: FunctionComponent<MisconfigurationOvervie
   const trpc = useTRPC();
   const { data: finding } = useQuery(trpc.supportingAssets.getEvidenceDetail.queryOptions({ evidenceId }));
   const { data: runs } = useQuery(trpc.supportingAssets.listEvidenceRuns.queryOptions({ evidenceId, limit: CHECK_RUNS_LIMIT }));
-  const { data: connectorsStatus } = useQuery(trpc.integrations.getConnectorsStatus.queryOptions());
 
   if (!finding) {
     return null;
@@ -206,7 +205,7 @@ export const MisconfigurationOverview: FunctionComponent<MisconfigurationOvervie
           kind={kind}
           detail={finding.misconfigurationDetail}
           linkToUnique
-          footer={posted ? undefined : <OpenTestLink href={testLinkOf(testLinksOf(finding, connectorsStatus?.openaev.url ?? null))} />}
+          footer={posted ? undefined : <OpenTestLink href={testLinkOf(finding.sources)} />}
         >
           <DossierField label={posted ? t`Reported on` : t`Tested on`}>{testedAt === null ? <EmptyValue /> : <span>{formatDate(testedAt)}</span>}</DossierField>
           <DossierField label={t`Result`}>{runs === undefined ? null : <CheckResultChip failed={failed} />}</DossierField>

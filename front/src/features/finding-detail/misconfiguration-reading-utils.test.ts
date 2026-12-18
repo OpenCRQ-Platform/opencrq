@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { checkRunReadings, latestReasonOf, rerunLinkOf, testLinkOf } from './misconfiguration-reading-utils';
+import { checkRunReadings, latestReasonOf, testLinkOf } from './misconfiguration-reading-utils';
 
 const runs = (...exposed: Array<boolean>) => exposed.map((isExposed) => ({ isExposed }));
 
@@ -29,18 +29,13 @@ describe('latestReasonOf', () => {
   });
 });
 
-describe('OpenAEV links of a misconfiguration', () => {
-  const links = { scenario: 'scenario', simulation: 'simulation', inject: 'inject', finding: 'finding' };
-
-  it('opens the test at its inject and reruns it from its scenario', () => {
-    expect(testLinkOf(links)).toBe('inject');
-    expect(rerunLinkOf(links)).toBe('scenario');
+describe('testLinkOf', () => {
+  it('opens the first source link that is a web address', () => {
+    expect(testLinkOf([{ link: null }, { link: 'javascript:alert(1)' }, { link: 'https://a.example/1' }, { link: 'https://b.example/2' }])).toBe('https://a.example/1');
   });
 
-  it('falls back on what a link can be built for', () => {
-    expect(testLinkOf({ finding: 'finding' })).toBe('finding');
-    expect(rerunLinkOf({ simulation: 'simulation', inject: 'inject' })).toBe('simulation');
-    expect(rerunLinkOf({ inject: 'inject' })).toBe('inject');
-    expect(rerunLinkOf({ finding: 'finding' })).toBeNull();
+  it('opens nothing without such a source', () => {
+    expect(testLinkOf([])).toBeNull();
+    expect(testLinkOf([{ link: null }, { link: 'not a url' }])).toBeNull();
   });
 });

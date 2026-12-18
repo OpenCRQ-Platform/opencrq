@@ -34,7 +34,6 @@ const row = (overrides: Partial<ValidationEvidenceRow & { evidenceId: string }>)
   expectationType: 'prevention',
   securityPlatformType: 'ISPM',
   sourceScenarioId: 'scenario-1',
-  sourceSimulationId: 'simulation-1',
   evaluatedAt: new Date('2026-09-28T12:00:00Z'),
   runVerdict: 'dismissed',
   runAt: new Date('2026-09-28T12:00:00Z'),
