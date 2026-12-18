@@ -185,11 +185,16 @@ export const TechniqueTestsDrawer: FunctionComponent<TechniqueTestsDrawerProps> 
   onClose,
 }) => {
   const navigate = useNavigate();
-  const { data, isLoading } = useTechniqueTests(capabilityId, capabilityFunction, technique.id);
+  const { data, isLoading, isError } = useTechniqueTests(capabilityId, capabilityFunction, technique.id);
   const functionName = capabilityFunction === 'prevent' ? t`Prevention` : t`Detection`;
 
+  const unreadable = (
+    <Text variant="content-compact" role="alert" className="text-default-secondary">
+      <Trans>The tests of this technique could not be read. Close the drawer and open it again to try again.</Trans>
+    </Text>
+  );
   const body = data === undefined
-    ? null
+    ? (isError ? unreadable : null)
     : (
       <div className="flex flex-col gap-6">
         <Link

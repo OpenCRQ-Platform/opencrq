@@ -15706,6 +15706,9 @@ msgstr "Le test n'a pas pu trancher : le finding est indéterminé, à vérifier
 msgid "The test's attacks"
 msgstr "Les attaques du test"
 
+msgid "The tests of this technique could not be read. Close the drawer and open it again to try again."
+msgstr "Les tests de cette technique n'ont pas pu être lus. Fermez le tiroir et rouvrez-le pour réessayer."
+
 msgid "The third party's endpoints are theirs to fix, not yours. Each gain is the annual loss the scenario would lose if the third party fixed every one of its endpoints failing the post-quantum TLS check. The request lists those endpoints and their defects, without any figure of yours, to paste in an email."
 msgstr "Les points d'accès du tiers sont à lui de corriger, pas à vous. Chaque gain est la perte annuelle que le scénario perdrait si le tiers corrigeait chacun de ses points d'accès en échec au contrôle TLS post-quantique. La demande liste ces points d'accès et leurs défauts, sans aucun de vos chiffres, à coller dans un e-mail."
 

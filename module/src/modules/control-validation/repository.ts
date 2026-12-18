@@ -1,5 +1,6 @@
 import { and, asc, count, desc, eq, exists, gte, inArray, isNotNull, isNull, lt, max, or, sql } from 'drizzle-orm';
 import type { SQL, SQLWrapper } from 'drizzle-orm';
+import { compareCodePoints } from '@app/utils';
 import type { RepositoryContext } from '../../registry';
 import type { ResolvedEstate } from '../organizations/estate-filter';
 import type { EvidenceState, ExpectationType, FindingListState } from '../supporting-assets/constants';
@@ -1502,7 +1503,8 @@ export const controlValidationRepository = defineRepository({
     return db
       .select({
         definitionId: sql<string>`${views.assetEvidence.definitionId}`,
-        sources: sql<Array<string>>`coalesce(array_agg(distinct ${name} order by ${name}) filter (where ${name} is not null), array[]::text[])`,
+        sources: sql<Array<string>>`coalesce(array_agg(distinct ${name}) filter (where ${name} is not null), array[]::text[])`
+          .mapWith((names: Array<string>) => names.toSorted(compareCodePoints)),
       })
       .from(views.assetEvidenceSources)
       .innerJoin(views.assetEvidence, eq(views.assetEvidence.id, views.assetEvidenceSources.assetEvidenceId))

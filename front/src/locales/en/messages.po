@@ -15706,6 +15706,9 @@ msgstr "The test could not tell: the finding is undetermined, to check."
 msgid "The test's attacks"
 msgstr "The test's attacks"
 
+msgid "The tests of this technique could not be read. Close the drawer and open it again to try again."
+msgstr "The tests of this technique could not be read. Close the drawer and open it again to try again."
+
 msgid "The third party's endpoints are theirs to fix, not yours. Each gain is the annual loss the scenario would lose if the third party fixed every one of its endpoints failing the post-quantum TLS check. The request lists those endpoints and their defects, without any figure of yours, to paste in an email."
 msgstr "The third party's endpoints are theirs to fix, not yours. Each gain is the annual loss the scenario would lose if the third party fixed every one of its endpoints failing the post-quantum TLS check. The request lists those endpoints and their defects, without any figure of yours, to paste in an email."
 
