@@ -15,7 +15,6 @@ export { OBSERVATION_MESSAGE_VERSION, OBSERVATION_TECHNIQUE_ID, observationMessa
 export type { IgnoredEffects, ObservationAnswer, ObservationMessage, ObservationMetadataEntry, ObservationRefusal, ValidObservationMessage } from './observation-message';
 export { portMetadata } from './observation-metadata';
 export { checkPassWording, REPORTED_BY_DEFENDER, REPORTED_BY_OPENAEV, testVerdictWording } from './observation-wording';
-export type { TestVerdict } from './observation-wording';
 export { decodeObservationJournalValue, OBSERVATION_JOURNAL_FIELD_VALUES, observationJournalValueSchema } from './observation-journal';
 export { isReportSql, reopensSilence, standingOrderSql, supersedesObservation, supersedesObservationSql } from './observation-ordering';
 export type { OrderedObservation } from './observation-ordering';

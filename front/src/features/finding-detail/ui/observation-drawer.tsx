@@ -26,10 +26,10 @@ import {
 } from './observation-labels';
 
 type EvidenceObservations = NonNullable<inferRouterOutputs<TRPCRouter>['supportingAssets']['listEvidenceObservations']>;
-export type DrawnObservation = EvidenceObservations['observations'][number];
+type DrawnObservation = EvidenceObservations['observations'][number];
 type AttackCell = NonNullable<EvidenceObservations['attackCell']>;
 
-export const severityLevelLabel = (level: ObservationSeverityLevel): string => {
+const severityLevelLabel = (level: ObservationSeverityLevel): string => {
   switch (level) {
     case 'critical': return t({ message: 'Critical', context: 'reported severity' });
     case 'high': return t({ message: 'High', context: 'reported severity' });
@@ -43,8 +43,7 @@ export const severityLevelLabel = (level: ObservationSeverityLevel): string => {
 export const reportedSeverityText = (observation: Pick<DrawnObservation, 'severityLevel' | 'reportedSeverity'>): string | null =>
   (observation.severityLevel === null ? observation.reportedSeverity : severityLevelLabel(observation.severityLevel));
 
-/** The tool behind the source, which the source names, else the source itself. */
-export const observationToolName = (observation: Pick<DrawnObservation, 'source' | 'subSource'>): string =>
+const observationToolName = (observation: Pick<DrawnObservation, 'source' | 'subSource'>): string =>
   (observation.subSource === null ? observationSourceName(observation.source) : reportingSourceName(observation.subSource));
 
 const Tile: FunctionComponent<{ label: string, children: ReactNode }> = ({ label, children }) => (

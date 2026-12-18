@@ -29,7 +29,7 @@ export type JournalValueText =
   | { kind: 'severity', level: ObservationSeverityLevel }
   | { kind: 'technique', techniqueExternalId: string, role: TechniqueRole };
 
-export type HistoryChange = 'first_received' | 'taken_over' | 'evidence' | Exclude<HistoryField, 'reason' | 'scope'>;
+type HistoryChange = 'first_received' | 'taken_over' | 'evidence' | Exclude<HistoryField, 'reason' | 'scope'>;
 
 type HistoryField =
   | 'status' | 'result' | 'reason' | 'scope' | 'sub_source' | 'reads_version' | 'installed_version' | 'fixed_version' | 'fix_available'
