@@ -2644,10 +2644,8 @@ export const supportingAssetsRepository = defineRepository({
       .where(eq(observation.assetEvidenceId, evidenceId))
       .orderBy(asc(observation.id));
   },
-  /** The techniques each observation of the finding names, with their role. */
   findEvidenceObservationTechniques: ({ db, views }, evidenceId: string) => {
     const techniques = views.assetEvidenceSourceTechniques;
-    // bounded-by: one finding's observations
     return db
       .select({
         assetEvidenceSourceId: techniques.assetEvidenceSourceId,
