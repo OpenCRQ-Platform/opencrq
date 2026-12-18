@@ -1,0 +1,3 @@
+-- A source rewording an observation's description writes a line of its journal.
+ALTER TABLE "asset_evidence_source_events" DROP CONSTRAINT "asset_evidence_source_events_field_ck";--> statement-breakpoint
+ALTER TABLE "asset_evidence_source_events" ADD CONSTRAINT "asset_evidence_source_events_field_ck" CHECK ("asset_evidence_source_events"."field" IN ('status', 'result', 'reason', 'scope', 'sub_source', 'reads_version', 'installed_version', 'fixed_version', 'fix_available', 'reported_description', 'reported_severity', 'severity_level', 'cvss_score', 'remediation', 'tags', 'reported_cwe_ids', 'campaign_name', 'software', 'effects', 'techniques', 'metadata', 'standards'));
