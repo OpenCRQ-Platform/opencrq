@@ -160,7 +160,7 @@ describe('ExpectationOverview', () => {
     expect(screen.queryByText('Open the test in OpenAEV')).toBeNull();
   });
 
-  it('should name the control the platform is read into and what the result does to it on this asset', async () => {
+  it('should name the control the test counts for and what the result does to it on this asset', async () => {
     renderOverview({});
 
     expect(await screen.findByText('What it counts against')).toBeTruthy();
@@ -173,13 +173,22 @@ describe('ExpectationOverview', () => {
     renderOverview({ 'controlValidation.getExpectationFindingReading': { ...READING, controls: [{ ...CONTROL, effect: 'not_covered' }] } });
 
     expect(await screen.findByText('Does not cover this technique')).toBeTruthy();
-    expect(screen.getByText(/^No control this platform is read into covers this technique/)).toBeTruthy();
+    expect(screen.getByText(/^No control this test counts for covers this technique/)).toBeTruthy();
   });
 
-  it('should say a platform read into no control counts against nothing', async () => {
+  it('should say a control that does not count the result counts against nothing', async () => {
     renderOverview({ 'controlValidation.getExpectationFindingReading': { ...READING, controls: [] } });
 
-    expect(await screen.findByText('Nothing: the security platform EDR is read into no control, so this result changes no risk figure.')).toBeTruthy();
+    expect(await screen.findByText('Nothing: the control EDR does not count this result, so it changes no risk figure.')).toBeTruthy();
     expect(screen.queryByText('See the control')).toBeNull();
+  });
+
+  it('should say a test naming no control counts nowhere until a rule files it', async () => {
+    renderOverview({
+      'supportingAssets.getEvidenceDetail': { ...FINDING, securityPlatformType: '' },
+      'controlValidation.getExpectationFindingReading': { ...READING, controls: [] },
+    });
+
+    expect(await screen.findByText('Nothing: the test named no control, so its result counts nowhere until a rule files it.')).toBeTruthy();
   });
 });
