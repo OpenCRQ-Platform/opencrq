@@ -132,6 +132,16 @@ describe('Entry openings', () => {
     expect(row.threat).toBe(0.9);
   });
 
+  it('should write the threat of a hard-to-exploit flaw undiscounted by its attack complexity', async () => {
+    const assetId = await createAsset();
+    await writeFinding(assetId, await insertCve('CVE-2099-0219', { epss: 0.9, vector: 'CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:H/I:H/A:H' }));
+
+    await recompute();
+
+    const row = (await openingRows()).find((candidate) => candidate.externalId === 'T1190')!;
+    expect(row.threat).toBe(0.9);
+  });
+
   it('should write nothing for T1190 on an internal asset', async () => {
     const assetId = await createAsset({ exposure: 'internal' });
     await writeFinding(assetId, await log4shell());

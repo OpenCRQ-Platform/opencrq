@@ -138,18 +138,13 @@ describe('the drawer of a scored cell', () => {
     expect(within(dialog).getByLabelText('Impact: 61 out of 100, Medium band')).toBeTruthy();
   });
 
-  it('states what the opening rests on, the threat damped by complexity included', async () => {
+  it('states what the opening rests on, which the attack complexity is no part of', async () => {
     expect((await openDrawer()).textContent).toContain('AV:N · PR:N · UI:N · EPSS 0.940 · CISA KEV');
     cleanup();
-    const damped: TechniqueScoreFinding = { ...READER, cvssVector: 'CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:H/I:H/A:H', epss: 0.152, knownExploited: false };
-    expect((await openDrawer(CELL, [damped])).textContent).toContain('EPSS 0.152 · high attack complexity');
-  });
-
-  it('names 4.0 attack requirements present as such, never as a high complexity', async () => {
-    const requirements: TechniqueScoreFinding = { ...READER, cvssVector: 'CVSS:4.0/AV:N/AC:L/AT:P/PR:N/UI:N/VC:H/VI:N/VA:N/SC:N/SI:N/SA:N' };
-    const text = (await openDrawer(CELL, [requirements])).textContent;
-    expect(text).toContain('attack requirements present');
-    expect(text).not.toContain('high attack complexity');
+    const hard: TechniqueScoreFinding = { ...READER, cvssVector: 'CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:H/I:H/A:H', epss: 0.152, knownExploited: false };
+    const text = (await openDrawer(CELL, [hard])).textContent;
+    expect(text).toContain('AV:N · PR:N · UI:N · EPSS 0.152');
+    expect(text).not.toContain('complexity');
   });
 
   it('still links the holding finding when the read could not describe it', async () => {
