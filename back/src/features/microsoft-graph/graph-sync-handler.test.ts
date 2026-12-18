@@ -48,6 +48,7 @@ vi.mock('../../utils/logger', () => ({
 vi.mock('@app/module', async (importOriginal) => ({
   tallyUnapplied: (await importOriginal<typeof AppModule>()).tallyUnapplied,
   OBSERVATION_MESSAGE_VERSION: '1.0',
+  REPORTED_BY_DEFENDER: 'Reported by Microsoft Defender',
   allServiceDefinitions: [],
   ASSET_CRITICALITY_SEVERITY: { unknown: 0, low: 1, medium: 2, high: 3, very_high: 4 },
   createServices: vi.fn().mockReturnValue({ withOrigin: mockWithOrigin }),
