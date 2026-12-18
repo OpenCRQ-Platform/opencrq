@@ -22,6 +22,7 @@ const MISCONFIGURATION_ROW: FindingTableRow = {
   detail: null,
   kind: 'misconfiguration',
   misconfiguration: { check: null, kind: null, title: 'Certificate not weak', detail: null, counted: true, line: null },
+  attack: null,
   currentState: 'applicable',
   listState: 'applicable',
   reappearanceCount: 0,

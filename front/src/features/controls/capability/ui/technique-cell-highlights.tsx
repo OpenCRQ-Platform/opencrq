@@ -154,7 +154,7 @@ const pricedHighlight = (
         origin={originLine === '' ? undefined : originLine}
       />
     ),
-    tooltipHint: t`Click for the calculation`,
+    tooltipHint: t`Click for the procedures, the assets and the calculation`,
     marker: efficacy,
     markerColor: efficacyFigureColor(reading),
     bars,

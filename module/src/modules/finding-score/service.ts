@@ -1,7 +1,7 @@
 import { newError } from '@app/utils';
 import { uuidv7 } from 'uuidv7';
 import type { CapabilityFunction, CatalogueEdgeFunction, CoverageBucket, StrengthRung } from '../controls/capability/constants';
-import type { AssetCategory, AssetCriticality, DismissalType, ExpectationType, FindingDefinitionKind, FindingListState, MisconfigurationCheck, MisconfigurationKind } from '../supporting-assets/constants';
+import type { AssetCategory, AssetCriticality, DismissalType, ExpectationFunction, ExpectationType, FindingDefinitionKind, FindingListState, MisconfigurationCheck, MisconfigurationKind } from '../supporting-assets/constants';
 import type { EvidenceHistoryOrigin, EvidenceState, SupportingAssetExposure } from '../supporting-assets/schema';
 import type { DefinitionDescription } from '../supporting-assets/definition-descriptions';
 import type { ExposureCounts } from '../crq-indicators/engine/asset-relevance';
@@ -174,6 +174,11 @@ export interface ScoredFindingPage {
     /** A compliance check's name as its definition reads it. */
     checkTitle: string | null,
     definitionId: string,
+    /** An attack's cell, as its definition holds it: the control's catalogue id, then its function, technique and procedure name; null on any other finding. */
+    attackControl: string | null,
+    attackFunction: ExpectationFunction | null,
+    attackTechnique: string | null,
+    attackProcedure: string | null,
     /** Whether the mapping of the misconfiguration's definition decides a control; null on any other finding. */
     misconfigurationCounted: boolean | null,
     /** The check's own line, set on a line the connector does not recognise alone. */
@@ -234,6 +239,9 @@ export interface UniqueFindingPage {
     nvdRecordMissing: boolean,
     affectedAssetCount: number,
     sources: Array<string>,
+    /** An attack group's controls and procedures, by catalogue id and by name, among its findings in the estate; empty on any other group. */
+    attackControls: Array<string>,
+    attackProcedures: Array<string>,
     firstSeenAt: Date,
     /** The CVE's row id, with the three gain figures below, present when the list was asked with a `gainRunId`; the figures are null on a CVE that run holds no row for. */
     cveRef?: string | null,
@@ -2144,6 +2152,8 @@ export const findingScoreService = defineService(
         nvdRecordMissing: row.nvdRecordMissing,
         affectedAssetCount: row.affectedAssetCount,
         sources: row.sources,
+        attackControls: row.attackControls,
+        attackProcedures: row.attackProcedures,
         firstSeenAt: new Date(row.firstSeenAt),
         ...(gainRunId === null ? {} : { cveRef: row.cveRef, gainMean: row.gainMean, gainP10: row.gainP10, gainP90: row.gainP90 }),
       };

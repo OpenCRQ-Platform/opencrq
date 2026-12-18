@@ -25,5 +25,10 @@ export const UniqueFindingRowSchema = z.object({
   nvdRecordMissing: z.boolean(),
   affectedAssetCount: z.number().int(),
   sources: z.array(z.string()),
+  /** An attack group's controls by catalogue id and procedures by name, among its findings in the estate. */
+  // bounded-by: the controls voting on one technique and function
+  attackControls: z.array(z.string()),
+  // bounded-by: the procedures played on one technique and function
+  attackProcedures: z.array(z.string()),
   firstSeenAt: z.date(),
 });

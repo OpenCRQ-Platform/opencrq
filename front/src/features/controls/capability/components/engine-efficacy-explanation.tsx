@@ -329,7 +329,7 @@ const UncoveredBody: FunctionComponent<{ reading: UncoveredTechniqueTestReading,
   </>
 );
 
-const EngineEfficacyBody: FunctionComponent<Pick<EngineEfficacyExplanationProps, 'reading' | 'control' | 'techniqueExternalId'>> = ({
+export const EngineEfficacyBody: FunctionComponent<Pick<EngineEfficacyExplanationProps, 'reading' | 'control' | 'techniqueExternalId'>> = ({
   reading,
   control,
   techniqueExternalId,

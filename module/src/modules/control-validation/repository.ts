@@ -2,9 +2,9 @@ import { and, asc, count, desc, eq, exists, gte, inArray, isNotNull, isNull, lt,
 import type { SQL, SQLWrapper } from 'drizzle-orm';
 import type { RepositoryContext } from '../../registry';
 import type { ResolvedEstate } from '../organizations/estate-filter';
-import type { EvidenceState, ExpectationType } from '../supporting-assets/constants';
+import type { EvidenceState, ExpectationType, FindingListState } from '../supporting-assets/constants';
 import type { CapabilityFunction } from '../controls/capability/constants';
-import type { EvidenceLineSortKey } from './constants';
+import type { EvidenceLineSortKey, TestedAssetSortKey } from './constants';
 import type { FleetCoverage, FleetTally } from './asset-protection';
 import type { FoldedValidationResults, ProvenVerdict } from './engine';
 import type { TimelineObservation, TimelineStanding, TimelineVerdict } from './proven-posture-history';
@@ -18,6 +18,7 @@ import { EXPECTATION_TYPE_VALUES, STANDING_TEST_LIST_STATES } from '../supportin
 import { findingListState, listStateOf, storedFindingVerdict, verdictState } from '../supporting-assets/latest-evidence-state';
 import { observationScenario, testRunLink, testRunSeenAt, verdictScenario, viewsByTestRun } from '../supporting-assets/test-runs';
 import { isReadEdge, readEdgeFunctionSql } from '../controls/capability/edge-reading';
+import { reportedSourceName } from '../supporting-assets/reported-observation';
 import { fleetPairSet } from './fleet-pair-set';
 import { controlProvenPostureHistory, controlTechniqueTestResults } from './schema';
 
@@ -333,6 +334,85 @@ const lineFilter = (
   expectationType === undefined ? undefined : eq(lines.expectationType, expectationType),
   verdict === undefined ? undefined : sql`${lines.contradicted} ${verdict === 'contradicted' ? sql`>` : sql`=`} 0`,
 );
+
+/**
+ * The estate's hosts the control's fresh tests of one function reached in the cells it scores, the
+ * tests the derivation counts: each host with its tests, those held, its cells and its latest test.
+ */
+const testedAssets = (
+  { db, views }: Pick<RepositoryContext, 'db' | 'views'>,
+  estate: ResolvedEstate,
+  narrowing: ValidationEvidenceNarrowing,
+  scored: ScoredTechniques,
+  expectationType: ExpectationType,
+) => {
+  const results = lineResults({ db, views }, estate, narrowing, scored, 'scored');
+  return db
+    .select({
+      supportingAssetId: results.supportingAssetId,
+      tests: sql<number>`count(*)`.as('asset_tests'),
+      heldTests: sql<number>`count(*) filter (where not ${results.exposed})`.as('asset_held_tests'),
+      techniques: sql<number>`count(distinct ${results.techniqueId})`.as('asset_techniques'),
+      lastTestAt: sql<Date>`max(${results.measuredAt})`.as('asset_last_test_at'),
+    })
+    .from(results)
+    .innerJoin(views.supportingAssets, eq(views.supportingAssets.id, results.supportingAssetId))
+    .where(and(eq(results.expectationType, expectationType), isHost({ views })))
+    .groupBy(results.supportingAssetId)
+    .as('tested_assets');
+};
+
+type TestedAssets = ReturnType<typeof testedAssets>;
+
+/** How each sort key orders the tested hosts. */
+const TESTED_ASSET_ORDERS: Record<Exclude<TestedAssetSortKey, 'asset'>, (assets: TestedAssets) => SQL> = {
+  tests: (assets) => sql`${assets.tests}`,
+  techniques: (assets) => sql`${assets.techniques}`,
+  missed: (assets) => sql`${assets.tests} - ${assets.heldTests}`,
+  lastTestAt: (assets) => sql`${assets.lastTestAt}`,
+};
+
+export interface TestedAssetPageQuery {
+  expectationType: ExpectationType,
+  sortBy: TestedAssetSortKey,
+  sortDesc: boolean,
+  offset: number,
+  limit: number,
+}
+
+/**
+ * The control's fresh tests of one function on the estate's hosts, one row per finding: a host and
+ * an attack's definition, which a cell of the narrowing's techniques holds whatever the control scores.
+ */
+const techniqueTestFindings = (
+  { db, views }: Pick<RepositoryContext, 'db' | 'views'>,
+  estate: ResolvedEstate,
+  narrowing: ValidationEvidenceNarrowing,
+  expectationType: ExpectationType,
+) => {
+  const { latestRun, where } = freshResults({ db, views }, estate, narrowing);
+  return db
+    .select({
+      findingId: sql<string>`${views.assetEvidence.id}`.as('finding_id'),
+      supportingAssetId: sql<string>`${views.assetEvidence.supportingAssetId}`.as('supporting_asset_id'),
+      definitionId: sql<string>`${views.assetEvidence.definitionId}`.as('definition_id'),
+      listState: sql<FindingListState>`${findingListState(views, sql`'attack_simulation'`)}`.as('list_state'),
+      tests: sql<number>`count(*)`.as('finding_tests'),
+      heldTests: sql<number>`count(*) filter (where ${latestRun.state} <> 'applicable')`.as('finding_held_tests'),
+      lastTestAt: sql<Date>`max(${measuredAt({ views })})`.as('finding_last_test_at'),
+    })
+    .from(views.assetEvidence)
+    .innerJoin(views.supportingAssets, eq(views.assetEvidence.supportingAssetId, views.supportingAssets.id))
+    .where(and(where, eq(views.assetEvidence.expectationType, expectationType), isHost({ views })))
+    .groupBy(
+      views.assetEvidence.id,
+      views.assetEvidence.supportingAssetId,
+      views.assetEvidence.definitionId,
+      views.assetEvidence.currentState,
+      views.assetEvidence.currentStateOrigin,
+    )
+    .as('technique_test_findings');
+};
 
 /**
  * Every row the derivation reads lives in the supporting-assets, controls and mitre-attack modules.
@@ -1283,5 +1363,158 @@ export const controlValidationRepository = defineRepository({
         observations: observationsByTest.get(test) ?? [],
       };
     });
+  },
+  /**
+   * One page of {@link testedAssets}, each host named, in `query`'s order: every row carries how many
+   * hosts there are, so none comes back past the last page.
+   */
+  findTestedAssetPage: async (
+    findings,
+    estate: ResolvedEstate,
+    narrowing: ValidationEvidenceNarrowing,
+    scored: ScoredTechniques,
+    { expectationType, sortBy, sortDesc, offset, limit }: TestedAssetPageQuery,
+  ) => {
+    const { db, views } = standingRuns(findings);
+    if (keepsNothing(narrowing)) {
+      return [];
+    }
+    const assets = testedAssets({ db, views }, estate, narrowing, scored, expectationType);
+    return db
+      .select({
+        id: views.supportingAssets.id,
+        name: views.supportingAssets.name,
+        derivedName: views.supportingAssets.derivedName,
+        tests: sql<number>`${assets.tests}`.mapWith(Number),
+        heldTests: sql<number>`${assets.heldTests}`.mapWith(Number),
+        techniques: sql<number>`${assets.techniques}`.mapWith(Number),
+        lastTestAt: sql<Date>`${assets.lastTestAt}`.mapWith(views.assetEvidenceSources.evaluatedAt),
+        total: sql<number>`count(*) over ()`.mapWith(Number),
+      })
+      .from(assets)
+      .innerJoin(views.supportingAssets, eq(views.supportingAssets.id, assets.supportingAssetId))
+      .orderBy(
+        ...(sortBy === 'asset'
+          ? orderByFolded(views.supportingAssets.displayNameFolded, views.supportingAssets.name, sortDesc)
+          : [sql`${TESTED_ASSET_ORDERS[sortBy](assets)} ${sortDesc ? sql`desc` : sql`asc`} nulls last`]),
+        asc(views.supportingAssets.id),
+      )
+      .limit(limit)
+      .offset(offset);
+  },
+
+  /** {@link findTestedAssetPage}'s count, for a page that came back empty. */
+  countTestedAssets: async (
+    findings,
+    estate: ResolvedEstate,
+    narrowing: ValidationEvidenceNarrowing,
+    scored: ScoredTechniques,
+    expectationType: ExpectationType,
+  ): Promise<number> => {
+    const { db, views } = standingRuns(findings);
+    if (keepsNothing(narrowing)) {
+      return 0;
+    }
+    const [row] = await db.select({ count: count() }).from(testedAssets({ db, views }, estate, narrowing, scored, expectationType));
+    return row?.count ?? 0;
+  },
+
+  /** {@link techniqueTestFindings} summed per definition, with the hosts each reached. */
+  findTechniqueTestProcedures: async (
+    findings,
+    estate: ResolvedEstate,
+    narrowing: ValidationEvidenceNarrowing,
+    expectationType: ExpectationType,
+  ) => {
+    const { db, views } = standingRuns(findings);
+    if (keepsNothing(narrowing)) {
+      return [];
+    }
+    const tested = techniqueTestFindings({ db, views }, estate, narrowing, expectationType);
+    // bounded-by: the definitions voting for one control on one technique and its sub-techniques
+    return db
+      .select({
+        definitionId: tested.definitionId,
+        procedureId: views.findingDefinitions.attackProcedureId,
+        procedureName: views.findingDefinitions.attackProcedureName,
+        tests: sql<number>`sum(${tested.tests})`.mapWith(Number),
+        heldTests: sql<number>`sum(${tested.heldTests})`.mapWith(Number),
+        assetsTested: sql<number>`count(distinct ${tested.supportingAssetId})`.mapWith(Number),
+        findingCount: sql<number>`count(*)`.mapWith(Number),
+        lastTestAt: sql<Date>`max(${tested.lastTestAt})`.mapWith(views.assetEvidenceSources.evaluatedAt),
+      })
+      .from(tested)
+      .innerJoin(views.findingDefinitions, eq(views.findingDefinitions.id, tested.definitionId))
+      .groupBy(tested.definitionId, views.findingDefinitions.attackProcedureId, views.findingDefinitions.attackProcedureName);
+  },
+
+  /** How many distinct hosts {@link techniqueTestFindings} reached. */
+  countTechniqueTestHosts: async (
+    findings,
+    estate: ResolvedEstate,
+    narrowing: ValidationEvidenceNarrowing,
+    expectationType: ExpectationType,
+  ): Promise<number> => {
+    const { db, views } = standingRuns(findings);
+    if (keepsNothing(narrowing)) {
+      return 0;
+    }
+    const tested = techniqueTestFindings({ db, views }, estate, narrowing, expectationType);
+    const [row] = await db.select({ count: sql<number>`count(distinct ${tested.supportingAssetId})`.mapWith(Number) }).from(tested);
+    return row?.count ?? 0;
+  },
+
+  /** The first `limit` rows of {@link techniqueTestFindings}, those where a test got through first, then the latest tested. */
+  findTechniqueTestFindings: async (
+    findings,
+    estate: ResolvedEstate,
+    narrowing: ValidationEvidenceNarrowing,
+    expectationType: ExpectationType,
+    limit: number,
+  ) => {
+    const { db, views } = standingRuns(findings);
+    if (keepsNothing(narrowing)) {
+      return [];
+    }
+    const tested = techniqueTestFindings({ db, views }, estate, narrowing, expectationType);
+    return db
+      .select({
+        findingId: tested.findingId,
+        definitionId: tested.definitionId,
+        supportingAssetId: views.supportingAssets.id,
+        assetName: views.supportingAssets.name,
+        assetDerivedName: views.supportingAssets.derivedName,
+        listState: tested.listState,
+        tests: sql<number>`${tested.tests}`.mapWith(Number),
+        heldTests: sql<number>`${tested.heldTests}`.mapWith(Number),
+        lastTestAt: sql<Date>`${tested.lastTestAt}`.mapWith(views.assetEvidenceSources.evaluatedAt),
+      })
+      .from(tested)
+      .innerJoin(views.supportingAssets, eq(views.supportingAssets.id, tested.supportingAssetId))
+      .orderBy(sql`${tested.heldTests} < ${tested.tests} desc`, desc(tested.lastTestAt), asc(tested.findingId))
+      .limit(limit);
+  },
+
+  /** The sources reporting the estate's findings of each definition, by name. */
+  findDefinitionSources: async ({ db, views }, estate: ResolvedEstate, definitionIds: Array<string>) => {
+    if (definitionIds.length === 0) {
+      return [];
+    }
+    const name = reportedSourceName(views);
+    // bounded-by: the given definitions, one row each
+    return db
+      .select({
+        definitionId: sql<string>`${views.assetEvidence.definitionId}`,
+        sources: sql<Array<string>>`coalesce(array_agg(distinct ${name} order by ${name}) filter (where ${name} is not null), array[]::text[])`,
+      })
+      .from(views.assetEvidenceSources)
+      .innerJoin(views.assetEvidence, eq(views.assetEvidence.id, views.assetEvidenceSources.assetEvidenceId))
+      .leftJoin(views.integrationSettings, eq(views.integrationSettings.id, views.assetEvidenceSources.connectorId))
+      .where(and(
+        inUuids(views.assetEvidence.definitionId, definitionIds),
+        eq(views.assetEvidenceSources.status, 'open'),
+        estateFilter({ db, views }, estate, views.assetEvidence.supportingAssetId),
+      ))
+      .groupBy(views.assetEvidence.definitionId);
   },
 });

@@ -1,4 +1,4 @@
-import type { AssetCategory, DismissalType, EvidenceHistoryOrigin, EvidenceState, ExpectationType, FindingDefinitionKind, FindingListState, MisconfigurationCheck, MisconfigurationKind, SeverityBand, StaleTest } from '@app/module/client';
+import type { AssetCategory, DismissalType, EvidenceHistoryOrigin, EvidenceState, ExpectationFunction, ExpectationType, FindingDefinitionKind, FindingListState, MisconfigurationCheck, MisconfigurationKind, SeverityBand, StaleTest } from '@app/module/client';
 import { daysSince, getExpectationTypeLabel } from '../../utils';
 
 /** `StaleTest` as the wire carries it, its date serialised. */
@@ -18,6 +18,15 @@ export interface FindingMisconfiguration {
   line: string | null,
 }
 
+/** An attack's cell, as its definition holds it: each level below the control set only under the one above it. */
+export interface FindingAttackCell {
+  /** The control's catalogue id, null on an attack naming none the catalogue holds. */
+  control: string | null,
+  function: ExpectationFunction | null,
+  technique: string | null,
+  procedure: string | null,
+}
+
 export interface FindingTableRow {
   id: string,
   name: string,
@@ -25,6 +34,8 @@ export interface FindingTableRow {
   kind: FindingDefinitionKind,
   /** Set on a misconfiguration alone, whose name and detail the table words from it. */
   misconfiguration: FindingMisconfiguration | null,
+  /** Set on an attack simulation alone. */
+  attack: FindingAttackCell | null,
   currentState: EvidenceState,
   listState: FindingListState,
   /** How many times a source reported it exposed again after closing it. */
@@ -61,6 +72,10 @@ export interface FindingTableSource {
   checkTitle?: string | null,
   misconfigurationCounted: boolean | null,
   misconfigurationLine: string | null,
+  attackControl: string | null,
+  attackFunction: ExpectationFunction | null,
+  attackTechnique: string | null,
+  attackProcedure: string | null,
   currentState: EvidenceState,
   listState: FindingListState,
   reappearanceCount: number,
@@ -132,6 +147,9 @@ export const toFindingTableRow = (finding: FindingTableSource, now: Date = new D
   detail: findingDetail(finding),
   kind: finding.type,
   misconfiguration: misconfigurationOf(finding),
+  attack: finding.type === 'attack_simulation'
+    ? { control: finding.attackControl, function: finding.attackFunction, technique: finding.attackTechnique, procedure: finding.attackProcedure }
+    : null,
   currentState: finding.currentState,
   listState: finding.listState,
   reappearanceCount: finding.reappearanceCount,

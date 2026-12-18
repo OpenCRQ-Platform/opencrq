@@ -2,7 +2,7 @@ import { Button, Text } from '@filigran/design-system';
 import { msg, plural, t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import type { ColumnDefWithOptionsHeader } from '../../../../components/ui/data-table-types';
-import { Link, useNavigate, useParams, useRouter } from '@tanstack/react-router';
+import { Link, useParams, useRouter } from '@tanstack/react-router';
 import type { CapabilityFunction, EffectiveEdgeState } from '@app/module/client';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
@@ -17,7 +17,7 @@ import { ConfirmDialog, ControlIdPill, CutText, DashboardGroup, TooltipHint, Too
 import { DataPageWithTtpMatrix } from '../../../../components/ui/data-page-layout';
 import { EmptyValue } from '../../../../components/ui/empty-value';
 import { useTRPC } from '../../../../lib';
-import { useCapabilityValidation, validationCellKey } from '../hooks/use-capability-validation';
+import { useCapabilityValidation } from '../hooks/use-capability-validation';
 import { useTechniqueLink } from '../hooks/use-technique-link';
 import { cn } from '../../../../utils';
 import { EdgeStateBadge, edgeStateLabel } from '../ui/edge-state-badge';
@@ -46,7 +46,8 @@ import {
   isTestedNotDeclared,
   TestsHeldCount,
 } from './engine-efficacy-cells';
-import { DeclareOnControlButton, EngineEfficacyDialog, EngineEfficacyExplanation, EvidenceLinkButton } from './engine-efficacy-explanation';
+import { DeclareOnControlButton, EngineEfficacyExplanation, EvidenceLinkButton } from './engine-efficacy-explanation';
+import { TechniqueTestsDrawer } from './technique-tests-drawer';
 
 interface CapabilityTechniquesMatrixProps {
   capabilityId: string,
@@ -58,6 +59,9 @@ interface CapabilityTechniquesMatrixProps {
   /** The control's layers' links only harvest now, decrypt later reads, listed in its Prevention, never unlinked. */
   layerLinks: Array<LayerLink>,
   hasLayers: boolean,
+  /** The external id of the technique whose drawer is open. */
+  openTechnique: string | undefined,
+  onOpenTechnique: (techniqueExternalId: string | undefined) => void,
 }
 
 /** A line of the table: an edge of the control, a technique only OpenAEV tested it on, or one only a layer links. */
@@ -73,18 +77,16 @@ export const CapabilityTechniquesMatrix = ({
   capabilityFunction,
   layerLinks,
   hasLayers,
+  openTechnique,
+  onOpenTechnique,
 }: CapabilityTechniquesMatrixProps): ReactNode => {
   const trpc = useTRPC();
-  const navigate = useNavigate();
   const router = useRouter();
   const [isAddOpen, setIsAddOpen] = useState(false);
   const [isResetOpen, setIsResetOpen] = useState(false);
   const [segment, setSegment] = useState<EfficacySegment>('all');
-  const [explainedTechniqueId, setExplainedTechniqueId] = useState<string | null>(null);
 
   const validation = useCapabilityValidation(capabilityId);
-  const hasEvidence = (techniqueId: string): boolean =>
-    validation.isVisible && validation.cellByTechnique.has(validationCellKey(techniqueId, capabilityFunction));
   const { organizationId } = useParams({ strict: false });
   const { data: readingsData, isLoading: isLoadingReadings } = useQuery(trpc.controlValidation.getControlTechniqueTestReadings.queryOptions({
     capabilityId,
@@ -447,7 +449,18 @@ export const CapabilityTechniquesMatrix = ({
     },
   ];
 
-  const cellContext: CellContext = { capabilityFunction, isLinked, onExplain: setExplainedTechniqueId };
+  const drawerTechniques = [...functionEdges, ...withoutEdge.map((reading) => ({
+    techniqueId: reading.mitreTechniqueId,
+    techniqueExternalId: reading.techniqueExternalId,
+    techniqueName: reading.techniqueName,
+  })), ...layerOnlyLinks];
+  const openById = (techniqueId: string): void => {
+    const technique = drawerTechniques.find((candidate) => candidate.techniqueId === techniqueId);
+    if (technique !== undefined) {
+      onOpenTechnique(technique.techniqueExternalId);
+    }
+  };
+  const cellContext: CellContext = { capabilityFunction, isLinked, onExplain: openById };
   const addedLabel = edgeStateLabel('added');
   const highlightedTechniques: Array<HighlightedTechnique> = [
     ...covered.map((technique) => coveredHighlight(
@@ -463,12 +476,8 @@ export const CapabilityTechniquesMatrix = ({
     ...layerOnlyLinks.map((link) => coveredHighlight(link.techniqueId, [{ label: t`Layer`, value: layersOf(link.techniqueId).map((layer) => layer.layerExternalId).join(', ') }], undefined, cellContext)),
   ].filter((highlight) => isInSegment(highlight.id));
 
-  const explained = explainedTechniqueId === null ? undefined : [...functionEdges, ...withoutEdge.map((reading) => ({
-    techniqueId: reading.mitreTechniqueId,
-    techniqueExternalId: reading.techniqueExternalId,
-    techniqueName: reading.techniqueName,
-  }))].find((technique) => technique.techniqueId === explainedTechniqueId);
-  const explainedReading = explained === undefined ? undefined : readings.get(explained.techniqueId);
+  const opened = openTechnique === undefined ? undefined : drawerTechniques.find((technique) => technique.techniqueExternalId === openTechnique);
+  const openedReading = opened === undefined ? undefined : readings.get(opened.techniqueId);
 
   const page = (
     <DataPageWithTtpMatrix
@@ -491,20 +500,7 @@ export const CapabilityTechniquesMatrix = ({
         forceHighlightedOnly: activeSegment !== 'all',
         matrixHeader: <MatrixLegend />,
       })}
-      onClickRow={(row) => {
-        if (row.original.kind === 'edge' && row.original.state !== 'removed' && hasEvidence(row.original.techniqueId)) {
-          void navigate({
-            from: '/$tenantId/{-$organizationId}/controls/$controlId',
-            to: 'validation',
-            search: { technique: row.original.techniqueExternalId },
-          });
-          return;
-        }
-        void navigate({
-          to: '/$tenantId/{-$organizationId}/settings/taxonomies/mitre-attack/techniques/$techniqueExternalId',
-          params: (prev) => ({ tenantId: prev.tenantId!, techniqueExternalId: row.original.techniqueExternalId }),
-        });
-      }}
+      onClickRow={(row) => onOpenTechnique(row.original.techniqueExternalId)}
     />
   );
 
@@ -512,19 +508,15 @@ export const CapabilityTechniquesMatrix = ({
     <>
       {inPaper(<TooltipHintProvider>{page}</TooltipHintProvider>, headerActions)}
       {dialogs}
-      {explained !== undefined && explainedReading !== undefined && (
-        <EngineEfficacyDialog
-          open
-          onOpenChange={(open) => {
-            if (!open) {
-              setExplainedTechniqueId(null);
-            }
-          }}
-          reading={explainedReading}
-          control={controlExternalId}
-          techniqueExternalId={explained.techniqueExternalId}
-          techniqueName={explained.techniqueName}
-          footerAction={footerActionOf(explainedReading, explained.techniqueExternalId, () => setExplainedTechniqueId(null))}
+      {opened !== undefined && (
+        <TechniqueTestsDrawer
+          capabilityId={capabilityId}
+          controlExternalId={controlExternalId}
+          capabilityFunction={capabilityFunction}
+          technique={{ id: opened.techniqueId, externalId: opened.techniqueExternalId, name: opened.techniqueName }}
+          reading={showsResults ? openedReading : undefined}
+          footerAction={openedReading === undefined ? undefined : footerActionOf(openedReading, opened.techniqueExternalId)}
+          onClose={() => onOpenTechnique(undefined)}
         />
       )}
     </>

@@ -4,10 +4,12 @@ import {
   COVERAGE_BUCKETS,
   EVIDENCE_LINE_SORT_KEYS,
   EXPECTATION_TYPE_VALUES,
+  FINDING_LIST_STATES,
   PHISHING_STAGE_NAMES,
   RiskScopeNotFoundError,
   STRENGTH_RUNGS,
   TECHNIQUE_EXTERNAL_ID_PATTERN,
+  TESTED_ASSET_SORT_KEYS,
   VALIDATION_STATES,
 } from '@app/module';
 import { z } from 'zod';
@@ -64,6 +66,48 @@ const ValidationEvidenceLineSummarySchema = ValidationEvidenceLineHeaderSchema.e
 
 const ValidationEvidenceLineSchema = ValidationEvidenceLineSummarySchema.extend({
   assets: z.array(ValidationEvidenceAssetSchema),
+});
+
+const TestedAssetSchema = z.object({
+  id: z.uuid(),
+  name: z.string().nullable(),
+  derivedName: z.string().nullable(),
+  tests: z.number().int(),
+  heldTests: z.number().int(),
+  techniques: z.number().int(),
+  lastTestAt: z.date(),
+});
+
+const ControlTechniqueTestsSchema = z.object({
+  tests: z.number().int(),
+  heldTests: z.number().int(),
+  assetsTested: z.number().int(),
+  findingCount: z.number().int(),
+  // bounded-by: the definitions voting for one control on one technique and its sub-techniques
+  procedures: z.array(z.object({
+    definitionId: z.uuid(),
+    procedureId: z.string().nullable(),
+    procedureName: z.string().nullable(),
+    // bounded-by: the sources of the instance
+    sources: z.array(z.string()),
+    tests: z.number().int(),
+    heldTests: z.number().int(),
+    assetsTested: z.number().int(),
+    lastTestAt: z.date(),
+  })),
+  // bounded-by: TECHNIQUE_TEST_FINDINGS_SHOWN, the first findings the service keeps
+  findings: z.array(z.object({
+    findingId: z.uuid(),
+    supportingAssetId: z.uuid(),
+    assetName: z.string().nullable(),
+    assetDerivedName: z.string().nullable(),
+    procedureId: z.string().nullable(),
+    procedureName: z.string().nullable(),
+    listState: z.enum(FINDING_LIST_STATES),
+    tests: z.number().int(),
+    heldTests: z.number().int(),
+    lastTestAt: z.date(),
+  })),
 });
 
 const ControlScopeInput = z.object({ capabilityId: z.uuid(), organizationId: z.uuid().nullish() });
@@ -225,6 +269,21 @@ export const controlValidationRouter = (procedure: TenantProcedure) => router({
     .output(z.array(techniqueTestReadingSchema({ techniqueExternalId: z.string(), techniqueName: z.string() })))
     .query(({ input, ctx: { services, origin } }) => withNotFoundOn(RiskScopeNotFoundError, () =>
       services.withOrigin(origin).controlValidation.getControlTechniqueTestReadings(input.capabilityId, input.function, input.organizationId))),
+
+  listControlTestedAssets: procedure
+    .input(pagedInput(TESTED_ASSET_SORT_KEYS).extend(ControlScopeInput.shape).extend({ function: z.enum(CAPABILITY_FUNCTIONS) }))
+    .output(pagedOutput(TestedAssetSchema))
+    .query(({ input: { capabilityId, organizationId, function: capabilityFunction, ...query }, ctx: { services, origin } }) => withNotFoundOn(RiskScopeNotFoundError, async () => ({
+      ...await services.withOrigin(origin).controlValidation.listControlTestedAssets(capabilityId, capabilityFunction, organizationId, query),
+      page: query.page,
+      limit: query.limit,
+    }))),
+
+  getControlTechniqueTests: procedure
+    .input(ControlScopeInput.extend({ function: z.enum(CAPABILITY_FUNCTIONS), techniqueId: z.uuid() }))
+    .output(ControlTechniqueTestsSchema)
+    .query(({ input, ctx: { services, origin } }) => withNotFoundOn(RiskScopeNotFoundError, () =>
+      services.withOrigin(origin).controlValidation.getControlTechniqueTests(input.capabilityId, input.function, input.techniqueId, input.organizationId))),
 
   getControlValidation: procedure
     .input(z.object({ capabilityId: z.uuid(), organizationId: z.uuid().nullish() }))

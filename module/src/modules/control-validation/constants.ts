@@ -28,3 +28,6 @@ export type AssetResultLineType = typeof ASSET_RESULT_LINE_TYPES[number];
 
 export const EVIDENCE_LINE_SORT_KEYS = ['technique', 'scenario', 'family', 'function', 'verdict', 'evaluatedAt', 'assets'] as const;
 export type EvidenceLineSortKey = typeof EVIDENCE_LINE_SORT_KEYS[number];
+
+export const TESTED_ASSET_SORT_KEYS = ['asset', 'tests', 'techniques', 'missed', 'lastTestAt'] as const;
+export type TestedAssetSortKey = typeof TESTED_ASSET_SORT_KEYS[number];

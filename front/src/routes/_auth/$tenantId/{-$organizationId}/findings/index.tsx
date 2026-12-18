@@ -101,7 +101,12 @@ const FindingsPage = () => {
   ));
 
   const rows = (data?.items ?? []).map((finding) => toFindingTableRow(finding));
-  const columns = findingsTableColumns({ showState: listsBeyondApplicable(filters.state), showAsset: true, showReappearances: true });
+  const columns = findingsTableColumns({
+    showState: listsBeyondApplicable(filters.state),
+    showAsset: true,
+    showReappearances: true,
+    showAttackCell: filters.type === 'attack_simulation',
+  });
   const total = data?.total ?? 0;
   const unscored = data?.unscored ?? 0;
 
