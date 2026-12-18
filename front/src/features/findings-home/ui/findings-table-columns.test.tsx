@@ -131,12 +131,13 @@ describe('findingsTableColumns attack cell', () => {
   it('should read each level of an attack\'s cell, a dash where one is missing', () => {
     const columns = findingsTableColumns({ showState: false, showAsset: false, showAttackCell: true })
       .filter((column) => (column.id ?? '').startsWith('attack'));
+    const rows: Array<FindingTableRow> = [
+      { ...MISCONFIGURATION_ROW, id: 'a', kind: 'attack_simulation', misconfiguration: null, attack: { control: 'EDR', function: 'prevent', technique: 'T1003.001', procedure: 'Mimikatz sekurlsa::logonpasswords' } },
+      { ...MISCONFIGURATION_ROW, id: 'b', kind: 'attack_simulation', misconfiguration: null, attack: { control: 'SIEM', function: 'detect', technique: 'T1003.001', procedure: null } },
+    ];
     render(
       <DataPageLayout
-        data={[
-          { ...MISCONFIGURATION_ROW, id: 'a', kind: 'attack_simulation', misconfiguration: null, attack: { control: 'EDR', function: 'prevent', technique: 'T1003.001', procedure: 'Mimikatz sekurlsa::logonpasswords' } },
-          { ...MISCONFIGURATION_ROW, id: 'b', kind: 'attack_simulation', misconfiguration: null, attack: { control: 'SIEM', function: 'detect', technique: 'T1003.001', procedure: null } },
-        ]}
+        data={rows}
         columns={columns}
         storageKey="findings-columns-test"
         hideToolbar
