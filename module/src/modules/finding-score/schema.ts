@@ -1,11 +1,10 @@
 import { sql } from 'drizzle-orm';
-import { date, doublePrecision, index, integer, pgTable, primaryKey, text, timestamp, unique, uuid } from 'drizzle-orm/pg-core';
-import type { ExpectationFunction, ExpectationType, MisconfigurationCheck, MisconfigurationKind } from '../supporting-assets/constants';
+import { date, doublePrecision, foreignKey, index, integer, pgTable, primaryKey, text, timestamp, unique, uuid } from 'drizzle-orm/pg-core';
+import type { ExpectationType, MisconfigurationCheck, MisconfigurationKind } from '../supporting-assets/constants';
 import type { FindingMetricKey } from './metrics';
 import type { SeverityBand } from './bands';
 import { defineSecurityPolicies, tenantIsolationPolicy } from '../../security';
-import { assetEvidence, supportingAssets } from '../supporting-assets/schema';
-import { controlCapabilities } from '../controls/capability/schema';
+import { assetEvidence, findingDefinitions, supportingAssets } from '../supporting-assets/schema';
 import { cve } from '../cve/schema';
 import { mitreTechniques } from '../mitre-attack/schema';
 import { organizations } from '../organizations/schema';
@@ -160,18 +159,17 @@ export const uniqueFindingScores = pgTable('unique_finding_scores', {
   id: uuid('id').primaryKey(),
   tenantId: uuid('tenant_id').notNull().references(() => tenants.id, { onDelete: 'cascade' }),
   organizationId: uuid('organization_id').references(() => organizations.id, { onDelete: 'cascade' }),
-  cveId: uuid('cve_id').references(() => cve.id, { onDelete: 'cascade' }),
+  /**
+   * The definition a group is, set on every group but an attack's: those group by technique and
+   * function across their definitions, and set `mitreTechniqueId` and `expectationType` instead.
+   * A vulnerability's definition shares the id of its `cve` row.
+   */
+  definitionId: uuid('definition_id'),
   mitreTechniqueId: uuid('mitre_technique_id').references(() => mitreTechniques.id, { onDelete: 'cascade' }),
   expectationType: text('expectation_type').$type<ExpectationType>(),
   misconfigurationCheck: text('misconfiguration_check').$type<MisconfigurationCheck>(),
   misconfigurationKind: text('misconfiguration_kind').$type<MisconfigurationKind>(),
   misconfigurationDetail: text('misconfiguration_detail'),
-  /** The cell of an attack, and the folded name of a compliance check, as `asset_evidence` holds them. */
-  attackCapabilityId: uuid('attack_capability_id').references(() => controlCapabilities.id, { onDelete: 'cascade' }),
-  attackFunction: text('attack_function').$type<ExpectationFunction>(),
-  attackTechnique: text('attack_technique'),
-  attackProcedureId: text('attack_procedure_id'),
-  checkName: text('check_name'),
   score: doublePrecision('score'),
   band: text('band').$type<SeverityBand>(),
   worstScore: doublePrecision('worst_score'),
@@ -179,15 +177,18 @@ export const uniqueFindingScores = pgTable('unique_finding_scores', {
   firstSeenAt: timestamp('first_seen_at', { withTimezone: true }).notNull(),
 }, (table) => [
   unique('unique_finding_scores_group_uq')
-    .on(table.tenantId, table.organizationId, table.cveId, table.mitreTechniqueId, table.expectationType, table.misconfigurationCheck, table.misconfigurationKind, table.misconfigurationDetail,
-      table.attackCapabilityId, table.attackFunction, table.attackTechnique, table.attackProcedureId, table.checkName)
+    .on(table.tenantId, table.organizationId, table.definitionId, table.mitreTechniqueId, table.expectationType)
     .nullsNotDistinct(),
+  foreignKey({
+    name: 'unique_finding_scores_definition_fk',
+    columns: [table.definitionId, table.tenantId],
+    foreignColumns: [findingDefinitions.id, findingDefinitions.tenantId],
+  }).onDelete('cascade'),
   // NULLS LAST matches the list's default sort, `score desc nulls last`: a group with no score goes last.
   index('unique_finding_scores_scope_score_idx').on(table.tenantId, table.organizationId, table.score.desc().nullsLast()),
-  // The cascades from a CVE or an organization look rows up without the tenant the key starts with.
-  index('unique_finding_scores_cve_idx').on(table.cveId),
+  index('unique_finding_scores_definition_idx').on(table.tenantId, table.definitionId).where(sql`${table.definitionId} IS NOT NULL`),
+  // The cascade from an organization looks rows up without the tenant the key starts with.
   index('unique_finding_scores_organization_idx').on(table.organizationId),
-  index('unique_finding_scores_attack_capability_idx').on(table.attackCapabilityId).where(sql`${table.attackCapabilityId} IS NOT NULL`),
 ]);
 
 defineSecurityPolicies(uniqueFindingScores, tenantIsolationPolicy);

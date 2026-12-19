@@ -34,14 +34,26 @@ export const findingKindOf = (finding: {
   return (finding.checkName ?? null) !== null ? 'compliance_check' : 'misconfiguration';
 };
 
-export const findingKindOfColumns = (columns: {
-  cveId: PgColumn,
-  mitreTechniqueId: PgColumn,
-  attackCapabilityId: PgColumn,
-  checkName: PgColumn,
-}): SQL<FindingDefinitionKind> => sql<FindingDefinitionKind>`(case
-  when ${columns.cveId} is not null then 'vulnerability'
-  when ${columns.mitreTechniqueId} is not null or ${columns.attackCapabilityId} is not null then 'attack_simulation'
-  when ${columns.checkName} is not null then 'compliance_check'
-  else 'misconfiguration'
-end)`;
+/** The kind of the definition a stored unique finding is, null for an attack group, which has none. */
+export const storedDefinitionKind = (
+  views: RepositoryContext['views'],
+  stored: { definitionId: PgColumn },
+) => sql<FindingDefinitionKind | null>`(
+  select ${views.findingDefinitions.kind} from ${views.findingDefinitions}
+  where ${views.findingDefinitions.id} = ${stored.definitionId}
+)`;
+
+/** A stored unique finding's kind: a group with no definition is an attack grouped by technique. */
+export const findingKindOfStored = (
+  views: RepositoryContext['views'],
+  stored: { definitionId: PgColumn },
+): SQL<FindingDefinitionKind> => sql<FindingDefinitionKind>`coalesce(${storedDefinitionKind(views, stored)}, 'attack_simulation')`;
+
+/** The folded name of the compliance check a stored unique finding is, null on any other. */
+export const storedCheckName = (
+  views: RepositoryContext['views'],
+  stored: { definitionId: PgColumn },
+) => sql<string | null>`(
+  select ${views.findingDefinitions.identifier} from ${views.findingDefinitions}
+  where ${views.findingDefinitions.id} = ${stored.definitionId} and ${views.findingDefinitions.kind} = 'compliance_check'
+)`;

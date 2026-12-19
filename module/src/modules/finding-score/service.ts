@@ -651,29 +651,15 @@ type EvidenceRows = Awaited<ReturnType<Repo['findScoredEvidence']>>;
 type ScoringInputRow = Awaited<ReturnType<Repo['findScoringInputs']>>[number];
 
 interface UniqueFindingGroupRefs {
-  cveId: string | null,
+  definitionId: string | null,
   mitreTechniqueId: string | null,
   expectationType: string | null,
-  misconfigurationCheck: string | null,
-  misconfigurationKind: string | null,
-  misconfigurationDetail: string | null,
-  checkName: string | null,
 }
 
-/** The CVE's catalogue row, the technique's, a check's name, or the misconfiguration's check, kind and wording. */
-const uniqueFindingKey = (group: UniqueFindingGroupRefs): string => {
-  if (group.cveId !== null) {
-    return `cve:${group.cveId}`;
-  }
-  if (group.checkName !== null) {
-    return `check:${group.checkName}`;
-  }
-  if (group.misconfigurationKind === null) {
-    return `technique:${group.mitreTechniqueId}:${group.expectationType}`;
-  }
-  const key = `misconfiguration:${group.misconfigurationCheck}:${group.misconfigurationKind}`;
-  return group.misconfigurationDetail === null ? key : `${key}:${group.misconfigurationDetail}`;
-};
+/** The definition a group is, or the technique and function an attack group tests. */
+const uniqueFindingKey = (group: UniqueFindingGroupRefs): string => (group.definitionId === null
+  ? `technique:${group.mitreTechniqueId}:${group.expectationType}`
+  : `definition:${group.definitionId}`);
 
 type UniqueFindingInput = Awaited<ReturnType<Repo['findUniqueFindingInputs']>>[number];
 
@@ -686,29 +672,32 @@ const projectUniqueFindingScores = async (
   inputs: ReadonlyArray<UniqueFindingInput>,
   { tenantId, organizationId, computedAt }: { tenantId: string, organizationId: string | null, computedAt: Date },
 ): Promise<number> => {
-  const incoming = inputs.map((group) => {
+  const groups = inputs.map((group) => {
     const score = computeUniqueScore(group.scores);
     return {
-      id: uuidv7(),
-      tenantId,
-      organizationId,
       cveId: group.cveRef,
-      mitreTechniqueId: group.mitreTechniqueRef,
-      expectationType: group.expectationType,
-      misconfigurationCheck: group.misconfigurationCheck,
-      misconfigurationKind: group.misconfigurationKind,
-      misconfigurationDetail: group.misconfigurationDetail,
-      checkName: group.checkName,
-      score,
-      band: score === null ? null : resolveSeverityBand(truncateScore(score)),
-      worstScore: group.scores.length === 0 ? null : group.scores.reduce((worst, member) => Math.max(worst, member)),
-      affectedAssetCount: group.affectedAssetCount,
-      firstSeenAt: group.firstSeenAt,
+      row: {
+        id: uuidv7(),
+        tenantId,
+        organizationId,
+        definitionId: group.definitionId,
+        mitreTechniqueId: group.mitreTechniqueRef,
+        expectationType: group.expectationType,
+        misconfigurationCheck: group.misconfigurationCheck,
+        misconfigurationKind: group.misconfigurationKind,
+        misconfigurationDetail: group.misconfigurationDetail,
+        score,
+        band: score === null ? null : resolveSeverityBand(truncateScore(score)),
+        worstScore: group.scores.length === 0 ? null : group.scores.reduce((worst, member) => Math.max(worst, member)),
+        affectedAssetCount: group.affectedAssetCount,
+        firstSeenAt: group.firstSeenAt,
+      },
     };
   });
+  const incoming = groups.map((group) => group.row);
   const stored = await repo.findStoredUniqueFindingScores(organizationId);
   const storedFigures = new Map(stored.map((row) => [uniqueFindingKey(row), row] as const));
-  const cveGroups = incoming.flatMap((row) => (row.cveId === null ? [] : [{ ...row, cveId: row.cveId }]));
+  const cveGroups = groups.flatMap(({ cveId, row }) => (cveId === null ? [] : [{ ...row, cveId }]));
   const journaled = uniqueFindingsOwingAJournalLine(cveGroups, storedFigures, uniqueFindingKey);
   const incomingKeys = new Set(incoming.map(uniqueFindingKey));
   const lost = stored.filter((row) => !incomingKeys.has(uniqueFindingKey(row)));
@@ -2130,7 +2119,7 @@ export const findingScoreService = defineService(
       const score = row.uniqueScore === null ? null : truncateScore(row.uniqueScore);
       const worstScore = row.worstScore === null ? null : truncateScore(row.worstScore);
       return {
-        key: uniqueFindingKey({ ...row, cveId: row.cveRef, mitreTechniqueId: row.mitreTechniqueRef }),
+        key: uniqueFindingKey({ definitionId: row.definitionRef, mitreTechniqueId: row.mitreTechniqueRef, expectationType: row.expectationType }),
         type: findingKindOf({ ...row, cveId: row.cveRef, mitreTechniqueId: row.mitreTechniqueRef }),
         cveId: row.cveId,
         cveTitle: row.cveTitle,

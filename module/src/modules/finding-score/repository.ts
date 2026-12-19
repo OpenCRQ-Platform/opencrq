@@ -1,5 +1,5 @@
 import { compareCodePoints } from '@app/utils';
-import type { SQL } from 'drizzle-orm';
+import type { SQL, SQLWrapper } from 'drizzle-orm';
 import type { PgColumn } from 'drizzle-orm/pg-core';
 import { and, asc, count, countDistinct, desc, eq, exists, gt, gte, ilike, inArray, isNotNull, isNull, lt, max, ne, not, notExists, notInArray, or, sql } from 'drizzle-orm';
 import { alias, unionAll } from 'drizzle-orm/pg-core';
@@ -11,7 +11,7 @@ import type { SeverityBand } from './bands';
 import type { EntryOpeningKey, TechniqueScoreCellKey } from './technique-scores';
 import type { VulnerabilityFilter } from './vulnerability-filter';
 import type { CheckRef } from '../control-points/check-ref';
-import { decidingMappingRow, definitionsDecidingControls, findingsOpeningTechniques, isOneOfDefinitions, misconfigurationDefinitionId } from '../control-points/check-runs';
+import { decidingMappingRow, definitionsDecidingControls, findingsOpeningTechniques, isOneOfDefinitions } from '../control-points/check-runs';
 import { definitionIdOfCheckRef, isCheckNameRef, namesADefinition } from '../control-points/check-ref';
 import { LATERAL_ON } from '../../db/lateral';
 import { foldedLike, orderByFolded } from '../../db/fold-text';
@@ -31,7 +31,7 @@ import { enabledIdentitiesOf } from '../supporting-assets/enabled-identities';
 import { definitionDescriptions } from '../supporting-assets/definition-descriptions';
 import { findingAsset } from '../supporting-assets/finding-asset';
 import { pushedObservation, pushedSubSourceName, reportedObservation, reportedSourceName } from '../supporting-assets/reported-observation';
-import { findingKindOfColumns } from '../supporting-assets/finding-kind';
+import { findingKindOfStored, storedCheckName, storedDefinitionKind } from '../supporting-assets/finding-kind';
 import { findingListState, latestEvidenceState, latestVerdictsOf, storedFindingVerdict } from '../supporting-assets/latest-evidence-state';
 import { isEntryRow } from '../supporting-assets/finding-state';
 import { viewsByTestRun } from '../supporting-assets/test-runs';
@@ -267,7 +267,7 @@ const flawsMatchingSearch = ({ db, views }: Pick<RepositoryContext, 'db' | 'view
 };
 
 /** The kind is stored as a code whose words the label reads in English, a check's name folded. */
-const misconfigurationMatchingSearch = (columns: { check: PgColumn, kind: PgColumn, detail: PgColumn, checkName: PgColumn }, search: string) => {
+const misconfigurationMatchingSearch = (columns: { check: PgColumn, kind: PgColumn, detail: PgColumn, checkName: PgColumn | SQL }, search: string) => {
   const needle = `%${escapeLikePattern(search)}%`;
   return or(
     and(isNotNull(columns.kind), or(
@@ -464,19 +464,19 @@ const uniqueFindingsMatchingSearch = ({ db, views }: Pick<RepositoryContext, 'db
   }
   const { cves, techniques } = flawsMatchingSearch({ db, views }, search);
   return or(
-    inArray(views.uniqueFindingScores.cveId, cves),
+    inArray(views.uniqueFindingScores.definitionId, cves),
     inArray(views.uniqueFindingScores.mitreTechniqueId, techniques),
     misconfigurationMatchingSearch({
       check: views.uniqueFindingScores.misconfigurationCheck,
       kind: views.uniqueFindingScores.misconfigurationKind,
       detail: views.uniqueFindingScores.misconfigurationDetail,
-      checkName: views.uniqueFindingScores.checkName,
+      checkName: storedCheckName(views, views.uniqueFindingScores),
     }, search),
   );
 };
 
 const uniqueFindingsOfType = (views: RepositoryContext['views'], type: FindingDefinitionKind | null | undefined) =>
-  (type == null ? undefined : eq(findingKindOfColumns(views.uniqueFindingScores), type));
+  (type == null ? undefined : eq(findingKindOfStored(views, views.uniqueFindingScores), type));
 
 export interface UniqueFindingListOptions {
   /** Leaves out the technique groups. */
@@ -524,31 +524,13 @@ const techniqueDefinitions = ({ db, views }: Pick<RepositoryContext, 'db' | 'vie
 
 const techniqueGroupKey = (group: { mitreTechniqueRef: string | null, expectationType: string | null }) => `${group.mitreTechniqueRef}:${group.expectationType}`;
 
-/**
- * The definition a misconfiguration's check, kind and wording are filed under, by the function the
- * filing trigger runs, so a misconfiguration unique finding reads its definition's findings whatever
- * their source or spelling. Null for a check and kind no definition files.
- *
- * The function's columns are renamed: the secured view writes its own unqualified, and the function
- * returns an `id` and a `kind` too.
- */
-/**
- * The stored misconfiguration and compliance check unique findings matching `where`, each with the
- * definition it reads. Read in a statement of its own: `finding_definition_of` is not parallel safe, so
- * a statement calling it is planned without workers, whatever else it scans.
- */
+/** The stored misconfiguration and compliance check unique findings matching `where`, each with the definition it reads. */
 const misconfigurationDefinitionsOf = async ({ db, views }: Pick<RepositoryContext, 'db' | 'views'>, where: SQL | undefined) => {
   const stored = views.uniqueFindingScores;
-  const definitions = views.findingDefinitions;
   return db
-    .select({
-      id: stored.id,
-      definitionId: sql<string | null>`case when ${stored.checkName} is not null
-        then (select ${definitions.id} from ${definitions} where ${definitions.kind} = 'compliance_check' and ${definitions.identifier} = ${stored.checkName})
-        else ${misconfigurationDefinitionId(views, { check: stored.misconfigurationCheck, kind: stored.misconfigurationKind, detail: stored.misconfigurationDetail })} end`,
-    })
+    .select({ id: stored.id, definitionId: sql<string>`${stored.definitionId}` })
     .from(stored)
-    .where(and(or(isNotNull(stored.misconfigurationKind), isNotNull(stored.checkName)), where));
+    .where(and(isNotNull(stored.definitionId), inArray(storedDefinitionKind(views, stored), ['misconfiguration', 'compliance_check']), where));
 };
 
 /** A misconfiguration or compliance check unique finding, in one estate. */
@@ -686,7 +668,7 @@ const worstMisconfigurationPerAsset = ({ db, views }: Pick<RepositoryContext, 'd
 /** A CVE group no member of which is scored, while one is pending a vector. */
 const uniqueCvePendingVector = (
   { db, views }: Pick<RepositoryContext, 'db' | 'views'>,
-  group: { cveRef: SQL | PgColumn, uniqueScore: SQL | PgColumn },
+  group: { cveRef: SQLWrapper, uniqueScore: SQLWrapper },
   mappedToOrganizationId: string | null,
 ) => sql<boolean>`(${group.uniqueScore} is null and exists (${db
   .select({ one: sql`1` })
@@ -711,8 +693,7 @@ const uniqueFindingFigures = (views: RepositoryContext['views']) => ({
 /**
  * Every unique finding of the tenant, or of each closed organization over the assets mapped to it,
  * with its members' scores, empty for a technique group. A misconfiguration's check, kind and
- * wording are those its stored row is keyed by: the least of its findings' when its definition holds
- * several spellings or sources.
+ * wording are the least of its findings' when its definition holds several spellings or sources.
  */
 const readUniqueFindingInputs = async ({ db, views }: Pick<RepositoryContext, 'db' | 'views'>, byClosedOrganization: boolean) => {
   const techniques = techniqueDefinitions({ db, views }).as('technique_definition');
@@ -722,7 +703,6 @@ const readUniqueFindingInputs = async ({ db, views }: Pick<RepositoryContext, 'd
     misconfigurationCheck: sql<MisconfigurationCheck | null>`min(${views.assetEvidence.misconfigurationCheck})`,
     misconfigurationKind: sql<MisconfigurationKind | null>`min(${views.assetEvidence.misconfigurationKind})`,
     misconfigurationDetail: sql<string | null>`min(${views.assetEvidence.misconfigurationDetail})`,
-    checkName: sql<string | null>`min(${views.assetEvidence.checkName})`,
     ...uniqueFindingFigures(views),
   };
   const techniqueFields = {
@@ -764,16 +744,16 @@ const readUniqueFindingInputs = async ({ db, views }: Pick<RepositoryContext, 'd
       const isVulnerability = vulnerabilityIds.has(definitionId);
       return {
         ...row,
+        definitionId,
         cveRef: isVulnerability ? definitionId : null,
         mitreTechniqueRef: null,
         expectationType: null,
         misconfigurationCheck: isVulnerability ? null : row.misconfigurationCheck,
         misconfigurationKind: isVulnerability ? null : row.misconfigurationKind,
         misconfigurationDetail: isVulnerability ? null : row.misconfigurationDetail,
-        checkName: isVulnerability ? null : row.checkName,
       };
     }),
-    ...byTechnique.map((row) => ({ ...row, cveRef: null, misconfigurationCheck: null, misconfigurationKind: null, misconfigurationDetail: null, checkName: null })),
+    ...byTechnique.map((row) => ({ ...row, definitionId: null, cveRef: null, misconfigurationCheck: null, misconfigurationKind: null, misconfigurationDetail: null })),
   ];
 };
 
@@ -812,7 +792,7 @@ const uniqueFindingsReportedBySource = async ({ db, views }: Pick<RepositoryCont
     .where(reportedWhere(inUuids(views.assetEvidence.definitionId, definitionIds)))).map((row) => row.id));
   const reportedMisconfigurations = misconfigurations.flatMap((row) => (row.definitionId !== null && reportedDefinitions.has(row.definitionId) ? [row.id] : []));
   return or(
-    inArray(stored.cveId, reported(true)),
+    inArray(stored.definitionId, reported(true)),
     sql`(${stored.mitreTechniqueId}, ${stored.expectationType}) in (${db.select({ ref: techniques.mitreTechniqueRef, type: techniques.expectationType }).from(techniques)})`,
     reportedMisconfigurations.length === 0 ? undefined : inUuids(stored.id, reportedMisconfigurations),
   );
@@ -1437,7 +1417,7 @@ export const findingScoreRepository = defineRepository({
     db
       .selectDistinct({ organizationId: views.uniqueFindingScores.organizationId })
       .from(views.uniqueFindingScores)
-      .where(eq(views.uniqueFindingScores.cveId, cveRowId)),
+      .where(eq(views.uniqueFindingScores.definitionId, cveRowId)),
 
   /** Read inside the run's transaction and before the upsert, while the stored row is still the previous one. */
   findStoredScoreBandings: async ({ db, views }, evidenceIds: Array<string>) => {
@@ -1628,13 +1608,13 @@ export const findingScoreRepository = defineRepository({
   findStoredUniqueFindingScores: async ({ db, views }, mappedToOrganizationId: string | null) => db
     .select({
       id: views.uniqueFindingScores.id,
-      cveId: views.uniqueFindingScores.cveId,
+      definitionId: views.uniqueFindingScores.definitionId,
+      cveId: sql<string | null>`(select ${views.findingDefinitions.cveId} from ${views.findingDefinitions} where ${views.findingDefinitions.id} = ${views.uniqueFindingScores.definitionId})`,
       mitreTechniqueId: views.uniqueFindingScores.mitreTechniqueId,
       expectationType: views.uniqueFindingScores.expectationType,
       misconfigurationCheck: views.uniqueFindingScores.misconfigurationCheck,
       misconfigurationKind: views.uniqueFindingScores.misconfigurationKind,
       misconfigurationDetail: views.uniqueFindingScores.misconfigurationDetail,
-      checkName: views.uniqueFindingScores.checkName,
       score: views.uniqueFindingScores.score,
       band: views.uniqueFindingScores.band,
       affectedAssetCount: views.uniqueFindingScores.affectedAssetCount,
@@ -1651,19 +1631,14 @@ export const findingScoreRepository = defineRepository({
       target: [
         uniqueFindingScores.tenantId,
         uniqueFindingScores.organizationId,
-        uniqueFindingScores.cveId,
+        uniqueFindingScores.definitionId,
         uniqueFindingScores.mitreTechniqueId,
         uniqueFindingScores.expectationType,
-        uniqueFindingScores.misconfigurationCheck,
-        uniqueFindingScores.misconfigurationKind,
-        uniqueFindingScores.misconfigurationDetail,
-        uniqueFindingScores.attackCapabilityId,
-        uniqueFindingScores.attackFunction,
-        uniqueFindingScores.attackTechnique,
-        uniqueFindingScores.attackProcedureId,
-        uniqueFindingScores.checkName,
       ],
       set: {
+        misconfigurationCheck: sql`excluded.misconfiguration_check`,
+        misconfigurationKind: sql`excluded.misconfiguration_kind`,
+        misconfigurationDetail: sql`excluded.misconfiguration_detail`,
         score: sql`excluded.score`,
         band: sql`excluded.band`,
         worstScore: sql`excluded.worst_score`,
@@ -1671,9 +1646,11 @@ export const findingScoreRepository = defineRepository({
         firstSeenAt: sql`excluded.first_seen_at`,
       },
       setWhere: sql`(
+        ${uniqueFindingScores.misconfigurationCheck}, ${uniqueFindingScores.misconfigurationKind}, ${uniqueFindingScores.misconfigurationDetail},
         ${uniqueFindingScores.score}, ${uniqueFindingScores.band}, ${uniqueFindingScores.worstScore},
         ${uniqueFindingScores.affectedAssetCount}, ${uniqueFindingScores.firstSeenAt}
       ) is distinct from (
+        excluded.misconfiguration_check, excluded.misconfiguration_kind, excluded.misconfiguration_detail,
         excluded.score, excluded.band, excluded.worst_score, excluded.affected_asset_count, excluded.first_seen_at
       )`,
     });
@@ -2563,15 +2540,14 @@ export const findingScoreRepository = defineRepository({
     const reportedBySource = await uniqueFindingsReportedBySource({ db, views }, params);
     const unjoinedPage = db
       .select({
-        uniqueFindingRef: sql<string>`${stored.id}`.as('unique_finding_ref'),
-        cveRef: stored.cveId,
+        definitionRef: sql<string | null>`${stored.definitionId}`.as('definition_ref'),
+        cveRef: sql<string | null>`${views.cve.id}`.as('cve_ref'),
         mitreTechniqueRef: stored.mitreTechniqueId,
         expectationType: stored.expectationType,
         misconfigurationCheck: stored.misconfigurationCheck,
         misconfigurationKind: stored.misconfigurationKind,
         misconfigurationDetail: stored.misconfigurationDetail,
-        checkName: stored.checkName,
-        checkDefinitionRef: sql<string | null>`${checks.id}`.as('check_definition_ref'),
+        checkName: sql<string | null>`${checks.identifier}`.as('check_name'),
         checkTitle: sql<string | null>`${checks.name}`.as('check_title'),
         vulnerabilityName: name.as('vulnerability_name'),
         uniqueScore: stored.score,
@@ -2583,17 +2559,17 @@ export const findingScoreRepository = defineRepository({
         gainP90: gainRunId === null ? noGain('gain_p90') : gains.aleReductionP90,
       })
       .from(stored)
-      .leftJoin(views.cve, eq(views.cve.id, stored.cveId))
+      .leftJoin(views.cve, eq(views.cve.id, stored.definitionId))
       .leftJoin(views.mitreTechniques, eq(views.mitreTechniques.id, stored.mitreTechniqueId))
-      .leftJoin(checks, and(eq(checks.kind, 'compliance_check'), eq(checks.identifier, stored.checkName)))
+      .leftJoin(checks, and(eq(checks.id, stored.definitionId), eq(checks.kind, 'compliance_check')))
       .$dynamic();
     const joinedPage = gainRunId === null
       ? unjoinedPage
-      : unjoinedPage.leftJoin(gains, and(eq(gains.runId, gainRunId), eq(gains.cveId, stored.cveId)));
+      : unjoinedPage.leftJoin(gains, and(eq(gains.runId, gainRunId), eq(gains.cveId, stored.definitionId)));
     const page = joinedPage
       .where(and(
         uniqueFindingInScope(views, params.mappedToOrganizationId),
-        params.cveOnly ? isNotNull(stored.cveId) : undefined,
+        params.cveOnly ? eq(storedDefinitionKind(views, stored), 'vulnerability') : undefined,
         uniqueFindingsOfType(views, params.type),
         reportedBySource,
         uniqueFindingsMatchingSearch({ db, views }, params.search),
@@ -2605,12 +2581,12 @@ export const findingScoreRepository = defineRepository({
         name,
         firstSeenAt: sql`${stored.firstSeenAt}`,
         expectationType: sql`${stored.expectationType}`,
-        cveRef: sql`${stored.cveId}`,
+        cveRef: sql`${views.cve.id}`,
         mitreTechniqueRef: sql`${stored.mitreTechniqueId}`,
         misconfigurationCheck: sql`${stored.misconfigurationCheck}`,
         misconfigurationKind: sql`${stored.misconfigurationKind}`,
         misconfigurationDetail: sql`${stored.misconfigurationDetail}`,
-        checkName: sql`${stored.checkName}`,
+        checkName: sql`${checks.identifier}`,
       }))
       .limit(params.limit)
       .offset(params.offset)
@@ -2618,7 +2594,7 @@ export const findingScoreRepository = defineRepository({
 
     const rows = await db
       .select({
-        uniqueFindingRef: page.uniqueFindingRef,
+        definitionRef: page.definitionRef,
         cveRef: page.cveRef,
         mitreTechniqueRef: page.mitreTechniqueRef,
         expectationType: page.expectationType,
@@ -2627,7 +2603,6 @@ export const findingScoreRepository = defineRepository({
         misconfigurationDetail: page.misconfigurationDetail,
         checkName: page.checkName,
         checkTitle: page.checkTitle,
-        checkDefinitionRef: page.checkDefinitionRef,
         cveId: views.cve.cveId,
         cveTitle: views.cve.cveTitle,
         kevUpdatedAt: views.cve.kevUpdatedAt,
@@ -2670,15 +2645,9 @@ export const findingScoreRepository = defineRepository({
         eq(views.findingDefinitions.attackTechnique, row.mitreTechniqueExternalId),
         eq(views.findingDefinitions.attackFunction, EXPECTATION_TYPE_TO_FUNCTION[row.expectationType]),
       )]));
-    const misconfigurationRefs = rows.flatMap((row) => (row.misconfigurationKind === null ? [] : [row.uniqueFindingRef]));
-    const [techniques, misconfigurations] = await Promise.all([
-      techniqueRows.length === 0 ? [] : techniqueDefinitions({ db, views }, or(...techniqueRows)),
-      misconfigurationRefs.length === 0 ? [] : misconfigurationDefinitionsOf({ db, views }, inUuids(stored.id, misconfigurationRefs)),
-    ]);
-    const misconfigurationDefinitions = new Map(misconfigurations.map((row) => [row.id, row.definitionId]));
-    const definitionOf = (row: (typeof rows)[number]) => row.cveRef ?? row.checkDefinitionRef ?? misconfigurationDefinitions.get(row.uniqueFindingRef) ?? null;
+    const techniques = techniqueRows.length === 0 ? [] : await techniqueDefinitions({ db, views }, or(...techniqueRows));
     const definitionIds = [
-      ...rows.flatMap((row) => [definitionOf(row)].filter((id): id is string => id !== null)),
+      ...rows.flatMap((row) => [row.definitionRef].filter((id): id is string => id !== null)),
       ...techniques.map((technique) => technique.id),
     ];
     const definitionSources = definitionIds.length === 0 ? [] : await db
@@ -2718,17 +2687,14 @@ export const findingScoreRepository = defineRepository({
       };
     };
     const sourcesOf = (row: (typeof rows)[number]): Array<string> => {
-      const definitionId = definitionOf(row);
+      const definitionId = row.definitionRef;
       if (definitionId !== null) {
         return sourcesByDefinition.get(definitionId) ?? [];
       }
       const definitions = definitionsByTechnique.get(techniqueGroupKey(row)) ?? [];
       return [...new Set(definitions.flatMap((definition) => sourcesByDefinition.get(definition.id) ?? []))].sort();
     };
-    return rows.map((row) => {
-      const { uniqueFindingRef: _uniqueFindingRef, checkDefinitionRef: _checkDefinitionRef, ...listed } = row;
-      return { ...listed, sources: sourcesOf(row), ...attackCellsOf(row) };
-    });
+    return rows.map((row) => ({ ...row, sources: sourcesOf(row), ...attackCellsOf(row) }));
   },
 
   countUniqueFindings: async ({ db, views }, scope: UniqueFindingScope & Pick<UniqueFindingListOptions, 'cveOnly'>) => {
@@ -2738,7 +2704,7 @@ export const findingScoreRepository = defineRepository({
       .from(views.uniqueFindingScores)
       .where(and(
         uniqueFindingInScope(views, scope.mappedToOrganizationId),
-        scope.cveOnly ? isNotNull(views.uniqueFindingScores.cveId) : undefined,
+        scope.cveOnly ? eq(storedDefinitionKind(views, views.uniqueFindingScores), 'vulnerability') : undefined,
         uniqueFindingsOfType(views, scope.type),
         reportedBySource,
         uniqueFindingsMatchingSearch({ db, views }, scope.search),
@@ -2753,7 +2719,7 @@ export const findingScoreRepository = defineRepository({
     const [row] = await db
       .select({ value: count() })
       .from(stored)
-      .innerJoin(gains, and(eq(gains.runId, params.gainRunId), eq(gains.cveId, stored.cveId)))
+      .innerJoin(gains, and(eq(gains.runId, params.gainRunId), eq(gains.cveId, stored.definitionId)))
       .where(and(
         uniqueFindingInScope(views, params.mappedToOrganizationId),
         gt(gains.aleReductionMean, 0),
@@ -3027,7 +2993,7 @@ export const findingScoreRepository = defineRepository({
         firstSeenAt: stored.firstSeenAt,
       })
       .from(views.cve)
-      .leftJoin(stored, and(eq(stored.cveId, views.cve.id), uniqueFindingInScope(views, params.mappedToOrganizationId)))
+      .leftJoin(stored, and(eq(stored.definitionId, views.cve.id), uniqueFindingInScope(views, params.mappedToOrganizationId)))
       .where(eq(views.cve.cveId, params.cveId))
       .limit(1);
     return row;
@@ -3095,7 +3061,7 @@ export const findingScoreRepository = defineRepository({
           firstSeenAt: stored.firstSeenAt,
         })
         .from(views.cve)
-        .leftJoin(stored, and(eq(stored.cveId, views.cve.id), uniqueFindingInScope(views, params.mappedToOrganizationId)))
+        .leftJoin(stored, and(eq(stored.definitionId, views.cve.id), uniqueFindingInScope(views, params.mappedToOrganizationId)))
         .where(sql`${views.cve.cveId} = ${listed}`),
       db
         .select({
@@ -3237,11 +3203,11 @@ export const findingScoreRepository = defineRepository({
           band: stored.band,
           total: count(),
           techniqueGroups: sql<number>`count(*) filter (where ${stored.mitreTechniqueId} is not null)`.mapWith(Number),
-          misconfigurationGroups: sql<number>`count(*) filter (where ${stored.misconfigurationKind} is not null or ${stored.checkName} is not null)`.mapWith(Number),
-          newInWindow: sql<number>`count(*) filter (where ${stored.cveId} is not null and ${atWindowStart.present} is not true)`.mapWith(Number),
+          misconfigurationGroups: sql<number>`count(*) filter (where ${stored.misconfigurationKind} is not null or ${storedDefinitionKind(views, stored)} = 'compliance_check')`.mapWith(Number),
+          newInWindow: sql<number>`count(*) filter (where ${storedDefinitionKind(views, stored)} = 'vulnerability' and ${atWindowStart.present} is not true)`.mapWith(Number),
         })
         .from(stored)
-        .leftJoin(atWindowStart, eq(atWindowStart.cveId, stored.cveId))
+        .leftJoin(atWindowStart, eq(atWindowStart.cveId, stored.definitionId))
         .where(uniqueFindingInScope(views, params.mappedToOrganizationId))
         .groupBy(stored.band),
       db

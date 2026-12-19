@@ -3,6 +3,7 @@ import { attackOutcomes, cve, threatAnalyses, threatAnalysisCves, threatOutcomeS
 import { uuidv7 } from 'uuidv7';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { signInAsFirstAdmin } from '../../helpers/sign-in';
+import { withCveDefinition } from '../../helpers/finding-definitions';
 import { createTrpcTestClient } from '../../helpers/trpc-client';
 import { db } from '../../setup/db';
 import { createTestServices, truncateAllTables } from '../../setup/test-context';
@@ -60,8 +61,9 @@ describe('threats.getCatalogKpis (HTTP/tRPC)', () => {
       await services.withOrigin({ type: 'client', userId: adminId, tenantId: tenant })
         .organizations.createOrganizations([{ id: organizationId, name: `Scope ${organizationId}` }]);
     }
+    await withCveDefinition(tenant, id);
     await db.insert(uniqueFindingScores).values([{
-      id: uuidv7(), tenantId: tenant, organizationId, cveId: id, score: 50, band: 'medium', worstScore: 50, affectedAssetCount: 1, firstSeenAt: new Date(),
+      id: uuidv7(), tenantId: tenant, organizationId, definitionId: id, score: 50, band: 'medium', worstScore: 50, affectedAssetCount: 1, firstSeenAt: new Date(),
     }]);
   };
 

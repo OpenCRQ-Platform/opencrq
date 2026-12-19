@@ -685,6 +685,13 @@
       "when": 1797640448822,
       "tag": "0097_tests_read_from_the_cell",
       "breakpoints": true
+    },
+    {
+      "idx": 98,
+      "version": "7",
+      "when": 1797644661006,
+      "tag": "0098_unique_findings_by_their_definition",
+      "breakpoints": true
     }
   ],
   "version": "7",

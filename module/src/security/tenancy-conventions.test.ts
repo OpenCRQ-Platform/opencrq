@@ -118,7 +118,6 @@ const PLAIN_TENANT_REFERENCES: Record<string, string> = {
   'threat_outcome_scores.attack_outcome_id -> attack_outcomes': 'Copied from threat_analysis_outcome_probabilities.attack_outcome_id, which its composite key holds to the tenant.',
   'unique_finding_score_history.cve_id -> cve': 'Copied from asset_evidence.cve_id, which its composite key holds to the tenant.',
   'unique_finding_score_history.organization_id -> organizations': RECOMPUTED,
-  'unique_finding_scores.cve_id -> cve': 'Copied from asset_evidence.cve_id, which its composite key holds to the tenant.',
   'unique_finding_scores.organization_id -> organizations': RECOMPUTED,
 };
 
