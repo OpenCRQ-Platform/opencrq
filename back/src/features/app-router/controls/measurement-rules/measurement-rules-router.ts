@@ -130,8 +130,8 @@ const RULE_PREVIEW_SCHEMA = z.object({
     identifier: z.string(),
     code: z.string().nullable(),
     name: z.string(),
-    testsTechniques: z.array(z.string()).nullable(),
-    testsFunction: z.enum(EXPECTATION_FUNCTION_VALUES).nullable(),
+    attackTechnique: z.string().nullable(),
+    attackFunction: z.enum(EXPECTATION_FUNCTION_VALUES).nullable(),
     /** The check, kind and detail of a misconfiguration, or the folded name of a compliance check, which address its page. */
     check: z.enum(MISCONFIGURATION_CHECK_VALUES).nullable(),
     misconfigurationKind: z.enum(MISCONFIGURATION_KIND_VALUES).nullable(),
@@ -207,8 +207,8 @@ const FINDING_MAPPING_SCHEMA = z.object({
     identifier: z.string(),
     code: z.string().nullable(),
     name: z.string(),
-    testsTechniques: z.array(z.string()).nullable(),
-    testsFunction: z.enum(EXPECTATION_FUNCTION_VALUES).nullable(),
+    attackTechnique: z.string().nullable(),
+    attackFunction: z.enum(EXPECTATION_FUNCTION_VALUES).nullable(),
     assets: z.number().int(),
   })),
   replacedBy: z.array(z.object({ ruleId: z.uuid().nullable(), ruleName: z.string() })),
@@ -271,7 +271,7 @@ export const measurementRulesRouter = (procedure: TenantProcedure, securityProce
     .output(RULE_SOURCES_SCHEMA)
     .query(({ ctx: { services, origin } }) => services.withOrigin(origin).controlPoints.getMappingRuleSources()),
 
-  // bounded-by: the definitions of one unique finding, one per defence family, and the newest MAPPING_CHANGE_LIMIT changes
+  // bounded-by: the definitions of one unique finding, one per cell, and the newest MAPPING_CHANGE_LIMIT changes
   getFindingMapping: procedure
     .input(FINDING_MAPPING_ADDRESS)
     .output(FINDING_MAPPING_SCHEMA)

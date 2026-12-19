@@ -111,7 +111,7 @@ describe('Proven posture history', () => {
       const [definitionId, evidenceId] = [uuidv7(), uuidv7()];
       await db.insert(findingDefinitions).values({
         id: definitionId, tenantId, kind: 'attack_simulation', identifier: `${control.externalId}:prevent:T1027`, name: 'Obfuscated Files or Information',
-        testsTechniques: ['T1027'], testsFunction: 'prevent', attackCapabilityId: control.id, attackFunction: 'prevent', attackTechnique: 'T1027',
+        attackCapabilityId: control.id, attackFunction: 'prevent', attackTechnique: 'T1027',
       });
       await db.insert(assetEvidence).values({
         id: evidenceId, supportingAssetId: assetId, tenantId, definitionId, mitreTechniqueId: TECHNIQUE_T1027, expectationType: 'prevention',

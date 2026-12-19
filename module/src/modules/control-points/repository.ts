@@ -74,13 +74,13 @@ export const conditionOperands = (condition: MappingRuleCondition): ConditionOpe
  * observation of the definition, closed or not, comes from the condition's source and sub-source.
  */
 const definitionMatches = (
-  definition: Record<'kind' | 'identifier' | 'code' | 'name' | 'testsFunction', SQLWrapper>,
+  definition: Record<'kind' | 'identifier' | 'code' | 'name' | 'attackFunction', SQLWrapper>,
   condition: ConditionOperands,
   observedBy: SQL,
 ): SQL => sql`(${condition.kind}::text IS NULL OR ${definition.kind} = ${condition.kind})
   AND public.mapping_rule_text_matches(coalesce(${definition.code}, ${definition.identifier}), ${condition.codeMatch}::text, ${condition.codeValue}::text)
   AND public.mapping_rule_text_matches(${definition.name}, ${condition.nameMatch}::text, ${condition.nameValue}::text)
-  AND (${condition.testsFunction}::text IS NULL OR ${definition.testsFunction} = ${condition.testsFunction})
+  AND (${condition.testsFunction}::text IS NULL OR ${definition.attackFunction} = ${condition.testsFunction})
   AND ((${condition.source}::text IS NULL AND ${condition.subSource}::text IS NULL) OR ${observedBy})`;
 
 const ruleOperands = (rules: Record<'source' | 'subSource' | 'definitionKind' | 'codeMatch' | 'codeValue' | 'nameMatch' | 'nameValue' | 'testsFunction', SQLWrapper>): ConditionOperands => ({
@@ -272,8 +272,8 @@ export const controlPointsRepository = defineRepository({
         identifier: definitions.identifier,
         code: definitions.code,
         name: definitions.name,
-        testsTechniques: definitions.testsTechniques,
-        testsFunction: definitions.testsFunction,
+        attackTechnique: definitions.attackTechnique,
+        attackFunction: definitions.attackFunction,
         check: min(evidence.misconfigurationCheck),
         misconfigurationKind: min(evidence.misconfigurationKind),
         detail: min(evidence.misconfigurationDetail),
@@ -282,7 +282,7 @@ export const controlPointsRepository = defineRepository({
       })
       .from(evidence)
       .innerJoin(definitions, matching)
-      .groupBy(definitions.id, definitions.kind, definitions.identifier, definitions.code, definitions.name, definitions.testsTechniques, definitions.testsFunction)
+      .groupBy(definitions.id, definitions.kind, definitions.identifier, definitions.code, definitions.name, definitions.attackTechnique, definitions.attackFunction)
       .orderBy(desc(assetCount), asc(definitions.name), asc(definitions.id))
       .limit(limit);
     const reporters = rows.length === 0
@@ -440,14 +440,14 @@ export const controlPointsRepository = defineRepository({
         finding.detail === null ? isNull(views.assetEvidence.misconfigurationDetail) : eq(views.assetEvidence.misconfigurationDetail, finding.detail),
       ))).map((row) => row.id),
 
-  /** The attacks testing one technique for one function, one per defence family. */
-  findTechniqueDefinitionIds: async ({ db, views }, externalId: string, testsFunction: ExpectationFunction): Promise<Array<string>> => (await db
+  /** The attacks testing one technique for one function, one per cell. */
+  findTechniqueDefinitionIds: async ({ db, views }, externalId: string, attackFunction: ExpectationFunction): Promise<Array<string>> => (await db
     .select({ id: views.findingDefinitions.id })
     .from(views.findingDefinitions)
     .where(and(
       eq(views.findingDefinitions.kind, 'attack_simulation'),
-      sql`${views.findingDefinitions.testsTechniques} = ARRAY[${externalId}]::text[]`,
-      eq(views.findingDefinitions.testsFunction, testsFunction),
+      eq(views.findingDefinitions.attackTechnique, externalId),
+      eq(views.findingDefinitions.attackFunction, attackFunction),
     ))).map((row) => row.id),
 
   findDefinitions: async ({ db, views }, ids: ReadonlyArray<string>) => {
@@ -462,8 +462,8 @@ export const controlPointsRepository = defineRepository({
         identifier: definitions.identifier,
         code: definitions.code,
         name: definitions.name,
-        testsTechniques: definitions.testsTechniques,
-        testsFunction: definitions.testsFunction,
+        attackTechnique: definitions.attackTechnique,
+        attackFunction: definitions.attackFunction,
         attackCapabilityId: definitions.attackCapabilityId,
         assets: countDistinct(views.assetEvidence.supportingAssetId),
       })
@@ -471,7 +471,7 @@ export const controlPointsRepository = defineRepository({
       .leftJoin(views.assetEvidence, eq(views.assetEvidence.definitionId, definitions.id))
       .where(inArray(definitions.id, [...ids]))
       .groupBy(definitions.id, definitions.kind, definitions.identifier, definitions.code, definitions.name,
-        definitions.testsTechniques, definitions.testsFunction, definitions.attackCapabilityId)
+        definitions.attackTechnique, definitions.attackFunction, definitions.attackCapabilityId)
       .orderBy(asc(definitions.identifier));
   },
 

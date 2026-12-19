@@ -26,8 +26,6 @@ export interface FiledDefinition {
   code: string | null,
   name: string,
   description: string | null,
-  testsTechniques: Array<string> | null,
-  testsFunction: ExpectationFunction | null,
   attackCapabilityId: string | null,
   attackFunction: ExpectationFunction | null,
   attackTechnique: string | null,
@@ -35,7 +33,7 @@ export interface FiledDefinition {
   attackProcedureName: string | null,
 }
 
-export type DefinitionTests = Pick<FiledDefinition, 'testsTechniques' | 'testsFunction'>;
+export type DefinitionTests = Pick<FiledDefinition, 'attackTechnique' | 'attackFunction'>;
 
 /** A check's name as its definition files it, which its findings carry as their `check_name`. */
 export const foldedCheckName = (name: string | null | undefined): string | null => findingDefinitionIdentifier(null, name);
@@ -120,8 +118,6 @@ export const findingDefinitionOfMessage = (
     code,
     name: cell === null ? message.subject.name?.trim() || code || identifier : attackName(cell, techniqueNames),
     description: message.subject.description ?? null,
-    testsTechniques: cell?.technique ? [cell.technique] : null,
-    testsFunction: cell?.function ?? null,
     attackCapabilityId: cell === null ? null : finding.attackCapabilityId ?? null,
     attackFunction: cell?.function ?? null,
     attackTechnique: cell?.technique ?? null,
@@ -131,5 +127,4 @@ export const findingDefinitionOfMessage = (
 };
 
 export const definitionTestsDiffer = (held: DefinitionTests, sent: DefinitionTests): boolean =>
-  held.testsFunction !== sent.testsFunction
-  || (held.testsTechniques ?? []).join(',') !== (sent.testsTechniques ?? []).join(',');
+  held.attackFunction !== sent.attackFunction || held.attackTechnique !== sent.attackTechnique;

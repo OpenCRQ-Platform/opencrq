@@ -35,7 +35,7 @@ describe('findingDefinitionIdentifier', () => {
 describe('findingDefinitionOfMessage', () => {
   it('files a CVE under its id, upper-cased, with the id of its CVE row', () => {
     expect(findingDefinitionOfMessage(message({ kind: 'vulnerability', subject: { code: 'cve-2024-38063 ' } }), { id: FINDING_ID, cveId: CVE_ROW_ID }))
-      .toMatchObject({ id: CVE_ROW_ID, kind: 'vulnerability', identifier: 'CVE-2024-38063', code: 'CVE-2024-38063', name: 'CVE-2024-38063', testsTechniques: null });
+      .toMatchObject({ id: CVE_ROW_ID, kind: 'vulnerability', identifier: 'CVE-2024-38063', code: 'CVE-2024-38063', name: 'CVE-2024-38063', attackTechnique: null });
   });
 
   it('files a weakness of any source under its folded name, keeping its first spelling as its name', () => {
@@ -47,8 +47,6 @@ describe('findingDefinitionOfMessage', () => {
         code: null,
         name: 'GitHub:  Open S3 bucket',
         description: 'Public read.',
-        testsTechniques: null,
-        testsFunction: null,
         attackCapabilityId: null,
         attackFunction: null,
         attackTechnique: null,
@@ -65,8 +63,6 @@ describe('findingDefinitionOfMessage', () => {
         identifier: 'EDR:prevent:T1059.001',
         code: null,
         name: 'PowerShell',
-        testsTechniques: ['T1059.001'],
-        testsFunction: 'prevent',
         attackCapabilityId: 'capability-1',
         attackFunction: 'prevent',
         attackTechnique: 'T1059.001',
@@ -135,12 +131,12 @@ describe('attackCellIdentifier', () => {
 });
 
 describe('definitionTestsDiffer', () => {
-  const tests = { testsTechniques: ['T1059.001'], testsFunction: 'prevent' as const };
+  const tests = { attackTechnique: 'T1059.001', attackFunction: 'prevent' as const };
 
-  it('compares the techniques and the function', () => {
-    expect(definitionTestsDiffer(tests, { ...tests, testsTechniques: ['T1059.001'] })).toBe(false);
-    expect(definitionTestsDiffer(tests, { ...tests, testsFunction: 'detect' })).toBe(true);
-    expect(definitionTestsDiffer(tests, { ...tests, testsTechniques: ['T1059.001', 'T1078'] })).toBe(true);
-    expect(definitionTestsDiffer({ testsTechniques: null, testsFunction: null }, { testsTechniques: null, testsFunction: null })).toBe(false);
+  it('compares the technique and the function', () => {
+    expect(definitionTestsDiffer(tests, { ...tests })).toBe(false);
+    expect(definitionTestsDiffer(tests, { ...tests, attackFunction: 'detect' })).toBe(true);
+    expect(definitionTestsDiffer(tests, { ...tests, attackTechnique: 'T1078' })).toBe(true);
+    expect(definitionTestsDiffer({ attackTechnique: null, attackFunction: null }, { attackTechnique: null, attackFunction: null })).toBe(false);
   });
 });

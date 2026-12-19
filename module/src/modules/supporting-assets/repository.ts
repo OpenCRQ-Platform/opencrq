@@ -3739,8 +3739,8 @@ export const supportingAssetsRepository = defineRepository({
           id: views.findingDefinitions.id,
           kind: views.findingDefinitions.kind,
           identifier: views.findingDefinitions.identifier,
-          testsTechniques: views.findingDefinitions.testsTechniques,
-          testsFunction: views.findingDefinitions.testsFunction,
+          attackTechnique: views.findingDefinitions.attackTechnique,
+          attackFunction: views.findingDefinitions.attackFunction,
         })
         .from(views.findingDefinitions)
         .where(and(

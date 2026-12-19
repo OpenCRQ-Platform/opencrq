@@ -76,7 +76,7 @@ const insertResult = async ({
     const [capability] = await db.select({ id: controlCapabilities.id }).from(controlCapabilities).where(eq(controlCapabilities.externalId, control));
     const [definition] = await db.insert(findingDefinitions).values({
       id: uuidv7(), tenantId, kind: 'attack_simulation', identifier: `${control}:${fn}:${technique.externalId}`, name: technique.name,
-      testsTechniques: [technique.externalId], testsFunction: fn, attackCapabilityId: capability.id, attackFunction: fn, attackTechnique: technique.externalId,
+      attackCapabilityId: capability.id, attackFunction: fn, attackTechnique: technique.externalId,
     }).onConflictDoUpdate({ target: [findingDefinitions.tenantId, findingDefinitions.kind, findingDefinitions.identifier], set: { updatedAt: sql`${findingDefinitions.updatedAt}` } }).returning({ id: findingDefinitions.id });
     const evidenceId = uuidv7();
     const [{ id }] = await db.insert(assetEvidence).values({
