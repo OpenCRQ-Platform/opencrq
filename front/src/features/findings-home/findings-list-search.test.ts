@@ -31,7 +31,7 @@ describe('findingsListSearchSchema', () => {
   it('should show the applicable and undetermined findings from the bare address the menu entry carries', async () => {
     const router = await at('/findings');
 
-    expect(router.state.matches.at(-1)?.search).toEqual({ search: '', state: 'applicable,undetermined', source: 'all', type: 'all' });
+    expect(router.state.matches.at(-1)?.search).toEqual({ search: '', state: 'applicable,undetermined', source: 'all', type: 'all', tags: [] });
   });
 
   it('should keep default values out of the address', async () => {
@@ -45,25 +45,25 @@ describe('findingsListSearchSchema', () => {
   it('should read every state from an address written before the states split, and a source', async () => {
     const router = await at('/findings?state=all&source=drata');
 
-    expect(router.state.matches.at(-1)?.search).toEqual({ search: '', state: ALL_STATES, source: 'drata', type: 'all' });
+    expect(router.state.matches.at(-1)?.search).toEqual({ search: '', state: ALL_STATES, source: 'drata', type: 'all', tags: [] });
   });
 
   it('should read a numeric search back as the text that was typed', async () => {
     const router = await at('/findings?search=3389');
 
-    expect(router.state.matches.at(-1)?.search).toEqual({ search: '3389', state: 'applicable,undetermined', source: 'all', type: 'all' });
+    expect(router.state.matches.at(-1)?.search).toEqual({ search: '3389', state: 'applicable,undetermined', source: 'all', type: 'all', tags: [] });
   });
 
   it('should fall back to the default state for a value the schema rejects, without throwing', async () => {
     const router = await at('/findings?state=bogus');
 
-    expect(router.state.matches.at(-1)?.search).toEqual({ search: '', state: 'applicable,undetermined', source: 'all', type: 'all' });
+    expect(router.state.matches.at(-1)?.search).toEqual({ search: '', state: 'applicable,undetermined', source: 'all', type: 'all', tags: [] });
   });
 
   it('should carry a source the tenant may no longer have, for resolveOptionFilter to drop at render', async () => {
     const router = await at('/findings?source=cisa');
 
-    expect(router.state.matches.at(-1)?.search).toEqual({ search: '', state: 'applicable,undetermined', source: 'cisa', type: 'all' });
+    expect(router.state.matches.at(-1)?.search).toEqual({ search: '', state: 'applicable,undetermined', source: 'cisa', type: 'all', tags: [] });
   });
 
   it('should carry the source type of an external connector', async () => {
@@ -75,7 +75,7 @@ describe('findingsListSearchSchema', () => {
   it('should fall back to no source filter for a value that cannot name a source', async () => {
     const router = await at('/findings?source=Retired%20Connector');
 
-    expect(router.state.matches.at(-1)?.search).toEqual({ search: '', state: 'applicable,undetermined', source: 'all', type: 'all' });
+    expect(router.state.matches.at(-1)?.search).toEqual({ search: '', state: 'applicable,undetermined', source: 'all', type: 'all', tags: [] });
   });
 
   it('should open a saved address on the technique type as the attack simulations', async () => {
@@ -103,24 +103,24 @@ describe('findingsListSearchSchema', () => {
   it.each(['CVE-2023-4966', 'T1059.001:detection', 'T1003:prevention'])('should read the vulnerability %j from the address', async (token) => {
     const router = await at(`/findings?state=all&vulnerability=${encodeURIComponent(token)}`);
 
-    expect(router.state.matches.at(-1)?.search).toEqual({ search: '', state: ALL_STATES, source: 'all', type: 'all', vulnerability: token });
+    expect(router.state.matches.at(-1)?.search).toEqual({ search: '', state: ALL_STATES, source: 'all', type: 'all', tags: [], vulnerability: token });
   });
 
   it('should read a finding type from the address, the default state then dropping Undetermined for a type no test reports', async () => {
     const router = await at('/findings?type=misconfiguration');
 
-    expect(router.state.matches.at(-1)?.search).toEqual({ search: '', state: 'applicable', source: 'all', type: 'misconfiguration' });
+    expect(router.state.matches.at(-1)?.search).toEqual({ search: '', state: 'applicable', source: 'all', type: 'misconfiguration', tags: [] });
   });
 
   it('should fall back to every type for a value that names none', async () => {
     const router = await at('/findings?type=bogus');
 
-    expect(router.state.matches.at(-1)?.search).toEqual({ search: '', state: 'applicable,undetermined', source: 'all', type: 'all' });
+    expect(router.state.matches.at(-1)?.search).toEqual({ search: '', state: 'applicable,undetermined', source: 'all', type: 'all', tags: [] });
   });
 
   it.each(['CVE-1', 'T1003', 'T1059:response', '1234', 'x'])('should drop the vulnerability %j, which names none', async (token) => {
     const router = await at(`/findings?vulnerability=${encodeURIComponent(token)}`);
 
-    expect(router.state.matches.at(-1)?.search).toEqual({ search: '', state: 'applicable,undetermined', source: 'all', type: 'all' });
+    expect(router.state.matches.at(-1)?.search).toEqual({ search: '', state: 'applicable,undetermined', source: 'all', type: 'all', tags: [] });
   });
 });

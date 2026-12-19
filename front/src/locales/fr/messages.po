@@ -1024,6 +1024,12 @@ msgstr "{hidden, plural, one {# autre contrôle} other {# autres contrôles}}"
 msgid "{hiddenCount, plural, one {# more sector} other {# more sectors}}"
 msgstr "{hiddenCount, plural, one {# autre secteur} other {# autres secteurs}}"
 
+msgid "{hiddenCount, plural, one {See the # other observation, {hiddenClosedCount} closed} other {See the # other observations, {hiddenClosedCount} closed}}"
+msgstr "{hiddenCount, plural, one {Voir l'autre observation, {hiddenClosedCount} clôturée} other {Voir les # autres observations, dont {hiddenClosedCount} clôturées}}"
+
+msgid "{hiddenCount, plural, one {See the # other observation} other {See the # other observations}}"
+msgstr "{hiddenCount, plural, one {Voir l'autre observation} other {Voir les # autres observations}}"
+
 msgid "{hiddenCount, plural, one {The endpoint your clearance hides stays as it is.} other {The # endpoints your clearance hides stay as they are.}}"
 msgstr "{hiddenCount, plural, one {L'endpoint masqué par votre habilitation reste tel quel.} other {Les # endpoints masqués par votre habilitation restent tels quels.}}"
 
@@ -1410,6 +1416,9 @@ msgstr "{point} ({pessimistic} à {optimistic})"
 #. js-lingui-explicit-id
 msgid "{points} pts"
 msgstr "{points} pts"
+
+msgid "{prevented} of {total}"
+msgstr "{prevented} sur {total}"
 
 msgid "{pricedCount} of {totalCount} priced."
 msgstr "{pricedCount} sur {totalCount} chiffré(s)."
@@ -5474,9 +5483,6 @@ msgstr "Langue par défaut"
 msgid "Default threats for a tenant without a threat feed of its own: threat groups and campaigns derived from MITRE ATT&CK, following its releases."
 msgstr "Menaces par défaut pour un tenant sans flux de renseignement sur la menace : modes opératoires et campagnes dérivés de MITRE ATT&CK, au fil de ses versions."
 
-msgid "Defect seen"
-msgstr "Défaut vu"
-
 msgid "Defects"
 msgstr "Défauts"
 
@@ -6348,9 +6354,6 @@ msgstr "Chaque colonne répartit le même total, la perte annuelle attendue moye
 msgid "Every connector currently reporting this asset, every external connector sending findings on it, plus the category fields someone filled in by hand."
 msgstr "Chaque connecteur qui remonte actuellement cet actif, chaque connecteur externe qui envoie des findings dessus, ainsi que les champs de catégorie saisis à la main."
 
-msgid "Every connector currently reporting this finding."
-msgstr "Tous les connecteurs signalant actuellement ce finding."
-
 msgid "Every control carries a declaration."
 msgstr "Chaque contrôle porte une déclaration."
 
@@ -6539,6 +6542,9 @@ msgstr "Exploitation, impact principal et impact secondaire se suivent dans l'at
 
 msgid "Exploited By"
 msgstr "Exploitée par"
+
+msgid "Exploited through"
+msgstr "Exploité par"
 
 msgid "Export failed"
 msgstr "Échec de l'export"
@@ -6997,6 +7003,9 @@ msgstr "Premier test : le défaut est vu, le finding est applicable."
 msgid "First test: the test could not tell, the finding is undetermined, to check."
 msgstr "Premier test : le test n'a pas pu trancher, le finding est indéterminé, à vérifier."
 
+msgid "First tested"
+msgstr "Premier test"
+
 msgid "First-year cost"
 msgstr "Coût de la première année"
 
@@ -7027,6 +7036,9 @@ msgstr "Corriger vos actifs en échec"
 msgctxt "observation status"
 msgid "Fixed"
 msgstr "Corrigée"
+
+msgid "fixed in {fixedIn}"
+msgstr "corrigé en {fixedIn}"
 
 msgid "Fixed version"
 msgstr "Version corrigée"
@@ -9548,9 +9560,6 @@ msgstr "Aucune recommandation de contrôle pour l'instant. Lancez des simulation
 msgid "No control these tests are read into covers this technique for this function, so these results change no risk figure."
 msgstr "Aucun contrôle dans lequel ces tests sont lus ne couvre cette technique pour cette fonction, ces résultats ne changent donc aucun chiffre de risque."
 
-msgid "No control this test counts for covers this technique for this function, so the result changes no risk figure."
-msgstr "Aucun contrôle pour lequel ce test compte ne couvre cette technique pour cette fonction : le résultat ne change aucun chiffre de risque."
-
 msgid "No country found"
 msgstr "Aucun pays trouvé"
 
@@ -9595,9 +9604,6 @@ msgstr "Aucun contrôle déclaré ne détecte cette technique."
 
 msgid "No declared control prevents this technique, so prevention holds nothing back here."
 msgstr "Aucun contrôle déclaré ne prévient cette technique, donc la prévention ne retient rien ici."
-
-msgid "No defect seen"
-msgstr "Aucun défaut vu"
 
 msgid "No defect seen: the check passes."
 msgstr "Aucun défaut vu : la vérification est réussie."
@@ -10103,6 +10109,9 @@ msgstr "Aucun actif support ne correspond."
 msgid "No supporting asset of a family the layer protects transmits or stores this scenario's data, so the layer reads as absent. Link the assets carrying it to its primary assets to measure the layer."
 msgstr "Aucun actif support d'une famille que la couche protège ne transmet ni ne stocke les données de ce scénario : la couche est lue comme absente. Reliez les actifs qui les portent à ses actifs primaires pour mesurer la couche."
 
+msgid "No tag matches."
+msgstr "Aucun tag ne correspond."
+
 msgid "No tags found"
 msgstr "Aucun tag trouvé"
 
@@ -10535,9 +10544,6 @@ msgctxt "control asset result filter"
 msgid "Not tested"
 msgstr "Non testé"
 
-msgid "Not tested yet"
-msgstr "Pas encore testée"
-
 msgid "Not tested: OpenAEV has no result on the assets of this scope."
 msgstr "Non testé : OpenAEV n'a aucun résultat sur les actifs de ce périmètre."
 
@@ -10600,12 +10606,6 @@ msgstr "Rien : aucun contrôle nommé par ces tests ne couvre cette technique, c
 
 msgid "Nothing: no measurement rule counts this check against a control, so it changes no risk figure."
 msgstr "Rien : aucune règle de mesure ne compte cette vérification contre un contrôle, elle ne change donc aucun chiffre de risque."
-
-msgid "Nothing: the control {securityPlatformType} does not count this result, so it changes no risk figure."
-msgstr "Rien : le contrôle {securityPlatformType} ne compte pas ce résultat, qui ne change donc aucun chiffre de risque."
-
-msgid "Nothing: the test named no control, so its result counts nowhere until a rule files it."
-msgstr "Rien : le test ne nomme aucun contrôle, son résultat ne compte donc nulle part tant qu'une règle ne le classe pas."
 
 msgid "Notifications"
 msgstr "Notifications"
@@ -10720,9 +10720,6 @@ msgstr "SID sur site"
 
 msgid "One chip per tag name — several authors of the same tag still show as one."
 msgstr "Une pastille par nom de tag — plusieurs auteurs d'un même tag n'en affichent qu'une seule."
-
-msgid "One entry per connector with an observation on this finding."
-msgstr "Une entrée par connecteur ayant une observation sur ce finding."
 
 msgid "One factor is low: the threat barely targets this scenario, or its activity is undated, old or made of few observed days."
 msgstr "Un facteur est bas : la menace vise peu ce scénario, ou son activité est non datée, ancienne ou ne repose que sur peu de jours observés."
@@ -12058,6 +12055,9 @@ msgstr "Resimulez d'abord les scénarios : la clôture fige les montants en l'é
 msgid "Reach"
 msgstr "Étendue"
 
+msgid "reach {reach}"
+msgstr "étendue {reach}"
+
 msgid "Reach of a pass"
 msgstr "Portée d’un succès"
 
@@ -12497,6 +12497,9 @@ msgstr "Remplacé"
 msgid "Report"
 msgstr "Rapport"
 
+msgid "Reported"
+msgstr "Signalé"
+
 msgid "Reported again by {name}, severity {severity}."
 msgstr "De nouveau signalé par {name}, sévérité {severity}."
 
@@ -12508,9 +12511,6 @@ msgstr "Signalé par"
 
 msgid "Reported by {connector}"
 msgstr "Remonté par {connector}"
-
-msgid "Reported on"
-msgstr "Signalé le"
 
 msgid "Reported severity"
 msgstr "Sévérité signalée"
@@ -13119,9 +13119,6 @@ msgstr "Score"
 msgid "Score held at {score}."
 msgstr "Score maintenu à {score}."
 
-msgid "Score history"
-msgstr "Historique du score"
-
 msgid "Score history window"
 msgstr "Fenêtre de l'historique du score"
 
@@ -13271,6 +13268,9 @@ msgstr "Rechercher des comptes de service..."
 
 msgid "Search tactics..."
 msgstr "Rechercher une tactique..."
+
+msgid "Search tags"
+msgstr "Rechercher un tag"
 
 msgid "Search tags..."
 msgstr "Rechercher des tags..."
@@ -14124,9 +14124,6 @@ msgstr "Identifiant dans la source :"
 msgid "Source code"
 msgstr "Code source"
 
-msgid "Source finding"
-msgstr "Finding source"
-
 msgid "Source observation closed"
 msgstr "Observation de la source close"
 
@@ -14801,9 +14798,6 @@ msgstr "Termine les tunnels chiffrés d’accès distant"
 msgid "Test"
 msgstr "Test"
 
-msgid "Test in OpenAEV, link unavailable"
-msgstr "Test dans OpenAEV, lien indisponible"
-
 msgid "Test result"
 msgstr "Résultat des tests"
 
@@ -14819,9 +14813,6 @@ msgstr "testés ici"
 
 msgid "Tested in the fleet"
 msgstr "Testé dans le parc"
-
-msgid "Tested on"
-msgstr "Testée le"
 
 msgid "Tested on this asset"
 msgstr "Testé sur cet actif"
@@ -15348,6 +15339,9 @@ msgstr "La dernière observation la plus récente, toutes sources confondues."
 msgid "The most recent last observation, across every source. Reported — {reported}"
 msgstr "La dernière observation la plus récente, toutes sources confondues. Rapporté — {reported}"
 
+msgid "The most recent last test, across every source testing it."
+msgstr "Le dernier test le plus récent, toutes sources confondues."
+
 msgid "The most recently reported description wins. Reported — {reported}"
 msgstr "La description rapportée le plus récemment l'emporte. Rapporté — {reported}"
 
@@ -15383,6 +15377,9 @@ msgstr "La première observation la plus ancienne, toutes sources confondues."
 
 msgid "The oldest first observation, across every source. Reported — {reported}"
 msgstr "La première observation la plus ancienne, toutes sources confondues. Rapporté — {reported}"
+
+msgid "The oldest first test, across every source testing it."
+msgstr "Le premier test le plus ancien, toutes sources confondues."
 
 msgid "The one-off cost plus a year of recurring cost, summed over the active plans. ALE reductions are not summed: two plans moving the same control would both claim its reduction."
 msgstr "Le coût ponctuel plus une année de coût récurrent, additionnés sur les plans actifs. Les réductions d'ALE ne sont pas additionnées : deux plans qui font évoluer le même contrôle revendiqueraient tous deux sa réduction."
@@ -15702,9 +15699,6 @@ msgstr "Le test n'a de nouveau pas pu trancher : le finding reste indéterminé,
 
 msgid "The test could not tell: the finding is undetermined, to check."
 msgstr "Le test n'a pas pu trancher : le finding est indéterminé, à vérifier."
-
-msgid "The test's attacks"
-msgstr "Les attaques du test"
 
 msgid "The tests of this technique could not be read. Close the drawer and open it again to try again."
 msgstr "Les tests de cette technique n'ont pas pu être lus. Fermez le tiroir et rouvrez-le pour réessayer."
@@ -17249,6 +17243,9 @@ msgstr "Ce que ça mesure"
 msgid "What it returned"
 msgstr "Ce que ça a rapporté"
 
+msgid "What it says"
+msgstr "Ce qu'elle dit"
+
 msgid "What it tests"
 msgstr "Ce qu'il teste"
 
@@ -17402,8 +17399,14 @@ msgstr "Quand l'actif a été observé pour la dernière fois."
 msgid "When the finding was first recorded on this asset."
 msgstr "Quand le finding a été enregistré pour la première fois sur cet actif."
 
+msgid "When the finding was first tested on this asset."
+msgstr "Quand le finding a été testé pour la première fois sur cet actif."
+
 msgid "When the finding was last reported on this asset."
 msgstr "Quand le finding a été rapporté pour la dernière fois sur cet actif."
+
+msgid "When the finding was last tested on this asset."
+msgstr "Quand le finding a été testé pour la dernière fois sur cet actif."
 
 msgid "When the tests succeed less often than declared, the efficacy loses the gap in proportion to the share of the estate tested: all of it if every host was tested, half of it if half were. When they do as well or better, or when the technique was not tested, the efficacy stays at the declaration: the tests never raise it."
 msgstr "Quand les tests réussissent moins souvent que le déclaré, l'efficacité perd l'écart, en proportion de la part du parc testée : tout l'écart si tous les hôtes ont été testés, la moitié si la moitié l'a été. Quand ils font aussi bien ou mieux, ou si la technique n'a pas été testée, l'efficacité reste au déclaré : les tests ne la relèvent jamais."
@@ -17479,6 +17482,9 @@ msgstr "Qui corrige"
 
 msgid "Who leaves after an incident, and what your contracts oblige you to pay."
 msgstr "Qui part après un incident, et ce que vos contrats vous obligent à payer."
+
+msgid "Who observed it"
+msgstr "Qui l'a observé"
 
 msgid "Who reported it: OpenAEV, XTM One, Microsoft Defender, by hand"
 msgstr "Qui l'a remonté : OpenAEV, XTM One, Microsoft Defender, à la main"

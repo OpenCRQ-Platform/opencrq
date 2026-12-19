@@ -108,12 +108,13 @@ describe('Unique findings', () => {
   };
 
   const listUnique = (
-    params: { source?: IntegrationSource | 'user' | null, mappedToOrganizationId?: string | null, search?: string | null, sortBy?: UniqueFindingSortKey, sortDesc?: boolean, page?: number, limit?: number } = {},
+    params: { source?: IntegrationSource | 'user' | null, tags?: Array<string> | null, mappedToOrganizationId?: string | null, search?: string | null, sortBy?: UniqueFindingSortKey, sortDesc?: boolean, page?: number, limit?: number } = {},
     origin: EventOrigin = adminOrigin,
   ) => services.withOrigin(origin).findingScore.listUniqueFindings({
     page: params.page ?? 1,
     limit: params.limit ?? 50,
     source: params.source ?? null,
+    tags: params.tags ?? null,
     mappedToOrganizationId: params.mappedToOrganizationId ?? null,
     search: params.search ?? null,
     sortBy: params.sortBy ?? 'score',
@@ -338,6 +339,17 @@ describe('Unique findings', () => {
           affectedAssetCount: 3, score: Math.trunc(computeUniqueScore([85, 85, 84])!),
         });
         expect(names(openaev)).toEqual(['CVE-2026-1000', 'T1003/prevention']);
+      });
+
+      it('should keep the groups with a member carrying one of the tags, and count each tag by group', async () => {
+        const wide = await db.select({ id: assetEvidence.id }).from(assetEvidence).where(eq(assetEvidence.cveId, cves.wide));
+        await db.update(assetEvidenceSources).set({ tags: ['pci'] }).where(inArray(assetEvidenceSources.assetEvidenceId, wide.map((row) => row.id)));
+
+        expect(names(await listUnique({ tags: ['pci'] }))).toEqual(['CVE-2026-1000']);
+        expect(names(await listUnique({ tags: ['unknown'] }))).toEqual([]);
+        expect(names(await listUnique({ tags: [] }))).toHaveLength(4);
+        expect(await services.withOrigin(adminOrigin).findingScore.getFindingCountsByTag({ mappedToOrganizationId: null, applicableOnly: true, unique: true }))
+          .toEqual([{ tag: 'pci', findingCount: 1 }]);
       });
 
       it('should not list a group for a source that reports only its dismissed findings', async () => {

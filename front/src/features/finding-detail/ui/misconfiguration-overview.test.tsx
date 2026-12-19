@@ -67,6 +67,8 @@ const FINDING = {
   misconfigurationDetail: null,
   checkName: 'hybrid key exchange',
   evaluatedAt: new Date('2026-12-06T10:00:00Z'),
+  createdAt: new Date('2026-11-27T10:00:00Z'),
+  tags: ['crown-jewels'],
   sourceScenarioId: null,
   assetName: 'Legacy Partner Portal',
   assetDerivedName: null,
@@ -96,18 +98,33 @@ const LAYER_TARGET = {
   families: ['web_application', 'host'],
 };
 
-const run = (id: string, isExposed: boolean, observedAt: string) => ({ id, isExposed, observedAt: new Date(observedAt), recordedAt: new Date(observedAt), source: 'openaev' });
-
-const FAILED_RUNS = [run('r3', true, '2026-12-06T02:14:00Z'), run('r2', true, '2026-11-29T02:11:00Z'), run('r1', false, '2026-11-15T16:40:00Z')];
+const OBSERVED = {
+  findingKind: 'compliance_check',
+  attackCell: null,
+  observations: [{
+    id: 'o1',
+    source: 'openaev',
+    cweIds: ['CWE-326'],
+    techniques: [{ techniqueExternalId: 'T1040', role: 'exploitation' }, { techniqueExternalId: 'T1190', role: 'discovery' }],
+    standards: [],
+    checks: [{ controlId: CONTROL_ID, controlExternalId: 'DIT', controlName: 'Data in Transit Encryption', reach: 0.5 }],
+  }, {
+    id: 'o2',
+    source: 'xtm_one',
+    cweIds: ['CWE-326'],
+    techniques: [],
+    standards: [],
+    checks: [{ controlId: CONTROL_ID, controlExternalId: 'DIT', controlName: 'Data in Transit Encryption', reach: 0.5 }],
+  }],
+};
 
 const renderOverview = (answers: Record<string, unknown>) => renderWithTrpc(
   <MisconfigurationOverview evidenceId={EVIDENCE_ID} tenantId="tenant-1" checkRef={{ checkName: 'hybrid key exchange' }} />,
   {
     answers: {
       'supportingAssets.getEvidenceDetail': FINDING,
-      'supportingAssets.listEvidenceRuns': FAILED_RUNS,
+      'supportingAssets.listEvidenceObservations': OBSERVED,
       'findingScore.getUniqueMisconfigurationFinding': { name: 'Hybrid key exchange' },
-      'integrations.getConnectorsStatus': { openaev: { url: 'https://openaev.example' } },
       ...answers,
     },
   },
@@ -119,9 +136,6 @@ const POSTED_FINDING = {
   misconfigurationKind: 'reported_weakness',
   checkName: null,
   misconfigurationDetail: 'SMB-SIGNING-OFF',
-  sources: [{ source: null, connectorId: null, sourceFindingId: 'acme-scanner:m-smb', link: null, reason: null }],
-  observationSources: ['acme-scanner'],
-  descriptions: [] as Array<{ source: ObservationSource, subSource: string | null, description: string }>,
 };
 
 const renderPosted = () => renderWithTrpc(
@@ -129,8 +143,7 @@ const renderPosted = () => renderWithTrpc(
   {
     answers: {
       'supportingAssets.getEvidenceDetail': POSTED_FINDING,
-      'supportingAssets.listEvidenceRuns': [{ ...run('r1', true, '2026-12-13T02:10:00Z'), source: 'acme-scanner' }],
-      'integrations.getConnectorsStatus': { openaev: { url: 'https://openaev.example' } },
+      'supportingAssets.listEvidenceObservations': { ...OBSERVED, findingKind: 'misconfiguration' },
     },
   },
 );
@@ -141,79 +154,60 @@ const renderControls = (answers: Record<string, unknown>) => renderWithTrpc(
 );
 
 describe('MisconfigurationOverview', () => {
-  it('should give OpenAEV\'s sentence whole as the description of a failed check', async () => {
+  it('should say what the check is, linking its unique finding, with the weaknesses, techniques and controls its observations name', async () => {
     renderOverview({});
 
-    expect(await screen.findByText('portal.example:443: key exchange negotiated X25519 only, X25519MLKEM768 not offered')).toBeTruthy();
+    expect(await screen.findByText('What it is')).toBeTruthy();
+    expect(screen.getByText('Hybrid key exchange').closest('a')?.dataset.to).toBe('/$tenantId/{-$organizationId}/findings/compliance_check/$checkName/overview');
+    expect(screen.getAllByText('CWE-326')).toHaveLength(1);
+    expect(screen.getByText('T1040')).toBeTruthy();
+    expect(screen.queryByText('T1190')).toBeNull();
+    expect(screen.getAllByText('DIT Data in Transit Encryption')).toHaveLength(1);
+    expect(screen.getByText('reach 50%')).toBeTruthy();
   });
 
-  it('should give the sentence of the source that tested last, not of the oldest one', async () => {
-    const passedEarlier = { ...FINDING.sources[0], sourceFindingId: 'oaev-portal-2:tls-pqc:no_hybrid_key_exchange:443', reason: 'Hybrid key exchange on port 443', lastSeenAt: new Date('2026-11-29T02:11:00Z'), evaluatedAt: new Date('2026-11-29T02:11:00Z') };
-    renderOverview({ 'supportingAssets.getEvidenceDetail': { ...FINDING, sources: [passedEarlier, FINDING.sources[0]] } });
-
-    expect(await screen.findByText(FINDING.sources[0].reason)).toBeTruthy();
-    expect(screen.queryByText('Hybrid key exchange on port 443')).toBeNull();
-  });
-
-  it('should list what each source said the misconfiguration is in place of the observation\'s reason', async () => {
+  it('should give the first description a source sent, the others staying with their own lines', async () => {
     renderOverview({
       'supportingAssets.getEvidenceDetail': {
         ...FINDING,
-        descriptions: [{ source: 'xtm_one', subSource: 'wiz', description: 'The load balancer accepts weak ciphers.' }],
+        descriptions: [
+          { source: 'openaev', subSource: null, description: 'The server offers no hybrid key exchange.' },
+          { source: 'xtm_one', subSource: 'wiz', description: 'The load balancer accepts weak ciphers.' },
+        ],
       },
     });
 
-    expect(await screen.findByText('The load balancer accepts weak ciphers.')).toBeTruthy();
-    expect(screen.queryByText(FINDING.sources[0].reason)).toBeNull();
+    expect(await screen.findByText('The server offers no hybrid key exchange.')).toBeTruthy();
+    expect(screen.queryByText('The load balancer accepts weak ciphers.')).toBeNull();
   });
 
-  it('should leave the description out of a passed check', async () => {
-    renderOverview({ 'supportingAssets.listEvidenceRuns': [run('r4', false, '2026-12-06T02:14:00Z'), ...FAILED_RUNS] });
+  it('should show no description when no source sent one', async () => {
+    renderOverview({});
 
-    expect(await screen.findByText('No defect seen')).toBeTruthy();
-    expect(screen.queryByText(/X25519MLKEM768 not offered/)).toBeNull();
+    await screen.findByText('What it is');
     expect(screen.queryByText('Description')).toBeNull();
   });
 
-  it('should hold the check, its latest test and its result in a card linking the unique finding and the test in OpenAEV', async () => {
+  it('should word a check\'s dates as tests and show the asset and its tags', async () => {
     renderOverview({});
 
-    expect(await screen.findByText('Defect seen')).toBeTruthy();
-    const name = screen.getByText('Hybrid key exchange').closest('a');
-    expect(name?.dataset.to).toBe('/$tenantId/{-$organizationId}/findings/compliance_check/$checkName/overview');
-    expect(screen.getByText('Tested on')).toBeTruthy();
-    expect(screen.getByText('Open the test in OpenAEV').closest('a')?.getAttribute('href'))
-      .toBe('https://openaev.example/oaev-tenant/admin/simulations/simulation-1/injects/inject-1');
+    expect(await screen.findByText('On this asset')).toBeTruthy();
+    expect(screen.getByText('First tested')).toBeTruthy();
+    expect(screen.getByText('Last test')).toBeTruthy();
+    expect(screen.getByText('Legacy Partner Portal')).toBeTruthy();
+    expect(screen.getByText('crown-jewels')).toBeTruthy();
   });
 
-  it('should read each run against the one before it, newest first', async () => {
-    renderOverview({});
-
-    expect(await screen.findByText('The defect is seen again: the finding stays applicable.')).toBeTruthy();
-    expect(screen.getByText('The defect is seen: the finding becomes applicable.')).toBeTruthy();
-    expect(screen.getByText('First test: no defect seen, the check passes.')).toBeTruthy();
-  });
-
-  it('should show neither a fix text nor a fix gain', async () => {
-    renderOverview({});
-
-    expect(await screen.findByText('Defect seen')).toBeTruthy();
-    expect(screen.queryByText(/fix/i)).toBeNull();
-  });
-
-  it('should name the external connector that posted a weakness as its source, and claim no test in OpenAEV nor any check run', async () => {
+  it('should drop the source rows, and word a posted weakness as seen, not tested', async () => {
     renderPosted();
 
     expect(await screen.findByText('SMB-SIGNING-OFF')).toBeTruthy();
     expect(screen.getAllByText('Reported weakness').length).toBeGreaterThan(0);
-    expect(screen.getByText('Reported on')).toBeTruthy();
-    expect(screen.getByTitle('acme-scanner')).toBeTruthy();
-    expect(screen.getAllByText('acme-scanner').length).toBeGreaterThan(0);
-    expect(screen.queryByTitle('Set by user')).toBeNull();
-    expect(screen.queryByText('Automatic control')).toBeNull();
-    expect(screen.queryByText(/OpenAEV/)).toBeNull();
+    expect(screen.getByText('First seen')).toBeTruthy();
+    expect(screen.getByText('Last seen')).toBeTruthy();
+    expect(screen.queryByText('Reported by')).toBeNull();
+    expect(screen.queryByText('Source')).toBeNull();
     expect(screen.queryByText('Tested on')).toBeNull();
-    expect(screen.queryByText(/^First test/)).toBeNull();
   });
 });
 

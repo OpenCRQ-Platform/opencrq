@@ -1,5 +1,6 @@
 export { FindingListStateFilter } from './ui/finding-list-state-filter';
 export { FindingSourceFilter } from './ui/finding-source-filter';
+export { FindingTagFilter } from './ui/finding-tag-filter';
 export { FindingsListShell } from './ui/findings-list-shell';
 export { FindingTypeFilter } from './ui/finding-type-filter';
 export { findingsTableColumns } from './ui/findings-table-columns';
