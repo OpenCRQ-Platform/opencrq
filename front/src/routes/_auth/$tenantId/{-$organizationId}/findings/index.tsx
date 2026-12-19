@@ -15,6 +15,7 @@ import {
   FindingsListShell,
   FindingSourceFilter,
   findingsTableColumns,
+  FindingTagFilter,
   FindingTypeFilter,
   parseVulnerabilityToken,
   toFindingSort,
@@ -75,6 +76,7 @@ const FindingsPage = () => {
   // sources: that distinction is what tells a still-loading options list apart from a source a
   // shared link points to that no longer exists.
   const resolvedSource = resolveOptionFilter(filters.source, sourceCounts?.map((c) => c.source), 'all');
+  const { data: tagCounts } = useQuery(trpc.findingScore.getFindingCountsByTag.queryOptions({ organizationId: organizationId ?? null }));
   const vulnerability = filters.vulnerability === undefined ? null : parseVulnerabilityToken(filters.vulnerability);
   const search = filters.search.trim();
   const states = parseFindingListStates(filters.state);
@@ -86,6 +88,7 @@ const FindingsPage = () => {
       state: null,
       states,
       source: resolvedSource === 'all' ? null : resolvedSource,
+      tags: filters.tags,
       vulnerability,
       type: filters.type === 'all' ? null : filters.type,
       search: search === '' ? null : search,
@@ -134,7 +137,7 @@ const FindingsPage = () => {
           ? undefined
           // `total` is narrowed by the state, the source, the type, the vulnerability, the search and the
           // scope alike, so only the view that narrows by none of them can say the tenant has collected nothing at all.
-          : (filters.state === DEFAULT_FINDING_LIST_STATES && resolvedSource === 'all' && filters.type === 'all' && vulnerability === null && search === '' && organizationId === undefined && total === 0
+          : (filters.state === DEFAULT_FINDING_LIST_STATES && resolvedSource === 'all' && filters.type === 'all' && filters.tags.length === 0 && vulnerability === null && search === '' && organizationId === undefined && total === 0
             ? <FindingsEmptyState />
             : <NoFindingInStateEmptyState searched={search !== ''} />)}
         leftHeaderContent={(
@@ -177,6 +180,14 @@ const FindingsPage = () => {
               sourceCounts={sourceCounts}
               onChange={(value) => {
                 setFilters({ source: findingSourceSearchParam.parse(value) });
+                setPage(1);
+              }}
+            />
+            <FindingTagFilter
+              value={filters.tags}
+              tagCounts={tagCounts}
+              onChange={(tags) => {
+                setFilters({ tags });
                 setPage(1);
               }}
             />

@@ -2,7 +2,7 @@ import { Chip, Paper, Text } from '@filigran/design-system';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import type { AssetCategory } from '@app/module/client';
-import { UNCLASSIFIED_ASSET_CATEGORY, UNRECOGNISED_LINE_KIND } from '@app/module/client';
+import { UNCLASSIFIED_ASSET_CATEGORY } from '@app/module/client';
 import { Link } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
 import type { FunctionComponent, ReactElement } from 'react';
@@ -13,22 +13,17 @@ import { ControlIdPill, CutText, TooltipHintProvider } from '../../../components
 import { DataPageLayout } from '../../../components/ui/data-page-layout';
 import { EmptyValue } from '../../../components/ui/empty-value';
 import { useTRPC } from '../../../lib';
-import { formatDate } from '../../../utils';
 import { mappingOriginsText } from '../../definition-mapping/definition-mapping-vocabulary';
 import { stateDurationLabel } from '../../finding-score';
 import { ProtectingControlDrawer } from '../../supporting-assets/components/protecting-control-drawer';
 import { getFindingStateSince } from '../../supporting-assets/finding-dates-utils';
 import { checkRefInput, isCheckNameRef } from '../check-ref';
 import { targetDrawerControlId } from '../finding-controls-utils';
-import { latestReasonOf, runResultOf, testLinkOf } from '../misconfiguration-reading-utils';
-import { checkRefFlawKind, isPostedCheckRef, unrecognisedLinesText } from '../misconfiguration-vocabulary';
-import { observationStackSources } from '../observations-utils';
+import { checkRefFlawKind } from '../misconfiguration-vocabulary';
 import { useCheckName } from '../use-check-name';
-import { CheckActivityCard, CheckResultChip, ConfigurationCheckCard, DossierCardFooter, dossierLinkClassName, OpenTestLink } from './configuration-check-cards';
-import { DossierField } from './dossier-field';
-import { FindingActivityCard } from './finding-activity-card';
-import { FindingDescriptionCard } from './finding-description-card';
+import { DossierCardFooter, dossierLinkClassName } from './configuration-check-cards';
 import { FindingInstanceCard } from './finding-instance-card';
+import { ConfigurationWhatItIs } from './finding-what-it-is-cards';
 import { useAssetControlDrawer } from './use-asset-control-drawer';
 
 export const capabilityChipLabel = (capability: { externalId: string, name: string }): string => `${capability.externalId} ${capability.name}`;
@@ -177,64 +172,45 @@ interface MisconfigurationOverviewProps {
   checkRef: CheckRef,
 }
 
+/** What the misconfiguration or the compliance check is, then its state on this asset. */
 export const MisconfigurationOverview: FunctionComponent<MisconfigurationOverviewProps> = ({ evidenceId, tenantId, checkRef }) => {
   const trpc = useTRPC();
   const name = useCheckName(checkRef);
   const { data: finding } = useQuery(trpc.supportingAssets.getEvidenceDetail.queryOptions({ evidenceId }));
-  const { data: runs } = useQuery(trpc.supportingAssets.listEvidenceRuns.queryOptions({ evidenceId, limit: CHECK_RUNS_LIMIT }));
+  const { data: observed } = useQuery(trpc.supportingAssets.listEvidenceObservations.queryOptions({ evidenceId }));
 
   if (!finding) {
     return null;
   }
   const latest = finding.history.at(-1) ?? null;
   const state = finding.currentState ?? 'applicable';
-  const latestRun = runs?.at(0) ?? null;
-  const result = runs === undefined || latestRun === null ? null : runResultOf(latestRun);
-  const reason = latestReasonOf(finding.sources);
-  const posted = isPostedCheckRef(checkRef);
-  // OpenAEV's own sentence, whole and untranslated. A check's pass carries words of OpenCRQ's, so a check shows it once a run is known to have failed or could not tell.
-  const description = reason === null || result === 'passed' || (isCheckNameRef(checkRef) && result === null) ? null : (!isCheckNameRef(checkRef) && checkRef.kind === UNRECOGNISED_LINE_KIND ? unrecognisedLinesText(reason) : reason);
-  const testedAt = latestRun?.observedAt ?? finding.evaluatedAt;
-  const sources = observationStackSources(finding.observationSources);
 
   return (
-    <div className="flex flex-col gap-5">
-      {(description !== null || finding.descriptions.length > 0) && (
-        <FindingDescriptionCard description={finding.descriptions.length > 0 ? null : description} descriptions={finding.descriptions} />
-      )}
-      <div className="grid gap-5 [grid-template-columns:repeat(auto-fit,minmax(30rem,1fr))]">
-        <ConfigurationCheckCard
-          checkRef={checkRef}
-          name={name}
-          linkToUnique
-          footer={posted ? undefined : <OpenTestLink href={testLinkOf(finding.sources)} />}
-        >
-          <DossierField label={posted ? t`Reported on` : t`Tested on`}>{testedAt === null ? <EmptyValue /> : <span>{formatDate(testedAt)}</span>}</DossierField>
-          <DossierField label={t`Result`}>{runs === undefined ? null : <CheckResultChip result={result} />}</DossierField>
-        </ConfigurationCheckCard>
-        <FindingInstanceCard
-          className="h-full"
-          tenantId={tenantId}
-          supportingAssetId={finding.supportingAssetId}
-          assetName={{ name: finding.assetName, derivedName: finding.assetDerivedName }}
-          assetCategoryId={finding.assetCategoryId ?? UNCLASSIFIED_ASSET_CATEGORY}
-          software={[]}
-          sources={sources}
-          reportedBy={finding.userName ?? (posted ? sources.join(', ') : null)}
-          firstSeen={finding.history.at(0)?.stateChangedAt ?? finding.createdAt}
-          lastSeen={finding.evaluatedAt}
-          state={state}
-          stateOrigin={latest?.origin ?? null}
-          dismissalType={latest?.dismissalType ?? null}
-          dismissalReasonCode={latest?.dismissalReasonCode ?? null}
-          stateDuration={stateDurationLabel(state, getFindingStateSince(finding.history), { kind: checkRefFlawKind(checkRef), latest })}
-          kind={checkRefFlawKind(checkRef)}
-        />
-      </div>
-      <div className="grid gap-5 [grid-template-columns:repeat(auto-fit,minmax(30rem,1fr))]">
-        {!posted && <CheckActivityCard className="h-full" runs={runs} complete={runs !== undefined && runs.length < CHECK_RUNS_LIMIT} shown={5} />}
-        <FindingActivityCard className="h-full" history={finding.history} kind={checkRefFlawKind(checkRef)} />
-      </div>
-    </div>
+    <>
+      <ConfigurationWhatItIs
+        tenantId={tenantId}
+        checkRef={checkRef}
+        name={name}
+        description={finding.descriptions.at(0)?.description ?? null}
+        observations={observed?.observations}
+      />
+      <FindingInstanceCard
+        tenantId={tenantId}
+        supportingAssetId={finding.supportingAssetId}
+        assetName={{ name: finding.assetName, derivedName: finding.assetDerivedName }}
+        assetCategoryId={finding.assetCategoryId ?? UNCLASSIFIED_ASSET_CATEGORY}
+        software={[]}
+        tags={finding.tags}
+        firstSeen={finding.history.at(0)?.stateChangedAt ?? finding.createdAt}
+        lastSeen={finding.evaluatedAt}
+        state={state}
+        stateOrigin={latest?.origin ?? null}
+        dismissalType={latest?.dismissalType ?? null}
+        dismissalReasonCode={latest?.dismissalReasonCode ?? null}
+        stateDuration={stateDurationLabel(state, getFindingStateSince(finding.history), { kind: checkRefFlawKind(checkRef), latest })}
+        kind={checkRefFlawKind(checkRef)}
+        test={isCheckNameRef(checkRef)}
+      />
+    </>
   );
 };

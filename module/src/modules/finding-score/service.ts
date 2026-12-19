@@ -1927,6 +1927,7 @@ export const findingScoreService = defineService(
       state: EvidenceState | null,
       states?: ReadonlyArray<FindingListState> | null,
       source: string | null,
+      tags?: ReadonlyArray<string> | null,
       vulnerability?: VulnerabilityFilter | null,
       type?: FindingDefinitionKind | null,
       /**
@@ -1960,6 +1961,7 @@ export const findingScoreService = defineService(
       state: params.state,
       states: params.states ?? null,
       source: params.source,
+      tags: params.tags ?? null,
       vulnerability,
       type,
       wayIn: technique === null ? null : await resolveWayIn(),
@@ -2103,7 +2105,7 @@ export const findingScoreService = defineService(
     if (params.sortBy === 'gain' && gainRunId === null) {
       throw newError('Cannot sort unique findings by gain without a gain run');
     }
-    const scope = { source: params.source, mappedToOrganizationId: params.mappedToOrganizationId, search: params.search, type: params.type, cveOnly: params.cveOnly };
+    const scope = { source: params.source, tags: params.tags, mappedToOrganizationId: params.mappedToOrganizationId, search: params.search, type: params.type, cveOnly: params.cveOnly };
     const [rows, total] = await Promise.all([
       repo.findUniqueFindingsPage({
         ...scope,
@@ -2363,6 +2365,11 @@ export const findingScoreService = defineService(
   getFindingCountsBySource: async ({ repo, eventOrigin }, mappedToOrganizationId: string | null = null, applicableOnly = false) => {
     requireTenantId(eventOrigin);
     return repo.getFindingCountsBySource(mappedToOrganizationId, applicableOnly);
+  },
+
+  getFindingCountsByTag: async ({ repo, eventOrigin }, params: { mappedToOrganizationId: string | null, applicableOnly: boolean, unique: boolean }) => {
+    requireTenantId(eventOrigin);
+    return repo.getFindingCountsByTag(params);
   },
 
   getTopVulnerabilities: async ({ repo, eventOrigin }, mappedToOrganizationId: string | null, limit: number) => {

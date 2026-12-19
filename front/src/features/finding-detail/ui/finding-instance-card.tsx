@@ -1,13 +1,13 @@
+import { Chip } from '@filigran/design-system';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import type { AssetCategory, DismissalReasonCode, DismissalType, EvidenceHistoryOrigin } from '@app/module/client';
 import { Link } from '@tanstack/react-router';
-import type { FunctionComponent } from 'react';
+import type { FunctionComponent, ReactNode } from 'react';
 import type { AssetNameParts } from '../../../utils/asset-name-utils';
 import type { VulnerableSoftwareVersion } from '../vulnerable-software-utils';
 import type { FlawKind } from '../dismissal-vocabulary';
 import { MetricInfo } from '../../../components/shared';
-import { SourceStack } from '../../integrations/components/source-stack';
 import { AssetName } from '../../../components/shared/asset-name';
 import { dismissalReasonLabel } from '../dismissal-vocabulary';
 import { groupVulnerableSoftware } from '../vulnerable-software-utils';
@@ -23,8 +23,8 @@ interface FindingInstanceCardProps {
   assetName: AssetNameParts,
   assetCategoryId: AssetCategory,
   software: Array<VulnerableSoftwareVersion>,
-  sources: Array<string>,
-  reportedBy: string | null,
+  /** What the finding's open observations tag it with. */
+  tags: ReadonlyArray<string>,
   /** When the finding was first recorded on the asset, which no later state change moves. */
   firstSeen: Date | string | null,
   /** When the source last spoke about it; null on a finding no connector reports, never a decision. */
@@ -38,6 +38,10 @@ interface FindingInstanceCardProps {
   stateDuration: string | null,
   /** How a dismissed state reads: a test's pass is no retirement. */
   kind?: FlawKind,
+  /** A test says first tested and last test where a defect says first seen and last seen. */
+  test?: boolean,
+  /** A field only this kind of finding has, shown after the state. */
+  extra?: ReactNode,
   className?: string,
 }
 
@@ -68,8 +72,7 @@ export const FindingInstanceCard: FunctionComponent<FindingInstanceCardProps> = 
   assetName,
   assetCategoryId,
   software,
-  sources,
-  reportedBy,
+  tags,
   firstSeen,
   lastSeen,
   state,
@@ -78,9 +81,11 @@ export const FindingInstanceCard: FunctionComponent<FindingInstanceCardProps> = 
   dismissalReasonCode,
   stateDuration,
   kind,
+  test,
+  extra,
   className,
 }) => (
-  <DossierCard label={t`Asset`} className={className}>
+  <DossierCard label={t`On this asset`} className={className}>
     <DossierFieldGrid>
       <DossierField label={t`Asset`}>
         <Link
@@ -96,45 +101,20 @@ export const FindingInstanceCard: FunctionComponent<FindingInstanceCardProps> = 
       </DossierField>
       <VulnerableSoftwareField software={software} />
       <DossierField
-        label={t`Source`}
-        info={(
-          <MetricInfo
-            title={t`Source`}
-            what={t`Every connector currently reporting this finding.`}
-            how={t`One entry per connector with an observation on this finding.`}
-          />
-        )}
-      >
-        <SourceStack sources={sources} />
-      </DossierField>
-      <DossierField label={t`Reported by`}>
-        {reportedBy === null
-          ? <span className="text-default-secondary"><Trans>Automatic control</Trans></span>
-          : <span>{reportedBy}</span>}
-      </DossierField>
-      <DossierField
-        label={t`First seen`}
-        info={(
-          <MetricInfo
-            title={t`First seen`}
-            what={t`When the finding was first recorded on this asset.`}
-            how={t`The oldest first observation, across every source reporting it.`}
-          />
-        )}
+        label={test === true ? t`First tested` : t`First seen`}
+        info={test === true
+          ? <MetricInfo title={t`First tested`} what={t`When the finding was first tested on this asset.`} how={t`The oldest first test, across every source testing it.`} />
+          : <MetricInfo title={t`First seen`} what={t`When the finding was first recorded on this asset.`} how={t`The oldest first observation, across every source reporting it.`} />}
       >
         {firstSeen === null
           ? <span className="text-default-secondary"><Trans>Unknown</Trans></span>
           : <span>{formatDate(firstSeen)}</span>}
       </DossierField>
       <DossierField
-        label={t`Last seen`}
-        info={(
-          <MetricInfo
-            title={t`Last seen`}
-            what={t`When the finding was last reported on this asset.`}
-            how={t`The most recent last observation, across every source reporting it.`}
-          />
-        )}
+        label={test === true ? t`Last test` : t`Last seen`}
+        info={test === true
+          ? <MetricInfo title={t`Last test`} what={t`When the finding was last tested on this asset.`} how={t`The most recent last test, across every source testing it.`} />
+          : <MetricInfo title={t`Last seen`} what={t`When the finding was last reported on this asset.`} how={t`The most recent last observation, across every source reporting it.`} />}
       >
         {lastSeen === null
           ? <span className="text-default-secondary"><Trans>Unknown</Trans></span>
@@ -144,9 +124,15 @@ export const FindingInstanceCard: FunctionComponent<FindingInstanceCardProps> = 
         <EvidenceStateChip state={state} kind={kind ?? 'cve'} origin={stateOrigin} dismissalType={dismissalType} />
         {stateDuration !== null && <span className="text-default-secondary">{stateDuration}</span>}
       </DossierField>
+      {extra}
       {dismissalReasonCode != null && (
         <DossierField label={t`Set aside because`}>
           <span>{dismissalReasonLabel(dismissalReasonCode)}</span>
+        </DossierField>
+      )}
+      {tags.length > 0 && (
+        <DossierField label={t`Tags`}>
+          {tags.map((tag) => <Chip key={tag} label={tag} />)}
         </DossierField>
       )}
     </DossierFieldGrid>

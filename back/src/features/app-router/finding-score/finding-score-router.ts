@@ -537,6 +537,9 @@ const ListStatesFilterSchema = z.array(z.enum(FINDING_LIST_STATES)).max(FINDING_
  */
 const FindingSourceFilterSchema = z.string().regex(FINDING_SOURCE_TYPE_PATTERN).nullable().default(null);
 
+/** Any of these tags, as the observations spell them; empty lets every finding through. */
+const FindingTagsFilterSchema = z.array(z.string().min(1).max(200)).max(50).default([]);
+
 const VulnerabilityFilterSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('cve'), cveId: z.string().regex(CVE_ID_PATTERN) }),
   z.object({
@@ -772,6 +775,7 @@ export const findingScoreRouter = (procedure: TenantProcedure) => router({
       state: z.enum(EVIDENCE_STATE_VALUES).nullable().default('applicable'),
       states: ListStatesFilterSchema,
       source: FindingSourceFilterSchema,
+      tags: FindingTagsFilterSchema,
       vulnerability: VulnerabilityFilterSchema.nullable().default(null),
       type: z.enum(FINDING_DEFINITION_KIND_VALUES).nullable().default(null),
       technique: z.string().regex(TECHNIQUE_EXTERNAL_ID_PATTERN).nullable().default(null),
@@ -792,6 +796,7 @@ export const findingScoreRouter = (procedure: TenantProcedure) => router({
         state: input.state,
         states: input.states,
         source: input.source,
+        tags: input.tags,
         vulnerability: input.vulnerability,
         type: input.type,
         technique: input.technique,
@@ -806,6 +811,7 @@ export const findingScoreRouter = (procedure: TenantProcedure) => router({
   listUniqueFindings: procedure
     .input(pagedInput(UNIQUE_FINDING_PAGE_SORT_KEYS).extend(estateInput.shape).extend({
       source: FindingSourceFilterSchema,
+      tags: FindingTagsFilterSchema,
       search: z.string().trim().min(1).max(FINDINGS_SEARCH_MAX_LENGTH).nullable().default(null),
       type: z.enum(FINDING_DEFINITION_KIND_VALUES).nullable().default(null),
     }))
@@ -816,6 +822,7 @@ export const findingScoreRouter = (procedure: TenantProcedure) => router({
         page: input.page,
         limit: input.limit,
         source: input.source,
+        tags: input.tags,
         search: input.search,
         type: input.type,
         mappedToOrganizationId: await resolveMappedOrganizationId(svc, input.organizationId),
@@ -1038,6 +1045,20 @@ export const findingScoreRouter = (procedure: TenantProcedure) => router({
     .query(async ({ input, ctx: { services, origin } }) => {
       const svc = services.withOrigin(origin);
       return svc.findingScore.getFindingCountsBySource(await resolveMappedOrganizationId(svc, input.organizationId), input.applicableOnly);
+    }),
+
+  /** Every tag an open observation puts on a listed finding of the estate, with its own count. */
+  // bounded-by: FINDING_TAG_COUNTS_LIMIT, applied as the SQL limit
+  getFindingCountsByTag: procedure
+    .input(estateInput.extend({ applicableOnly: z.boolean().default(false), unique: z.boolean().default(false) }))
+    .output(z.array(z.object({ tag: z.string(), findingCount: z.number().int() })))
+    .query(async ({ input, ctx: { services, origin } }) => {
+      const svc = services.withOrigin(origin);
+      return svc.findingScore.getFindingCountsByTag({
+        mappedToOrganizationId: await resolveMappedOrganizationId(svc, input.organizationId),
+        applicableOnly: input.applicableOnly,
+        unique: input.unique,
+      });
     }),
 
   // bounded-by: TOP_VULNERABILITIES_LIMIT, applied as the SQL limit

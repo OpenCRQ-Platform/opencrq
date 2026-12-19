@@ -8,7 +8,7 @@ import { Trans } from '@lingui/react/macro';
 import { DebouncedSearchField } from '../../../../../components/shared';
 import { DataPageLayout } from '../../../../../components/ui/data-page-layout';
 import { UNIQUE_FINDINGS_LIST_SEARCH_DEFAULTS, uniqueFindingsListSearchSchema } from '../../../../../features/findings-home/unique-findings-list-search';
-import { FindingsListShell, FindingSourceFilter, FindingTypeFilter, toUniqueFindingTableRow, uniqueFindingsTableColumns } from '../../../../../features/findings-home';
+import { FindingsListShell, FindingSourceFilter, FindingTagFilter, FindingTypeFilter, toUniqueFindingTableRow, uniqueFindingsTableColumns } from '../../../../../features/findings-home';
 import { usePersistedPageSize, usePersistedSorting, useUrlListFilters } from '../../../../../hooks';
 import { useTRPC } from '../../../../../lib';
 import { useCounterparts, XtmRowMarks } from '../../../../../features/xtm/xtm-counterparts';
@@ -56,12 +56,18 @@ const UniqueFindingsList = () => {
     applicableOnly: true,
   }));
   const resolvedSource = resolveOptionFilter(filters.source, sourceCounts?.map((c) => c.source), 'all');
+  const { data: tagCounts } = useQuery(trpc.findingScore.getFindingCountsByTag.queryOptions({
+    organizationId: organizationId ?? null,
+    applicableOnly: true,
+    unique: true,
+  }));
 
   const { data, isLoading, isPlaceholderData, isFetching } = useQuery(trpc.findingScore.listUniqueFindings.queryOptions(
     {
       page,
       limit: pageSize,
       source: resolvedSource === 'all' ? null : resolvedSource,
+      tags: filters.tags,
       search: search === '' ? null : search,
       type: filters.type === 'all' ? null : filters.type,
       organizationId: organizationId ?? null,
@@ -118,6 +124,14 @@ const UniqueFindingsList = () => {
               sourceCounts={sourceCounts}
               onChange={(value) => {
                 setFilters({ source: uniqueFindingsListSearchSchema.shape.source.parse(value) });
+                setPage(1);
+              }}
+            />
+            <FindingTagFilter
+              value={filters.tags}
+              tagCounts={tagCounts}
+              onChange={(tags) => {
+                setFilters({ tags });
                 setPage(1);
               }}
             />
@@ -179,8 +193,8 @@ export const Route = createFileRoute('/_auth/$tenantId/{-$organizationId}/findin
       stripSearchParams(UNIQUE_FINDINGS_LIST_SEARCH_DEFAULTS),
       // A tab carries the flat list's whole search over: its state and vulnerability mean nothing here.
       ({ search, next }) => {
-        const { search: text, source, type } = next(search);
-        return { search: text, source, type };
+        const { search: text, source, type, tags } = next(search);
+        return { search: text, source, type, tags };
       },
     ],
   },

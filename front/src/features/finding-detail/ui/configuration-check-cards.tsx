@@ -1,9 +1,9 @@
-import { Chip, Icon, Text } from '@filigran/design-system';
+import { Text } from '@filigran/design-system';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import type { FunctionComponent, ReactNode } from 'react';
 import type { CheckRef } from '../check-ref';
-import type { CheckResult, CheckRun, CheckRunReading } from '../misconfiguration-reading-utils';
+import type { CheckRun, CheckRunReading } from '../misconfiguration-reading-utils';
 import { TooltipHintProvider } from '../../../components/shared';
 import { formatDate, formatDateTime } from '../../../utils';
 import { getConnectorIconBySource, getConnectorNameBySource } from '../../integrations';
@@ -53,25 +53,6 @@ export const ConfigurationCheckCard: FunctionComponent<ConfigurationCheckCardPro
   );
 };
 
-/** The result of a check's latest run, null before any run spoke about it, `undetermined` when it could not tell. */
-export const CheckResultChip: FunctionComponent<{ result: CheckResult | null }> = ({ result }) => {
-  switch (result) {
-    case null: return <Chip label={t`Not tested yet`} />;
-    case 'failed': return <Chip severity="critical" label={t`Defect seen`} />;
-    case 'undetermined': return <Chip severity="medium" label={t({ message: 'Undetermined', context: 'observation result' })} />;
-    case 'passed': return <Chip severity="low" label={t`No defect seen`} />;
-  }
-};
-
-export const OpenTestLink: FunctionComponent<{ href: string | null }> = ({ href }) => (href === null
-  ? <Text as="span" variant="content-compact" className="text-default-secondary"><Trans>Test in OpenAEV, link unavailable</Trans></Text>
-  : (
-    <a href={href} target="_blank" rel="noopener noreferrer" className={dossierLinkClassName}>
-      <Trans>Open the test in OpenAEV</Trans>
-      <Icon name="external-link" size={16} />
-    </a>
-  ));
-
 const checkRunText = (reading: CheckRunReading): string => {
   switch (reading) {
     case 'first-failed': return t`First test: the defect is seen, the finding is applicable.`;
@@ -97,26 +78,6 @@ interface CheckRunsProps {
 const NoRun: FunctionComponent = () => (
   <Text variant="content-compact" className="text-default-secondary"><Trans>No test has reported on this check yet.</Trans></Text>
 );
-
-/** The check's latest runs, each read against the one before it. */
-export const CheckActivityCard: FunctionComponent<CheckRunsProps & { shown: number }> = ({ runs, complete, shown, className }) => {
-  const readings = runs === undefined ? [] : checkRunReadings(runs, complete);
-  return (
-    <DossierCard label={t`Activity`} className={className}>
-      {runs !== undefined && runs.length === 0 && <NoRun />}
-      {runs !== undefined && runs.length > 0 && (
-        <ul className="flex flex-col">
-          {runs.slice(0, shown).map((run, index) => (
-            <li key={run.id} className="flex items-center justify-between gap-3 border-b py-2.5" style={{ borderColor: 'var(--border-elevation-subtle-soft)' }}>
-              <Text as="span" variant="content-base">{checkRunText(readings[index])}</Text>
-              <Text as="span" variant="content-caption" className="shrink-0 text-default-secondary">{formatDate(run.observedAt)}</Text>
-            </li>
-          ))}
-        </ul>
-      )}
-    </DossierCard>
-  );
-};
 
 /** Every run the page read, with the connector that sent it, when it tested and when the result arrived. */
 export const CheckRunHistoryCard: FunctionComponent<CheckRunsProps> = ({ runs, complete, className }) => {

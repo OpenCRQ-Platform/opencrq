@@ -5748,6 +5748,36 @@
       }
     },
     {
+      "path": "findingScore.getFindingCountsByTag",
+      "type": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "organizationId": {
+            "default": null,
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "applicableOnly": {
+            "default": false,
+            "type": "boolean"
+          },
+          "unique": {
+            "default": false,
+            "type": "boolean"
+          }
+        }
+      }
+    },
+    {
       "path": "findingScore.getFindingScoreBreakdown",
       "type": "query",
       "input": {
@@ -6642,6 +6672,16 @@
               }
             ]
           },
+          "tags": {
+            "default": [],
+            "maxItems": 50,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            }
+          },
           "vulnerability": {
             "default": null,
             "anyOf": [
@@ -6837,6 +6877,16 @@
                 "type": "null"
               }
             ]
+          },
+          "tags": {
+            "default": [],
+            "maxItems": 50,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            }
           },
           "search": {
             "default": null,

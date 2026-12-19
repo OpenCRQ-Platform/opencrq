@@ -150,6 +150,48 @@ describe('Finding Score Service', () => {
       ]);
     });
 
+    it('should keep the findings whose open observations carry one of the tags, and count each tag by finding', async () => {
+      const connectorId = await createConnector();
+      const assetId = await createAsset('Tagged host');
+      const observedWith = async (cveTextId: string, observations: Array<{ tags: Array<string>, status?: 'open' | 'fixed' }>): Promise<string> => {
+        const evidenceId = await attachCve(assetId, await insertCve(cveTextId));
+        await db.insert(assetEvidenceSources).values(observations.map((observation, index) => ({
+          id: uuidv7(),
+          source: 'openaev' as const,
+          tenantId: adminTenantId,
+          assetEvidenceId: evidenceId,
+          connectorId,
+          sourceFindingId: `${evidenceId}:${index}`,
+          evaluatedAt: new Date(),
+          status: observation.status ?? 'open',
+          tags: observation.tags,
+        })));
+        return evidenceId;
+      };
+      const both = await observedWith('CVE-2026-0401', [{ tags: ['crown-jewels'] }, { tags: ['pci'] }]);
+      const pciOnly = await observedWith('CVE-2026-0402', [{ tags: ['pci'] }]);
+      const closedTag = await observedWith('CVE-2026-0403', [{ tags: ['pci'], status: 'fixed' }]);
+      const untagged = await observedWith('CVE-2026-0404', [{ tags: [] }]);
+
+      await services.withOrigin(adminOrigin).findingScore.recomputeFindingScores();
+      const filteredBy = async (tags: Array<string> | null): Promise<Array<string>> => {
+        const page = await services.withOrigin(adminOrigin).findingScore.listScoredFindings({
+          page: 1, limit: 50, state: 'applicable', source: null, tags, mappedToOrganizationId: null, sortBy: 'score', sortDesc: true,
+        });
+        return page.items.map((row) => row.evidenceId).sort();
+      };
+
+      expect(await filteredBy(['pci'])).toEqual([both, pciOnly].sort());
+      expect(await filteredBy(['crown-jewels', 'pci'])).toEqual([both, pciOnly].sort());
+      expect(await filteredBy(['crown-jewels'])).toEqual([both]);
+      expect(await filteredBy(['unknown'])).toEqual([]);
+      expect(await filteredBy([])).toHaveLength(4);
+      expect(await filteredBy(null)).toEqual([both, pciOnly, closedTag, untagged].sort());
+
+      const counts = await services.withOrigin(adminOrigin).findingScore.getFindingCountsByTag({ mappedToOrganizationId: null, applicableOnly: false, unique: false });
+      expect(counts).toEqual([{ tag: 'pci', findingCount: 2 }, { tag: 'crown-jewels', findingCount: 1 }]);
+    });
+
     it('should group the top vulnerabilities over their assets, each weighing its worst finding', async () => {
       const connectorId = await createConnector();
       const OPEN_VECTOR = 'CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H';

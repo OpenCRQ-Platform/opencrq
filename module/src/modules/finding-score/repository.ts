@@ -1,7 +1,7 @@
 import { compareCodePoints } from '@app/utils';
 import type { SQL, SQLWrapper } from 'drizzle-orm';
 import type { PgColumn } from 'drizzle-orm/pg-core';
-import { and, asc, count, countDistinct, desc, eq, exists, gt, gte, ilike, inArray, isNotNull, isNull, lt, max, ne, not, notExists, notInArray, or, sql } from 'drizzle-orm';
+import { and, arrayOverlaps, asc, count, countDistinct, desc, eq, exists, gt, gte, ilike, inArray, isNotNull, isNull, lt, max, ne, not, notExists, notInArray, or, sql } from 'drizzle-orm';
 import { alias, unionAll } from 'drizzle-orm/pg-core';
 import type { EvidenceState, SupportingAssetExposure } from '../supporting-assets/schema';
 import type { AssetCategory, EvidenceHistoryOrigin, ExpectationType, FindingDefinitionKind, FindingListState, MisconfigurationCheck, MisconfigurationKind } from '../supporting-assets/constants';
@@ -152,6 +152,28 @@ const findingsReportedBySource = (
   return inArray(views.assetEvidence.id, sourceFilterSq);
 };
 
+/**
+ * The findings at least one open observation tags with any of `tags`. A closed observation's tags
+ * no longer describe the finding, as on the finding's own page.
+ */
+const findingsCarryingTags = (
+  { db, views }: Pick<RepositoryContext, 'db' | 'views'>,
+  tags: ReadonlyArray<string> | null | undefined,
+) => (tags == null || tags.length === 0
+  ? undefined
+  : exists(
+    db.select({ tagged: sql`1` })
+      .from(views.assetEvidenceSources)
+      .where(and(
+        eq(views.assetEvidenceSources.assetEvidenceId, views.assetEvidence.id),
+        eq(views.assetEvidenceSources.status, 'open'),
+        arrayOverlaps(views.assetEvidenceSources.tags, [...tags]),
+      )),
+  ));
+
+/** The most tags the filter lists: the busiest ones, so a tenant tagging freely still gets a menu. */
+export const FINDING_TAG_COUNTS_LIMIT = 500;
+
 /** A row the recompute wrote with no score. */
 const findingPendingVector = (views: RepositoryContext['views']) =>
   sql<boolean>`(${views.findingScores.assetEvidenceId} is not null and ${views.findingScores.score} is null)`;
@@ -193,6 +215,8 @@ export interface ListedFindingsFilter {
   /** Narrows to the findings in any of these list states; null lets every one through. */
   states?: ReadonlyArray<FindingListState> | null,
   source: string | null,
+  /** Narrows to the findings carrying any of these tags; null or empty lets every one through. */
+  tags?: ReadonlyArray<string> | null,
   mappedToOrganizationId: string | null,
   vulnerability?: VulnerabilityFilter | null,
   type?: FindingDefinitionKind | null,
@@ -319,6 +343,7 @@ const listedFindingsWhere = (
     findingsInFilteredState(views, filter),
     findingsInListStates(views, filter.states ?? null),
     findingsReportedBySource({ db, views }, filter.source),
+    findingsCarryingTags({ db, views }, filter.tags),
     findingsOnEstate({ db, views }, filter.mappedToOrganizationId),
     findingsOfVulnerability({ db, views }, filter.vulnerability ?? null),
     findingsOnWayIn({ db, views }, filter.wayIn ?? null),
@@ -452,6 +477,8 @@ export type UniqueFindingSortKey = (typeof UNIQUE_FINDING_SORT_KEYS)[number];
 
 export interface UniqueFindingScope {
   source: string | null,
+  /** Narrows to the unique findings with a member carrying any of these tags. */
+  tags?: ReadonlyArray<string> | null,
   mappedToOrganizationId: string | null,
   /** Matches the CVE's id or title, the technique's id or name, or the misconfiguration's kind or check. */
   search?: string | null,
@@ -767,9 +794,9 @@ const uniqueFindingHistoryWhere = (
     : eq(views.uniqueFindingScoreHistory.organizationId, params.mappedToOrganizationId),
 );
 
-/** The stored unique findings the source reports at least one applicable member of, in the estate. */
-const uniqueFindingsReportedBySource = async ({ db, views }: Pick<RepositoryContext, 'db' | 'views'>, scope: UniqueFindingScope): Promise<SQL | undefined> => {
-  const reporting = findingsReportedBySource({ db, views }, scope.source);
+/** The stored unique findings the source reports, and the tags a member carries, at least one applicable member of, in the estate. */
+const uniqueFindingsReportedWhere = async ({ db, views }: Pick<RepositoryContext, 'db' | 'views'>, scope: UniqueFindingScope): Promise<SQL | undefined> => {
+  const reporting = and(findingsReportedBySource({ db, views }, scope.source), findingsCarryingTags({ db, views }, scope.tags));
   if (reporting === undefined) {
     return undefined;
   }
@@ -2443,6 +2470,40 @@ export const findingScoreRepository = defineRepository({
   },
 
   /**
+   * Every tag an open observation puts on a listed finding of the estate, with how many findings
+   * carry it (`unique`: how many definitions). The list's tag filter is built from this, so it never
+   * offers a tag that would return nothing.
+   */
+  getFindingCountsByTag: async (
+    { db, views },
+    params: { mappedToOrganizationId: string | null, applicableOnly: boolean, unique: boolean },
+  ) => {
+    const tagged = db
+      .select({
+        tag: sql<string>`unnest(${views.assetEvidenceSources.tags})`.as('tag'),
+        assetEvidenceId: views.assetEvidence.id,
+        definitionId: views.assetEvidence.definitionId,
+      })
+      .from(views.assetEvidenceSources)
+      .innerJoin(views.assetEvidence, eq(views.assetEvidence.id, views.assetEvidenceSources.assetEvidenceId))
+      .leftJoin(views.findingScores, eq(views.findingScores.assetEvidenceId, views.assetEvidence.id))
+      .where(and(
+        eq(views.assetEvidenceSources.status, 'open'),
+        isOnFindingsList(views),
+        findingsOnEstate({ db, views }, params.mappedToOrganizationId),
+        params.applicableOnly ? findingsInState(views, 'applicable') : undefined,
+      ))
+      .as('tagged_finding');
+    const findingCount = countDistinct(params.unique ? tagged.definitionId : tagged.assetEvidenceId);
+    return db
+      .select({ tag: tagged.tag, findingCount })
+      .from(tagged)
+      .groupBy(tagged.tag)
+      .orderBy(desc(findingCount), asc(tagged.tag))
+      .limit(FINDING_TAG_COUNTS_LIMIT);
+  },
+
+  /**
    * The heaviest applicable vulnerabilities of the estate, each grouped over the assets it is found
    * on: a CVE, or a technique with its function. A group weighs as much as its worst finding,
    * and names that finding so a row can open it.
@@ -2537,7 +2598,7 @@ export const findingScoreRepository = defineRepository({
     const gains = views.crqCveWhatIfResults;
     const gainRunId = params.gainRunId ?? null;
     const noGain = (column: string) => sql<number | null>`null::double precision`.as(column);
-    const reportedBySource = await uniqueFindingsReportedBySource({ db, views }, params);
+    const reportedBySource = await uniqueFindingsReportedWhere({ db, views }, params);
     const unjoinedPage = db
       .select({
         definitionRef: sql<string | null>`${stored.definitionId}`.as('definition_ref'),
@@ -2698,7 +2759,7 @@ export const findingScoreRepository = defineRepository({
   },
 
   countUniqueFindings: async ({ db, views }, scope: UniqueFindingScope & Pick<UniqueFindingListOptions, 'cveOnly'>) => {
-    const reportedBySource = await uniqueFindingsReportedBySource({ db, views }, scope);
+    const reportedBySource = await uniqueFindingsReportedWhere({ db, views }, scope);
     const [row] = await db
       .select({ value: count() })
       .from(views.uniqueFindingScores)

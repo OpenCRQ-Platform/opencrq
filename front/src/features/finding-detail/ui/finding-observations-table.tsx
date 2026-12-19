@@ -1,17 +1,14 @@
 import { Chip, Icon } from '@filigran/design-system';
 import { t } from '@lingui/core/macro';
-import type { ObservationSource } from '@app/module/client';
 import { isTestFindingKind } from '@app/module/client';
-import type { TRPCRouter } from '@app/back/src/types/trpc-router';
-import type { inferRouterOutputs } from '@trpc/server';
-import type { FunctionComponent, ReactElement, ReactNode } from 'react';
+import type { FunctionComponent } from 'react';
 import type { ColumnDefWithOptionsHeader } from '../../../components/ui/data-table-types';
 import type { ObservationChip } from '../observations-utils';
-import { CutText, TooltipHintProvider } from '../../../components/shared';
+import type { EvidenceObservations, Observation } from './observation-cells';
+import { TooltipHintProvider } from '../../../components/shared';
 import { DataPageLayout } from '../../../components/ui/data-page-layout';
 import { EmptyValue } from '../../../components/ui/empty-value';
-import { GapIcon } from '../../../components/ui/gap-icon';
-import { cn, formatDate, sourceLinkOf } from '../../../utils';
+import { formatDate, sourceLinkOf } from '../../../utils';
 import { LastSeenCell } from '../../findings-home/ui/last-seen-cell';
 import { ReportingSourceLabel } from '../../integrations/components/source-stack';
 import {
@@ -23,15 +20,13 @@ import {
   observationMetadataLine,
   observationMetadataParts,
   observationResultRank,
-  observationSourceSlug,
   observationStatusRank,
   standardText,
 } from '../observations-utils';
+import { Muted, ObservationSourceMark, valueCell } from './observation-cells';
 import { observationResultLabel, observationResultSeverity, observationStatusLabel, techniqueRoleLabel } from './observation-labels';
 import { ObservationDrawer, reportedSeverityText } from './observation-drawer';
 
-type EvidenceObservations = NonNullable<inferRouterOutputs<TRPCRouter>['supportingAssets']['listEvidenceObservations']>;
-type Observation = EvidenceObservations['observations'][number];
 type ObservationRow = Observation & {
   metadataLine: string | null,
   tagsText: string | null,
@@ -53,34 +48,6 @@ const chipLabel = (chip: ObservationChip): string => {
     case 'pass': return t({ message: 'Passed', context: 'observation filter' });
   }
 };
-
-/** A closed observation stays listed, greyed: a reader checks what each source closed too. */
-const Muted: FunctionComponent<{ closed: boolean, children: ReactNode }> = ({ closed, children }) => (
-  <span className={cn('flex min-w-0 items-center', closed && 'opacity-60')}>{children}</span>
-);
-
-const ObservationSourceMark: FunctionComponent<{ source: ObservationSource }> = ({ source }) => {
-  if (source === 'manual') {
-    return (
-      <span title={t`Added by hand`} className="flex">
-        <GapIcon name="user-round" size={16} className="text-default-secondary" aria-label={t`Added by hand`} />
-      </span>
-    );
-  }
-  const slug = observationSourceSlug(source);
-  if (slug === null) {
-    return (
-      <span title={t`Deleted connector`} className="flex">
-        <Icon name="circle-alert" size={16} className="text-default-secondary" aria-label={t`Deleted connector`} />
-      </span>
-    );
-  }
-  return <ReportingSourceLabel source={slug} />;
-};
-
-const valueCell = (value: string | null, closed: boolean): ReactElement => (
-  <Muted closed={closed}>{value === null ? <EmptyValue /> : <CutText value={value} />}</Muted>
-);
 
 type ObservationColumn = ColumnDefWithOptionsHeader<ObservationRow, unknown> & { id: string };
 
