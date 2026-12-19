@@ -418,17 +418,17 @@ export const DefinitionMappingTab: FunctionComponent<DefinitionMappingTabProps> 
                 { id: 'name', accessorKey: 'name', header: t`Attack`, size: 200, cell: ({ row }): ReactElement => <CutText value={row.original.name} /> },
                 {
                   id: 'technique',
-                  accessorFn: (row) => (row.testsTechniques ?? []).join(', '),
+                  accessorFn: (row) => row.attackTechnique ?? '',
                   header: t`Technique`,
                   size: 120,
-                  cell: ({ row }): ReactElement => <span>{(row.original.testsTechniques ?? []).join(', ')}</span>,
+                  cell: ({ row }): ReactElement => (row.original.attackTechnique === null ? <EmptyValue /> : <span>{row.original.attackTechnique}</span>),
                 },
                 {
                   id: 'function',
-                  accessorFn: (row) => (row.testsFunction === null ? '' : testsFunctionLabel(row.testsFunction)),
+                  accessorFn: (row) => (row.attackFunction === null ? '' : testsFunctionLabel(row.attackFunction)),
                   header: t`Function`,
                   size: 110,
-                  cell: ({ row }): ReactElement => (row.original.testsFunction === null ? <EmptyValue /> : <span>{testsFunctionLabel(row.original.testsFunction)}</span>),
+                  cell: ({ row }): ReactElement => (row.original.attackFunction === null ? <EmptyValue /> : <span>{testsFunctionLabel(row.original.attackFunction)}</span>),
                 },
                 { id: 'assets', accessorKey: 'assets', header: t`Assets`, size: 90, cell: ({ row }): ReactElement => <span>{row.original.assets}</span> },
               ]}

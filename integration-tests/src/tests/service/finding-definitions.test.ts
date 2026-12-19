@@ -98,9 +98,8 @@ describe('Finding definitions', () => {
       identifier: findingDefinitions.identifier,
       code: findingDefinitions.code,
       name: findingDefinitions.name,
-      testsTechniques: findingDefinitions.testsTechniques,
-      testsFunction: findingDefinitions.testsFunction,
-      testsFamily: findingDefinitions.testsFamily,
+      attackTechnique: findingDefinitions.attackTechnique,
+      attackFunction: findingDefinitions.attackFunction,
     })
     .from(findingDefinitions)
     .where(eq(findingDefinitions.tenantId, tenantId))
@@ -132,7 +131,7 @@ describe('Finding definitions', () => {
 
     expect(await definitions()).toEqual([{
       id: cveId, kind: 'vulnerability', identifier: 'CVE-2026-1234', code: 'CVE-2026-1234', name: 'CVE-2026-1234',
-      testsTechniques: null, testsFunction: null, testsFamily: null,
+      attackTechnique: null, attackFunction: null,
     }]);
     expect((await definitionsOfFindings(first)).map((row) => row.definitionId)).toEqual([cveId]);
     expect((await definitionsOfFindings(second)).map((row) => row.definitionId)).toEqual([cveId]);
@@ -153,7 +152,7 @@ describe('Finding definitions', () => {
     };
     expect(await definitions()).toEqual(expect.arrayContaining([
       ...TLS_PQC_CHECK_KINDS.map((kind) => expect.objectContaining({
-        kind: 'compliance_check', code: codes[kind], identifier: findingDefinitionIdentifier(null, TLS_PQC_CHECK_NAMES[kind]), name: TLS_PQC_CHECK_NAMES[kind], testsTechniques: null,
+        kind: 'compliance_check', code: codes[kind], identifier: findingDefinitionIdentifier(null, TLS_PQC_CHECK_NAMES[kind]), name: TLS_PQC_CHECK_NAMES[kind], attackTechnique: null,
       })),
       expect.objectContaining({ kind: 'misconfiguration', code: 'unrecognised_line', identifier: 'unrecognised_line', name: 'Unrecognised line' }),
     ]));
@@ -175,7 +174,7 @@ describe('Finding definitions', () => {
     ]);
 
     const attack = (control: string, testsFunction: 'detect' | 'prevent') => ({
-      kind: 'attack_simulation', identifier: `${control}:${testsFunction}:${technique.externalId}`, code: null, name: technique.name, testsTechniques: [technique.externalId], testsFunction, testsFamily: null,
+      kind: 'attack_simulation', identifier: `${control}:${testsFunction}:${technique.externalId}`, code: null, name: technique.name, attackTechnique: technique.externalId, attackFunction: testsFunction,
     });
     expect((await definitions()).map(({ id: _id, ...definition }) => definition)).toEqual([
       attack('', 'detect'),
@@ -194,7 +193,7 @@ describe('Finding definitions', () => {
       await sync([observed(assetId, { misconfiguration: { check: 'reported-weakness', kind: 'reported_weakness', detail: '  directory \t LISTING ' } })]);
 
       expect(await definitions()).toEqual([expect.objectContaining({
-        kind: 'misconfiguration', identifier: 'directory listing', code: null, name: 'Directory listing', testsTechniques: null,
+        kind: 'misconfiguration', identifier: 'directory listing', code: null, name: 'Directory listing', attackTechnique: null,
       })]);
       expect(await definitionsOfFindings(assetId)).toHaveLength(1);
     });
@@ -261,7 +260,7 @@ describe('Finding definitions', () => {
       assetId, technique: 'T1003', tested: testsFunction,
     });
 
-    const columns = ['id', 'kind', 'identifier', 'code', 'name', 'tests_techniques', 'tests_function', 'tests_family', 'attack_capability_id', 'attack_function', 'attack_technique'];
+    const columns = ['id', 'kind', 'identifier', 'code', 'name', 'attack_capability_id', 'attack_function', 'attack_technique'];
     const { rows: [filed] } = await db.execute<{ stored: Record<string, unknown> }>(sql`
       select json_build_object(${sql.raw(columns.map((column) => `'${column}', f.${column}`).join(', '))}) as stored
       from asset_evidence e
@@ -269,7 +268,7 @@ describe('Finding definitions', () => {
       where e.id = ${findingId}`);
     expect(filed.stored).toEqual({
       id: findingId, kind: 'attack_simulation', identifier: `:${testsFunction}:T1003`, code: null, name: technique.name,
-      tests_techniques: ['T1003'], tests_function: testsFunction, tests_family: null, attack_capability_id: null, attack_function: testsFunction, attack_technique: 'T1003',
+      attack_capability_id: null, attack_function: testsFunction, attack_technique: 'T1003',
     });
   });
 
@@ -290,20 +289,17 @@ describe('Finding definitions', () => {
       from asset_evidence e
       join finding_definitions f on f.id = e.definition_id
       left join cve c on c.id = e.cve_id
-      left join mitre_techniques t on t.id = e.mitre_technique_id
-      cross join lateral finding_definition_of(e.id, e.cve_id, c.cve_id, t.external_id, t.name, e.expectation_type, e.security_platform_type,
-        e.misconfiguration_check, e.misconfiguration_kind, e.misconfiguration_detail) d
-      where e.supporting_asset_id = ${assetId} and e.check_name is null
+      cross join lateral finding_definition_of(e.id, e.cve_id, c.cve_id, e.misconfiguration_check, e.misconfiguration_kind, e.misconfiguration_detail) d
+      where e.supporting_asset_id = ${assetId} and e.check_name is null and e.mitre_technique_id is null
       union all
       select f.kind, f.identifier, 'compliance_check' as "ruleKind", e.check_name as "ruleIdentifier"
       from asset_evidence e
       join finding_definitions f on f.id = e.definition_id
       where e.supporting_asset_id = ${assetId} and e.check_name is not null`);
-    expect(filed.rows).toHaveLength(12);
-    for (const row of filed.rows.filter((candidate) => candidate.kind !== 'attack_simulation')) {
+    expect(filed.rows).toHaveLength(9);
+    for (const row of filed.rows) {
       expect({ kind: row.ruleKind, identifier: row.ruleIdentifier }).toEqual({ kind: row.kind, identifier: row.identifier });
     }
-    expect(filed.rows.filter((row) => row.kind === 'attack_simulation').map((row) => row.ruleKind)).toEqual(['attack_simulation', 'attack_simulation', 'attack_simulation']);
   });
 
   it('should fold a name in the database as the service folds it', async () => {

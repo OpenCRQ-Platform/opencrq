@@ -859,7 +859,7 @@ export const controlValidationRepository = defineRepository({
         eq(views.assetEvidence.supportingAssetId, supportingAssetId),
         latestRun.spoken,
         eq(views.findingDefinitions.kind, 'attack_simulation'),
-        isNotNull(views.findingDefinitions.testsFunction),
+        isNotNull(views.findingDefinitions.attackFunction),
         estateFilter({ db, views }, estate, views.assetEvidence.supportingAssetId),
       ));
   },

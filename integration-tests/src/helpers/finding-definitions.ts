@@ -24,9 +24,9 @@ const withAttackCell = async <T extends FindingRow>(
   const [control = null] = finding.securityPlatformType ? openaevPlatformTypeControls(finding.securityPlatformType) : [];
   const fn = finding.expectationType === 'prevention' ? 'prevent' : 'detect';
   const rows = await db.execute<{ id: string, capability_id: string | null, technique: string }>(sql`
-    insert into finding_definitions as f (id, tenant_id, kind, identifier, name, tests_techniques, tests_function, attack_capability_id, attack_function, attack_technique)
+    insert into finding_definitions as f (id, tenant_id, kind, identifier, name, attack_capability_id, attack_function, attack_technique)
     select ${id}::uuid, ${finding.tenantId}::uuid, 'attack_simulation', coalesce(c.external_id, '') || ':' || ${fn}::text || ':' || t.external_id, t.name,
-      array[t.external_id], ${fn}::text, c.id, ${fn}::text, t.external_id
+      c.id, ${fn}::text, t.external_id
     from mitre_techniques t left join control_capabilities c on c.external_id = ${control}::text
     where t.id = ${finding.mitreTechniqueId}::uuid
     on conflict (tenant_id, kind, identifier) do update set kind = f.kind
@@ -52,16 +52,12 @@ export const withDefinition = async <T extends FindingRow>(
     return withAttackCell({ ...finding, mitreTechniqueId: finding.mitreTechniqueId, expectationType: finding.expectationType }, id, db);
   }
   const rows = await db.execute<{ id: string }>(sql`
-    insert into finding_definitions as f (id, tenant_id, kind, identifier, code, name, tests_techniques, tests_function, tests_family)
-    select d.id, ${finding.tenantId}, d.kind, d.identifier, d.code, d.name, d.tests_techniques, d.tests_function, d.tests_family
+    insert into finding_definitions as f (id, tenant_id, kind, identifier, code, name)
+    select d.id, ${finding.tenantId}, d.kind, d.identifier, d.code, d.name
     from finding_definition_of(
       ${id}::uuid,
       ${finding.cveId ?? null}::uuid,
       (select c.cve_id from cve c where c.id = ${finding.cveId ?? null}::uuid and c.tenant_id = ${finding.tenantId}::uuid),
-      (select t.external_id from mitre_techniques t where t.id = ${finding.mitreTechniqueId ?? null}::uuid),
-      (select t.name from mitre_techniques t where t.id = ${finding.mitreTechniqueId ?? null}::uuid),
-      ${finding.expectationType ?? null}::text,
-      ${finding.securityPlatformType ?? null}::text,
       ${finding.misconfigurationCheck ?? null}::text,
       ${finding.misconfigurationKind ?? null}::text,
       ${finding.misconfigurationDetail ?? null}::text

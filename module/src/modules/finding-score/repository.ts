@@ -499,15 +499,15 @@ const uniqueFindingMemberWhere = ({ db, views }: Pick<RepositoryContext, 'db' | 
   findingsOnEstate({ db, views }, mappedToOrganizationId),
 );
 
-/** A technique's attacks make one unique finding by the technique and the function they test, whatever the defence family. */
-const testsATechnique = (views: RepositoryContext['views']) => isNotNull(views.findingDefinitions.testsTechniques);
+/** A technique's attacks make one unique finding by the technique and the function they test, whatever the control. */
+const testsATechnique = (views: RepositoryContext['views']) => isNotNull(views.findingDefinitions.attackTechnique);
 
 const techniqueOfDefinition = (views: RepositoryContext['views']) =>
-  eq(views.mitreTechniques.externalId, sql`${views.findingDefinitions.testsTechniques}[1]`);
+  eq(views.mitreTechniques.externalId, views.findingDefinitions.attackTechnique);
 
 const expectationTypeOfDefinition = (views: RepositoryContext['views']) => sql<ExpectationType>`(case
-  when ${views.findingDefinitions.testsFunction} = 'prevent' then 'prevention'
-  when ${views.findingDefinitions.testsFunction} = 'detect' then 'detection'
+  when ${views.findingDefinitions.attackFunction} = 'prevent' then 'prevention'
+  when ${views.findingDefinitions.attackFunction} = 'detect' then 'detection'
 end)`;
 
 /** The unique findings grouped by technique: each one's definitions, read off the definitions alone. */
@@ -582,8 +582,8 @@ const techniqueDefinitionIds = async (
   .select({ id: views.findingDefinitions.id })
   .from(views.findingDefinitions)
   .where(and(
-    sql`${views.findingDefinitions.testsTechniques}[1] = ${technique.externalId}`,
-    eq(views.findingDefinitions.testsFunction, EXPECTATION_TYPE_TO_FUNCTION[technique.expectationType]),
+    eq(views.findingDefinitions.attackTechnique, technique.externalId),
+    eq(views.findingDefinitions.attackFunction, EXPECTATION_TYPE_TO_FUNCTION[technique.expectationType]),
   ))).map((row) => row.id);
 
 const ofDefinitions = (views: RepositoryContext['views'], definitionIds: ReadonlyArray<string>) =>
@@ -1345,8 +1345,8 @@ export const findingScoreRepository = defineRepository({
         supportingAssetId: views.assetEvidence.supportingAssetId,
         definitionId: views.findingDefinitions.id,
         kind: views.findingDefinitions.kind,
-        testedTechnique: sql<string | null>`${views.findingDefinitions.testsTechniques}[1]`,
-        testsFunction: views.findingDefinitions.testsFunction,
+        testedTechnique: views.findingDefinitions.attackTechnique,
+        testedFunction: views.findingDefinitions.attackFunction,
       })
       .from(views.assetEvidence)
       .innerJoin(...definitionJoin(views))
@@ -1354,11 +1354,11 @@ export const findingScoreRepository = defineRepository({
     if (finding === undefined) {
       return undefined;
     }
-    const definitions = finding.testedTechnique === null || finding.testsFunction === null
+    const definitions = finding.testedTechnique === null || finding.testedFunction === null
       ? eq(views.assetEvidence.definitionId, finding.definitionId)
       : inArray(views.assetEvidence.definitionId, db.select({ id: views.findingDefinitions.id }).from(views.findingDefinitions).where(and(
-        sql`${views.findingDefinitions.testsTechniques}[1] = ${finding.testedTechnique}`,
-        eq(views.findingDefinitions.testsFunction, finding.testsFunction),
+        eq(views.findingDefinitions.attackTechnique, finding.testedTechnique),
+        eq(views.findingDefinitions.attackFunction, finding.testedFunction),
       )));
     const latest = latestEvidenceState({ db, views }, views.assetEvidence.id);
     const perAsset = db
@@ -2667,8 +2667,8 @@ export const findingScoreRepository = defineRepository({
     const techniqueRows = rows.flatMap((row) => (row.mitreTechniqueExternalId === null || row.expectationType === null
       ? []
       : [and(
-        sql`${views.findingDefinitions.testsTechniques}[1] = ${row.mitreTechniqueExternalId}`,
-        eq(views.findingDefinitions.testsFunction, EXPECTATION_TYPE_TO_FUNCTION[row.expectationType]),
+        eq(views.findingDefinitions.attackTechnique, row.mitreTechniqueExternalId),
+        eq(views.findingDefinitions.attackFunction, EXPECTATION_TYPE_TO_FUNCTION[row.expectationType]),
       )]));
     const misconfigurationRefs = rows.flatMap((row) => (row.misconfigurationKind === null ? [] : [row.uniqueFindingRef]));
     const [techniques, misconfigurations] = await Promise.all([

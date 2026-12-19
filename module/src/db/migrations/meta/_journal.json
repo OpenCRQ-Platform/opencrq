@@ -678,6 +678,13 @@
       "when": 1797637285764,
       "tag": "0096_a_description_change_is_journaled",
       "breakpoints": true
+    },
+    {
+      "idx": 97,
+      "version": "7",
+      "when": 1797640448822,
+      "tag": "0097_tests_read_from_the_cell",
+      "breakpoints": true
     }
   ],
   "version": "7",

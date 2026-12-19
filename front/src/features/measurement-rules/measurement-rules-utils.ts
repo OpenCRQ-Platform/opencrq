@@ -223,9 +223,8 @@ export const uniqueFindingAddressOf = (row: PreviewedUniqueFinding): UniqueFindi
   if (checkRef !== null) {
     return { type: 'check', checkRef };
   }
-  const [technique] = row.testsTechniques ?? [];
-  if (technique !== undefined && row.testsFunction !== null) {
-    return { type: 'technique', externalId: technique, expectationType: row.testsFunction === 'prevent' ? 'prevention' : 'detection' };
+  if (row.attackTechnique !== null && row.attackFunction !== null) {
+    return { type: 'technique', externalId: row.attackTechnique, expectationType: row.attackFunction === 'prevent' ? 'prevention' : 'detection' };
   }
   return null;
 };

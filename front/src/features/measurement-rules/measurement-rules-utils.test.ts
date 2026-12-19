@@ -233,8 +233,8 @@ describe('uniqueFindingAddressOf', () => {
     misconfigurationKind: null,
     detail: null,
     checkName: null,
-    testsTechniques: null,
-    testsFunction: null,
+    attackTechnique: null,
+    attackFunction: null,
     sources: [],
     subSources: [],
     assets: 1,
@@ -252,9 +252,9 @@ describe('uniqueFindingAddressOf', () => {
   });
 
   it('opens an attack simulation by the technique and the function it tests', () => {
-    expect(uniqueFindingAddressOf({ ...row, kind: 'attack_simulation', testsTechniques: ['T1557'], testsFunction: 'prevent' }))
+    expect(uniqueFindingAddressOf({ ...row, kind: 'attack_simulation', attackTechnique: 'T1557', attackFunction: 'prevent' }))
       .toEqual({ type: 'technique', externalId: 'T1557', expectationType: 'prevention' });
-    expect(uniqueFindingAddressOf({ ...row, kind: 'attack_simulation', testsTechniques: ['T1557'], testsFunction: 'detect' }))
+    expect(uniqueFindingAddressOf({ ...row, kind: 'attack_simulation', attackTechnique: 'T1557', attackFunction: 'detect' }))
       .toEqual({ type: 'technique', externalId: 'T1557', expectationType: 'detection' });
   });
 });

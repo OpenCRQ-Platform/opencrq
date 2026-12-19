@@ -14,8 +14,8 @@ export interface MappingDefinition {
   identifier: string,
   code: string | null,
   name: string,
-  testsTechniques: Array<string> | null,
-  testsFunction: ExpectationFunction | null,
+  attackTechnique: string | null,
+  attackFunction: ExpectationFunction | null,
   /** The control an attack's cell tests, null on any other kind. */
   attackCapabilityId: string | null,
   /** The assets its findings sit on. */

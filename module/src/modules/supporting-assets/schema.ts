@@ -19,7 +19,7 @@ import { cve } from '../cve/schema';
 import { tenants } from '../tenants';
 import { users } from '../users';
 import { OBSERVATION_JOURNAL_FIELD_VALUES } from './observation-journal';
-import { ASSET_CRITICALITY_RULE_VALUES, ASSET_RELATION_KIND_VALUES, ASSET_RELATION_SOURCE_VALUES, DEFAULT_EVIDENCE_STATE, EVIDENCE_SOURCE_ORIGIN_VALUES, EXPECTATION_FUNCTION_VALUES, FINDING_DEFINITION_DESCRIPTION_MAX_LENGTH, FINDING_DEFINITION_KIND_VALUES, FINDING_SOURCE_PUSH_IDENTITY_VALUES, OBSERVATION_CVSS_MAX, OBSERVATION_METADATA_TYPES, OBSERVATION_RESULT_VALUES, OBSERVATION_SEVERITY_LEVELS, OBSERVATION_SOURCE_ASSET_ID_MAX_BYTES, OBSERVATION_STATUS_VALUES, REPORTED_CWE_IDS_MAX, TECHNIQUE_ROLE_VALUES, TEST_FINDING_KIND_VALUES } from './constants';
+import { ASSET_CRITICALITY_RULE_VALUES, ASSET_RELATION_KIND_VALUES, ASSET_RELATION_SOURCE_VALUES, DEFAULT_EVIDENCE_STATE, EVIDENCE_SOURCE_ORIGIN_VALUES, EXPECTATION_FUNCTION_VALUES, FINDING_DEFINITION_DESCRIPTION_MAX_LENGTH, FINDING_DEFINITION_KIND_VALUES, FINDING_SOURCE_PUSH_IDENTITY_VALUES, OBSERVATION_CVSS_MAX, OBSERVATION_METADATA_TYPES, OBSERVATION_RESULT_VALUES, OBSERVATION_SEVERITY_LEVELS, OBSERVATION_SOURCE_ASSET_ID_MAX_BYTES, OBSERVATION_STATUS_VALUES, REPORTED_CWE_IDS_MAX, TECHNIQUE_ROLE_VALUES } from './constants';
 
 export {
   AI_TARGET_MODALITY_VALUES,
@@ -577,10 +577,6 @@ export const findingDefinitions = pgTable('finding_definitions', {
   name: text('name').notNull(),
   /** The longer text of the message that filed it, when that message gave one. */
   description: text('description'),
-  /** What a test tests, from the finding that filed it and never rewritten; null on any other kind. */
-  testsTechniques: text('tests_techniques').array(),
-  testsFunction: text('tests_function').$type<ExpectationFunction>(),
-  testsFamily: text('tests_family'),
   /**
    * The cell an attack is recognized by: a control, then a function, a technique and a procedure, each
    * level below the function set only under the one above it. The control is null on an attack naming
@@ -603,8 +599,6 @@ export const findingDefinitions = pgTable('finding_definitions', {
   index('finding_definitions_cve_idx').on(table.cveId).where(sql`${table.cveId} IS NOT NULL`),
   check('finding_definitions_kind_ck', sql`${table.kind} IN (${literals(FINDING_DEFINITION_KIND_VALUES)})`),
   check('finding_definitions_description_ck', sql`char_length(${table.description}) <= ${sql.raw(String(FINDING_DEFINITION_DESCRIPTION_MAX_LENGTH))}`),
-  check('finding_definitions_tests_function_ck', sql`${table.testsFunction} IN (${literals(EXPECTATION_FUNCTION_VALUES)})`),
-  check('finding_definitions_tests_ck', sql`${table.kind} IN (${literals(TEST_FINDING_KIND_VALUES)}) OR (${table.testsTechniques} IS NULL AND ${table.testsFunction} IS NULL AND ${table.testsFamily} IS NULL)`),
   check('finding_definitions_attack_function_ck', sql`${table.attackFunction} IN (${literals(EXPECTATION_FUNCTION_VALUES)})`),
   check('finding_definitions_attack_ck', sql`(${table.kind} = 'attack_simulation' OR num_nonnulls(${table.attackCapabilityId}, ${table.attackFunction}, ${table.attackTechnique}, ${table.attackProcedureId}, ${table.attackProcedureName}) = 0)
     AND (${table.attackTechnique} IS NULL OR ${table.attackFunction} IS NOT NULL)
