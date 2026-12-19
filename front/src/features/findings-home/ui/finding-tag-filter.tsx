@@ -1,3 +1,4 @@
+import { SearchField, Text } from '@filigran/design-system';
 import { includesFolded } from '@app/utils/text-fold';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
@@ -26,13 +27,12 @@ export const FindingTagFilter: FunctionComponent<FindingTagFilterProps> = ({ val
     <FilterPill label={t`Tags`} valueLabel={value.length === 0 ? undefined : value.join(', ')}>
       {/* The menu's own typeahead would take the keys typed here. */}
       <div className="px-2 pb-1" onKeyDown={(event) => event.stopPropagation()}>
-        <input
-          type="search"
+        <SearchField
           value={query}
           onChange={(event) => setQuery(event.target.value)}
+          onClear={() => setQuery('')}
           placeholder={t`Search tags...`}
           aria-label={t`Search tags`}
-          className="w-full rounded border border-elevation-subtle bg-transparent px-2 py-1 font-content-compact text-content-compact"
         />
       </div>
       {shown.map(({ tag, findingCount }) => (
@@ -44,9 +44,9 @@ export const FindingTagFilter: FunctionComponent<FindingTagFilterProps> = ({ val
         </FilterPillCheckboxItem>
       ))}
       {tagCounts !== undefined && shown.length === 0 && (
-        <div className="px-3 py-2 font-content-compact text-content-compact text-default-secondary">
+        <Text as="div" variant="content-compact" className="px-3 py-2 text-default-secondary">
           <Trans>No tag matches.</Trans>
-        </div>
+        </Text>
       )}
     </FilterPill>
   );
