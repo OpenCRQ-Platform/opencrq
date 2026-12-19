@@ -90,3 +90,19 @@ export const withTlsPqcCheckDefinition = async <T extends Omit<FindingRow, 'misc
   const filed = await withDefinition({ ...finding, misconfigurationCheck: 'tls-pqc' as const, misconfigurationKind: kind }, db);
   return { ...filed, misconfigurationCheck: null, misconfigurationKind: null, checkName: findingDefinitionIdentifier(null, TLS_PQC_CHECK_NAMES[kind]) };
 };
+
+/** The vulnerability definition of a `cve` row, which takes the row's id, filed as the database's own rule files it. */
+export const withCveDefinition = async (
+  tenantId: string,
+  cveRowId: string,
+  db: Pick<DrizzleDB, 'execute'> = testDb,
+): Promise<string> => {
+  const rows = await db.execute<{ id: string }>(sql`
+    insert into finding_definitions as f (id, tenant_id, kind, identifier, code, name)
+    select d.id, c.tenant_id, d.kind, d.identifier, d.code, d.name
+    from cve c, finding_definition_of(null::uuid, c.id, c.cve_id, null::text, null::text, null::text) d
+    where c.id = ${cveRowId}::uuid and c.tenant_id = ${tenantId}::uuid
+    on conflict (tenant_id, kind, identifier) do update set kind = f.kind
+    returning f.id`);
+  return rows.rows[0].id;
+};

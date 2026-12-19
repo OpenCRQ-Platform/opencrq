@@ -1,5 +1,5 @@
 import type { EventOrigin, IntegrationSource, MisconfigurationCheck, MisconfigurationKind } from '@app/module';
-import { assetEvidence, assetEvidenceHistory, assetEvidenceSources, assetEvidenceVerdicts, cve, findingScores, isTlsPqcCheckKind, resolveSeverityBand, thirdPartyAssets, uniqueFindingScores } from '@app/module';
+import { assetEvidence, assetEvidenceHistory, assetEvidenceSources, assetEvidenceVerdicts, cve, findingDefinitions, findingScores, isTlsPqcCheckKind, resolveSeverityBand, thirdPartyAssets, uniqueFindingScores } from '@app/module';
 import { and, eq, isNotNull } from 'drizzle-orm';
 import { uuidv7 } from 'uuidv7';
 import { beforeEach, describe, expect, it } from 'vitest';
@@ -142,10 +142,13 @@ describe('Misconfigurations as unique findings', () => {
     it('should store one group per test and kind whatever the port, with no score and no band', async () => {
       await recompute();
 
-      const rows = await db.select().from(uniqueFindingScores).where(isNotNull(uniqueFindingScores.checkName));
+      const rows = await db
+        .select({ checkName: findingDefinitions.identifier, stored: uniqueFindingScores })
+        .from(uniqueFindingScores)
+        .innerJoin(findingDefinitions, and(eq(findingDefinitions.id, uniqueFindingScores.definitionId), eq(findingDefinitions.kind, 'compliance_check')));
       expect(rows).toHaveLength(2);
-      expect(rows.find((row) => row.checkName === 'hybrid key exchange')).toMatchObject({
-        misconfigurationCheck: null, misconfigurationKind: null, cveId: null, mitreTechniqueId: null, score: null, band: null, affectedAssetCount: 3,
+      expect(rows.find((row) => row.checkName === 'hybrid key exchange')?.stored).toMatchObject({
+        misconfigurationCheck: null, misconfigurationKind: null, mitreTechniqueId: null, score: null, band: null, affectedAssetCount: 3,
       });
     });
 
@@ -222,9 +225,9 @@ describe('Misconfigurations as unique findings', () => {
       await recompute();
 
       const weaknesses = (await listUnique({ type: 'misconfiguration' })).items.filter((row) => row.misconfigurationCheck === 'reported-weakness');
-      expect(weaknesses.map((row) => [row.key, row.misconfigurationDetail, row.affectedAssetCount])).toEqual([
-        ['misconfiguration:reported-weakness:reported_weakness:TLS 1.0 enabled', 'TLS 1.0 enabled', 2],
-        ['misconfiguration:reported-weakness:reported_weakness:Self-signed certificate', 'Self-signed certificate', 1],
+      expect(weaknesses.map((row) => [row.misconfigurationDetail, row.affectedAssetCount])).toEqual([
+        ['TLS 1.0 enabled', 2],
+        ['Self-signed certificate', 1],
       ]);
       expect((await listUnique({ search: 'self-signed' })).items.map((row) => row.misconfigurationDetail)).toEqual(['Self-signed certificate']);
       expect((await listUnique({ source: 'openaev' })).total).toBe(4);

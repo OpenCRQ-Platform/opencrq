@@ -1091,7 +1091,7 @@ export const threatAnalysesRepository = defineRepository({
         .from(views.threatAnalysisCves)
         .leftJoin(views.cve, eq(views.cve.cveId, views.threatAnalysisCves.cveId))
         .leftJoin(views.uniqueFindingScores, and(
-          eq(views.uniqueFindingScores.cveId, views.cve.id),
+          eq(views.uniqueFindingScores.definitionId, views.cve.id),
           isNull(views.uniqueFindingScores.organizationId),
         ))
         .where(gatedClaims(views.threatAnalysisCves, params.gate)),

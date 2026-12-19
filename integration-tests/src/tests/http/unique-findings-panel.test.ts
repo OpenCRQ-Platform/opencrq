@@ -6,6 +6,7 @@ import { db } from '../../setup/db';
 import { createTestServices, truncateAllTables } from '../../setup/test-context';
 import { getTestServer } from '../../setup/test-server';
 import { signInAsFirstAdmin } from '../../helpers/sign-in';
+import { withCveDefinition } from '../../helpers/finding-definitions';
 
 const ADMIN_EMAIL = 'admin@test.com';
 
@@ -26,8 +27,9 @@ describe('Unique findings panel counts (HTTP/tRPC)', () => {
       .tenants.createTenant({ id: tenantId, name: 'Tenant' }, adminId);
     const cveRowId = uuidv7();
     await db.insert(cve).values([{ id: cveRowId, tenantId, cveId: 'CVE-2024-3400', epss: 0.9, kev: null }]);
+    await withCveDefinition(tenantId, cveRowId);
     await db.insert(uniqueFindingScores).values([{
-      id: uuidv7(), tenantId, organizationId: null, cveId: cveRowId, score: 66.4, band: 'medium', worstScore: 66.4, affectedAssetCount: 1, firstSeenAt: new Date(),
+      id: uuidv7(), tenantId, organizationId: null, definitionId: cveRowId, score: 66.4, band: 'medium', worstScore: 66.4, affectedAssetCount: 1, firstSeenAt: new Date(),
     }]);
     await db.insert(uniqueFindingScoreHistory).values([{
       id: uuidv7(), tenantId, organizationId: null, cveId: cveRowId, score: 66.4, band: 'medium', worstScore: 66.4, affectedAssetCount: 1, changedAt: new Date(Date.now() - 20 * 86_400_000),

@@ -21,7 +21,7 @@ import { createTenant, createTenantWithAdmin } from '../../helpers/factories';
 import { MAXIMAL_CVSS_VECTOR } from '../../helpers/finding-score-fixtures';
 import { db } from '../../setup/db';
 import { createTestServices, truncateAllTables } from '../../setup/test-context';
-import { withDefinitions } from '../../helpers/finding-definitions';
+import { withCveDefinition, withDefinition, withDefinitions, withTlsPqcCheckDefinition } from '../../helpers/finding-definitions';
 
 const services = createTestServices(db);
 
@@ -177,17 +177,20 @@ describe('Unique findings', () => {
 
   describe('the list, read from the stored projection', () => {
     /** The row a recompute would leave for a group of the seeded estate. */
-    const storeUnique = (
+    const storeUnique = async (
       group: { cveRef: string } | { technique: true, mitreTechniqueId?: string, expectationType?: 'prevention' | 'detection' },
       figures: { scores: Array<number>, affectedAssetCount: number, firstSeenAt?: Date },
       scope: { organizationId?: string, tenantId?: string } = {},
     ) => {
       const score = computeUniqueScore(figures.scores);
+      if ('cveRef' in group) {
+        await withCveDefinition(scope.tenantId ?? adminTenantId, group.cveRef);
+      }
       return db.insert(uniqueFindingScores).values([{
         id: uuidv7(),
         tenantId: scope.tenantId ?? adminTenantId,
         organizationId: scope.organizationId ?? null,
-        cveId: 'cveRef' in group ? group.cveRef : null,
+        definitionId: 'cveRef' in group ? group.cveRef : null,
         mitreTechniqueId: 'technique' in group ? group.mitreTechniqueId ?? TECHNIQUE_T1003 : null,
         expectationType: 'technique' in group ? group.expectationType ?? 'prevention' : null,
         score,
@@ -257,12 +260,19 @@ describe('Unique findings', () => {
       });
 
       it('should type a CVE group a vulnerability, a technique group an attack simulation, a tls-pqc group a compliance check and an unrecognised line a misconfiguration', async () => {
-        const storeCheck = (identity: { checkName: string } | { misconfigurationCheck: 'tls-pqc', misconfigurationKind: 'unrecognised_line' }) => db.insert(uniqueFindingScores).values([{
-          id: uuidv7(), tenantId: adminTenantId, organizationId: null, ...identity,
-          score: null, band: null, worstScore: null, affectedAssetCount: 1, firstSeenAt: new Date(),
-        }]);
-        await storeCheck({ checkName: 'tls 1.3 supported' });
-        await storeCheck({ misconfigurationCheck: 'tls-pqc', misconfigurationKind: 'unrecognised_line' });
+        const storeCheck = async (kind: 'no_tls13' | 'unrecognised_line') => {
+          const finding = { tenantId: adminTenantId, supportingAssetId: assetIds[0], userId: adminUserId };
+          const filed = kind === 'unrecognised_line'
+            ? await withDefinition({ ...finding, misconfigurationCheck: 'tls-pqc', misconfigurationKind: kind })
+            : await withTlsPqcCheckDefinition(finding, kind);
+          await db.insert(uniqueFindingScores).values([{
+            id: uuidv7(), tenantId: adminTenantId, organizationId: null, definitionId: filed.definitionId,
+            ...(kind === 'unrecognised_line' ? { misconfigurationCheck: 'tls-pqc' as const, misconfigurationKind: kind } : {}),
+            score: null, band: null, worstScore: null, affectedAssetCount: 1, firstSeenAt: new Date(),
+          }]);
+        };
+        await storeCheck('no_tls13');
+        await storeCheck('unrecognised_line');
 
         const typeOf = async (type: 'vulnerability' | 'misconfiguration' | 'attack_simulation' | 'compliance_check' | null) => Object.fromEntries((await services.withOrigin(adminOrigin).findingScore.listUniqueFindings({
           page: 1, limit: 50, source: null, mappedToOrganizationId: null, search: null, type, sortBy: 'score', sortDesc: true,
@@ -537,7 +547,7 @@ describe('Unique findings', () => {
       await recompute();
 
       const rows = await storedRows();
-      const wide = rows.find((row) => row.cveId === cves.wide)!;
+      const wide = rows.find((row) => row.definitionId === cves.wide)!;
       const scores = await applicableScores(cves.wide);
       expect(scores).toHaveLength(3);
       expect(wide.score).toBeCloseTo(computeUniqueScore(scores)!, 10);
@@ -546,7 +556,7 @@ describe('Unique findings', () => {
         band: resolveSeverityBand(Math.trunc(wide.score!)),
         affectedAssetCount: 3,
       });
-      expect(rows.find((row) => row.cveId === cves.dismissedOnly)).toBeUndefined();
+      expect(rows.find((row) => row.definitionId === cves.dismissedOnly)).toBeUndefined();
       expect(rows).toHaveLength(4);
     });
 
@@ -564,9 +574,9 @@ describe('Unique findings', () => {
       await recompute();
 
       const rows = await storedRows(scopeId);
-      expect(rows.map((row) => row.cveId).toSorted()).toEqual([cves.wide, cves.lifted].toSorted());
+      expect(rows.map((row) => row.definitionId).toSorted()).toEqual([cves.wide, cves.lifted].toSorted());
       for (const row of rows) {
-        const [onlyScore] = await applicableScores(row.cveId!, [assetIds[2]]);
+        const [onlyScore] = await applicableScores(row.definitionId!, [assetIds[2]]);
         expect(row).toMatchObject({ score: onlyScore, worstScore: onlyScore, affectedAssetCount: 1 });
       }
       expect((await listUnique({ mappedToOrganizationId: scopeId })).total).toBe(2);
@@ -581,7 +591,7 @@ describe('Unique findings', () => {
       expect(lines.filter((line) => line.organizationId === null).map((line) => line.cveId).toSorted())
         .toEqual([cves.wide, cves.single, cves.lifted].toSorted());
       expect(lines.filter((line) => line.organizationId !== null)).toHaveLength(2);
-      const stored = (await storedRows()).find((row) => row.cveId === cves.wide)!;
+      const stored = (await storedRows()).find((row) => row.definitionId === cves.wide)!;
       expect((await journalOf(cves.wide)).find((line) => line.organizationId === null)).toMatchObject({
         score: stored.score, band: stored.band, worstScore: stored.worstScore, affectedAssetCount: 3,
       });
@@ -589,7 +599,7 @@ describe('Unique findings', () => {
 
     it('should journal a group whose displayed score moved', async () => {
       await recompute();
-      const [computed] = (await storedRows()).filter((row) => row.cveId === cves.single);
+      const [computed] = (await storedRows()).filter((row) => row.definitionId === cves.single);
       await db.update(uniqueFindingScores).set({ score: computed.score! - 9 }).where(eq(uniqueFindingScores.id, computed.id));
 
       await recompute();
@@ -601,7 +611,7 @@ describe('Unique findings', () => {
 
     it('should journal a group whose affected asset count moved while its displayed score held', async () => {
       await recompute();
-      const [computed] = (await storedRows()).filter((row) => row.cveId === cves.wide);
+      const [computed] = (await storedRows()).filter((row) => row.definitionId === cves.wide);
       await db.update(uniqueFindingScores).set({ affectedAssetCount: 1 }).where(eq(uniqueFindingScores.id, computed.id));
 
       await recompute();
@@ -679,7 +689,7 @@ describe('Unique findings', () => {
       await recompute();
       await recompute();
 
-      expect((await storedRows()).find((row) => row.cveId === cves.single)).toBeUndefined();
+      expect((await storedRows()).find((row) => row.definitionId === cves.single)).toBeUndefined();
       expect((await journalOf(cves.single)).map((line) => line.score === null)).toEqual([false, true]);
     });
   });
@@ -844,8 +854,9 @@ describe('Unique findings', () => {
     /** The row a recompute would leave over the seeded scores, which a real run would rescore. */
     const storeWide = async (scores: Array<number>, affectedAssetCount: number, organizationId: string | null = null) => {
       const score = computeUniqueScore(scores)!;
+      await withCveDefinition(adminTenantId, cves.wide);
       await db.insert(uniqueFindingScores).values([{
-        id: uuidv7(), tenantId: adminTenantId, organizationId, cveId: cves.wide, score, band: resolveSeverityBand(Math.trunc(score)),
+        id: uuidv7(), tenantId: adminTenantId, organizationId, definitionId: cves.wide, score, band: resolveSeverityBand(Math.trunc(score)),
         worstScore: Math.max(...scores), affectedAssetCount, firstSeenAt: daysAgo(40),
       }]);
       return score;

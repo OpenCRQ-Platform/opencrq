@@ -60,7 +60,7 @@ const unkeptCve = (
   return and(
     notExists(db.select(kept).from(views.assetEvidence).where(eq(views.assetEvidence.cveId, row.id))),
     notExists(db.select(kept).from(views.threatAnalysisCves).where(eq(views.threatAnalysisCves.cveId, row.cveId))),
-    notExists(db.select(kept).from(views.uniqueFindingScores).where(eq(views.uniqueFindingScores.cveId, row.id))),
+    notExists(db.select(kept).from(views.uniqueFindingScores).where(eq(views.uniqueFindingScores.definitionId, row.id))),
     notExists(db.select(kept).from(views.uniqueFindingScoreHistory).where(and(
       eq(views.uniqueFindingScoreHistory.cveId, row.id),
       gte(views.uniqueFindingScoreHistory.changedAt, historyWindowStart),
