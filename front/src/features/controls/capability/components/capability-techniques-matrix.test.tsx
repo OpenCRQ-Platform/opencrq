@@ -3,7 +3,8 @@ import { i18n } from '@lingui/core';
 import { I18nProvider } from '@lingui/react';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import type * as TanstackRouter from '@tanstack/react-router';
-import type { ReactNode } from 'react';
+import type { ComponentProps, ReactNode } from 'react';
+import { useState } from 'react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { CapabilityEdge, LayerLink } from '../types/capability';
 import type { ControlTechniqueTestReading, CoveredTechniqueTestReading, TechniqueTestOutcome } from '../types/validation';
@@ -41,6 +42,7 @@ interface PageProps {
   columns: Array<{ id: string, cell?: (context: { row: { original: CapabilityEdge & { id: string, kind: 'edge' | 'tested' } }, table?: ReturnType<typeof tableShowing> }) => ReactNode }>,
   highlightedTechniques: Array<HighlightedTechnique>,
   matrixHeader?: ReactNode,
+  onClickRow?: (row: { original: { techniqueExternalId: string } }) => void,
 }
 
 const pageProps: { current: PageProps | null } = { current: null };
@@ -48,6 +50,7 @@ const pageProps: { current: PageProps | null } = { current: null };
 const tableShowing = (hidden: Array<string> = []) => ({ getColumn: (id: string) => ({ getIsVisible: () => !hidden.includes(id) }) });
 
 vi.mock('../../../../components/ui/data-page-layout', () => ({
+  DataPageLayout: () => null,
   DataPageWithTtpMatrix: (props: PageProps) => {
     pageProps.current = props;
     return <div data-testid="page">{props.headerActions}</div>;
@@ -100,10 +103,18 @@ const edge = (techniqueId: string, fn: CapabilityEdge['function']): CapabilityEd
   tactics: [],
 });
 
+const NO_TESTS = { tests: 0, heldTests: 0, assetsTested: 0, findingCount: 0, procedures: [], findings: [] };
+
+/** The matrix with its technique drawer held in state, as the page holds it in the address. */
+const WithDrawer = (props: Omit<ComponentProps<typeof CapabilityTechniquesMatrix>, 'openTechnique' | 'onOpenTechnique'>): ReactNode => {
+  const [openTechnique, setOpenTechnique] = useState<string | undefined>();
+  return <CapabilityTechniquesMatrix {...props} openTechnique={openTechnique} onOpenTechnique={setOpenTechnique} />;
+};
+
 /** Renders the matrix once the stored test readings have loaded. */
 const renderMatrix = async (edges: Array<CapabilityEdge>, readings: Array<ControlTechniqueTestReading> = [], layerLinks: Array<LayerLink> = [], hasLayers = layerLinks.length > 0) => {
   const { calls, queryClient } = renderWithTrpc(
-    <CapabilityTechniquesMatrix
+    <WithDrawer
       capabilityId="c1"
       controlExternalId="EDR"
       edges={edges}
@@ -111,7 +122,7 @@ const renderMatrix = async (edges: Array<CapabilityEdge>, readings: Array<Contro
       layerLinks={layerLinks}
       hasLayers={hasLayers}
     />,
-    { answers: { 'controlValidation.getControlTechniqueTestReadings': readings } },
+    { answers: { 'controlValidation.getControlTechniqueTestReadings': readings, 'controlValidation.getControlTechniqueTests': NO_TESTS } },
   );
   await waitFor(() => expect(queryClient.isFetching()).toBe(0));
   await act(async () => {});
@@ -191,7 +202,7 @@ describe('CapabilityTechniquesMatrix', () => {
         { label: 'Declared', value: '50%' },
         { label: 'Tests', value: '1/10 tests succeeded (10%) · 10/20 hosts tested (50%)' },
       ],
-      tooltipHint: 'Click for the calculation',
+      tooltipHint: 'Click for the procedures, the assets and the calculation',
       keepsHue: true,
     });
     expect(lowered.bars?.map((bar) => bar.label)).toEqual(['Declared 50%', 'Tests 10%']);
@@ -200,31 +211,42 @@ describe('CapabilityTechniquesMatrix', () => {
     expect(pageProps.current?.matrixHeader).toBeDefined();
   });
 
-  it('should open the efficacy\'s explanation from a tested cell', async () => {
+  it('should open the technique\'s drawer, its calculation included, from a tested cell', async () => {
     await renderMatrix([edge('t1', 'prevent')], [LOWERED]);
 
     const [lowered] = pageProps.current?.highlightedTechniques ?? [];
     render(<>{lowered.renderLink?.({ className: '', children: 'T1 cell' })}</>);
     fireEvent.click(screen.getByRole('button', { name: 'T1 cell' }));
 
-    const dialog = screen.getByRole('dialog');
-    expect(within(dialog).getByText('EDR · T1 t1 · Prevention')).toBeTruthy();
-    expect(within(dialog).getByText('Lowered by the tests')).toBeTruthy();
-    expect(within(dialog).getByText('1/10 tests succeeded')).toBeTruthy();
+    const drawer = await screen.findByRole('dialog');
+    expect(within(drawer).getByText('EDR · Prevention')).toBeTruthy();
+    expect(await within(drawer).findByText('Lowered by the tests')).toBeTruthy();
+    expect(within(drawer).getByText('1/10 tests succeeded')).toBeTruthy();
+  });
+
+  it('should open the same drawer from a row of the list', async () => {
+    await renderMatrix([edge('t1', 'prevent')], [LOWERED]);
+
+    act(() => pageProps.current?.onClickRow?.({ original: { techniqueExternalId: 'T1' } }));
+
+    expect(within(await screen.findByRole('dialog')).getByText('EDR · Prevention')).toBeTruthy();
+    expect(navigate).not.toHaveBeenCalled();
   });
 
   describe('the way to the evidence', () => {
-    const openCellDialog = (techniqueId: string) => {
+    const openCellDialog = async (techniqueId: string) => {
       const cell = pageProps.current?.highlightedTechniques.find((candidate) => candidate.id === techniqueId);
       render(<>{cell?.renderLink?.({ className: '', children: `${techniqueId} cell` })}</>);
       fireEvent.click(screen.getByRole('button', { name: `${techniqueId} cell` }));
-      return screen.getByRole('dialog');
+      const drawer = await screen.findByRole('dialog');
+      await within(drawer).findByText('Procedures', { selector: 'h3' });
+      return drawer;
     };
 
     it('should lead a tested result to the control\'s evidence on its technique, sub-techniques included', async () => {
       await renderMatrix([edge('t1', 'prevent')], [LOWERED]);
 
-      fireEvent.click(within(openCellDialog('t1')).getByRole('button', { name: 'See the tests in EDR › Validation' }));
+      fireEvent.click(within(await openCellDialog('t1')).getByRole('button', { name: 'See the tests in EDR › Validation' }));
 
       expect(navigate).toHaveBeenCalledWith({
         from: '/$tenantId/{-$organizationId}',
@@ -238,7 +260,7 @@ describe('CapabilityTechniquesMatrix', () => {
       const parent = reading('t1055', { tests: 10, heldTests: 1, rate: 0.1, hostsTested: 10, scopeHosts: 20, share: 0.5 });
       await renderMatrix([edge('t1055.012', 'prevent')], [{ ...parent, mitreTechniqueId: 't1055.012' }]);
 
-      fireEvent.click(within(openCellDialog('t1055.012')).getByRole('button', { name: 'See the tests in EDR › Validation' }));
+      fireEvent.click(within(await openCellDialog('t1055.012')).getByRole('button', { name: 'See the tests in EDR › Validation' }));
 
       expect(navigate).toHaveBeenCalledWith(expect.objectContaining({ search: { technique: 'T1055' } }));
     });
@@ -247,7 +269,7 @@ describe('CapabilityTechniquesMatrix', () => {
       validation.isAvailable = false;
       await renderMatrix([edge('t1', 'prevent')], [LOWERED]);
 
-      expect(within(openCellDialog('t1')).queryByRole('button', { name: /See the tests/ })).toBeNull();
+      expect(within(await openCellDialog('t1')).queryByRole('button', { name: /See the tests/ })).toBeNull();
     });
 
     it('should offer none without a result', async () => {
@@ -377,7 +399,7 @@ describe('CapabilityTechniquesMatrix', () => {
       render(<>{cell?.renderLink?.({ className: '', children: 'T1055.012 cell' })}</>);
       fireEvent.click(screen.getByRole('button', { name: 'T1055.012 cell' }));
 
-      expect(within(screen.getByRole('dialog')).getByText('The engine prices T1055, where this control reads 30%.')).toBeTruthy();
+      expect(await within(await screen.findByRole('dialog')).findByText('The engine prices T1055, where this control reads 30%.')).toBeTruthy();
     });
 
     it('should read a sub-technique with no test of its own as not tested, whatever its parent\'s', async () => {
@@ -462,44 +484,42 @@ describe('CapabilityTechniquesMatrix', () => {
       render(<>{cell?.renderLink?.({ className: '', children: 't1566 cell' })}</>);
       fireEvent.click(screen.getByRole('button', { name: 't1566 cell' }));
 
-      const dialog = screen.getByRole('dialog');
-      expect(within(dialog).getByText('Tested, not declared')).toBeTruthy();
+      const dialog = await screen.findByRole('dialog');
+      expect(await within(dialog).findByText('Tested, not declared')).toBeTruthy();
       expect(within(dialog).getByRole('button', { name: 'Declare on EDR' })).toBeTruthy();
       expect(within(dialog).getByRole('button', { name: 'See the tests in EDR › Validation' })).toBeTruthy();
     });
 
-    const declareFromCell = (techniqueId: string) => {
+    const declareFromCell = async (techniqueId: string) => {
       const cell = pageProps.current?.highlightedTechniques.find((candidate) => candidate.id === techniqueId);
       render(<>{cell?.renderLink?.({ className: '', children: `${techniqueId} cell` })}</>);
       fireEvent.click(screen.getByRole('button', { name: `${techniqueId} cell` }));
-      fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Declare on EDR' }));
+      fireEvent.click(await within(await screen.findByRole('dialog')).findByRole('button', { name: 'Declare on EDR' }));
     };
 
     /** What the fake server was asked, on a mutation of `controlCapabilities`. */
     const mutationInputs = (calls: Array<{ path: string, input: unknown, type: string }>, procedure: string) =>
       calls.filter((call) => call.type === 'mutation' && call.path === `controlCapabilities.${procedure}`).map((call) => call.input);
 
-    it('should declare a technique it does not link on the control, then close the dialog and refresh the tab', async () => {
+    it('should declare a technique it does not link on the control, then refresh the tab', async () => {
       const { calls } = await renderMatrix([edge('t1', 'prevent')], [LOWERED, uncovered('t1566', FAILED)]);
 
-      declareFromCell('t1566');
+      await declareFromCell('t1566');
 
       await waitFor(() => expect(invalidateRoute).toHaveBeenCalled());
       expect(mutationInputs(calls, 'addTechniqueOverride')).toEqual([{ capabilityId: 'c1', techniqueId: 't1566', function: 'prevent' }]);
       expect(mutationInputs(calls, 'restoreTechnique')).toEqual([]);
-      expect(screen.queryByRole('dialog')).toBeNull();
       expect(navigate).not.toHaveBeenCalled();
     });
 
     it('should restore a technique the control had unlinked rather than adding it again', async () => {
       const { calls } = await renderMatrix([edge('t1', 'prevent'), { ...edge('t5', 'prevent'), state: 'removed' }], [LOWERED, uncovered('t5', FAILED)]);
 
-      declareFromCell('t5');
+      await declareFromCell('t5');
 
       await waitFor(() => expect(invalidateRoute).toHaveBeenCalled());
       expect(mutationInputs(calls, 'restoreTechnique')).toEqual([{ capabilityId: 'c1', techniqueId: 't5', function: 'prevent' }]);
       expect(mutationInputs(calls, 'addTechniqueOverride')).toEqual([]);
-      expect(screen.queryByRole('dialog')).toBeNull();
     });
 
     it('should read an edge the engine does not read, untested, as not covered under all alone', async () => {

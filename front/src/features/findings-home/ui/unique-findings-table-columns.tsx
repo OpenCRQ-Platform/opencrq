@@ -6,10 +6,10 @@ import { Trans } from '@lingui/react/macro';
 import type { ColumnDefWithOptionsHeader } from '../../../components/ui/data-table-types';
 import type { UniqueFindingTableRow } from '../unique-findings-table-utils';
 import { EmptyValue } from '../../../components/ui/empty-value';
-import { InfoTooltip } from '../../../components/shared';
+import { ControlIdPill, CutText, InfoTooltip, TooltipHintProvider } from '../../../components/shared';
 import { SourceStack } from '../../integrations/components/source-stack';
 import { ScoreGaugeMark, severityBandFigureColor, severityBandLabel, UnscoredMark } from '../../finding-score';
-import { getExpectationTypeLabel } from '../../../utils';
+import { formatList, getExpectationTypeLabel } from '../../../utils';
 import { formatNumber } from '../../../utils/format-number';
 import { checkDisplayName } from '../../finding-detail/misconfiguration-vocabulary';
 import { findingTypeLabel } from './finding-type-filter';
@@ -62,9 +62,68 @@ const ScoreHeader = (): ReactElement => (
  * `renderRowMarks` adds marks beside a CVE's identifier (the OpenCTI / OpenAEV counterparts of the
  * vulnerability); a technique or misconfiguration row never carries any.
  */
+const joinedOrEmpty = (values: Array<string>): ReactElement => {
+  if (values.length === 0) {
+    return <EmptyValue />;
+  }
+  const joined = formatList(values);
+  return <TooltipHintProvider><CutText value={joined}><span>{joined}</span></CutText></TooltipHintProvider>;
+};
+
+/**
+ * An attack group's cell, one column per level. A group holds a technique and a function, so the
+ * controls and procedures of its findings may be several, listed on one line.
+ */
+const attackCellColumns = <T extends UniqueFindingTableRow>(): Array<ColumnDefWithOptionsHeader<T, unknown>> => [
+  {
+    id: 'attackControls',
+    accessorFn: (row) => row.attackControls.join(','),
+    enableSorting: false,
+    header: t`Control`,
+    size: 140,
+    cell: ({ row }): ReactElement => (row.original.attackControls.length === 0
+      ? <EmptyValue />
+      : (
+        <span className="flex items-center gap-1 overflow-hidden">
+          {row.original.attackControls.map((control) => <ControlIdPill key={control} externalId={control} size="compact" />)}
+        </span>
+      )),
+  },
+  {
+    id: 'attackFunction',
+    accessorFn: (row) => row.expectationType ?? undefined,
+    enableSorting: false,
+    header: t`Function`,
+    size: 120,
+    cell: ({ row }): ReactElement => {
+      const { expectationType } = row.original;
+      if (expectationType === null) {
+        return <EmptyValue />;
+      }
+      return <span>{expectationType === 'prevention' ? t`Prevention` : t`Detection`}</span>;
+    },
+  },
+  {
+    id: 'attackTechnique',
+    accessorFn: (row) => row.name,
+    enableSorting: false,
+    header: t`Technique`,
+    size: 120,
+    cell: ({ row }): ReactElement => (row.original.name === '' ? <EmptyValue /> : <span className="font-mono">{row.original.name}</span>),
+  },
+  {
+    id: 'attackProcedures',
+    accessorFn: (row) => row.attackProcedures.join(','),
+    enableSorting: false,
+    header: t`Procedure`,
+    size: 240,
+    cell: ({ row }): ReactElement => joinedOrEmpty(row.original.attackProcedures),
+  },
+];
+
 export const uniqueFindingsTableColumns = <T extends UniqueFindingTableRow = UniqueFindingTableRow>(
   renderRowMarks?: (row: T) => ReactNode,
-  { withType = false }: { withType?: boolean } = {},
+  { withType = false, withAttackCell = false }: { withType?: boolean, withAttackCell?: boolean } = {},
 ): Array<ColumnDefWithOptionsHeader<T, unknown>> => [
   {
     id: 'name',
@@ -73,6 +132,7 @@ export const uniqueFindingsTableColumns = <T extends UniqueFindingTableRow = Uni
     size: 280,
     cell: ({ row }): ReactElement => <VulnerabilityCell row={row.original} marks={row.original.kind === 'cve' ? renderRowMarks?.(row.original) : undefined} />,
   },
+  ...(withAttackCell ? attackCellColumns<T>() : []),
   ...(withType
     ? [{
       id: 'type',

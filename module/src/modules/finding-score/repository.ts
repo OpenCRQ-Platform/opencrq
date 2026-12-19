@@ -1,3 +1,4 @@
+import { compareCodePoints } from '@app/utils';
 import type { SQL } from 'drizzle-orm';
 import type { PgColumn } from 'drizzle-orm/pg-core';
 import { and, asc, count, countDistinct, desc, eq, exists, gt, gte, ilike, inArray, isNotNull, isNull, lt, max, ne, not, notExists, notInArray, or, sql } from 'drizzle-orm';
@@ -2108,6 +2109,14 @@ export const findingScoreRepository = defineRepository({
         checkName: views.assetEvidence.checkName,
         checkTitle: sql<string | null>`case when ${views.assetEvidence.checkName} is not null then ${views.findingDefinitions.name} end`,
         definitionId: views.assetEvidence.definitionId,
+        attackControl: sql<string | null>`(
+          select ${views.controlCapabilities.externalId}
+          from ${views.controlCapabilities}
+          where ${views.controlCapabilities.id} = ${views.findingDefinitions.attackCapabilityId}
+        )`,
+        attackFunction: views.findingDefinitions.attackFunction,
+        attackTechnique: views.findingDefinitions.attackTechnique,
+        attackProcedure: views.findingDefinitions.attackProcedureName,
         misconfigurationCounted: sql<boolean | null>`case when ${views.assetEvidence.misconfigurationKind} is null and ${views.assetEvidence.checkName} is null then null else exists (
           select 1
           from ${views.findingDefinitionMappings}
@@ -2685,6 +2694,29 @@ export const findingScoreRepository = defineRepository({
       .groupBy(views.assetEvidence.definitionId);
     const sourcesByDefinition = new Map(definitionSources.map((row) => [row.definitionId, row.sources]));
     const definitionsByTechnique = Map.groupBy(techniques, techniqueGroupKey);
+    // bounded-by: the attack definitions of the page's technique groups
+    const attackCells = techniques.length === 0 ? [] : await db
+      .select({
+        id: views.findingDefinitions.id,
+        control: views.controlCapabilities.externalId,
+        procedure: views.findingDefinitions.attackProcedureName,
+      })
+      .from(views.findingDefinitions)
+      .leftJoin(views.controlCapabilities, eq(views.controlCapabilities.id, views.findingDefinitions.attackCapabilityId))
+      .where(inUuids(views.findingDefinitions.id, techniques.map((technique) => technique.id)));
+    const attackCellOf = new Map(attackCells.map((cell) => [cell.id, cell]));
+    /** The controls and procedures of a technique group's definitions that have a member in the estate. */
+    const attackCellsOf = (row: (typeof rows)[number]) => {
+      const cells = (definitionsByTechnique.get(techniqueGroupKey(row)) ?? [])
+        .filter((definition) => sourcesByDefinition.has(definition.id))
+        .flatMap((definition) => [attackCellOf.get(definition.id)].filter((cell) => cell !== undefined));
+      const distinct = (values: Array<string | null>): Array<string> =>
+        [...new Set(values.filter((value): value is string => value !== null))].sort(compareCodePoints);
+      return {
+        attackControls: distinct(cells.map((cell) => cell.control)),
+        attackProcedures: distinct(cells.map((cell) => cell.procedure)),
+      };
+    };
     const sourcesOf = (row: (typeof rows)[number]): Array<string> => {
       const definitionId = definitionOf(row);
       if (definitionId !== null) {
@@ -2695,7 +2727,7 @@ export const findingScoreRepository = defineRepository({
     };
     return rows.map((row) => {
       const { uniqueFindingRef: _uniqueFindingRef, checkDefinitionRef: _checkDefinitionRef, ...listed } = row;
-      return { ...listed, sources: sourcesOf(row) };
+      return { ...listed, sources: sourcesOf(row), ...attackCellsOf(row) };
     });
   },
 

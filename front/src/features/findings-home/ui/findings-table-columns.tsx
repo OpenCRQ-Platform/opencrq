@@ -7,6 +7,7 @@ import { EmptyValue } from '../../../components/ui/empty-value';
 import { SourceStack } from '../../integrations/components/source-stack';
 import { AssetName } from '../../../components/shared/asset-name';
 import { CutText } from '../../../components/shared/cut-text';
+import { ControlIdPill } from '../../../components/shared/control-id-pill';
 import { TooltipHintProvider } from '../../../components/shared/tooltip-hint';
 import { checkDisplayName, FindingListStateChip, noEngineEffectLabel, unrecognisedLinesText } from '../../finding-detail';
 import { ScoreGaugeMark, severityBandLabel, UnscoredMark } from '../../finding-score';
@@ -25,11 +26,64 @@ interface FindingsTableColumnsOptions {
   showAsset: boolean,
   /** On the lists whose State filter reads the list states. */
   showReappearances?: boolean,
+  /** When the list holds attack simulations alone, whose rows each name one cell. */
+  showAttackCell?: boolean,
 }
 
+const attackCellColumns = <T extends FindingTableRow>(): Array<ColumnDefWithOptionsHeader<T, unknown>> => [
+  {
+    id: 'attackControl',
+    accessorFn: (row) => row.attack?.control ?? undefined,
+    enableSorting: false,
+    header: t`Control`,
+    size: 110,
+    cell: ({ row }): ReactElement => {
+      const control = row.original.attack?.control ?? null;
+      return control === null ? <EmptyValue /> : <ControlIdPill externalId={control} size="compact" />;
+    },
+  },
+  {
+    id: 'attackFunction',
+    accessorFn: (row) => row.attack?.function ?? undefined,
+    enableSorting: false,
+    header: t`Function`,
+    size: 120,
+    cell: ({ row }): ReactElement => {
+      const capabilityFunction = row.original.attack?.function ?? null;
+      return capabilityFunction === null ? <EmptyValue /> : <span>{capabilityFunction === 'prevent' ? t`Prevention` : t`Detection`}</span>;
+    },
+  },
+  {
+    id: 'attackTechnique',
+    accessorFn: (row) => row.attack?.technique ?? undefined,
+    enableSorting: false,
+    header: t`Technique`,
+    size: 120,
+    cell: ({ row }): ReactElement => {
+      const technique = row.original.attack?.technique ?? null;
+      return technique === null ? <EmptyValue /> : <span className="font-mono">{technique}</span>;
+    },
+  },
+  {
+    id: 'attackProcedure',
+    accessorFn: (row) => row.attack?.procedure ?? undefined,
+    enableSorting: false,
+    header: t`Procedure`,
+    size: 240,
+    cell: ({ row }): ReactElement => {
+      const procedure = row.original.attack?.procedure ?? null;
+      return procedure === null
+        ? <EmptyValue />
+        : <TooltipHintProvider><CutText value={procedure}><span>{procedure}</span></CutText></TooltipHintProvider>;
+    },
+  },
+];
+
 export const findingsTableColumns = <T extends FindingTableRow>(
-  { showState, showAsset, showReappearances = false }: FindingsTableColumnsOptions,
+  { showState, showAsset, showReappearances = false, showAttackCell = false }: FindingsTableColumnsOptions,
 ): Array<ColumnDefWithOptionsHeader<T, unknown>> => {
+  const attackColumns: Array<ColumnDefWithOptionsHeader<T, unknown>> = showAttackCell ? attackCellColumns<T>() : [];
+
   const stateColumns: Array<ColumnDefWithOptionsHeader<T, unknown>> = showState
     ? [{
       id: 'currentState',
@@ -121,6 +175,7 @@ export const findingsTableColumns = <T extends FindingTableRow>(
       },
     },
     ...assetNameColumns,
+    ...attackColumns,
     {
       id: 'kind',
       accessorFn: (row) => findingTypeLabel(row.kind),

@@ -2984,6 +2984,49 @@
       }
     },
     {
+      "path": "controlValidation.getControlTechniqueTests",
+      "type": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "capabilityId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "organizationId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "function": {
+            "type": "string",
+            "enum": [
+              "prevent",
+              "detect"
+            ]
+          },
+          "techniqueId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          }
+        },
+        "required": [
+          "capabilityId",
+          "function",
+          "techniqueId"
+        ]
+      }
+    },
+    {
       "path": "controlValidation.getControlValidation",
       "type": "query",
       "input": {
@@ -3161,6 +3204,69 @@
         "required": [
           "externalId",
           "expectationType"
+        ]
+      }
+    },
+    {
+      "path": "controlValidation.listControlTestedAssets",
+      "type": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "page": {
+            "default": 1,
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "limit": {
+            "default": 50,
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 500
+          },
+          "sortBy": {
+            "type": "string",
+            "enum": [
+              "asset",
+              "tests",
+              "techniques",
+              "missed",
+              "lastTestAt"
+            ]
+          },
+          "sortDesc": {
+            "default": true,
+            "type": "boolean"
+          },
+          "capabilityId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "organizationId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "function": {
+            "type": "string",
+            "enum": [
+              "prevent",
+              "detect"
+            ]
+          }
+        },
+        "required": [
+          "capabilityId",
+          "function"
         ]
       }
     },

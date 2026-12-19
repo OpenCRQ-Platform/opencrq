@@ -23,7 +23,9 @@ import { useScopePosture } from '../hooks/use-scope-posture';
 import { overlayScopeAssessment } from '../utils/scope-posture-utils';
 import { controlCounts, controlRowsForFunction, readingOf, rungsOf } from '../utils/technique-controls-utils';
 import { evidenceLinkOf } from '../utils/engine-efficacy-utils';
-import { efficacyExplanationColumn, ENGINE_EFFICACY_COLUMN_ID, ENGINE_EFFICACY_COLUMN_SIZE, EngineEfficacyFigure, FILLS_SPARE_WIDTH, isTestedNotDeclared, OpenAevResult } from './engine-efficacy-cells';
+import { formatNumber } from '../../../../utils';
+import { testsHeldLabel } from '../ui/function-test-text';
+import { efficacyExplanationColumn, ENGINE_EFFICACY_COLUMN_ID, ENGINE_EFFICACY_COLUMN_SIZE, EngineEfficacyFigure, FILLS_SPARE_WIDTH, isTestedNotDeclared, TestsHeldCount } from './engine-efficacy-cells';
 import { DeclareOnControlButton, EngineEfficacyExplanation, EvidenceLinkButton } from './engine-efficacy-explanation';
 
 const UnassessedBadge = (): ReactElement => <Chip label={t`Not assessed`} />;
@@ -138,6 +140,7 @@ const EngineEfficacyInfo: FunctionComponent<{
 const buildControlColumns = (
   readings: ReadonlyArray<TechniqueControlTestReading> | undefined,
   technique: TechniqueIdentity,
+  capabilityFunction: CapabilityFunction,
   isValidationAvailable: boolean,
 ): Array<ColumnDefWithOptionsHeader<TechniqueControlRow, unknown>> => [
   {
@@ -182,12 +185,23 @@ const buildControlColumns = (
     },
   },
   {
-    id: 'openaevResult',
-    accessorFn: (row) => readingOf(readings, row)?.tested?.rate,
+    id: 'testsHeld',
+    accessorFn: (row) => readingOf(readings, row)?.tested?.heldTests,
     sortUndefined: 'last',
-    header: t`OpenAEV result`,
-    size: 215,
-    cell: ({ row }): ReactElement => <OpenAevResult reading={readingOf(readings, row.original)} />,
+    header: testsHeldLabel(capabilityFunction),
+    size: 140,
+    cell: ({ row }): ReactElement => <TestsHeldCount reading={readingOf(readings, row.original)} />,
+  },
+  {
+    id: 'assetsTested',
+    accessorFn: (row) => readingOf(readings, row)?.tested?.hostsTested,
+    sortUndefined: 'last',
+    header: t`Assets tested`,
+    size: 120,
+    cell: ({ row }): ReactElement => {
+      const tested = readingOf(readings, row.original)?.tested;
+      return tested === undefined || tested === null ? <EmptyValue /> : <span className="tabular-nums">{formatNumber(tested.hostsTested)}</span>;
+    },
   },
   {
     id: ENGINE_EFFICACY_COLUMN_ID,
@@ -256,7 +270,7 @@ const TechniqueControlsCard: FunctionComponent<TechniqueControlsCardProps> = ({
     >
       <DataPageLayout
         data={rows}
-        columns={buildControlColumns(readings, technique, isValidationAvailable)}
+        columns={buildControlColumns(readings, technique, capabilityFunction, isValidationAvailable)}
         storageKey={storageKey}
         isLoading={isLoading}
         hideToolbar

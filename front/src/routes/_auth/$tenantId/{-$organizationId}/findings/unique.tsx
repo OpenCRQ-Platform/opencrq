@@ -82,7 +82,7 @@ const UniqueFindingsList = () => {
         total={data?.total ?? 0}
         columns={uniqueFindingsTableColumns((row) => (
           <XtmRowMarks counterparts={counterparts.filter((c) => c.key === row.name.toUpperCase())} />
-        ), { withType: true })}
+        ), { withType: true, withAttackCell: filters.type === 'attack_simulation' })}
         isLoading={isLoading}
         isPlaceholderData={isPlaceholderData}
         isFetching={isFetching}

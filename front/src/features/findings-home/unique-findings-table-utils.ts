@@ -34,6 +34,9 @@ export interface UniqueFindingTableRow {
   knownExploited: boolean | null,
   epssPercent: number | null,
   sources: Array<string>,
+  /** An attack group's controls by catalogue id and procedures by name, among its findings; empty on any other group. */
+  attackControls: Array<string>,
+  attackProcedures: Array<string>,
   ageDays: number | null,
   vulnerabilityToken: string | null,
 }
@@ -62,6 +65,9 @@ export interface UniqueFindingTableSource {
   nvdRecordMissing: boolean,
   affectedAssetCount: number,
   sources: Array<string>,
+  /** Absent from the lists that never show an attack's cell. */
+  attackControls?: Array<string>,
+  attackProcedures?: Array<string>,
   /** Null on a CVE the estate does not carry. */
   firstSeenAt: string | Date | null,
 }
@@ -105,6 +111,8 @@ export const toUniqueFindingTableRow = (group: UniqueFindingTableSource, now: Da
     knownExploited: group.knownExploited,
     epssPercent: group.epss === null ? null : roundPercentPoints(group.epss, 0),
     sources: group.sources,
+    attackControls: group.attackControls ?? [],
+    attackProcedures: group.attackProcedures ?? [],
     ageDays: daysSince(group.firstSeenAt, now),
     vulnerabilityToken: filter === null ? null : formatVulnerabilityToken(filter),
   };

@@ -997,6 +997,115 @@ describe('per-technique test results', () => {
       }])).rejects.toThrow();
     });
   });
+
+  describe('reading a control level by level', () => {
+    const PAGE = { page: 1, limit: 50, sortDesc: true };
+    const testsOfCells = async (capabilityFunction: 'prevent' | 'detect') => {
+      const { cells } = await scoped().controlValidation.getControlValidation(edrId);
+      const ofFunction = cells.filter((cell) => cell.function === capabilityFunction);
+      return { tests: ofFunction.reduce((sum, cell) => sum + cell.tests, 0), heldTests: ofFunction.reduce((sum, cell) => sum + cell.heldTests, 0) };
+    };
+    /** A test of EDR prevention on T1055 under a procedure of its own, as a source names one. */
+    const insertProcedureTest = async (supportingAssetId: string, procedure: { id: string, name: string }, held: boolean) => {
+      const [definition] = await db.insert(findingDefinitions).values({
+        id: uuidv7(), tenantId, kind: 'attack_simulation', identifier: `EDR:prevent:T1055:${procedure.id}`, name: procedure.name,
+        attackCapabilityId: edrId, attackFunction: 'prevent', attackTechnique: 'T1055', attackProcedureId: procedure.id, attackProcedureName: procedure.name,
+      }).onConflictDoUpdate({ target: [findingDefinitions.tenantId, findingDefinitions.kind, findingDefinitions.identifier], set: { updatedAt: sql`${findingDefinitions.updatedAt}` } }).returning({ id: findingDefinitions.id });
+      const [{ id }] = await db.insert(assetEvidence).values({
+        id: uuidv7(), supportingAssetId, tenantId, definitionId: definition.id, mitreTechniqueId: TECHNIQUE_T1055, expectationType: 'prevention',
+        attackCapabilityId: edrId, attackFunction: 'prevent', attackTechnique: 'T1055', attackProcedureId: procedure.id, securityPlatformType: 'EDR',
+        sourceScenarioId: 'scenario-1', sourceScenarioName: 'Endpoint drill', evaluatedAt: daysAgo(1),
+      }).returning({ id: assetEvidence.id });
+      await insertSyncedVerdict(id, held ? 'dismissed' : 'applicable', daysAgo(1), { scope: '' });
+      return id;
+    };
+    const MIMIKATZ = { id: 'openaev:mimikatz', name: 'Mimikatz sekurlsa::logonpasswords' };
+    const MINIDUMP = { id: 'openaev:minidump', name: 'comsvcs.dll MiniDump' };
+
+    it('counts each host\'s tests so that, added up, they are the function\'s tests counted together', async () => {
+      await insertWorkedExample();
+
+      for (const capabilityFunction of ['prevent', 'detect'] as const) {
+        const { items, total } = await scoped().controlValidation.listControlTestedAssets(edrId, capabilityFunction, null, PAGE);
+        const together = await testsOfCells(capabilityFunction);
+        expect(together.tests).toBeGreaterThan(0);
+        expect({
+          tests: items.reduce((sum, item) => sum + item.tests, 0),
+          heldTests: items.reduce((sum, item) => sum + item.heldTests, 0),
+        }).toEqual(together);
+        expect(total).toBe(items.length);
+      }
+    });
+
+    it('lists the most tested hosts first, each with its tests, the ones held and the techniques tested', async () => {
+      await insertWorkedExample();
+
+      const { items } = await scoped().controlValidation.listControlTestedAssets(edrId, 'prevent', null, PAGE);
+      expect(items.map((item) => item.tests)).toEqual(items.map((item) => item.tests).toSorted((first, second) => second - first));
+      const first = items.find((item) => item.id === hosts[0])!;
+      expect(first).toMatchObject({ name: 'host 1', techniques: first.tests });
+      expect(first.heldTests).toBeLessThan(first.tests);
+    });
+
+    it('pages the hosts, every page counting them all', async () => {
+      await insertWorkedExample();
+
+      const all = await scoped().controlValidation.listControlTestedAssets(edrId, 'prevent', null, PAGE);
+      const second = await scoped().controlValidation.listControlTestedAssets(edrId, 'prevent', null, { ...PAGE, page: 2, limit: 5 });
+      const past = await scoped().controlValidation.listControlTestedAssets(edrId, 'prevent', null, { ...PAGE, page: 99, limit: 5 });
+      expect(second.items.map((item) => item.id)).toEqual(all.items.slice(5, 10).map((item) => item.id));
+      expect(second.total).toBe(all.total);
+      expect(past).toEqual({ items: [], total: all.total });
+    });
+
+    it('reads a technique down to its procedures and its findings, failed first, as its stored result counts them', async () => {
+      const failed = await insertProcedureTest(hosts[0], MIMIKATZ, false);
+      await insertProcedureTest(hosts[1], MIMIKATZ, true);
+      await insertProcedureTest(hosts[1], MINIDUMP, true);
+      await measure();
+
+      const read = await scoped().controlValidation.getControlTechniqueTests(edrId, 'prevent', TECHNIQUE_T1055);
+      const [stored] = (await edrResults(TECHNIQUE_T1055, null)).filter((row) => row.function === 'prevent');
+      expect(read).toMatchObject({ tests: stored.tests, heldTests: stored.heldTests, assetsTested: stored.hostsTested });
+      expect(read).toMatchObject({ tests: 3, heldTests: 2, assetsTested: 2, findingCount: 3 });
+      expect(read.procedures.map(({ procedureName, tests, heldTests, assetsTested }) => ({ procedureName, tests, heldTests, assetsTested }))).toEqual([
+        { procedureName: MIMIKATZ.name, tests: 2, heldTests: 1, assetsTested: 2 },
+        { procedureName: MINIDUMP.name, tests: 1, heldTests: 1, assetsTested: 1 },
+      ]);
+      expect(read.findings[0]).toMatchObject({ findingId: failed, supportingAssetId: hosts[0], procedureName: MIMIKATZ.name, listState: 'applicable', tests: 1, heldTests: 0 });
+      expect(read.findings.slice(1).map((finding) => finding.listState)).toEqual(['passed', 'passed']);
+    });
+
+    it('reads nothing of another control, and the other function on its own tests', async () => {
+      await insertWorkedExample();
+
+      const pam = await capabilityIdOf('PAM');
+      expect((await scoped().controlValidation.listControlTestedAssets(pam, 'prevent', null, PAGE)).total).toBe(0);
+      expect(await scoped().controlValidation.getControlTechniqueTests(pam, 'prevent', TECHNIQUE_T1055)).toEqual({
+        tests: 0, heldTests: 0, assetsTested: 0, findingCount: 0, procedures: [], findings: [],
+      });
+      expect(await scoped().controlValidation.getControlTechniqueTests(edrId, 'detect', TECHNIQUE_T1055)).toMatchObject({ tests: 10, heldTests: 10, assetsTested: 10 });
+    });
+
+    it('keeps a tenant\'s hosts and tests to that tenant', async () => {
+      await insertWorkedExample();
+      const other = await otherTenant();
+
+      expect((await services.withOrigin(other.origin).controlValidation.listControlTestedAssets(edrId, 'prevent', null, PAGE)).total).toBe(0);
+      expect((await services.withOrigin(other.origin).controlValidation.getControlTechniqueTests(edrId, 'prevent', TECHNIQUE_T1055)).tests).toBe(0);
+    });
+
+    it('names an attack\'s cell on its row of the findings list', async () => {
+      const id = await insertProcedureTest(hosts[0], MIMIKATZ, false);
+
+      const { items } = await scoped().findingScore.listScoredFindings({
+        page: 1, limit: 50, state: null, states: null, source: null, type: 'attack_simulation', mappedToOrganizationId: null, sortBy: 'score', sortDesc: true,
+      });
+      expect(items.find((item) => item.evidenceId === id)).toMatchObject({
+        attackControl: 'EDR', attackFunction: 'prevent', attackTechnique: 'T1055', attackProcedure: MIMIKATZ.name,
+      });
+    });
+  });
 });
 
 describe('a sync that moves a control\'s efficacy on a technique', () => {

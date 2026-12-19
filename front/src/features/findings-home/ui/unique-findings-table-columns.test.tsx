@@ -38,6 +38,8 @@ const CVE_ROW: UniqueFindingTableRow = {
   affectedAssetCount: 3,
   knownExploited: true,
   epssPercent: 94,
+  attackControls: [],
+  attackProcedures: [],
   sources: [],
   ageDays: 4,
   vulnerabilityToken: 'CVE-2023-4966',

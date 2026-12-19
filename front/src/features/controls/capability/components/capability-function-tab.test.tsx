@@ -1,16 +1,23 @@
 /** @vitest-environment jsdom */
+import { i18n } from '@lingui/core';
 import { cleanup, render, screen } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { CapabilityDetail } from '../types/capability';
 
 vi.mock('../hooks/use-function-postures', () => ({
   useFunctionPostures: () => ({ postureOf: () => undefined, notDeployedOnScope: false }),
 }));
 
-vi.mock('./capability-function-section', () => ({
-  CapabilityFunctionSection: ({ capabilityFunction, action }: { capabilityFunction: string, action?: unknown }) => (
-    <div data-testid="section">{`${capabilityFunction} section${action === undefined ? '' : ' with action'}`}</div>
-  ),
+vi.mock('../hooks/use-tested-assets', () => ({
+  useTestedAssets: () => ({ data: undefined }),
+}));
+
+vi.mock('./function-test-figures', () => ({
+  FunctionTestFigures: ({ capabilityFunction }: { capabilityFunction: string }) => <div data-testid="section">{`${capabilityFunction} figures`}</div>,
+}));
+
+vi.mock('./tested-assets-table', () => ({
+  TestedAssetsTable: () => <div data-testid="assets">assets</div>,
 }));
 
 vi.mock('./capability-techniques-matrix', () => ({
@@ -18,6 +25,11 @@ vi.mock('./capability-techniques-matrix', () => ({
 }));
 
 const { CapabilityFunctionTab } = await import('./capability-function-tab');
+
+beforeAll(() => {
+  i18n.load('en', {});
+  i18n.activate('en');
+});
 
 afterEach(cleanup);
 
@@ -47,12 +59,13 @@ const CAPABILITY: CapabilityDetail = {
 };
 
 describe('CapabilityFunctionTab', () => {
-  it('should open on the function section without its open action, then the matrix', () => {
-    render(<CapabilityFunctionTab capability={CAPABILITY} capabilityFunction="detect" />);
+  it('should open on the function\'s figures, then the matrix, with no table by asset where nothing can be measured', () => {
+    render(<CapabilityFunctionTab capability={CAPABILITY} capabilityFunction="detect" openTechnique={undefined} onOpenTechnique={() => {}} />);
 
     const section = screen.getByTestId('section');
     const matrix = screen.getByTestId('matrix');
-    expect(section.textContent).toBe('detect section');
+    expect(section.textContent).toBe('detect figures');
+    expect(screen.queryByTestId('assets')).toBeNull();
     expect(section.compareDocumentPosition(matrix) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 });

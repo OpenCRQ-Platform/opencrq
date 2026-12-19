@@ -13,6 +13,7 @@ import {
   DISMISSAL_REASON_CODE_VALUES,
   DISMISSAL_TYPE_VALUES,
   EVIDENCE_HISTORY_ORIGINS,
+  EXPECTATION_FUNCTION_VALUES,
   EXPECTATION_TYPE_VALUES,
   FINDING_DEFINITION_KIND_VALUES,
   FINDING_LIST_STATES,
@@ -455,6 +456,11 @@ const FindingListRowSchema = z.object({
   checkName: z.string().nullable(),
   /** A compliance check's name as its definition reads it. */
   checkTitle: z.string().nullable(),
+  /** An attack's cell: the control's catalogue id, its function, technique and procedure name; null on any other finding. */
+  attackControl: z.string().nullable(),
+  attackFunction: z.enum(EXPECTATION_FUNCTION_VALUES).nullable(),
+  attackTechnique: z.string().nullable(),
+  attackProcedure: z.string().nullable(),
   /** Whether an enabled rule counts the misconfiguration's kind against a control; null on any other finding. */
   misconfigurationCounted: z.boolean().nullable(),
   /** The check's own line, set on a line the connector does not recognise alone. */

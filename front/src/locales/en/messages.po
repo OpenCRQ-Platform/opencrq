@@ -491,6 +491,9 @@ msgstr "{assetName} runs {dependent}, which carries {pct}% of the loss. One hop 
 msgid "{assets, plural, one {# asset} other {# assets}}"
 msgstr "{assets, plural, one {# asset} other {# assets}}"
 
+msgid "{assetsTested} of {scopeHosts}"
+msgstr "{assetsTested} of {scopeHosts}"
+
 msgid "{assetsWalked, plural, one {Mapped assets only (# asset)} other {Mapped assets only (# assets)}}"
 msgstr "{assetsWalked, plural, one {Mapped assets only (# asset)} other {Mapped assets only (# assets)}}"
 
@@ -578,6 +581,9 @@ msgstr "{control} held in {heldTests} of the {tests} tests, on hosts making up {
 
 msgid "{control} is tested on this technique, which it does not declare, so the engine leaves these tests out. If {control} does act on it, declare the technique on {control}."
 msgstr "{control} is tested on this technique, which it does not declare, so the engine leaves these tests out. If {control} does act on it, declare the technique on {control}."
+
+msgid "{controlExternalId} · {functionName}"
+msgstr "{controlExternalId} · {functionName}"
 
 msgid "{count, plural, one {# active filter} other {# active filters}}"
 msgstr "{count, plural, one {# active filter} other {# active filters}}"
@@ -1006,6 +1012,9 @@ msgstr "{held} detection results out of {total} detected the attack"
 msgid "{held} prevention results out of {total} blocked the attack"
 msgstr "{held} prevention results out of {total} blocked the attack"
 
+msgid "{heldTests} <0>of {tests}</0>"
+msgstr "{heldTests} <0>of {tests}</0>"
+
 msgid "{heldTests} of {tests}"
 msgstr "{heldTests} of {tests}"
 
@@ -1186,8 +1195,14 @@ msgstr "{mirroredObjectCount} objects imported so far"
 msgid "{misconfiguration} on {assetName}"
 msgstr "{misconfiguration} on {assetName}"
 
+msgid "{missed, plural, one {# test not detected, last test {on}} other {# tests not detected, last test {on}}}"
+msgstr "{missed, plural, one {# test not detected, last test {on}} other {# tests not detected, last test {on}}}"
+
 msgid "{missed, plural, one {# test not detected} other {# tests not detected}}"
 msgstr "{missed, plural, one {# test not detected} other {# tests not detected}}"
+
+msgid "{missed, plural, one {# test not prevented, last test {on}} other {# tests not prevented, last test {on}}}"
+msgstr "{missed, plural, one {# test not prevented, last test {on}} other {# tests not prevented, last test {on}}}"
 
 msgid "{missed, plural, one {# test not prevented} other {# tests not prevented}}"
 msgstr "{missed, plural, one {# test not prevented} other {# tests not prevented}}"
@@ -1632,6 +1647,9 @@ msgstr "{technique} on {family} assets is no longer contested by any control of 
 
 msgid "{technique} on {family} assets is now contested by a control of the estate"
 msgstr "{technique} on {family} assets is now contested by a control of the estate"
+
+msgid "{tested} <0>of {credited, plural, one {# technique} other {# techniques}}</0>"
+msgstr "{tested} <0>of {credited, plural, one {# technique} other {# techniques}}</0>"
 
 msgid "{testedCount} tested of {totalCount}"
 msgstr "{testedCount} tested of {totalCount}"
@@ -4018,6 +4036,9 @@ msgstr "Business resources are platform reference data and cannot be edited."
 msgid "By"
 msgstr "By"
 
+msgid "By asset"
+msgstr "By asset"
+
 msgid "By detecting it"
 msgstr "By detecting it"
 
@@ -4345,6 +4366,9 @@ msgstr "Clearing {perWeekLabel} / week"
 
 msgid "Click for the calculation"
 msgstr "Click for the calculation"
+
+msgid "Click for the procedures, the assets and the calculation"
+msgstr "Click for the procedures, the assets and the calculation"
 
 msgid "Click for what was tested"
 msgstr "Click for what was tested"
@@ -8193,6 +8217,9 @@ msgstr "Last synced"
 msgid "Last test"
 msgstr "Last test"
 
+msgid "Last test {on}"
+msgstr "Last test {on}"
+
 msgid "Last update"
 msgstr "Last update"
 
@@ -9413,6 +9440,9 @@ msgstr "No asset matches."
 msgid "No asset synchronised from OpenAEV matches"
 msgstr "No asset synchronised from OpenAEV matches"
 
+msgid "No asset was tested on this technique."
+msgstr "No asset was tested on this technique."
+
 msgid "No asset with active findings."
 msgstr "No asset with active findings."
 
@@ -9830,6 +9860,18 @@ msgstr "No new notifications"
 msgid "No one found"
 msgstr "No one found"
 
+msgid "No open test of this control reached this technique."
+msgstr "No open test of this control reached this technique."
+
+msgid "No open test of this control's detection reached an asset."
+msgstr "No open test of this control's detection reached an asset."
+
+msgid "No open test of this control's prevention reached an asset."
+msgstr "No open test of this control's prevention reached an asset."
+
+msgid "No open test reached this function."
+msgstr "No open test reached this function."
+
 msgid "No OpenAEV test has reached one of your assets yet."
 msgstr "No OpenAEV test has reached one of your assets yet."
 
@@ -10099,6 +10141,9 @@ msgstr "No technique resolved for this CVE"
 
 msgid "No techniques found"
 msgstr "No techniques found"
+
+msgid "No test"
+msgstr "No test"
 
 msgid "No test has reported on this check yet."
 msgstr "No test has reported on this check yet."
@@ -10867,6 +10912,9 @@ msgstr "Open the risk scope"
 
 msgid "Open the rule"
 msgstr "Open the rule"
+
+msgid "Open the technique"
+msgstr "Open the technique"
 
 msgid "Open the test in OpenAEV"
 msgstr "Open the test in OpenAEV"
@@ -11812,6 +11860,9 @@ msgstr "probably true (60)"
 
 msgid "Procedure"
 msgstr "Procedure"
+
+msgid "Procedures"
+msgstr "Procedures"
 
 msgid "Processed"
 msgstr "Processed"
@@ -14393,6 +14444,9 @@ msgstr "Success"
 msgid "Success rate"
 msgstr "Success rate"
 
+msgid "Success rate {rate}, every open test on every asset counted once"
+msgstr "Success rate {rate}, every open test on every asset counted once"
+
 msgid "Success rate changes, use the arrow keys to move between them"
 msgstr "Success rate changes, use the arrow keys to move between them"
 
@@ -14678,6 +14732,12 @@ msgstr "Techniques run"
 msgid "Techniques scored"
 msgstr "Techniques scored"
 
+msgid "Techniques tested"
+msgstr "Techniques tested"
+
+msgid "Techniques tested / credited"
+msgstr "Techniques tested / credited"
+
 msgid "Techniques your defenses missed"
 msgstr "Techniques your defenses missed"
 
@@ -14798,6 +14858,9 @@ msgstr "Tests"
 msgid "Tests {rate}"
 msgstr "Tests {rate}"
 
+msgid "Tests by asset"
+msgstr "Tests by asset"
+
 msgid "Tests detected"
 msgstr "Tests detected"
 
@@ -14815,6 +14878,9 @@ msgstr "The {categoryLabel} category does not carry this technique: its OpenAEV 
 
 msgid "The {listed} most recent are listed."
 msgstr "The {listed} most recent are listed."
+
+msgid "The {shown} findings where a test got through first, of {total}."
+msgstr "The {shown} findings where a test got through first, of {total}."
 
 msgid "The {shown} most recent changes of {total}."
 msgstr "The {shown} most recent changes of {total}."
@@ -15639,6 +15705,9 @@ msgstr "The test could not tell: the finding is undetermined, to check."
 
 msgid "The test's attacks"
 msgstr "The test's attacks"
+
+msgid "The tests of this technique could not be read. Close the drawer and open it again to try again."
+msgstr "The tests of this technique could not be read. Close the drawer and open it again to try again."
 
 msgid "The third party's endpoints are theirs to fix, not yours. Each gain is the annual loss the scenario would lose if the third party fixed every one of its endpoints failing the post-quantum TLS check. The request lists those endpoints and their defects, without any figure of yours, to paste in an email."
 msgstr "The third party's endpoints are theirs to fix, not yours. Each gain is the annual loss the scenario would lose if the third party fixed every one of its endpoints failing the post-quantum TLS check. The request lists those endpoints and their defects, without any figure of yours, to paste in an email."

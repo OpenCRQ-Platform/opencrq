@@ -173,12 +173,12 @@ const rowOf = (card: string, externalId: string): HTMLElement =>
   within(screen.getByRole('region', { name: card })).getByRole('row', { name: externalId });
 
 describe('TechniqueControlsSection', () => {
-  it('shows what OpenAEV observed and the engine efficacy beside the declaration', async () => {
+  it('shows the control\'s own tests, the assets they reached and the engine efficacy beside the declaration', async () => {
     await renderSection();
 
     const row = rowOf('Prevented by', 'EDR');
-    expect(within(row).getByText('1/10 tests succeeded (10%)')).toBeTruthy();
-    expect(within(row).getByText('10/20 hosts tested (50%)')).toBeTruthy();
+    expect(within(row).getByText('1 of 10')).toBeTruthy();
+    expect(within(row).getByText('10')).toBeTruthy();
     expect(within(row).getByText('30%')).toBeTruthy();
     expect(within(row).getByText('Declared 50%')).toBeTruthy();
   });
@@ -187,7 +187,7 @@ describe('TechniqueControlsSection', () => {
     await renderSection({}, [CONFIRMED]);
 
     const row = rowOf('Detected by', 'EDR');
-    expect(within(row).getByText('10/10 tests detected (100%)')).toBeTruthy();
+    expect(within(row).getByText('10 of 10')).toBeTruthy();
     expect(within(row).queryByText(/held/)).toBeNull();
   });
 
@@ -237,8 +237,8 @@ describe('TechniqueControlsSection', () => {
     }]);
 
     const row = rowOf('Prevented by', 'EDR');
-    expect(within(row).getByText('0/1 test succeeded (0%)')).toBeTruthy();
-    expect(within(row).getByText('1/5 hosts tested (20%)')).toBeTruthy();
+    expect(within(row).getByText('0 of 1')).toBeTruthy();
+    expect(within(row).getByText('1')).toBeTruthy();
     expect(within(row).getByText('40%')).toBeTruthy();
   });
 
@@ -281,7 +281,7 @@ describe('TechniqueControlsSection', () => {
       tested: { tests: 12, heldTests: 2, rate: 2 / 12, hostsTested: 10, scopeHosts: 20, share: 0.5 },
     }]);
     const row = rowOf('Prevented by', 'EDR');
-    expect(within(row).getByText('2/12 tests succeeded (17%)')).toBeTruthy();
+    expect(within(row).getByText('2 of 12')).toBeTruthy();
     expect(within(row).getByText('34%')).toBeTruthy();
     fireEvent.click(within(row).getByRole('button', { name: /How the engine efficacy/ }));
 
@@ -393,8 +393,8 @@ describe('TechniqueControlsSection', () => {
       await renderSection({}, [OWN], SUB_TECHNIQUE);
 
       const row = rowOf('Prevented by', 'EDR');
-      expect(within(row).getByText('0/2 tests succeeded (0%)')).toBeTruthy();
-      expect(within(row).getByText('2/20 hosts tested (10%)')).toBeTruthy();
+      expect(within(row).getByText('0 of 2')).toBeTruthy();
+      expect(within(row).getByText('2')).toBeTruthy();
       expect(within(row).getByText('45%')).toBeTruthy();
     });
 
@@ -459,7 +459,7 @@ describe('TechniqueControlsSection', () => {
       const card = screen.getByRole('region', { name: 'Prevented by' });
       expect(within(card).getAllByRole('row').map((row) => row.getAttribute('aria-label'))).toEqual(['EDR', 'PAM', 'XDR']);
       const row = rowOf('Prevented by', 'XDR');
-      expect(within(row).getByText('0/1 test succeeded (0%)')).toBeTruthy();
+      expect(within(row).getByText('0 of 1')).toBeTruthy();
       expect(within(row).getByText('Not declared')).toBeTruthy();
       expect(within(row).queryByText(/Declared \d/)).toBeNull();
       expect(within(rowOf('Prevented by', 'EDR')).queryByRole('button', { name: /Declare on/ })).toBeNull();

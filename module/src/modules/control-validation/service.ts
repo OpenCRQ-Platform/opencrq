@@ -1,5 +1,5 @@
 import type { MeasuredValidityPolicy } from '../finding-score/engine';
-import type { AssetCategory, ExpectationType } from '../supporting-assets/constants';
+import type { AssetCategory, ExpectationType, FindingListState } from '../supporting-assets/constants';
 import type { ResolvedEstate } from '../organizations/estate-filter';
 import type { EffectiveEdge } from '../controls/capability/effective-coverage';
 import type { ExtractPublicFromDef, InferRepository, ServiceContext } from '../../registry';
@@ -16,6 +16,7 @@ import type { ProvenPostureCounts } from './proven-posture-history';
 import type { EvidenceLineFilters, EvidenceLineKey, EvidenceLinePageQuery, ScoredTechniques, ValidationEvidenceNarrowing } from './repository';
 import type { controlProvenPostureHistory } from './schema';
 import type { CapabilityFunction } from '../controls/capability/constants';
+import type { TestedAssetSortKey } from './constants';
 import type { PostureCrossing } from '../controls/capability/service';
 import type { TechniqueTestGrain, TechniqueTestResult } from './technique-test-results';
 import type { EngineReaders } from './engine-reading';
@@ -238,11 +239,64 @@ export interface EvidenceLinesQuery extends Pick<EvidenceLinePageQuery, 'sortBy'
   result?: ProvenVerdict,
 }
 
+const expectationTypeOf = (capabilityFunction: CapabilityFunction): ExpectationType =>
+  EXPECTATION_TYPE_VALUES.find((type) => EXPECTATION_TYPE_TO_FUNCTION[type] === capabilityFunction)!;
+
+export interface TestedAssetsQuery {
+  page: number,
+  limit: number,
+  sortBy?: TestedAssetSortKey,
+  sortDesc: boolean,
+}
+
+export interface TestedAsset {
+  id: string,
+  name: string | null,
+  derivedName: string | null,
+  tests: number,
+  heldTests: number,
+  /** The cells' techniques tested on it. */
+  techniques: number,
+  lastTestAt: Date,
+}
+
+/** How many hosts a technique's drawer lists, the ones where a test got through first. */
+const TECHNIQUE_TEST_FINDINGS_SHOWN = 200;
+
+export interface ControlTechniqueTests {
+  tests: number,
+  heldTests: number,
+  assetsTested: number,
+  /** Every finding behind the tests, of which `findings` holds the first ones. */
+  findingCount: number,
+  procedures: Array<{
+    definitionId: string,
+    /** Null on an attack its source named down to the technique alone. */
+    procedureId: string | null,
+    procedureName: string | null,
+    sources: Array<string>,
+    tests: number,
+    heldTests: number,
+    assetsTested: number,
+    lastTestAt: Date,
+  }>,
+  findings: Array<{
+    findingId: string,
+    supportingAssetId: string,
+    assetName: string | null,
+    assetDerivedName: string | null,
+    procedureId: string | null,
+    procedureName: string | null,
+    listState: FindingListState,
+    tests: number,
+    heldTests: number,
+    lastTestAt: Date,
+  }>,
+}
+
 const toLineFilters = ({ technique, function: capabilityFunction, result }: EvidenceLinesQuery): EvidenceLineFilters => ({
   techniqueExternalId: technique,
-  expectationType: capabilityFunction === undefined
-    ? undefined
-    : EXPECTATION_TYPE_VALUES.find((type) => EXPECTATION_TYPE_TO_FUNCTION[type] === capabilityFunction),
+  expectationType: capabilityFunction === undefined ? undefined : expectationTypeOf(capabilityFunction),
   verdict: result,
 });
 
@@ -680,6 +734,80 @@ export const controlValidationService = defineService(
     });
     const { total, unfilteredTotal } = rows[0] ?? await repo.countEvidenceLines(estate, tested, scored, 'tested', filters);
     return { items: rows.map(toLine), total, unfilteredTotal };
+  },
+
+  /**
+   * One page of the hosts the control's tests of one function reached, as {@link getControlValidation}
+   * counts its tests: added up, the hosts' tests are the function's cells' tests.
+   */
+  listControlTestedAssets: async (
+    { repo, deps, eventOrigin },
+    capabilityId: string,
+    capabilityFunction: CapabilityFunction,
+    organizationId: string | null | undefined,
+    query: TestedAssetsQuery,
+  ): Promise<{ items: Array<TestedAsset>, total: number }> => {
+    requireTenantId(eventOrigin);
+    const estate = await resolveScopeEstate(deps, organizationId);
+    const { narrowing, scored } = await readControl({ repo, deps }, capabilityId);
+    const expectationType = expectationTypeOf(capabilityFunction);
+    const rows = await repo.findTestedAssetPage(estate, narrowing, scored, {
+      expectationType,
+      sortBy: query.sortBy ?? 'tests',
+      sortDesc: query.sortDesc,
+      limit: query.limit,
+      offset: (query.page - 1) * query.limit,
+    });
+    const total = rows[0]?.total ?? await repo.countTestedAssets(estate, narrowing, scored, expectationType);
+    return { items: rows.map(({ total: _total, ...row }) => row), total };
+  },
+
+  /**
+   * The control's tests of one function on one technique, its sub-techniques' included, as the
+   * technique's stored result counts them: per procedure, then per host and procedure, the hosts
+   * where a test got through first.
+   */
+  getControlTechniqueTests: async (
+    { repo, deps, eventOrigin },
+    capabilityId: string,
+    capabilityFunction: CapabilityFunction,
+    techniqueId: string,
+    organizationId?: string | null,
+  ): Promise<ControlTechniqueTests> => {
+    requireTenantId(eventOrigin);
+    const estate = await resolveScopeEstate(deps, organizationId);
+    const [settings, mitreTechniqueIds] = await Promise.all([
+      deps.crqIndicatorSettings.getCrqIndicatorSettings(),
+      repo.findTechniquesWithSubTechniques([techniqueId]),
+    ]);
+    const narrowing: ValidationEvidenceNarrowing = {
+      votingFor: capabilityId,
+      mitreTechniqueIds,
+      measuredSince: freshSince({ measuredValidityDays: settings.measuredValidityDays }, new Date()),
+    };
+    const expectationType = expectationTypeOf(capabilityFunction);
+    const [procedures, assetsTested, findings] = await Promise.all([
+      repo.findTechniqueTestProcedures(estate, narrowing, expectationType),
+      repo.countTechniqueTestHosts(estate, narrowing, expectationType),
+      repo.findTechniqueTestFindings(estate, narrowing, expectationType, TECHNIQUE_TEST_FINDINGS_SHOWN),
+    ]);
+    const sources = new Map((await repo.findDefinitionSources(estate, procedures.map((procedure) => procedure.definitionId)))
+      .map((row) => [row.definitionId, row.sources]));
+    const procedureOf = new Map(procedures.map((procedure) => [procedure.definitionId, procedure]));
+    return {
+      tests: procedures.reduce((sum, procedure) => sum + procedure.tests, 0),
+      heldTests: procedures.reduce((sum, procedure) => sum + procedure.heldTests, 0),
+      assetsTested,
+      findingCount: procedures.reduce((sum, procedure) => sum + procedure.findingCount, 0),
+      procedures: procedures
+        .map(({ findingCount: _findingCount, ...procedure }) => ({ ...procedure, sources: sources.get(procedure.definitionId) ?? [] }))
+        .toSorted((first, second) => (second.tests - second.heldTests) - (first.tests - first.heldTests) || second.tests - first.tests),
+      findings: findings.map(({ definitionId, ...finding }) => ({
+        ...finding,
+        procedureId: procedureOf.get(definitionId)?.procedureId ?? null,
+        procedureName: procedureOf.get(definitionId)?.procedureName ?? null,
+      })),
+    };
   },
 
   /**

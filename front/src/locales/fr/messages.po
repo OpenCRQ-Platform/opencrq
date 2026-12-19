@@ -491,6 +491,9 @@ msgstr "{assetName} fait tourner {dependent}, qui porte {pct} % de la perte. Un 
 msgid "{assets, plural, one {# asset} other {# assets}}"
 msgstr "{assets, plural, one {# actif} other {# actifs}}"
 
+msgid "{assetsTested} of {scopeHosts}"
+msgstr "{assetsTested} sur {scopeHosts}"
+
 msgid "{assetsWalked, plural, one {Mapped assets only (# asset)} other {Mapped assets only (# assets)}}"
 msgstr "{assetsWalked, plural, one {Actifs mappés uniquement (# actif)} other {Actifs mappés uniquement (# actifs)}}"
 
@@ -578,6 +581,9 @@ msgstr "Le contrôle {control} a tenu dans {heldTests} des {tests} tests, menés
 
 msgid "{control} is tested on this technique, which it does not declare, so the engine leaves these tests out. If {control} does act on it, declare the technique on {control}."
 msgstr "{control} est testé sur cette technique, qu'il ne déclare pas : le moteur écarte donc ces tests. Si {control} agit bien sur elle, déclarez la technique sur {control}."
+
+msgid "{controlExternalId} · {functionName}"
+msgstr "{controlExternalId} · {functionName}"
 
 msgid "{count, plural, one {# active filter} other {# active filters}}"
 msgstr "{count, plural, one {# filtre actif} other {# filtres actifs}}"
@@ -1006,6 +1012,9 @@ msgstr "{held} résultats de détection sur {total} ont détecté l'attaque"
 msgid "{held} prevention results out of {total} blocked the attack"
 msgstr "{held} résultats de prévention sur {total} ont bloqué l'attaque"
 
+msgid "{heldTests} <0>of {tests}</0>"
+msgstr "{heldTests} <0>sur {tests}</0>"
+
 msgid "{heldTests} of {tests}"
 msgstr "{heldTests} sur {tests}"
 
@@ -1186,8 +1195,14 @@ msgstr "{mirroredObjectCount} objets importés pour le moment"
 msgid "{misconfiguration} on {assetName}"
 msgstr "{misconfiguration} sur {assetName}"
 
+msgid "{missed, plural, one {# test not detected, last test {on}} other {# tests not detected, last test {on}}}"
+msgstr "{missed, plural, one {# test non détecté, dernier test le {on}} other {# tests non détectés, dernier test le {on}}}"
+
 msgid "{missed, plural, one {# test not detected} other {# tests not detected}}"
 msgstr "{missed, plural, one {# test non détecté} other {# tests non détectés}}"
+
+msgid "{missed, plural, one {# test not prevented, last test {on}} other {# tests not prevented, last test {on}}}"
+msgstr "{missed, plural, one {# test non bloqué, dernier test le {on}} other {# tests non bloqués, dernier test le {on}}}"
 
 msgid "{missed, plural, one {# test not prevented} other {# tests not prevented}}"
 msgstr "{missed, plural, one {# test non bloqué} other {# tests non bloqués}}"
@@ -1632,6 +1647,9 @@ msgstr "{technique} sur les actifs de type {family} n'est plus contestée par au
 
 msgid "{technique} on {family} assets is now contested by a control of the estate"
 msgstr "{technique} sur les actifs de type {family} est désormais contestée par un contrôle du parc"
+
+msgid "{tested} <0>of {credited, plural, one {# technique} other {# techniques}}</0>"
+msgstr "{tested} <0>sur {credited, plural, one {# technique} other {# techniques}}</0>"
 
 msgid "{testedCount} tested of {totalCount}"
 msgstr "{testedCount} testés sur {totalCount}"
@@ -4018,6 +4036,9 @@ msgstr "Les ressources métier sont des données de référence de la plateforme
 msgid "By"
 msgstr "Par"
 
+msgid "By asset"
+msgstr "Par actif"
+
 msgid "By detecting it"
 msgstr "En la détectant"
 
@@ -4345,6 +4366,9 @@ msgstr "Résorption de {perWeekLabel} / semaine"
 
 msgid "Click for the calculation"
 msgstr "Cliquer pour le détail du calcul"
+
+msgid "Click for the procedures, the assets and the calculation"
+msgstr "Cliquer pour les procédures, les actifs et le calcul"
 
 msgid "Click for what was tested"
 msgstr "Cliquer pour le détail des tests"
@@ -8193,6 +8217,9 @@ msgstr "Dernière synchronisation"
 msgid "Last test"
 msgstr "Dernier test"
 
+msgid "Last test {on}"
+msgstr "Dernier test le {on}"
+
 msgid "Last update"
 msgstr "Dernière mise à jour"
 
@@ -9413,6 +9440,9 @@ msgstr "Aucun actif ne correspond."
 msgid "No asset synchronised from OpenAEV matches"
 msgstr "Aucun actif synchronisé depuis OpenAEV ne correspond"
 
+msgid "No asset was tested on this technique."
+msgstr "Aucun actif n'a été testé sur cette technique."
+
 msgid "No asset with active findings."
 msgstr "Aucun actif avec des findings actifs."
 
@@ -9830,6 +9860,18 @@ msgstr "Aucune nouvelle notification"
 msgid "No one found"
 msgstr "Aucune personne trouvée"
 
+msgid "No open test of this control reached this technique."
+msgstr "Aucun test ouvert de ce contrôle n'a porté sur cette technique."
+
+msgid "No open test of this control's detection reached an asset."
+msgstr "Aucun test ouvert de la détection de ce contrôle n'a porté sur un actif."
+
+msgid "No open test of this control's prevention reached an asset."
+msgstr "Aucun test ouvert de la prévention de ce contrôle n'a porté sur un actif."
+
+msgid "No open test reached this function."
+msgstr "Aucun test ouvert n'a porté sur cette fonction."
+
 msgid "No OpenAEV test has reached one of your assets yet."
 msgstr "Aucun test OpenAEV n’a encore atteint l’un de vos actifs."
 
@@ -10099,6 +10141,9 @@ msgstr "Aucune technique résolue pour cette CVE"
 
 msgid "No techniques found"
 msgstr "Aucune technique trouvée"
+
+msgid "No test"
+msgstr "Aucun test"
 
 msgid "No test has reported on this check yet."
 msgstr "Aucun test n'a encore porté sur cette vérification."
@@ -10867,6 +10912,9 @@ msgstr "Ouvrir le périmètre de risque"
 
 msgid "Open the rule"
 msgstr "Ouvrir la règle"
+
+msgid "Open the technique"
+msgstr "Ouvrir la technique"
 
 msgid "Open the test in OpenAEV"
 msgstr "Ouvrir le test dans OpenAEV"
@@ -11812,6 +11860,9 @@ msgstr "probablement vrai (60)"
 
 msgid "Procedure"
 msgstr "Procédure"
+
+msgid "Procedures"
+msgstr "Procédures"
 
 msgid "Processed"
 msgstr "Traités"
@@ -14393,6 +14444,9 @@ msgstr "Succès"
 msgid "Success rate"
 msgstr "Taux de réussite"
 
+msgid "Success rate {rate}, every open test on every asset counted once"
+msgstr "Taux de réussite {rate}, chaque test ouvert sur chaque actif compté une fois"
+
 msgid "Success rate changes, use the arrow keys to move between them"
 msgstr "Changements du taux de réussite, les flèches passent de l'un à l'autre"
 
@@ -14678,6 +14732,12 @@ msgstr "Techniques exécutées"
 msgid "Techniques scored"
 msgstr "Techniques évaluées"
 
+msgid "Techniques tested"
+msgstr "Techniques testées"
+
+msgid "Techniques tested / credited"
+msgstr "Techniques testées / créditées"
+
 msgid "Techniques your defenses missed"
 msgstr "Techniques que vos défenses ont manquées"
 
@@ -14798,6 +14858,9 @@ msgstr "Tests"
 msgid "Tests {rate}"
 msgstr "Tests {rate}"
 
+msgid "Tests by asset"
+msgstr "Tests par actif"
+
 msgid "Tests detected"
 msgstr "Tests détectés"
 
@@ -14815,6 +14878,9 @@ msgstr "La catégorie {categoryLabel} ne porte pas cette technique : ses résult
 
 msgid "The {listed} most recent are listed."
 msgstr "Les {listed} plus récents sont listés."
+
+msgid "The {shown} findings where a test got through first, of {total}."
+msgstr "Les {shown} findings où un test est passé en premier, sur {total}."
 
 msgid "The {shown} most recent changes of {total}."
 msgstr "Les {shown} changements les plus récents sur {total}."
@@ -15639,6 +15705,9 @@ msgstr "Le test n'a pas pu trancher : le finding est indéterminé, à vérifier
 
 msgid "The test's attacks"
 msgstr "Les attaques du test"
+
+msgid "The tests of this technique could not be read. Close the drawer and open it again to try again."
+msgstr "Les tests de cette technique n'ont pas pu être lus. Fermez le tiroir et rouvrez-le pour réessayer."
 
 msgid "The third party's endpoints are theirs to fix, not yours. Each gain is the annual loss the scenario would lose if the third party fixed every one of its endpoints failing the post-quantum TLS check. The request lists those endpoints and their defects, without any figure of yours, to paste in an email."
 msgstr "Les points d'accès du tiers sont à lui de corriger, pas à vous. Chaque gain est la perte annuelle que le scénario perdrait si le tiers corrigeait chacun de ses points d'accès en échec au contrôle TLS post-quantique. La demande liste ces points d'accès et leurs défauts, sans aucun de vos chiffres, à coller dans un e-mail."
