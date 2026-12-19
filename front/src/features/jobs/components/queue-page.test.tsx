@@ -213,8 +213,13 @@ describe('QueuePage', () => {
         payload: `{"riskScenarioId":"${RISK_SCENARIO_ID}"}`,
       }),
     ];
-    renderQueuePage(runningRowWithReference);
+    const { calls } = renderQueuePage(runningRowWithReference);
 
+    // The name is fetched only once the runs have loaded: wait for its lookup to be asked first, so
+    // the wait for the name below does not also pay for the page's mount and the queue's round trip.
+    await waitFor(() => {
+      expect(calls.some((call) => call.path === 'riskScenarios.getNamesByIds')).toBe(true);
+    });
     const nameElement = await screen.findByText(RISK_SCENARIO_NAME);
     expect(nameElement.tagName).toBe('A');
   });
