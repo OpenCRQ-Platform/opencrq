@@ -33,7 +33,7 @@ import type { DedupeAsset } from './dedupe-plan';
 import type { ObservationAnswer, ObservationMessage, SentAsset, ValidObservationClosing, ValidObservationMessage } from './observation-message';
 import type { AssetHintMatch, NormalizedAssetHints } from './asset-hints';
 import type { FindingColumns } from './observation-finding';
-import type { ObservationActor } from './observation-journal';
+import type { ObservationActor, ObservationJournalValue } from './observation-journal';
 import type { StoredMetadataEntry } from './observation-metadata';
 import type { ObservationEffectRow, ObservationRuleEffectRow, ObservationStandardRow, ObservationTechniqueRow } from './observation-effects';
 import type { EventOrigin } from '../../security';
@@ -61,6 +61,7 @@ import { exposureOf, findingIsTest, observationResult, observationStatus } from 
 import { isClosingStatus, isObservationClosing, observationClosingSchema, parseObservationMessage } from './observation-message';
 import { latestObservation, observationEffect } from './observation-ordering';
 import { decodeObservationJournalValue, journalOfMessage, observationActorOf, personActor } from './observation-journal';
+import { sourceWordsOf } from './observation-wording';
 import { storedMetadataOf } from './observation-metadata';
 import { loggedVerdicts, supersedes } from './verdict-history';
 import { effectIdsOf, hasIgnoredEffects, observationEffectsOf, observationStandardsOf } from './observation-effects';
@@ -2986,10 +2987,21 @@ export const supportingAssetsService = defineService(
       return null;
     }
     const techniquesOf = Map.groupBy(techniques, (row) => row.assetEvidenceSourceId);
-    const metadataOf = Map.groupBy(await repo.findObservationMetadata(observations.map(({ id }) => id)), (entry) => entry.assetEvidenceSourceId);
-    const standardsOf = Map.groupBy(await repo.findObservationStandards(observations.map(({ id }) => id)), (entry) => entry.assetEvidenceSourceId);
+    const ids = observations.map(({ id }) => id);
+    const [metadata, standards, software, measures, cell] = await Promise.all([
+      repo.findObservationMetadata(ids),
+      repo.findObservationStandards(ids),
+      repo.findObservationSoftware(ids),
+      repo.findObservationMeasures(ids),
+      repo.findAttackCell(evidence.definitionId),
+    ]);
+    const metadataOf = Map.groupBy(metadata, (entry) => entry.assetEvidenceSourceId);
+    const standardsOf = Map.groupBy(standards, (entry) => entry.assetEvidenceSourceId);
+    const softwareOf = Map.groupBy(software, (entry) => entry.assetEvidenceSourceId);
+    const measuresOf = Map.groupBy(measures, (entry) => entry.assetEvidenceSourceId);
     return {
       findingKind: evidence.definitionKind,
+      attackCell: cell ?? null,
       observations: observations.map((observation) => ({
         id: observation.id,
         origin: observation.origin,
@@ -3002,12 +3014,25 @@ export const supportingAssetsService = defineService(
         observedAt: observation.observedAt,
         evaluatedAt: observation.evaluatedAt,
         firstSeenAt: observation.firstSeenAt ?? observation.observedAt,
+        lastReceivedAt: observation.lastReportedAt,
         sourceFindingId: observation.sourceFindingId,
         link: observation.link,
         campaign: observation.campaignName ?? observation.campaignId,
         tags: observation.tags ?? [],
         techniques: (techniquesOf.get(observation.id) ?? []).map(({ techniqueExternalId, role }) => ({ techniqueExternalId, role })),
         standards: (standardsOf.get(observation.id) ?? []).map(({ name, standardId, version }) => ({ name, id: standardId, version })),
+        evidence: sourceWordsOf(observation.reason),
+        description: observation.reportedDescription,
+        reportedSeverity: observation.reportedSeverity,
+        severityLevel: observation.severityLevel,
+        cvssScore: observation.cvssScore,
+        remediation: observation.remediation,
+        cweIds: observation.reportedCweIds ?? [],
+        installedVersion: observation.installedVersion,
+        fixedVersion: observation.fixedVersion,
+        fixAvailable: observation.fixAvailable,
+        software: (softwareOf.get(observation.id) ?? []).map(({ vendor, name, version }) => ({ vendor, name, version })),
+        checks: (measuresOf.get(observation.id) ?? []).map(({ controlId, controlExternalId, controlName, reach }) => ({ controlId, controlExternalId, controlName, reach })),
       })),
     };
   },
@@ -3015,17 +3040,29 @@ export const supportingAssetsService = defineService(
   listEvidenceRuns: ({ repo }, params: { evidenceId: string, limit: number }) => repo.findEvidenceRuns(params),
 
   /** Null when the reader may not see the observation's finding. */
-  listObservationJournal: async ({ repo }, params: { observationId: string, page: number, limit: number }) => {
-    const read = await repo.findObservationJournalPage({ observationId: params.observationId, limit: params.limit, offset: (params.page - 1) * params.limit });
+  listObservationJournal: async ({ repo }, params: { observationId: string, page: number, limit: number, newestFirst?: boolean }) => {
+    const read = await repo.findObservationJournalPage({ observationId: params.observationId, limit: params.limit, offset: (params.page - 1) * params.limit, newestFirst: params.newestFirst });
     if (read === undefined) {
       return null;
     }
+    const lines = read.rows.map(({ oldValue, newValue, ...line }) => ({
+      ...line,
+      before: decodeObservationJournalValue(oldValue),
+      after: decodeObservationJournalValue(newValue),
+    }));
+    const controlIdOf = (value: ObservationJournalValue): Array<string> =>
+      (value !== null && typeof value === 'object' && !Array.isArray(value) && typeof value.capabilityId === 'string' ? [value.capabilityId] : []);
+    const controls = new Map((await repo.findControlLabels([...new Set(lines.flatMap((line) => (line.field === 'effects' ? [...controlIdOf(line.before), ...controlIdOf(line.after)] : [])))]))
+      .map((control) => [control.id, control]));
+    // An effect names its control by id, which no screen can show.
+    const named = (value: ObservationJournalValue): ObservationJournalValue => {
+      const control = controlIdOf(value).map((id) => controls.get(id)).at(0);
+      return control === undefined || value === null || typeof value !== 'object' || Array.isArray(value)
+        ? value
+        : { ...value, controlExternalId: control.externalId, controlName: control.name };
+    };
     return {
-      items: read.rows.map(({ oldValue, newValue, ...line }) => ({
-        ...line,
-        before: decodeObservationJournalValue(oldValue),
-        after: decodeObservationJournalValue(newValue),
-      })),
+      items: lines.map((line) => (line.field === 'effects' ? { ...line, before: named(line.before), after: named(line.after) } : line)),
       total: read.total,
       page: params.page,
       limit: params.limit,

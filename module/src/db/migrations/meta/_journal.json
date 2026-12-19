@@ -671,6 +671,13 @@
       "when": 1797631774588,
       "tag": "0095_rules_are_their_conditions",
       "breakpoints": true
+    },
+    {
+      "idx": 96,
+      "version": "7",
+      "when": 1797637285764,
+      "tag": "0096_a_description_change_is_journaled",
+      "breakpoints": true
     }
   ],
   "version": "7",

@@ -189,6 +189,19 @@ describe('The journal of what an observation said', () => {
       expect(await journalOf(observation.id)).toHaveLength(1);
     });
 
+    it('should write a line when the source rewords the description of what it saw', async () => {
+      const described = (observedAt: Date, description: string): ObservationMessage =>
+        ({ ...cveMessage({ id: 'vuln-1', assetId, observedAt, cve: CVE_ID }), subject: { code: CVE_ID, description } });
+      await send(described(at(1), 'xz 5.6.0 carries a backdoor.'));
+      await send(described(at(2), 'xz 5.6.0 and 5.6.1 carry a backdoor.'));
+      const observation = await observationOf('vuln-1');
+
+      expect((await journalOf(observation.id)).map(({ field, oldValue, newValue }) => [field, decodeObservationJournalValue(oldValue), decodeObservationJournalValue(newValue)])).toEqual([
+        [null, null, null],
+        ['reported_description', 'xz 5.6.0 carries a backdoor.', 'xz 5.6.0 and 5.6.1 carry a backdoor.'],
+      ]);
+    });
+
     it('should refuse a message under an origin naming neither a person nor a service account, writing nothing', async () => {
       const jobOrigin: EventOrigin = { type: 'job', tenantId, jobKind: 'openaev-findings-sync', interactive: false };
 
@@ -611,6 +624,23 @@ describe('The journal of what an observation said', () => {
       })));
       expect(items.find((item) => item.field === 'cvss_score' && item.before === 7.5)?.after).toBe(9.8);
       expect(items.every((item) => item.serviceAccountId === serviceAccountId && item.serviceAccountName === 'openaev bot' && item.userId === null && item.userName === null)).toBe(true);
+    });
+
+    it('should give the newest line first when asked, and name the control of an effect', async () => {
+      const declared = (observedAt: Date, reach: number) =>
+        ({ ...tlsPqcMessage({ id: 'test-1', assetId, observedAt, kind: 'no_tls13', port: null, failed: true }), effects: undefined, compliance: { controls: [{ control: 'OSH', reach }] } });
+      await send(declared(at(1), 0.5));
+      await send(declared(at(2), 0.8));
+      const observation = await observationOf('test-1');
+      const [{ name: oshName }] = await db.select({ name: controlCapabilities.name }).from(controlCapabilities).where(eq(controlCapabilities.externalId, 'OSH'));
+
+      const newest = await services.withOrigin(adminOrigin).supportingAssets.listObservationJournal({ observationId: observation.id, page: 1, limit: 50, newestFirst: true });
+
+      expect(newest?.items.map(({ field }) => field)).toEqual(['effects', 'effects', null]);
+      expect(newest?.items.slice(0, 2).map(({ before, after }) => before ?? after)).toEqual(expect.arrayContaining([
+        expect.objectContaining({ controlExternalId: 'OSH', controlName: oshName, reach: 0.5 }),
+        expect.objectContaining({ controlExternalId: 'OSH', controlName: oshName, reach: 0.8 }),
+      ]));
     });
 
     it('should name the person who entered a finding by hand', async () => {

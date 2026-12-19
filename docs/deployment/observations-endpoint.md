@@ -79,8 +79,11 @@ alone. A message older than the one the observation holds is answered `ignored` 
 it only moves two dates, the source's last report and, when it is earlier, the first sighting. A
 definition keeps what its first message said: a later message naming it otherwise changes nothing on
 it. An empty `tags` list is kept as no tags, and read back as none rather than as an empty list.
-`severity.level`, `severity.cvss` and `remediation` are kept and shown
-on no page yet. The finding's **Observations** tab lists each observation's campaign and tags.
+The finding's **Observations** tab lists each observation, and a row opens what it holds: its severity,
+`subject.description`, `evidence`, versions, software, `remediation`, tags, campaign, metadata, the cell or
+the controls it credits, and the history of what its messages changed, each line with the account that
+sent it. A change of `subject.description` is a line of that history. An `evidence` OpenCRQ's own
+connectors word themselves when their source gives none is not shown there.
 
 When an observation changes the state of its finding, the line it adds to the finding's history reads
 its `evidence` followed by `in campaign` and its `provenance.campaign.name`, or its `evidence` alone when

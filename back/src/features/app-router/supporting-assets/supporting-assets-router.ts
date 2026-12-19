@@ -20,6 +20,7 @@ import {
   EVIDENCE_SOURCE_ORIGIN_VALUES,
   EVIDENCE_STATES,
   EvidenceAlreadyExistsError,
+  EXPECTATION_FUNCTION_VALUES,
   EXPECTATION_TYPE_VALUES,
   FINDING_DEFINITION_DESCRIPTION_MAX_LENGTH,
   FINDING_DEFINITION_KIND_VALUES,
@@ -30,6 +31,7 @@ import {
   OBSERVATION_JOURNAL_FIELD_VALUES,
   OBSERVATION_METADATA_TYPES,
   OBSERVATION_RESULT_VALUES,
+  OBSERVATION_SEVERITY_LEVELS,
   OBSERVATION_STATUS_VALUES,
   observationJournalValueSchema,
   REPORTED_CWE_IDS_MAX,
@@ -714,6 +716,16 @@ export const supportingAssetsRouter = (procedure: TenantProcedure, securityProce
     .input(z.object({ evidenceId: z.uuid() }))
     .output(z.object({
       findingKind: z.enum(FINDING_DEFINITION_KIND_VALUES),
+      /** The cell an attack is recognized by, null on any other kind; each level below the control set only under the one above it. */
+      attackCell: z.object({
+        controlId: z.uuid().nullable(),
+        controlExternalId: z.string().nullable(),
+        controlName: z.string().nullable(),
+        function: z.enum(EXPECTATION_FUNCTION_VALUES).nullable(),
+        techniqueExternalId: z.string().nullable(),
+        techniqueName: z.string().nullable(),
+        procedureName: z.string().nullable(),
+      }).nullable(),
       observations: z.array(z.object({
         id: z.uuid(),
         origin: z.enum(EVIDENCE_SOURCE_ORIGIN_VALUES),
@@ -743,6 +755,23 @@ export const supportingAssetsRouter = (procedure: TenantProcedure, securityProce
         techniques: z.array(z.object({ techniqueExternalId: z.string(), role: z.enum(TECHNIQUE_ROLE_VALUES) })),
         /** The recommendations of a standard a compliance check says it covers. */
         standards: z.array(z.object({ name: z.string(), id: z.string(), version: z.string().nullable() })),
+        /** When OpenCRQ first and last received it from its source. */
+        firstReceivedAt: z.date(),
+        lastReceivedAt: z.date(),
+        /** The source's own wording of what it saw, null when OpenCRQ worded it. */
+        evidence: z.string().nullable(),
+        description: z.string().nullable(),
+        reportedSeverity: z.string().nullable(),
+        severityLevel: z.enum(OBSERVATION_SEVERITY_LEVELS).nullable(),
+        cvssScore: z.number().nullable(),
+        remediation: z.string().nullable(),
+        cweIds: z.array(z.string()),
+        installedVersion: z.string().nullable(),
+        fixedVersion: z.string().nullable(),
+        fixAvailable: z.boolean().nullable(),
+        software: z.array(z.object({ vendor: z.string().nullable(), name: z.string(), version: z.string() })),
+        /** The controls and layers a pass of this observation credits, for the share of the asset each reaches. */
+        checks: z.array(z.object({ controlId: z.uuid(), controlExternalId: z.string(), controlName: z.string(), reach: z.number().nullable() })),
       })),
     }).nullable())
     .query(async ({ input, ctx: { services, origin } }) => {
@@ -759,6 +788,7 @@ export const supportingAssetsRouter = (procedure: TenantProcedure, securityProce
         ...read,
         observations: read.observations.map(({ firstSeenAt, ...observation }) => ({
           ...observation,
+          firstReceivedAt: firstSeenAt,
           // A manual observation is no test, and a retired one no longer counts.
           staleTest: observation.origin === 'manual' || observation.status !== 'open'
             ? null
@@ -781,11 +811,11 @@ export const supportingAssetsRouter = (procedure: TenantProcedure, securityProce
     .query(({ input, ctx: { services, origin } }) =>
       services.withOrigin(origin).supportingAssets.listEvidenceRuns(input)),
 
-  /** What an observation said, a line per change, oldest first; null when the reader may not see its finding. */
-  // eslint-disable-next-line app/no-unused-router-endpoint -- read through the API alone until a screen shows the journal
+  /** What an observation said, a line per change, oldest first unless `newestFirst`; null when the reader may not see its finding. */
   listObservationJournal: procedure
     .input(z.object({
       observationId: z.uuid(),
+      newestFirst: z.boolean().default(false),
       page: z.number().int().min(1).default(1),
       limit: z.number().int().min(1).max(MAX_PAGE_LIMIT).default(DEFAULT_PAGE_LIMIT),
     }))

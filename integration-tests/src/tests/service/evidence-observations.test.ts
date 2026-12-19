@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { EventOrigin } from '@app/module';
-import { assetEvidence, assetEvidenceSourceEffects, assetEvidenceSourceMetadata, assetEvidenceSources, assetEvidenceSourceSoftware, cve, findingDefinitions, findingSourceRegistrations, integrationSettings, portMetadata, users } from '@app/module';
+import { assetEvidence, assetEvidenceSourceEffects, assetEvidenceSourceMetadata, assetEvidenceSources, assetEvidenceSourceSoftware, cve, findingDefinitions, findingSourceRegistrations, integrationSettings, openaevPlatformTypeControls, portMetadata, tlsPqcCheckDeclaration, users } from '@app/module';
 import { and, asc, eq, sql } from 'drizzle-orm';
 import { uuidv7 } from 'uuidv7';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -319,6 +319,65 @@ describe('evidence observations', () => {
         findingKind: 'compliance_check',
         observations: [{ source: 'openaev', subSource: 'tls-pqc', scope: 'web-01', metadata: [{ label: 'Port', value: '443', type: 'number' }], result: 'fail', status: 'open' }],
       });
+    });
+
+    it('reads what a source sent, its own words only, with when OpenCRQ first and last received it', async () => {
+      const said = (observedAt: Date, evidence: string, id: string) => ({
+        ...cveMessage({
+          id, assetId, observedAt, cve: CVE_ID, evidence,
+          severity: { level: 'high' as const, reported: 'HIGH', cvss: 8.1 },
+          versions: { installed: '5.6.0', fixed: '5.6.2', fixAvailable: true },
+          software: [{ vendor: 'Tukaani', name: 'xz', version: '5.6.0' }],
+        }),
+        subject: { code: CVE_ID, description: 'xz 5.6.0 carries a backdoor.', cwe: ['CWE-506'] },
+        remediation: 'Upgrade xz.',
+      });
+      await fileObservations(services.withOrigin(defender.origin), defender.id, [said(new Date('2026-11-02T10:00:00Z'), 'Seen in /usr/lib/liblzma.so.5', 'own-words')]);
+      await fileObservations(services.withOrigin(defender.origin), defender.id, [said(new Date('2026-11-03T10:00:00Z'), 'Reported by Microsoft Defender', 'worded')]);
+
+      const read = await services.withOrigin(adminOrigin).supportingAssets.listEvidenceObservations(await cveFindingId());
+      const byId = new Map(read?.observations.map((observation) => [observation.sourceFindingId, observation]));
+      expect(byId.get('own-words')).toMatchObject({
+        evidence: 'Seen in /usr/lib/liblzma.so.5',
+        description: 'xz 5.6.0 carries a backdoor.',
+        reportedSeverity: 'HIGH',
+        severityLevel: 'high',
+        cvssScore: 8.1,
+        remediation: 'Upgrade xz.',
+        cweIds: ['CWE-506'],
+        installedVersion: '5.6.0',
+        fixedVersion: '5.6.2',
+        fixAvailable: true,
+        software: [{ vendor: 'Tukaani', name: 'xz', version: '5.6.0' }],
+        checks: [],
+        firstSeenAt: new Date('2026-11-02T10:00:00Z'),
+      });
+      expect(byId.get('own-words')?.lastReceivedAt).toBeInstanceOf(Date);
+      expect(byId.get('worded')?.evidence).toBeNull();
+      expect(read?.attackCell).toBeNull();
+    });
+
+    it('reads an attack by the cell it tests', async () => {
+      await techniqueReport(true, new Date('2026-11-02T10:00:00Z'));
+      const [{ id }] = await db.select({ id: assetEvidence.id }).from(assetEvidence).where(eq(assetEvidence.tenantId, tenantId));
+      const [control] = openaevPlatformTypeControls('EDR');
+
+      const read = await services.withOrigin(adminOrigin).supportingAssets.listEvidenceObservations(id);
+
+      expect(read?.findingKind).toBe('attack_simulation');
+      expect(read?.attackCell).toMatchObject({ controlExternalId: control, function: 'prevent', techniqueExternalId: TECHNIQUE, procedureName: null });
+    });
+
+    it('reads the controls a compliance check credits on a pass, each with its reach', async () => {
+      await tlsPqcReport(new Date('2026-11-02T10:00:00Z'));
+      const [{ id }] = await db.select({ id: assetEvidence.id }).from(assetEvidence).where(eq(assetEvidence.tenantId, tenantId));
+      const declared = tlsPqcCheckDeclaration('no_tls13').compliance?.controls ?? [];
+
+      const read = await services.withOrigin(adminOrigin).supportingAssets.listEvidenceObservations(id);
+
+      expect(declared.length).toBeGreaterThan(0);
+      expect(read?.observations[0].checks.map(({ controlExternalId, reach }) => ({ control: controlExternalId, reach })).toSorted((a, b) => a.control.localeCompare(b.control)))
+        .toEqual(declared.map(({ control, reach }) => ({ control, reach: reach ?? null })).toSorted((a, b) => a.control.localeCompare(b.control)));
     });
 
     it('reads nothing of a finding that does not exist', async () => {

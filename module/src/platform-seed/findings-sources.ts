@@ -1,9 +1,11 @@
 import type { ExpectationType, TlsPqcCheckKind } from '../modules/supporting-assets/constants';
 import type { FindingsSource } from '../modules/supporting-assets/findings-source';
+import type { TestVerdict } from '../modules/supporting-assets/observation-wording';
 import { openaevPlatformTypeControls } from '../modules/openaev-connector/platform-type-controls';
 import { TESTED_MISCONFIGURATION_CHECK, TLS_PQC_CHECK_CODES, TLS_PQC_CHECK_NAMES } from '../modules/supporting-assets/constants';
 import { OBSERVATION_MESSAGE_VERSION } from '../modules/supporting-assets/observation-message';
 import { portMetadata } from '../modules/supporting-assets/observation-metadata';
+import { REPORTED_BY_DEFENDER, testVerdictWording } from '../modules/supporting-assets/observation-wording';
 import { tlsPqcCheckDeclaration } from '../modules/supporting-assets/openaev-effects';
 
 /** One walk of the seeded Microsoft Defender over its devices: every CVE still open on each, observed when the device was last seen. */
@@ -19,11 +21,11 @@ export const seededDefenderMessages: FindingsSource<{
   subject: { code: finding.cve },
   status: 'open',
   provenance: { link: finding.deviceId },
-  evidence: 'Reported by Microsoft Defender',
+  evidence: REPORTED_BY_DEFENDER,
 }));
 
 const TESTED_FUNCTIONS: Readonly<Record<ExpectationType, 'prevent' | 'detect'>> = { prevention: 'prevent', detection: 'detect' };
-const VERDICTS: Readonly<Record<ExpectationType, { failed: string, passed: string }>> = {
+const VERDICTS: Readonly<Record<ExpectationType, { failed: TestVerdict, passed: TestVerdict }>> = {
   prevention: { failed: 'Not prevented', passed: 'Prevented' },
   detection: { failed: 'Not detected', passed: 'Detected' },
 };
@@ -54,7 +56,7 @@ export const seededTechniqueTestMessages: FindingsSource<ReadonlyArray<{
     result: test.failed ? 'fail' as const : 'pass' as const,
     status: 'open' as const,
     provenance: { campaign: { id: test.scenario.id, name: test.scenario.name } },
-    evidence: `${verdict} by ${test.securityPlatformType}`,
+    evidence: testVerdictWording(verdict, test.securityPlatformType),
   }));
 });
 

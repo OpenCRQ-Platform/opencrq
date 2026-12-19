@@ -4751,6 +4751,9 @@ msgstr "Controls fed"
 msgid "Controls fed · {count}"
 msgstr "Controls fed · {count}"
 
+msgid "Controls it checks"
+msgstr "Controls it checks"
+
 msgid "controls let through"
 msgstr "controls let through"
 
@@ -5101,6 +5104,10 @@ msgstr "critical"
 msgid "Critical"
 msgstr "Critical"
 
+msgctxt "reported severity"
+msgid "Critical"
+msgstr "Critical"
+
 msgctxt "XTM One CTEM case priority"
 msgid "Critical"
 msgstr "Critical"
@@ -5253,8 +5260,14 @@ msgstr "CVEs to sync"
 msgid "CVSS"
 msgstr "CVSS"
 
+msgid "CVSS {cvss}"
+msgstr "CVSS {cvss}"
+
 msgid "CVSS base"
 msgstr "CVSS base"
+
+msgid "CVSS score"
+msgstr "CVSS score"
 
 msgid "CVSS vector"
 msgstr "CVSS vector"
@@ -5646,6 +5659,10 @@ msgstr "Detected by {detectedBy}"
 msgid "Detected, {rate} success rate"
 msgstr "Detected, {rate} success rate"
 
+msgid "Detection"
+msgstr "Detection"
+
+msgctxt "tested function"
 msgid "Detection"
 msgstr "Detection"
 
@@ -6379,6 +6396,9 @@ msgstr "Everything this job reads and writes is recorded, so the recompute dispa
 msgid "Evicted in time"
 msgstr "Evicted in time"
 
+msgid "Evidence"
+msgstr "Evidence"
+
 msgid "Evolution"
 msgstr "Evolution"
 
@@ -6919,6 +6939,13 @@ msgstr "First posture: {score}."
 msgid "First posture. Worst finding: {name}, exploitability {exploitability}."
 msgstr "First posture. Worst finding: {name}, exploitability {exploitability}."
 
+msgid "First received"
+msgstr "First received"
+
+msgctxt "observation history"
+msgid "First received"
+msgstr "First received"
+
 msgid "First reported by {name}."
 msgstr "First reported by {name}."
 
@@ -6961,6 +6988,9 @@ msgstr "Fiscal year start"
 msgid "Fix"
 msgstr "Fix"
 
+msgid "Fix available"
+msgstr "Fix available"
+
 msgid "Fix gain"
 msgstr "Fix gain"
 
@@ -6973,6 +7003,9 @@ msgstr "Fix your failing assets"
 msgctxt "observation status"
 msgid "Fixed"
 msgstr "Fixed"
+
+msgid "Fixed version"
+msgstr "Fixed version"
 
 msgid "Fixed when the scenario was created: the timing assumptions and the threat intelligence attached to this scenario are derived from it."
 msgstr "Fixed when the scenario was created: the timing assumptions and the threat intelligence attached to this scenario are derived from it."
@@ -7348,6 +7381,10 @@ msgstr "high"
 msgid "High"
 msgstr "High"
 
+msgctxt "reported severity"
+msgid "High"
+msgstr "High"
+
 msgctxt "XTM One CTEM case priority"
 msgid "High"
 msgstr "High"
@@ -7695,6 +7732,10 @@ msgstr "Inferred"
 msgid "Inferred by OpenCTI"
 msgstr "Inferred by OpenCTI"
 
+msgctxt "reported severity"
+msgid "Info"
+msgstr "Info"
+
 msgid "Information"
 msgstr "Information"
 
@@ -7742,6 +7783,9 @@ msgstr "Install the license in XTM One"
 
 msgid "Installed on this instance"
 msgstr "Installed on this instance"
+
+msgid "Installed version"
+msgstr "Installed version"
 
 msgid "Installed vulnerable software"
 msgstr "Installed vulnerable software"
@@ -8116,6 +8160,9 @@ msgstr "Last observation"
 msgid "Last read {lastRead}"
 msgstr "Last read {lastRead}"
 
+msgid "Last received"
+msgstr "Last received"
+
 msgid "Last reported"
 msgstr "Last reported"
 
@@ -8472,6 +8519,10 @@ msgctxt "severity of findings, in a sentence"
 msgid "low"
 msgstr "low"
 
+msgid "Low"
+msgstr "Low"
+
+msgctxt "reported severity"
 msgid "Low"
 msgstr "Low"
 
@@ -8840,6 +8891,10 @@ msgctxt "severity of findings, in a sentence"
 msgid "medium"
 msgstr "medium"
 
+msgid "Medium"
+msgstr "Medium"
+
+msgctxt "reported severity"
 msgid "Medium"
 msgstr "Medium"
 
@@ -10525,6 +10580,9 @@ msgstr "Objective"
 msgid "Objects"
 msgstr "Objects"
 
+msgid "Observation"
+msgstr "Observation"
+
 msgid "Observation message reference"
 msgstr "Observation message reference"
 
@@ -10737,6 +10795,9 @@ msgstr "Open for more than {days} days"
 
 msgid "Open in {name}"
 msgstr "Open in {name}"
+
+msgid "Open in {tool}"
+msgstr "Open in {tool}"
 
 msgid "Open in ATT&CK"
 msgstr "Open in ATT&CK"
@@ -11602,6 +11663,10 @@ msgstr "Prevented, {rate} success rate"
 msgid "Prevention"
 msgstr "Prevention"
 
+msgctxt "tested function"
+msgid "Prevention"
+msgstr "Prevention"
+
 msgid "Prevention expected: no test has spoken yet"
 msgstr "Prevention expected: no test has spoken yet"
 
@@ -11744,6 +11809,9 @@ msgstr "Probability that the year's loss exceeds each amount: {atReference}, {wi
 
 msgid "probably true (60)"
 msgstr "probably true (60)"
+
+msgid "Procedure"
+msgstr "Procedure"
 
 msgid "Processed"
 msgstr "Processed"
@@ -12068,6 +12136,9 @@ msgstr "reads"
 msgid "Reads / renders"
 msgstr "Reads / renders"
 
+msgid "Reads installed versions"
+msgstr "Reads installed versions"
+
 msgid "Ready"
 msgstr "Ready"
 
@@ -12389,6 +12460,9 @@ msgstr "Reported by {connector}"
 
 msgid "Reported on"
 msgstr "Reported on"
+
+msgid "Reported severity"
+msgstr "Reported severity"
 
 msgid "Reported weakness"
 msgstr "Reported weakness"
@@ -13724,6 +13798,9 @@ msgstr "Settings"
 msgid "Severity"
 msgstr "Severity"
 
+msgid "Severity level"
+msgstr "Severity level"
+
 msgid "Share"
 msgstr "Share"
 
@@ -13935,6 +14012,9 @@ msgstr "SOAP or other HTTP service"
 
 msgid "SOAR"
 msgstr "SOAR"
+
+msgid "Software"
+msgstr "Software"
 
 msgid "Software package"
 msgstr "Software package"
@@ -14468,6 +14548,10 @@ msgstr "Tags merged successfully."
 msgid "Tags reported by a connector aren't shown here — they follow their own sync and can't be edited by hand."
 msgstr "Tags reported by a connector aren't shown here — they follow their own sync and can't be edited by hand."
 
+msgctxt "observation history"
+msgid "Taken over"
+msgstr "Taken over"
+
 msgid "Taken: another connector of this tenant already uses it."
 msgstr "Taken: another connector of this tenant already uses it."
 
@@ -14731,6 +14815,9 @@ msgstr "The {categoryLabel} category does not carry this technique: its OpenAEV 
 
 msgid "The {listed} most recent are listed."
 msgstr "The {listed} most recent are listed."
+
+msgid "The {shown} most recent changes of {total}."
+msgstr "The {shown} most recent changes of {total}."
 
 msgid "The accumulator's gain is a chosen constant, not a fitted one, and zero gain is its exact road back. The run re-evaluates the scenario at zero gain so the choice is measured against something."
 msgstr "The accumulator's gain is a chosen constant, not a fitted one, and zero gain is its exact road back. The run re-evaluates the scenario at zero gain so the choice is measured against something."
@@ -17158,6 +17245,9 @@ msgstr "What the range covers"
 
 msgid "What the risk tolerance is"
 msgstr "What the risk tolerance is"
+
+msgid "What the source says"
+msgstr "What the source says"
 
 msgid "What the sources of these findings say about them from now on no longer counts. The rules that target them decide alone."
 msgstr "What the sources of these findings say about them from now on no longer counts. The rules that target them decide alone."
