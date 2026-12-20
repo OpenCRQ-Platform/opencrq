@@ -79,7 +79,7 @@
     "@lingui/vite-plugin": "6.13.0",
     "@rolldown/plugin-babel": "0.3.2",
     "@tailwindcss/vite": "4.3.5",
-    "@tanstack/devtools-vite": "0.8.7",
+    "@tanstack/devtools-vite": "0.8.8",
     "@tanstack/router-plugin": "1.170.1",
     "@testing-library/dom": "10.4.2",
     "@testing-library/react": "16.3.3",

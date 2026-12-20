@@ -87,7 +87,7 @@ __metadata:
     "@radix-ui/react-slot": "npm:1.5.3"
     "@rolldown/plugin-babel": "npm:0.3.2"
     "@tailwindcss/vite": "npm:4.3.5"
-    "@tanstack/devtools-vite": "npm:0.8.7"
+    "@tanstack/devtools-vite": "npm:0.8.8"
     "@tanstack/react-db": "npm:0.5.12"
     "@tanstack/react-devtools": "npm:0.10.15"
     "@tanstack/react-query": "npm:5.108.7"
@@ -5288,9 +5288,9 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@tanstack/devtools-bundler-core@npm:0.1.4":
-  version: 0.1.4
-  resolution: "@tanstack/devtools-bundler-core@npm:0.1.4"
+"@tanstack/devtools-bundler-core@npm:0.1.5":
+  version: 0.1.5
+  resolution: "@tanstack/devtools-bundler-core@npm:0.1.5"
   dependencies:
     "@tanstack/devtools-client": "npm:0.0.8"
     "@tanstack/devtools-event-bus": "npm:0.4.3"
@@ -5299,7 +5299,7 @@ __metadata:
     magic-string: "npm:^0.30.0"
     oxc-parser: "npm:^0.120.0"
     picomatch: "npm:^4.0.5"
-  checksum: 10c0/c5f5df1f404ea92cde9742bcf199598670b59408f91916c7cb1dd682b79d1db58dbfb2decb350e7b65ebf6e3f4f10fe971d57b000e9ae8235e0e7134a1e86556
+  checksum: 10c0/6b22827c16e1ea85c28214ff4c1b26ee6c08007885aafd187387556db891f9222d69ecb75fcadab08d6abbbc667106d840df1813e02bbaebf3b45a3c4155f92c
   languageName: node
   linkType: hard
 
@@ -5328,17 +5328,17 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@tanstack/devtools-vite@npm:0.8.7":
-  version: 0.8.7
-  resolution: "@tanstack/devtools-vite@npm:0.8.7"
+"@tanstack/devtools-vite@npm:0.8.8":
+  version: 0.8.8
+  resolution: "@tanstack/devtools-vite@npm:0.8.8"
   dependencies:
-    "@tanstack/devtools-bundler-core": "npm:0.1.4"
+    "@tanstack/devtools-bundler-core": "npm:0.1.5"
     "@tanstack/devtools-client": "npm:0.0.8"
     "@tanstack/devtools-event-bus": "npm:0.4.3"
     chalk: "npm:^5.6.2"
   peerDependencies:
     vite: ^6.0.0 || ^7.0.0 || ^8.0.0
-  checksum: 10c0/ed972de740450ea2be8d3d2cc22f116619ffeb5653568ef340bc654b215559768ee30a9ad29c2c1a0f823755b1977cc93367378d2f8c3fc343c26feec340ccda
+  checksum: 10c0/e70e75b6f3583221e7973c36600c5878f159c2e4f42e3b45127c3c5a1f1607bd927cfc1d81c1967f5129cc6acda370f86044d7768c0bc362737313dad12316bd
   languageName: node
   linkType: hard
 
