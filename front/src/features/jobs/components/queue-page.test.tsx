@@ -215,8 +215,7 @@ describe('QueuePage', () => {
     ];
     const { calls } = renderQueuePage(runningRowWithReference);
 
-    // The name is fetched only once the runs have loaded: wait for its lookup to be asked first, so
-    // the wait for the name below does not also pay for the page's mount and the queue's round trip.
+    // The names are fetched only once the runs have loaded: wait for the lookup first, so the name's own wait does not also pay for the mount and the queue's round trip.
     await waitFor(() => {
       expect(calls.some((call) => call.path === 'riskScenarios.getNamesByIds')).toBe(true);
     });
