@@ -89,7 +89,7 @@ __metadata:
     "@tailwindcss/vite": "npm:4.3.5"
     "@tanstack/devtools-vite": "npm:0.8.7"
     "@tanstack/react-db": "npm:0.5.12"
-    "@tanstack/react-devtools": "npm:0.10.15"
+    "@tanstack/react-devtools": "npm:0.10.17"
     "@tanstack/react-query": "npm:5.108.8"
     "@tanstack/react-router": "npm:1.171.0"
     "@tanstack/react-router-devtools": "npm:1.167.5"
@@ -5582,16 +5582,16 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@tanstack/devtools@npm:0.17.0":
-  version: 0.17.0
-  resolution: "@tanstack/devtools@npm:0.17.0"
+"@tanstack/devtools@npm:0.17.2":
+  version: 0.17.2
+  resolution: "@tanstack/devtools@npm:0.17.2"
   dependencies:
     "@neodrag/core": "npm:3.0.0-next.11"
     "@tanstack/devtools-client": "npm:0.0.8"
     "@tanstack/devtools-event-bus": "npm:0.4.3"
     clsx: "npm:^2.1.1"
     goober: "npm:^2.1.16"
-  checksum: 10c0/f23a663f7d5630e6845033adf30577def0d0d71d2763990106b4afa55a5461fcc2d6a99d13849b8e42c5960d7c1a3acf0e4052cc9695ead8681684f51b61b006
+  checksum: 10c0/cb40c1046ba211149fd929b787578048ac3b2f36267cc1bcd64fd802b692bd76ada788a06298cc7b97cb07049120d3419359aa66b414b65423f34b59e9596e9f
   languageName: node
   linkType: hard
 
@@ -5627,17 +5627,17 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@tanstack/react-devtools@npm:0.10.15":
-  version: 0.10.15
-  resolution: "@tanstack/react-devtools@npm:0.10.15"
+"@tanstack/react-devtools@npm:0.10.17":
+  version: 0.10.17
+  resolution: "@tanstack/react-devtools@npm:0.10.17"
   dependencies:
-    "@tanstack/devtools": "npm:0.17.0"
+    "@tanstack/devtools": "npm:0.17.2"
   peerDependencies:
     "@types/react": ">=16.8"
     "@types/react-dom": ">=16.8"
     react: ">=16.8"
     react-dom: ">=16.8"
-  checksum: 10c0/d3b8844e0954d0d44032adcc0f4bf5d49035c23c5e504e27665640dbd72efde98b26e0b484bbdadac86b282a4b2623f3715c7dcbf6f057502f511b549a0a98a2
+  checksum: 10c0/dfdd6d6bf5e8b9ce182bde28461ccf5d91e9e89df94199e3dea2f4bbadeb7bd119ad5225d9066cf79f35a7cc1c9e2a695acf3115beead3f1ae0d975d692cad78
   languageName: node
   linkType: hard
 
