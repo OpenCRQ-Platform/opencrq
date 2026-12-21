@@ -6867,7 +6867,7 @@ __metadata:
     eslint: "npm:10.17.0"
     eslint-plugin-check-file: "npm:3.3.2"
     eslint-plugin-import-x: "npm:4.20.3"
-    eslint-plugin-lingui: "npm:0.17.0"
+    eslint-plugin-lingui: "npm:0.17.1"
     eslint-plugin-n: "npm:18.6.0"
     eslint-plugin-react: "npm:7.37.5"
     eslint-plugin-react-hooks: "npm:7.1.1"
@@ -8571,16 +8571,16 @@ __metadata:
   languageName: node
   linkType: hard
 
-"eslint-plugin-lingui@npm:0.17.0":
-  version: 0.17.0
-  resolution: "eslint-plugin-lingui@npm:0.17.0"
+"eslint-plugin-lingui@npm:0.17.1":
+  version: 0.17.1
+  resolution: "eslint-plugin-lingui@npm:0.17.1"
   dependencies:
     "@typescript-eslint/utils": "npm:^8.69.0"
     micromatch: "npm:^4.0.8"
   peerDependencies:
     eslint: ^8.37.0 || ^9 || ^10
     typescript: ^5.0.0 || ^6.0.0
-  checksum: 10c0/b7a669f674888344573566a57b05acb5b6f0c970423297294715ea4cd8c4742caff5881e4ce2c899ed0e5c21503b49d17efc230482b4cf322e629d0343fc83a9
+  checksum: 10c0/b351aad781ab03d151c076aa535a64455573d231aaf39f34e5f3f8b88383887b74adb8e8cb119ece85ef08a33dc04225bf3033f78dafe1d8c9f52c4a9111a2e8
   languageName: node
   linkType: hard
 
