@@ -1,6 +1,6 @@
 import nconf from 'nconf';
 import { afterEach, describe, expect, it } from 'vitest';
-import { dropEmptyEnvValue } from './config-env';
+import { envStoreOptions } from './config-env';
 import { configSchema } from './config-schema';
 
 const TENANT_ID = '01a043da-ff47-72c2-aaa4-7da56d85c83e';
@@ -16,7 +16,7 @@ const loadFromEnv = (env: Record<string, string>) => {
   const saved = { ...process.env };
   Object.assign(process.env, env);
   try {
-    store.env({ separator: '__', lowerCase: true, parseValues: true, transform: dropEmptyEnvValue });
+    store.env(envStoreOptions);
     // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion -- raw nconf output is untyped by construction
     return store.get() as Record<string, unknown>;
   } finally {
@@ -52,7 +52,7 @@ describe('environment variables set to an empty string', () => {
   });
 
   it('parse like absent variables for an optional URL', () => {
-    expect(parse({ APP__PUBLIC_URL: '', XTM__OPENAEV_URL: '' })).toEqual(parse({}));
+    expect(parse({ [`CONNECTORS__OPENCTI__${TENANT_ID}__URL`]: '' })).toEqual(parse({}));
   });
 
   it('parse like absent variables for an optional nested connector key', () => {
@@ -70,7 +70,16 @@ describe('environment variables set to an empty string', () => {
   });
 
   it('apply the default of a boolean', () => {
-    expect(parse({ PLATFORM__RESET_ON_VERSION_CHANGE: '', INITIAL_TENANT__ID: '' })).toEqual(parse({}));
+    expect(parse({ PLATFORM__RESET_ON_VERSION_CHANGE: '' })).toEqual(parse({}));
+  });
+
+  it('apply the default of a UUID', () => {
+    expect(parse({ INITIAL_TENANT__ID: '' })).toEqual(parse({}));
+  });
+
+  it('keep an empty Postgres password, which a server that trusts its clients accepts', () => {
+    const postgres = { POSTGRES__DATABASE: 'db', POSTGRES__USER: 'u', POSTGRES__HOST: 'h', POSTGRES__PORT: '5432' };
+    expect(parse({ ...postgres, POSTGRES__PASSWORD: '' }).postgres?.password).toBe('');
   });
 
   it('keep an empty dataset URL, which turns the Default Threats connector off', () => {

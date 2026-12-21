@@ -1,9 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 let rawConfig: Record<string, unknown>;
+const envOptions: Array<unknown> = [];
 
 const nconfApi = {
-  env: () => nconfApi,
+  env: (options: unknown) => {
+    envOptions.push(options);
+    return nconfApi;
+  },
   argv: () => nconfApi,
   file: () => nconfApi,
   get: (key?: string) => (key === undefined ? rawConfig : undefined),
@@ -514,5 +518,19 @@ describe('pmConfig telemetry.usage in a process entry', () => {
     const { pmConfig } = await import('./config');
 
     expect(pmConfig.process_manager.profile).toBe('split');
+  });
+});
+
+describe('pmConfig environment store', () => {
+  beforeEach(() => {
+    vi.resetModules();
+    envOptions.length = 0;
+    rawConfig = baseConfig();
+  });
+
+  it('loads the environment with the options that drop empty variables', async () => {
+    await import('./config');
+    const { envStoreOptions } = await import('./config-env');
+    expect(envOptions).toEqual([envStoreOptions]);
   });
 });
