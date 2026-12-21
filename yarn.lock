@@ -14,7 +14,7 @@ __metadata:
     "@aws-sdk/client-s3": "npm:3.1190.0"
     "@aws-sdk/lib-storage": "npm:3.1190.0"
     "@fastify/compress": "npm:9.4.2"
-    "@fastify/cookie": "npm:11.1.5"
+    "@fastify/cookie": "npm:11.1.6"
     "@fastify/cors": "npm:11.4.3"
     "@fastify/helmet": "npm:13.2.1"
     "@fastify/multipart": "npm:10.1.10"
@@ -143,7 +143,7 @@ __metadata:
     "@app/back": "workspace:*"
     "@app/module": "workspace:*"
     "@app/utils": "workspace:*"
-    "@fastify/cookie": "npm:11.1.5"
+    "@fastify/cookie": "npm:11.1.6"
     "@trpc/server": "npm:11.36.15"
     "@types/nconf": "npm:0.10.7"
     "@types/pg": "npm:8.23.1"
@@ -1500,13 +1500,13 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@fastify/cookie@npm:11.1.5":
-  version: 11.1.5
-  resolution: "@fastify/cookie@npm:11.1.5"
+"@fastify/cookie@npm:11.1.6":
+  version: 11.1.6
+  resolution: "@fastify/cookie@npm:11.1.6"
   dependencies:
     cookie: "npm:^2.0.0"
     fastify-plugin: "npm:^6.0.0"
-  checksum: 10c0/91f177b7af04f0cf292b750d98accef873ce1eedc40d9ddc54b8f6282b17be06503d046694644a18d2f69510e36c653ad02db8c9e024ae5b8301b5762962c8c7
+  checksum: 10c0/6b954b45a4b60b57af53887c5e2bcebaacb7b6091412ef5719dc82fb52d15653740830c386de46af559baba4a7be38f64c3888c6548263051600ca85979329cd
   languageName: node
   linkType: hard
 

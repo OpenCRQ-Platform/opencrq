@@ -17,7 +17,7 @@
     "@app/back": "workspace:*",
     "@app/module": "workspace:*",
     "@app/utils": "workspace:*",
-    "@fastify/cookie": "11.1.5",
+    "@fastify/cookie": "11.1.6",
     "@trpc/server": "11.36.15",
     "@types/nconf": "0.10.7",
     "@types/pg": "8.23.1",
