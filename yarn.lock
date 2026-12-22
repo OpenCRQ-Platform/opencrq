@@ -11,8 +11,8 @@ __metadata:
   dependencies:
     "@app/module": "workspace:*"
     "@app/utils": "workspace:*"
-    "@aws-sdk/client-s3": "npm:3.1193.0"
-    "@aws-sdk/lib-storage": "npm:3.1193.0"
+    "@aws-sdk/client-s3": "npm:3.1194.0"
+    "@aws-sdk/lib-storage": "npm:3.1194.0"
     "@fastify/compress": "npm:9.4.2"
     "@fastify/cookie": "npm:11.1.6"
     "@fastify/cors": "npm:11.4.3"
@@ -199,9 +199,9 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@aws-sdk/client-s3@npm:3.1193.0, @aws-sdk/client-s3@npm:^3.1193.0":
-  version: 3.1193.0
-  resolution: "@aws-sdk/client-s3@npm:3.1193.0"
+"@aws-sdk/client-s3@npm:3.1194.0, @aws-sdk/client-s3@npm:^3.1194.0":
+  version: 3.1194.0
+  resolution: "@aws-sdk/client-s3@npm:3.1194.0"
   dependencies:
     "@aws-sdk/checksums": "npm:^3.1003.0"
     "@aws-sdk/core": "npm:^3.982.2"
@@ -214,7 +214,7 @@ __metadata:
     "@smithy/node-http-handler": "npm:^4.14.2"
     "@smithy/types": "npm:^4.21.0"
     tslib: "npm:^2.6.2"
-  checksum: 10c0/c00b928d7bac714446648563e86ca450c82e8855489467c4f0c51bb22cad2e8d1b29c68aa5ea847a45f6dcb2fdcffb5d84ab32c6ea0a2d9066d055bc6898c080
+  checksum: 10c0/69fde56f50d051d109b970f5e116f8ed41ba5007ff20cc379a735d51dbfdd835387286edd2f8a126de3067b00de35980576e204c716312b460632d5f5e80a25b
   languageName: node
   linkType: hard
 
@@ -359,18 +359,18 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@aws-sdk/lib-storage@npm:3.1193.0":
-  version: 3.1193.0
-  resolution: "@aws-sdk/lib-storage@npm:3.1193.0"
+"@aws-sdk/lib-storage@npm:3.1194.0":
+  version: 3.1194.0
+  resolution: "@aws-sdk/lib-storage@npm:3.1194.0"
   dependencies:
-    "@aws-sdk/client-s3": "npm:^3.1193.0"
+    "@aws-sdk/client-s3": "npm:^3.1194.0"
     "@smithy/core": "npm:^3.43.2"
     "@smithy/types": "npm:^4.21.0"
     buffer: "npm:5.6.0"
     events: "npm:3.3.0"
     stream-browserify: "npm:3.0.0"
     tslib: "npm:^2.6.2"
-  checksum: 10c0/ec7646fa00e0793ff7f0a147a78d3b9d06d6ad6ccb9d248b0c4b82be34b0f84c1ab47510d0e8a8dc2217b5085c942979a1178dade64248640e33e4fe2299a4bd
+  checksum: 10c0/9d8af7f0fbebb237738de4b7d2d7f141bb77f8fc3f37574d333a1b80381fd375b41237309f6dbe2c053f94ce7ec6320db945b909697690c150fef3bea2eeaf5e
   languageName: node
   linkType: hard
 
