@@ -183,16 +183,20 @@ OpenCRQ keeps no password and offers no other way in, development builds include
 takes an email and a password, and `users.password_hash` is always empty. `xtm_one` is required in
 every build, and the sign-in routes are always mounted.
 
-A browser with no session sees OpenCRQ's logo and "Sign in with XTM One" (`front/src/routes/login.tsx`,
-`signInPage`) while `authStatus.xtmSignIn` says XTM One can sign people in (a sign-in client
-answered, and XTM One serving its OpenID discovery: `xtm-one-live-probe.ts`, 2 s timeout, answer
-kept 15 s; `authStatus` gives the last answer at once and asks again behind it, the start route
-waits for a fresh one), else "XTM One is unavailable". The registration heartbeat, which keeps XTM
-One reachable for ten minutes after it stopped, decides the status and the toasts only. A sign-in
-that did not go through says why. The page goes to XTM One on its own once, and only when a session
-of this browser ended (`xtmSessionCollection`, set while signed in, cleared at sign-out and by that
-redirect): never on a first visit nor after a sign-out, since XTM One's session outlives a sign-out
-from OpenCRQ, which has no way to end it, and would sign the person straight back in.
+A browser with no session goes straight to XTM One (`front/src/routes/login.tsx`, `signInPage`)
+while `authStatus.xtmSignIn` says XTM One can sign people in (a sign-in client answered, and XTM One
+serving its OpenID discovery: `xtm-one-live-probe.ts`, 2 s timeout, answer kept 15 s; `authStatus`
+gives the last answer at once and asks again behind it, the start route waits for a fresh one), else
+it sees "XTM One is unavailable". The registration heartbeat, which keeps XTM One reachable for ten
+minutes after it stopped, decides the status and the toasts only. A sign-in that did not go through
+says why, and goes round no further.
+
+A sign-out ends the OpenCRQ session, then sends the browser to XTM One's `end_session_endpoint`
+(`endSessionUrl`, OpenID Connect RP-Initiated Logout), which ends XTM One's session and sends it back
+to `/login`, hence on to XTM One's sign-in page. When XTM One advertises none, or does not answer,
+`signOut` answers no `logoutUrl` and the browser lands on `/login?signed_out=true`, which shows
+"Sign in with XTM One" and never goes on its own: XTM One's session would sign the person straight
+back in. Signing out of XTM One does not end the OpenCRQ session.
 
 A fresh install has no account until XTM One's administrator signs in as super administrator, but it
 starts with its initial tenant (`initial_tenant`), which has no member. Integration tests start from

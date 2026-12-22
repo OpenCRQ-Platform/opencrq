@@ -16,6 +16,8 @@ export const authServiceRouter = (
   resolveEdition: () => Promise<Edition> = () => Promise.resolve('ce'),
   // Whether XTM One can sign anyone in now: a browser with no session goes there, or is told it is unavailable.
   isXtmSignInAvailable: () => Promise<boolean> = () => Promise.resolve(false),
+  // Where the browser goes on sign-out to end its XTM One session too.
+  xtmLogoutUrl: () => Promise<string | null> = () => Promise.resolve(null),
 ) => router({
   // A revoked session closes the event stream itself, so `sessions` is left out.
   isLoggedIn: publicProcedure.meta({ reads: [schema.users] }).query(({ ctx }) => {
@@ -45,7 +47,7 @@ export const authServiceRouter = (
         .auth.invalidateSession(ctx.session.id);
     }
     ctx.res.clearCookie(getSessionCookieName());
-    return { success: true };
+    return { success: true, logoutUrl: ctx.user.xtmSubject === null ? null : await xtmLogoutUrl() };
   }),
   getMe: protectedProcedure.meta({ reads: [schema.users] }).query(({ ctx }) => ({ id: ctx.user.id, email: ctx.user.email, name: ctx.user.name, title: ctx.user.title })),
 });

@@ -4,7 +4,7 @@ import './styles.css';
 import { App } from './app';
 import { loadCatalog, resolveLocale } from './lib';
 import { reloadOnMissingChunk } from './lib/chunk-reload';
-import { clientReportQueue, onboardingSeenCollection, xtmSessionCollection } from './stores';
+import { clientReportQueue, onboardingSeenCollection } from './stores';
 import { userPreferenceCollection } from './stores/user-preference-collection';
 
 // Registered unconditionally so reports queued just before navigating away are not lost, even
@@ -23,7 +23,6 @@ if (rootElement && !rootElement.innerHTML) {
   // Best effort: an unreadable value must not keep the app from rendering.
   Promise.all([
     userPreferenceCollection.preload(),
-    xtmSessionCollection.preload().catch(() => undefined),
     onboardingSeenCollection.preload().catch(() => undefined),
   ])
     .then(() => {

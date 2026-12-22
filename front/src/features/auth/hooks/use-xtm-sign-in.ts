@@ -3,7 +3,6 @@ import { useQuery } from '@tanstack/react-query';
 import type { XtmSignInError } from '@app/utils/xtm-sign-in';
 import type { SignInPage } from '../xtm-sign-in-utils';
 import { useTRPC } from '../../../lib';
-import { hadSession } from '../../../stores';
 import { signInPage, xtmSignInHref } from '../xtm-sign-in-utils';
 
 export const signInRefusalMessage = (reason: Exclude<XtmSignInError, 'unavailable'>): string => {
@@ -30,11 +29,11 @@ interface XtmSignIn {
  * Where a browser with no session goes, as the backend sees XTM One (public `authStatus`, known
  * before sign-in) and as the last attempt ended (`?xtm_sign_in_error=`, set by the callback).
  */
-export const useXtmSignIn = (redirect?: string, error?: XtmSignInError): XtmSignIn => {
+export const useXtmSignIn = (redirect?: string, error?: XtmSignInError, signedOut?: boolean): XtmSignIn => {
   const trpc = useTRPC();
   const { data } = useQuery(trpc.authStatus.queryOptions());
   return {
-    page: data ? signInPage({ available: data.xtmSignIn, error, sessionEnded: hadSession() }) : null,
+    page: data ? signInPage({ available: data.xtmSignIn, error, signedOut }) : null,
     href: xtmSignInHref(redirect),
   };
 };

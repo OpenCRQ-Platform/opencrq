@@ -55,6 +55,7 @@ const discoverySchema = z.object({
   authorization_endpoint: z.string(),
   token_endpoint: z.string(),
   jwks_uri: z.string(),
+  end_session_endpoint: z.string().optional(),
 });
 
 export type XtmDiscovery = z.infer<typeof discoverySchema>;
@@ -89,7 +90,8 @@ export const getXtmDiscovery = async (settings: XtmOneSettings): Promise<XtmDisc
   if (!/^https?:\/\//.test(value.issuer)
     || !isUnderIssuer(value.authorization_endpoint, value.issuer)
     || !isUnderIssuer(value.token_endpoint, value.issuer)
-    || !isUnderIssuer(value.jwks_uri, value.issuer)) {
+    || !isUnderIssuer(value.jwks_uri, value.issuer)
+    || (value.end_session_endpoint !== undefined && !isUnderIssuer(value.end_session_endpoint, value.issuer))) {
     throw newError('XTM One OpenID Connect discovery names an endpoint outside its issuer', { issuer: value.issuer });
   }
   discoveries.set(settings.url, { value, expiresAt: Date.now() + DISCOVERY_TTL_MS });
@@ -186,6 +188,17 @@ export const authorizationUrl = (
     code_challenge: createHash('sha256').update(flow.verifier).digest('base64url'),
     code_challenge_method: 'S256',
   }).toString();
+  return url.href;
+};
+
+/** Where to send the browser to end its XTM One session, then come back; `null` when XTM One has no such endpoint. */
+export const endSessionUrl = async (settings: XtmOneSettings, clientId: string): Promise<string | null> => {
+  const { end_session_endpoint: endpoint } = await getXtmDiscovery(settings);
+  if (!endpoint) {
+    return null;
+  }
+  const url = new URL(endpoint);
+  url.search = new URLSearchParams({ client_id: clientId, post_logout_redirect_uri: `${settings.platformUrl}/login` }).toString();
   return url.href;
 };
 

@@ -1,5 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect } from 'react';
+import { useMutation, useQuery } from '@tanstack/react-query';
 import type { FunctionComponent, ReactNode } from 'react';
 import { Trans } from '@lingui/react/macro';
 import type { AuthContextType } from '../../providers';
@@ -7,7 +6,6 @@ import { ErrorPage } from '../../components/shared';
 import { Loader } from '../../components/ui';
 import { useTRPC } from '../../lib';
 import { AuthContext } from '../../providers';
-import { forgetSession, rememberSession } from '../../stores';
 
 interface AuthProviderProps {
   children: ReactNode,
@@ -15,16 +13,14 @@ interface AuthProviderProps {
 
 export const AuthProvider: FunctionComponent<AuthProviderProps> = ({ children }) => {
   const trpc = useTRPC();
-  const queryClient = useQueryClient();
 
-  const onSignedOut = async () => {
-    // eslint-disable-next-line no-restricted-syntax -- logout writes only `sessions`, which carries no trigger, and the SSE subscription is `skipToken` while logged out, so no doorbell can ring for this transition.
-    await queryClient.invalidateQueries(trpc.isLoggedIn.queryFilter());
-  };
-
-  const logoutMutation = useMutation(trpc.signOut.mutationOptions({ meta: { skipSuccessToast: true }, onSuccess: onSignedOut }));
+  const logoutMutation = useMutation(trpc.signOut.mutationOptions({
+    meta: { skipSuccessToast: true },
+    // A full page load, never a signed-out state here first: it would send the browser to XTM One
+    // while its session still runs.
+    onSuccess: ({ logoutUrl }) => window.location.replace(logoutUrl ?? '/login?signed_out=true'),
+  }));
   const logout = async () => {
-    forgetSession();
     await logoutMutation.mutateAsync();
   };
 
@@ -33,13 +29,6 @@ export const AuthProvider: FunctionComponent<AuthProviderProps> = ({ children })
   const isLoggedInQuery = useQuery(trpc.isLoggedIn.queryOptions(undefined, {
     refetchInterval: 60_000,
   }));
-
-  const loggedIn = Boolean(isLoggedInQuery.data);
-  useEffect(() => {
-    if (loggedIn) {
-      rememberSession();
-    }
-  }, [loggedIn]);
 
   if (authStatusQuery.isPending || isLoggedInQuery.isPending) {
     return <Loader />;

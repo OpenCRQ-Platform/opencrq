@@ -8,13 +8,12 @@ export const xtmSignInHref = (redirect?: string): string => (
 export type SignInPage = 'redirect' | 'sign-in' | 'unavailable' | 'refused';
 
 /**
- * What a browser with no session sees: why the last attempt did not go through; XTM One at once when
- * a session of this browser ended, since its XTM One session renews it with no click; else the
- * button to sign in with XTM One. Never XTM One on its own after a sign-out or on a first visit:
- * XTM One's session outlives OpenCRQ's, and would sign a person who just signed out straight back in.
+ * What a browser with no session sees: XTM One at once, else why the last attempt did not go
+ * through. After a sign-out that could not end XTM One's session, the button: going there on its own
+ * would sign the person straight back in.
  */
 export const signInPage = (
-  { available, error, sessionEnded }: { available: boolean, error?: string, sessionEnded: boolean },
+  { available, error, signedOut }: { available: boolean, error?: string, signedOut?: boolean },
 ): SignInPage => {
   if (error === 'unavailable') {
     return 'unavailable';
@@ -25,7 +24,7 @@ export const signInPage = (
   if (!available) {
     return 'unavailable';
   }
-  return sessionEnded ? 'redirect' : 'sign-in';
+  return signedOut ? 'sign-in' : 'redirect';
 };
 
 /** How long before its end a session is renewed on a navigation. */
