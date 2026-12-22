@@ -149,7 +149,7 @@ describe('sign-out', () => {
     expect(`${url.origin}${url.pathname}`).toBe(`${ISSUER}/mcp/oauth/logout`);
     expect(Object.fromEntries(url.searchParams)).toEqual({
       client_id: CLIENT_ID,
-      post_logout_redirect_uri: `${SETTINGS.platformUrl}/login`,
+      post_logout_redirect_uri: `${SETTINGS.platformUrl}/login?xtm_signed_out=true`,
     });
   });
 

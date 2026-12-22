@@ -42,12 +42,14 @@ export const authServiceRouter = (
     xtmSignIn: await isXtmSignInAvailable(),
   })),
   signOut: protectedProcedure.mutation(async ({ ctx }) => {
+    // Before the session ends, which closes the page's event stream and has it leave for the sign-in.
+    const logoutUrl = ctx.user.xtmSubject === null ? null : await xtmLogoutUrl();
     if (ctx.session) {
       await services.withOrigin({ type: 'auth' })
         .auth.invalidateSession(ctx.session.id);
     }
     ctx.res.clearCookie(getSessionCookieName());
-    return { success: true, logoutUrl: ctx.user.xtmSubject === null ? null : await xtmLogoutUrl() };
+    return { success: true, logoutUrl };
   }),
   getMe: protectedProcedure.meta({ reads: [schema.users] }).query(({ ctx }) => ({ id: ctx.user.id, email: ctx.user.email, name: ctx.user.name, title: ctx.user.title })),
 });

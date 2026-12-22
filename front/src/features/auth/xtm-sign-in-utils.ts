@@ -9,7 +9,7 @@ export type SignInPage = 'redirect' | 'sign-in' | 'unavailable' | 'refused';
 
 /**
  * What a browser with no session sees: XTM One at once, else why the last attempt did not go
- * through. After a sign-out that could not end XTM One's session, the button: going there on its own
+ * through. After a sign-out, until XTM One's session has ended too, the button: going there on its own
  * would sign the person straight back in.
  */
 export const signInPage = (

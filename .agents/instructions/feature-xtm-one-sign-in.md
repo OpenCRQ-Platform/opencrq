@@ -174,10 +174,11 @@ says why, and goes round no further.
 
 A sign-out ends the OpenCRQ session, then sends the browser to XTM One's `end_session_endpoint`
 (`endSessionUrl`, OpenID Connect RP-Initiated Logout), which ends XTM One's session and sends it back
-to `/login`, hence on to XTM One's sign-in page. When XTM One advertises none, or does not answer,
-`signOut` answers no `logoutUrl` and the browser lands on `/login?signed_out=true`, which shows
-"Sign in with XTM One" and never goes on its own: XTM One's session would sign the person straight
-back in. Signing out of XTM One does not end the OpenCRQ session.
+to `/login?xtm_signed_out=true`, hence on to XTM One's sign-in page. From the click until that return,
+`signOutCollection` tells every tab of the browser about the sign-out: the login page then shows "Sign
+in with XTM One" and never goes on its own, since XTM One's session would sign the person straight
+back in. It stays so when XTM One advertises no such endpoint or does not answer (`signOut` answers no
+`logoutUrl`), until someone signs in. Signing out of XTM One does not end the OpenCRQ session.
 
 A fresh install has no account until XTM One's administrator signs in as super administrator, but it
 starts with its initial tenant (`initial_tenant`), which has no member. Integration tests start from

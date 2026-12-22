@@ -7,12 +7,14 @@ import { AuthNotice } from '../features/auth/components/auth-notice';
 import { signInRefusalMessage, useXtmSignIn } from '../features/auth/hooks/use-xtm-sign-in';
 import { loginListSearchSchema } from '../features/auth/login-list-search';
 import { deferRenewal } from '../features/auth/session-renewal';
+import { forgetSignOut } from '../stores';
 
 const LoginComponent = () => {
   const search = Route.useSearch();
-  const { page, href } = useXtmSignIn(search.redirect, search.xtm_sign_in_error, search.signed_out);
+  const { page, href } = useXtmSignIn(search.redirect, search.xtm_sign_in_error, search.xtm_signed_out);
   useEffect(() => {
     if (page === 'redirect') {
+      forgetSignOut();
       // No history entry: Back from XTM One does not land here again.
       window.location.replace(href);
     }

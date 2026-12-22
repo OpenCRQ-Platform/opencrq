@@ -1,11 +1,13 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
+import { useEffect } from 'react';
 import type { FunctionComponent, ReactNode } from 'react';
 import { Trans } from '@lingui/react/macro';
 import type { AuthContextType } from '../../providers';
 import { ErrorPage } from '../../components/shared';
 import { Loader } from '../../components/ui';
-import { useTRPC } from '../../lib';
+import { leaveApp, useTRPC } from '../../lib';
 import { AuthContext } from '../../providers';
+import { forgetSignOut, rememberSignOut } from '../../stores';
 
 interface AuthProviderProps {
   children: ReactNode,
@@ -16,11 +18,11 @@ export const AuthProvider: FunctionComponent<AuthProviderProps> = ({ children })
 
   const logoutMutation = useMutation(trpc.signOut.mutationOptions({
     meta: { skipSuccessToast: true },
-    // A full page load, never a signed-out state here first: it would send the browser to XTM One
-    // while its session still runs.
-    onSuccess: ({ logoutUrl }) => window.location.replace(logoutUrl ?? '/login?signed_out=true'),
+    onSuccess: ({ logoutUrl }) => leaveApp(logoutUrl ?? '/login'),
   }));
   const logout = async () => {
+    // Before the session ends: every tab reads it as soon as it notices.
+    rememberSignOut();
     await logoutMutation.mutateAsync();
   };
 
@@ -29,6 +31,13 @@ export const AuthProvider: FunctionComponent<AuthProviderProps> = ({ children })
   const isLoggedInQuery = useQuery(trpc.isLoggedIn.queryOptions(undefined, {
     refetchInterval: 60_000,
   }));
+
+  const loggedIn = Boolean(isLoggedInQuery.data);
+  useEffect(() => {
+    if (loggedIn) {
+      forgetSignOut();
+    }
+  }, [loggedIn]);
 
   if (authStatusQuery.isPending || isLoggedInQuery.isPending) {
     return <Loader />;

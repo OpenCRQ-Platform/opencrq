@@ -198,7 +198,7 @@ export const endSessionUrl = async (settings: XtmOneSettings, clientId: string):
     return null;
   }
   const url = new URL(endpoint);
-  url.search = new URLSearchParams({ client_id: clientId, post_logout_redirect_uri: `${settings.platformUrl}/login` }).toString();
+  url.search = new URLSearchParams({ client_id: clientId, post_logout_redirect_uri: `${settings.platformUrl}/login?xtm_signed_out=true` }).toString();
   return url.href;
 };
 
