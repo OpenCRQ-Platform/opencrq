@@ -1,6 +1,6 @@
 {
   "repository": "XTM-One-Platform/xtm-one",
-  "commit": "6a610b6e4fcd73f94946d296e1289b45398a2666",
+  "commit": "39590775fc8440e71286a3c8df84a4ce1103db37",
   "files": [
     "backend/app/integrations/providers/opencrq/tool_procedures.json",
     "backend/app/integrations/providers/opencrq/tool_input_keys.json",
