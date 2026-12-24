@@ -191,6 +191,14 @@ export const openctiConnectorService = defineService(
     return persisted ? { reachedLiveTailAt: persisted.reachedLiveTailAt, objectsRead: persisted.objectsRead } : null;
   },
 
+  /** As `updateCursor`, without moving the position or the read total. */
+  latchLiveTail: async (
+    { repo }, tenantId: string, reachedLiveTailCandidate: Date, generation: number,
+  ): Promise<{ reachedLiveTailAt: Date | null, objectsRead: number } | null> => {
+    const [persisted] = await repo.latchLiveTail(tenantId, reachedLiveTailCandidate, generation);
+    return persisted ? { reachedLiveTailAt: persisted.reachedLiveTailAt, objectsRead: persisted.objectsRead } : null;
+  },
+
   // Last guard before the write, for callers that have not sanitised; what it had to do goes back
   // to them, `module` having no logger of its own.
   //
