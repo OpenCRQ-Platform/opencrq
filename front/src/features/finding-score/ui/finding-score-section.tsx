@@ -245,11 +245,6 @@ const ScoredFindingSection: FunctionComponent<{ tenantId: string, finding: Findi
               <EvidenceRow label={t`Active actors`}>
                 {columns.threat.activeThreatCount}
               </EvidenceRow>
-              {columns.threat.attackComplexity !== null && (
-                <EvidenceRow label={cvssMetricLabel('AC', finding.cvssVector)}>
-                  {cvssValueLabel('AC', columns.threat.attackComplexity, finding.cvssVector)}
-                </EvidenceRow>
-              )}
             </EvidenceColumn>
 
             <EvidenceColumn

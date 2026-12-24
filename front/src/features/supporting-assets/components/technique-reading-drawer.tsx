@@ -69,8 +69,6 @@ const HoldingFindingCard: FunctionComponent<{ finding: TechniqueScoreFinding, la
     ...evidence.accessMetrics.map(({ metric, value }) => `${metric}:${value}`),
     ...(epss === null ? [] : [epssSignal(epss)]),
     ...(finding.knownExploited ? [t`CISA KEV`] : []),
-    ...(evidence.highComplexity ? [t`high attack complexity`] : []),
-    ...(evidence.requirementsPresent ? [t`attack requirements present`] : []),
   ];
   return (
     <div className="flex flex-col gap-3.5">

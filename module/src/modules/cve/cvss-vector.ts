@@ -1,15 +1,14 @@
 /**
- * CVSS base vectors, read as three independent statements rather than as one number.
+ * CVSS base vectors, read as independent statements rather than as one number.
  *
  * The base score collapses access, complexity and impact into a single figure, which is exactly
  * what the finding score keeps apart: the same 9.8 can be a remote unauthenticated flaw on a
  * throwaway asset or a local flaw on the payroll database. Nothing here recomputes a base score,
- * and the three multipliers below are only ever read by the factors they belong to.
+ * and the multipliers below are only ever read by the factors they belong to.
  */
 
 /** Attack Vector, Privileges Required and User Interaction, per CVSS 3.1 section 7.1. */
 const ATTACK_VECTOR = { N: 0.85, A: 0.62, L: 0.55, P: 0.2 } as const;
-const ATTACK_COMPLEXITY = { L: 0.77, H: 0.44 } as const;
 const PRIVILEGES_REQUIRED_UNCHANGED = { N: 0.85, L: 0.62, H: 0.27 } as const;
 const PRIVILEGES_REQUIRED_CHANGED = { N: 0.85, L: 0.68, H: 0.5 } as const;
 /**
@@ -19,14 +18,18 @@ const PRIVILEGES_REQUIRED_CHANGED = { N: 0.85, L: 0.68, H: 0.5 } as const;
  */
 const USER_INTERACTION_3X = { N: 0.85, R: 0.62 } as const;
 const USER_INTERACTION_40 = { N: 0.85, P: 0.62, A: 0.62 } as const;
-/** 4.0's Attack Requirements, as the factor they apply to `complexity`. Absent in 3.x, hence 1. */
-const ATTACK_REQUIREMENTS = { N: 1, P: ATTACK_COMPLEXITY.H / ATTACK_COMPLEXITY.L } as const;
+/**
+ * Attack Complexity and 4.0's Attack Requirements weigh nothing, since the threat factor reads the
+ * observed exploitation instead, but a vector missing either is still refused as truncated.
+ */
+const ATTACK_COMPLEXITY = ['L', 'H'];
+const ATTACK_REQUIREMENTS = ['N', 'P'];
 const IMPACT_WEIGHTS = { H: 0.56, L: 0.22, N: 0 } as const;
 
 /** CVSS 2.0 letters, as the 3.1 letter whose weight they are read with. */
 const V2_ATTACK_VECTOR = { N: 'N', A: 'A', L: 'L' } as const;
 const V2_AUTHENTICATION = { N: 'N', S: 'L', M: 'H' } as const;
-/** `AC:M` has no 3.1 counterpart, and Low is the reading that leaves the threat factor undampened. */
+/** `AC:M` has no 3.1 counterpart, and no weight reads the letter. */
 const V2_ACCESS_COMPLEXITY = { L: 'L', M: 'L', H: 'H' } as const;
 const V2_IMPACT = { N: 'N', P: 'L', C: 'H' } as const;
 
@@ -47,8 +50,6 @@ export const CVSS_IMPACT_FLOOR = 0.05;
 export interface CvssContributions {
   /** How reachable the flaw is once the asset has been reached, in (0, 1]. */
   access: number,
-  /** How reliably the flaw can be exploited, in (0, 1]. Dampens the threat factor, never lifts it. */
-  complexity: number,
   /** How much the flaw costs when it lands, in (0, 1]. */
   impact: number,
   /** The vector's own version, carried so a surface can say which one it read. */
@@ -86,8 +87,7 @@ const lookup = <T extends Record<string, number>>(
 ): number => (value !== undefined && value in table ? table[value] : fallback);
 
 /**
- * Whether the vector carries every metric the three contributions are drawn from, each with a value
- * its own table recognises.
+ * Whether the vector carries every base metric, each with a value its own table recognises.
  *
  * Every fallback below is the most permissive weight, which is the right reading of a metric a
  * version does not define but the wrong one for a vector that was truncated or mistyped: it would
@@ -100,11 +100,12 @@ const hasBaseMetrics = (metrics: MetricMap, isVersion4: boolean): boolean => {
     const value = metrics.get(metric);
     return value !== undefined && value in table;
   };
+  const listed = (values: ReadonlyArray<string>, metric: string): boolean => values.includes(metrics.get(metric) ?? '');
   return known(ATTACK_VECTOR, 'AV')
-    && known(ATTACK_COMPLEXITY, 'AC')
+    && listed(ATTACK_COMPLEXITY, 'AC')
     && known(PRIVILEGES_REQUIRED_UNCHANGED, 'PR')
     && known(isVersion4 ? USER_INTERACTION_40 : USER_INTERACTION_3X, 'UI')
-    && (!isVersion4 || known(ATTACK_REQUIREMENTS, 'AT'))
+    && (!isVersion4 || listed(ATTACK_REQUIREMENTS, 'AT'))
     && (isVersion4 ? ['VC', 'VI', 'VA'] : ['C', 'I', 'A']).every((metric) => known(IMPACT_WEIGHTS, metric));
 };
 
@@ -182,7 +183,7 @@ const readBaseVector = (vector: string | null, userInteractionRequired: boolean 
 };
 
 /**
- * The three contributions a base vector makes, or null when the string is not a base vector this
+ * The two contributions a base vector makes, or null when the string is not a base vector this
  * engine reads. `userInteractionRequired` is ignored on any version but 2.0.
  */
 export const parseCvssContributions = (
@@ -206,14 +207,6 @@ export const parseCvssContributions = (
     * lookup(userInteraction, metrics.get('UI'), userInteraction.N)
   ) / MAX_ACCESS;
 
-  // 4.0 splits what 3.1 called complexity into AC and AT. Attack Requirements dampen the same way
-  // a high complexity does, so the two multiply rather than one shadowing the other.
-  const attackRequirements = isVersion4
-    ? lookup(ATTACK_REQUIREMENTS, metrics.get('AT'), ATTACK_REQUIREMENTS.N)
-    : ATTACK_REQUIREMENTS.N;
-  const complexity = (lookup(ATTACK_COMPLEXITY, metrics.get('AC'), ATTACK_COMPLEXITY.L) / ATTACK_COMPLEXITY.L)
-    * attackRequirements;
-
   // 4.0 renames the impact metrics to VC/VI/VA and adds SC/SI/SA for the subsequent system. Only
   // the vulnerable system's three are read: the subsequent system is another asset, and this
   // finding is scored on the asset it sits on.
@@ -225,7 +218,6 @@ export const parseCvssContributions = (
 
   return {
     access: Math.min(Math.max(access, 0), 1),
-    complexity: Math.min(Math.max(complexity, 0), 1),
     impact: Math.min(Math.max(impact, CVSS_IMPACT_FLOOR), 1),
     version,
   };
@@ -284,8 +276,7 @@ export interface CvssTerms {
  * The weights behind `access` and `impact`, for a surface that has to show where they came from.
  *
  * Null exactly when `parseCvssContributions` refuses the vector, so the two can never disagree
- * about whether a vector was read. Complexity is absent on purpose: it is one table lookup, which
- * the metric letter and the figure already state between them.
+ * about whether a vector was read.
  */
 export const explainCvssContributions = (
   vector: string | null,

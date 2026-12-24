@@ -62,10 +62,11 @@ describe('a CVSS 2.0 vector', () => {
       .toBeCloseTo(v31('AV:A/AC:L/PR:H/UI:N/S:U/C:L/I:L/A:L')!.access, 10);
   });
 
-  it('reads a medium complexity as low, leaving the threat undampened, and a high one as high', () => {
-    expect(parseCvssContributions('AV:N/AC:M/Au:N/C:P/I:P/A:P')?.complexity).toBe(1);
-    expect(parseCvssContributions('AV:N/AC:H/Au:N/C:P/I:P/A:P')?.complexity)
-      .toBeCloseTo(v31('AV:N/AC:H/PR:N/UI:N/S:U/C:L/I:L/A:L')!.complexity, 10);
+  it('accepts every 2.0 access complexity, a medium one included, and refuses an unknown one', () => {
+    for (const complexity of ['L', 'M', 'H']) {
+      expect(parseCvssContributions(`AV:N/AC:${complexity}/Au:N/C:P/I:P/A:P`)).not.toBeNull();
+    }
+    expect(parseCvssContributions('AV:N/AC:X/Au:N/C:P/I:P/A:P')).toBeNull();
   });
 
   it('needs a user only when NVD flags it, and only on 2.0', () => {

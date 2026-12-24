@@ -455,8 +455,9 @@ primary_user_of pairs, enabled user accounts -> findPrimaryUsers --+
 - **The threat is shared with the finding score.** `threatFactor` (`finding-score/engine.ts`) is the
   highest floor among the signals received (the base `SILENT_FLAW_THREAT`, a citation by an active
   threat, the EPSS probability, a CISA listing; floors in `finding-score/constants.ts`), lifted by a
-  third of the distance to 1 when two independent families agree, damped by CVSS attack complexity
-  and never below the base.
+  third of the distance to 1 when two independent families agree. The CVSS attack complexity is not
+  read: an EPSS probability already prices how hard the flaw is to exploit, and a listing records
+  that somebody did.
   **Listed means CISA dated it.** `isCisaListed` and `cisaListedSql` (`cve/cisa-listing.ts`) read
   `kev_updated_at is not null` and are the only definition; every reader (score, dashboard, CVE
   catalogue, finding rows, the unique findings list, the scenario Findings tab) goes through them.
