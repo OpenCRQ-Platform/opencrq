@@ -4,7 +4,8 @@ import { dbEngine } from '../../engines/db';
 import { httpServerEngine } from '../../engines/http-server';
 import { registerFeature } from '../features-manager';
 import { getXtmOneSettings } from '../xtm-one/xtm-one-config';
-import { wasXtmSignInReady } from '../xtm-sign-in/xtm-sign-in-client';
+import { endSessionUrl } from '../xtm-sign-in/xtm-sign-in';
+import { getSignInClientId, isXtmSignInReady, wasXtmSignInReady } from '../xtm-sign-in/xtm-sign-in-client';
 import { authServiceRouter } from './auth-service-router';
 
 const activateAuthService = () => {
@@ -22,6 +23,15 @@ const activateAuthService = () => {
       async () => {
         const settings = getXtmOneSettings();
         return settings !== null && await wasXtmSignInReady(settings.url);
+      },
+      async () => {
+        const settings = getXtmOneSettings();
+        const clientId = getSignInClientId();
+        // Asked for a fresh answer, at most 2 s: a hung XTM One must not hold the sign-out.
+        if (!settings || !clientId || !(await isXtmSignInReady(settings.url))) {
+          return null;
+        }
+        return endSessionUrl(settings, clientId).catch(() => null);
       },
     );
   });

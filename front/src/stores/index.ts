@@ -5,5 +5,5 @@ export * from './menu-status-collection';
 export * from './navigation-store';
 export * from './onboarding-seen-collection';
 export * from './scope-memory-collection';
+export * from './sign-out-collection';
 export * from './user-preference-collection';
-export * from './xtm-session-collection';

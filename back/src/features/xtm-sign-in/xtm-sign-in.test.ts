@@ -9,6 +9,7 @@ import {
   decideSignIn,
   decodeSignInFlow,
   encodeSignInFlow,
+  endSessionUrl,
   exchangeCode,
   fetchXtmOneTitle,
   findLinkedAccount,
@@ -114,6 +115,7 @@ describe('discovery', () => {
     ['a token endpoint on a look-alike host', { token_endpoint: `${ISSUER}.evil.example/mcp/oauth/token` }],
     ['an authorization endpoint elsewhere', { authorization_endpoint: 'https://evil.example.com/authorize' }],
     ['keys elsewhere', { jwks_uri: 'https://evil.example.com/jwks' }],
+    ['a sign-out endpoint elsewhere', { end_session_endpoint: 'https://evil.example.com/logout' }],
   ])('is refused when it names %s', async (_case, endpoint) => {
     fetchMock.mockImplementation((input) => Promise.resolve(String(input).endsWith('/openid-configuration')
       ? json({ ...DISCOVERY, ...endpoint })
@@ -129,6 +131,32 @@ describe('discovery', () => {
       : json({ issuer: ISSUER })));
 
     await expect(getXtmDiscovery(SETTINGS)).rejects.toThrow(/jwks_uri/);
+  });
+});
+
+describe('sign-out', () => {
+  const advertising = (discovery: Record<string, string>) => {
+    fetchMock.mockImplementation((input) => Promise.resolve(String(input).endsWith('/openid-configuration')
+      ? json(discovery)
+      : json({ issuer: ISSUER })));
+  };
+
+  it('sends the browser to the end_session_endpoint, to come back to the login page', async () => {
+    advertising({ ...DISCOVERY, end_session_endpoint: `${ISSUER}/mcp/oauth/logout` });
+
+    const url = new URL(await endSessionUrl(SETTINGS, CLIENT_ID) ?? '');
+
+    expect(`${url.origin}${url.pathname}`).toBe(`${ISSUER}/mcp/oauth/logout`);
+    expect(Object.fromEntries(url.searchParams)).toEqual({
+      client_id: CLIENT_ID,
+      post_logout_redirect_uri: `${SETTINGS.platformUrl}/login?xtm_signed_out=true`,
+    });
+  });
+
+  it('has nowhere to send it when XTM One advertises none', async () => {
+    advertising(DISCOVERY);
+
+    await expect(endSessionUrl(SETTINGS, CLIENT_ID)).resolves.toBeNull();
   });
 });
 

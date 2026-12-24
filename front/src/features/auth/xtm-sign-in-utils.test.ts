@@ -13,28 +13,25 @@ describe('xtmSignInHref', () => {
 });
 
 describe('signInPage', () => {
-  const ready = { available: true, sessionEnded: false };
+  const ready = { available: true };
 
-  it('offers to sign in with XTM One on a first visit or after a sign-out', () => {
-    expect(signInPage(ready)).toBe('sign-in');
+  it('goes straight to XTM One, on a first visit or when a session ended', () => {
+    expect(signInPage(ready)).toBe('redirect');
   });
 
-  it('goes straight back through XTM One when a session of this browser ended', () => {
-    expect(signInPage({ ...ready, sessionEnded: true })).toBe('redirect');
+  it('offers the button after a sign-out that left the XTM One session open', () => {
+    expect(signInPage({ ...ready, signedOut: true })).toBe('sign-in');
   });
 
   it('says why the last attempt did not go through rather than going round again', () => {
-    expect(signInPage({ ...ready, sessionEnded: true, error: 'failed' })).toBe('refused');
-    expect(signInPage({ ...ready, sessionEnded: true, available: false })).toBe('unavailable');
+    expect(signInPage({ ...ready, error: 'failed' })).toBe('refused');
+    expect(signInPage({ ...ready, error: 'conflict' })).toBe('refused');
   });
 
   it('says XTM One is unavailable when it cannot, or when the last attempt found it so', () => {
-    expect(signInPage({ ...ready, available: false })).toBe('unavailable');
+    expect(signInPage({ available: false })).toBe('unavailable');
+    expect(signInPage({ available: false, signedOut: true })).toBe('unavailable');
     expect(signInPage({ ...ready, error: 'unavailable' })).toBe('unavailable');
-  });
-
-  it('says why the last attempt did not go through', () => {
-    expect(signInPage({ ...ready, error: 'conflict' })).toBe('refused');
   });
 });
 

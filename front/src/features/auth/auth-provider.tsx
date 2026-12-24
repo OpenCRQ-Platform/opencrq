@@ -1,13 +1,13 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery } from '@tanstack/react-query';
 import { useEffect } from 'react';
 import type { FunctionComponent, ReactNode } from 'react';
 import { Trans } from '@lingui/react/macro';
 import type { AuthContextType } from '../../providers';
 import { ErrorPage } from '../../components/shared';
 import { Loader } from '../../components/ui';
-import { useTRPC } from '../../lib';
+import { leaveApp, useTRPC } from '../../lib';
 import { AuthContext } from '../../providers';
-import { forgetSession, rememberSession } from '../../stores';
+import { forgetSignOut, rememberSignOut } from '../../stores';
 
 interface AuthProviderProps {
   children: ReactNode,
@@ -15,16 +15,14 @@ interface AuthProviderProps {
 
 export const AuthProvider: FunctionComponent<AuthProviderProps> = ({ children }) => {
   const trpc = useTRPC();
-  const queryClient = useQueryClient();
 
-  const onSignedOut = async () => {
-    // eslint-disable-next-line no-restricted-syntax -- logout writes only `sessions`, which carries no trigger, and the SSE subscription is `skipToken` while logged out, so no doorbell can ring for this transition.
-    await queryClient.invalidateQueries(trpc.isLoggedIn.queryFilter());
-  };
-
-  const logoutMutation = useMutation(trpc.signOut.mutationOptions({ meta: { skipSuccessToast: true }, onSuccess: onSignedOut }));
+  const logoutMutation = useMutation(trpc.signOut.mutationOptions({
+    meta: { skipSuccessToast: true },
+    onSuccess: ({ logoutUrl }) => leaveApp(logoutUrl ?? '/login'),
+  }));
   const logout = async () => {
-    forgetSession();
+    // Before the session ends: every tab reads it as soon as it notices.
+    rememberSignOut();
     await logoutMutation.mutateAsync();
   };
 
@@ -37,7 +35,7 @@ export const AuthProvider: FunctionComponent<AuthProviderProps> = ({ children })
   const loggedIn = Boolean(isLoggedInQuery.data);
   useEffect(() => {
     if (loggedIn) {
-      rememberSession();
+      forgetSignOut();
     }
   }, [loggedIn]);
 

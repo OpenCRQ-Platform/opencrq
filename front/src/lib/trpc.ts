@@ -7,6 +7,14 @@ import { tenantBatchLink, tenantStampLink } from './tenant-batch-link';
 
 export const { TRPCProvider, useTRPC, useTRPCClient } = createTRPCContext<TRPCRouter>();
 
+let isLeaving = false;
+
+/** Leaves the app for `href`: a call refused meanwhile no longer sends the page to the sign-in instead. */
+export const leaveApp = (href: string): void => {
+  isLeaving = true;
+  window.location.replace(href);
+};
+
 const credentialedFetch: typeof fetch = (url, options) => fetch(url, { ...options, credentials: 'include' });
 
 /** The browser lets a request marked `keepalive` finish after the page it left, which a reload or a closing tab cancels otherwise. */
@@ -38,7 +46,7 @@ export const trpcClient = createTRPCClient({
             },
             error(err) {
               // Back to the page once signed in again, which XTM One does with no click while its own session is open.
-              if (err.data?.code === 'UNAUTHORIZED' && window.location.pathname !== '/login') {
+              if (err.data?.code === 'UNAUTHORIZED' && !isLeaving && window.location.pathname !== '/login') {
                 const here = `${window.location.pathname}${window.location.search}${window.location.hash}`;
                 window.location.href = `/login?${new URLSearchParams({ redirect: here }).toString()}`;
               }

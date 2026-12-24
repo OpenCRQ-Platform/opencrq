@@ -4,7 +4,7 @@ import './styles.css';
 import { App } from './app';
 import { loadCatalog, resolveLocale } from './lib';
 import { reloadOnMissingChunk } from './lib/chunk-reload';
-import { clientReportQueue, onboardingSeenCollection, xtmSessionCollection } from './stores';
+import { clientReportQueue, onboardingSeenCollection, signOutCollection } from './stores';
 import { userPreferenceCollection } from './stores/user-preference-collection';
 
 // Registered unconditionally so reports queued just before navigating away are not lost, even
@@ -18,12 +18,12 @@ reloadOnMissingChunk();
 const rootElement = document.getElementById('app');
 if (rootElement && !rootElement.innerHTML) {
   const root = createRoot(rootElement);
-  // The session memory is read synchronously by the login page, and the "Get started seen" marker by the tenant home's
+  // The sign-out memory is read synchronously by the login page, and the "Get started seen" marker by the tenant home's
   // `beforeLoad`: loaded before they render.
   // Best effort: an unreadable value must not keep the app from rendering.
   Promise.all([
     userPreferenceCollection.preload(),
-    xtmSessionCollection.preload().catch(() => undefined),
+    signOutCollection.preload().catch(() => undefined),
     onboardingSeenCollection.preload().catch(() => undefined),
   ])
     .then(() => {

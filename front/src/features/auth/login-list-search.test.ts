@@ -35,6 +35,12 @@ describe('loginListSearchSchema', () => {
     expect(router.state.matches.at(-1)?.search).toMatchObject({ xtm_sign_in_error: 'failed' });
   });
 
+  it('should read a return from XTM One\'s sign-out', async () => {
+    const router = await at('/login?xtm_signed_out=true');
+
+    expect(router.state.matches.at(-1)?.search).toMatchObject({ xtm_signed_out: true });
+  });
+
   it('should read no reason without one', async () => {
     const router = await at('/login');
 
