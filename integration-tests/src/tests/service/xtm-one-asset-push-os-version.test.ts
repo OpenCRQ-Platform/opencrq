@@ -43,9 +43,11 @@ describe('XTM One asset push: operating system version', () => {
     return asset!.properties;
   };
 
+  // Read off the counts: `assets` leaves out an asset that is current.
   const healthState = async () => {
     const health = await services.withOrigin(adminOrigin).riskScenarios.getEvidenceHealth(scenarioId, 30, 100);
-    return health!.assets.find((asset) => asset.supportingAssetId === assetId)?.state;
+    expect(health!.total).toBe(1);
+    return Object.entries(health!.counts).find(([, count]) => count === 1)?.[0];
   };
 
   beforeEach(async () => {

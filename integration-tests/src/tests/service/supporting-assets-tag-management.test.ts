@@ -344,8 +344,8 @@ describe('Supporting Assets tag management', () => {
 
       await assets().mergeTag(await tagIdOf('alpha'), targetId);
 
-      expect(await tagsOf(bothId)).toEqual([{ id: targetId, name: 'beta', color: null, isManual: true }]);
-      expect(await tagsOf(onlyMergedId)).toEqual([{ id: targetId, name: 'beta', color: null, isManual: true }]);
+      expect(await tagsOf(bothId)).toEqual([{ id: targetId, name: 'beta', color: null, authors: ['person'], isManual: true }]);
+      expect(await tagsOf(onlyMergedId)).toEqual([{ id: targetId, name: 'beta', color: null, authors: ['person'], isManual: true }]);
     });
 
     it('should keep isManual false on an asset only a connector tagged through the merged tag', async () => {
@@ -356,7 +356,7 @@ describe('Supporting Assets tag management', () => {
 
       await assets().mergeTag(openaevTagId, targetId);
 
-      expect(await tagsOf(connectorAssetId)).toEqual([{ id: targetId, name: 'prod', color: null, isManual: false }]);
+      expect(await tagsOf(connectorAssetId)).toEqual([{ id: targetId, name: 'prod', color: null, authors: ['connector'], isManual: false }]);
     });
 
     it('should give every asset back exactly its own tags when the merge is undone', async () => {
