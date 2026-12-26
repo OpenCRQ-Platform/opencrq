@@ -6,6 +6,7 @@ export { compareFindingKeys } from './finding-lock-order';
 export { IDENTITY_FAMILY_VALUES, identityFamilyOf } from './identity-families';
 export type { IdentityFamily } from './identity-families';
 export { isMdeExecutor } from './matchers/machine';
+export { ASSET_MATCH_KEYS } from './matchers/match';
 export { normalizeMacs } from './normalization';
 export { supportingAssetsRepository } from './repository';
 export { ConnectorBackedEvidenceError, CveNotFoundError, EvidenceAlreadyExistsError, InvalidAssetClassificationError, SupportingAssetNotFoundError, supportingAssetsService, TagMergeRefusedError, TagNameTakenError, TagNotFoundError } from './service';

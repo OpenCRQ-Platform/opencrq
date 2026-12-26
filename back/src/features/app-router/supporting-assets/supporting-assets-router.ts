@@ -4,6 +4,7 @@ import {
   ASSET_CATEGORY_VALUES,
   ASSET_CRITICALITY_VALUES,
   ASSET_IDENTITY_PROVIDER_VALUES,
+  ASSET_MATCH_KEYS,
   ASSET_SORT_KEYS,
   ASSET_SUBCATEGORY_VALUES,
   CHECK_VERDICT_SOURCES,
@@ -252,21 +253,34 @@ const PUSHED_EVIDENCE_SCHEMA = PUSHED_FINDING_KEY_SCHEMA.extend({
 
 export const supportingAssetsRouter = (procedure: TenantProcedure, securityProcedure: TenantSecurityProcedure) => router({
   /**
-   * Folds the tenant's duplicate assets (opencrq #767): the identity resolution re-run over every
-   * observation, each group it joins merged into its oldest connector-observed asset. `dryRun`
-   * answers the plan alone. Idempotent; MANAGE_SECURITY, since it deletes assets.
+   * Folds the tenant's duplicate assets: the identity resolution re-run over every observation, each
+   * group it joins merged into its oldest connector-observed asset. `dryRun` answers the plan alone.
+   * Without `survivorIds` only the groups an identifier proves are merged; with it, exactly the
+   * groups it names, the one way to merge a group whose assets share nothing but a hostname.
+   * Idempotent; MANAGE_SECURITY, since it deletes assets.
    */
   // eslint-disable-next-line app/no-unused-router-endpoint -- an operator and XTM One call it by name; no screen calls it
   dedupeAssets: securityProcedure
-    .input(z.object({ dryRun: z.boolean() }))
+    .input(z.object({ dryRun: z.boolean(), survivorIds: z.array(z.uuid()).optional() }))
     .output(z.object({
       dryRun: z.boolean(),
       assetsRead: z.number().int(),
+      /** Every group found, merged or not. */
       groups: z.number().int(),
+      /** The duplicates this call merged, or would merge without `dryRun`. */
       assetsMerged: z.number().int(),
       report: z.array(z.object({
         survivor: z.object({ id: z.uuid(), name: z.string().nullable(), categoryId: z.string().nullable() }),
-        duplicates: z.array(z.object({ id: z.uuid(), name: z.string().nullable(), categoryId: z.string().nullable() })),
+        duplicates: z.array(z.object({
+          id: z.uuid(),
+          name: z.string().nullable(),
+          categoryId: z.string().nullable(),
+          joinedBy: z.enum(ASSET_MATCH_KEYS),
+        })),
+        /** A shared hostname is all that holds the group together. */
+        nameOnly: z.boolean(),
+        /** Whether this call merges the group, or would without `dryRun`. */
+        selected: z.boolean(),
       })),
     }))
     .mutation(async ({ input, ctx: { services, origin } }) => {

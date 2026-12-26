@@ -1,9 +1,12 @@
 import type { IdentityFamily } from './identity-families';
 import type { CommonIdentityIndex } from './matchers/common';
+import type { Machine } from './matchers/hostname-join';
+import type { AssetMatch } from './matchers/match';
 import type { FamilyIdentityIndex } from './matchers/registry';
 import type { AssetObservation } from './types';
 import { identityFamilyOf } from './identity-families';
 import { buildCommonIdentityIndex } from './matchers/common';
+import { joinByHostname } from './matchers/hostname-join';
 import { MATCHER_BY_FAMILY } from './matchers/registry';
 
 /**
@@ -12,10 +15,15 @@ import { MATCHER_BY_FAMILY } from './matchers/registry';
  * confidence score, no threshold, no suggestion queue — what no tier joins stays separate.
  *
  * Registration is additive: `register` folds an observation into the index so later ones in the
- * same ingestion batch resolve against it, and `resolve` never mutates it.
+ * same ingestion batch match against it, and neither `match` nor `resolve` mutates it.
  */
 export interface AssetIdentityIndex {
-  /** The canonical asset id this observation belongs to, or undefined for a new asset. */
+  /** The asset an identifier of this observation names, and which one; undefined when none does. */
+  match: (observation: AssetObservation) => AssetMatch | undefined,
+  /**
+   * The whole ladder for one observation on its own, the name tier included. A batch goes through
+   * `resolveBatchAssets`: a name is only judged against everything reported under it.
+   */
   resolve: (observation: AssetObservation) => string | undefined,
   register: (assetId: string, observation: AssetObservation) => void,
 }
@@ -49,6 +57,8 @@ export const buildAssetIdentityIndex = (
     return built;
   };
 
+  const observationsByAssetId = new Map<string, Array<AssetObservation>>();
+
   const register: AssetIdentityIndex['register'] = (assetId, observation) => {
     const index = indexFor(identityFamilyOf(observation.reportedCategoryId));
     if (!index) {
@@ -56,14 +66,15 @@ export const buildAssetIdentityIndex = (
     }
     index.common.register(assetId, observation);
     index.family.register(assetId, observation);
+    observationsByAssetId.set(assetId, [...(observationsByAssetId.get(assetId) ?? []), observation]);
   };
 
-  const resolve: AssetIdentityIndex['resolve'] = (observation) => {
+  const match: AssetIdentityIndex['match'] = (observation) => {
     const index = indexFor(identityFamilyOf(observation.reportedCategoryId));
     if (!index) {
       return undefined;
     }
-    const byFamily = index.family.resolve(observation);
+    const byFamily = index.family.match(observation);
     if (byFamily !== undefined) {
       return byFamily;
     }
@@ -75,11 +86,23 @@ export const buildAssetIdentityIndex = (
     if (byCommon === undefined || index.family.disagreesWith(byCommon, observation)) {
       return undefined;
     }
-    return byCommon;
+    return { assetId: byCommon, key: 'externalReference' };
+  };
+
+  const resolve: AssetIdentityIndex['resolve'] = (observation) => {
+    const byIdentifier = match(observation);
+    if (byIdentifier !== undefined) {
+      return byIdentifier.assetId;
+    }
+    const incoming: Machine = { id: '', observations: [observation] };
+    const known = [...observationsByAssetId].map(([id, observations]) => ({ id, observations }));
+    return joinByHostname([...known, incoming])
+      .find((ids) => ids.includes(incoming.id))
+      ?.find((id) => id !== incoming.id);
   };
 
   for (const record of records) {
     register(record.assetId, record.observation);
   }
-  return { resolve, register };
+  return { match, resolve, register };
 };

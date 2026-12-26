@@ -62,6 +62,32 @@ export const normalizeIdentifier = (value: string | null | undefined): string | 
   return trimmed ? trimmed : null;
 };
 
+/** What firmware writes when nobody set a serial, spaces and `-_.` dropped, upper-cased. Many machines share one. */
+const HARDWARE_UUID_PLACEHOLDERS = new Set([
+  '1234567890',
+  '123456789',
+  'NA',
+  'N/A',
+  'NONE',
+  'NULL',
+  'UNKNOWN',
+  'DEFAULT',
+  'DEFAULTSTRING',
+  'TOBEFILLEDBYOEM',
+  'SYSTEMSERIALNUMBER',
+  'CHASSISSERIALNUMBER',
+  'NOTSPECIFIED',
+  'NOTAPPLICABLE',
+  'INVALID',
+]);
+
+/** A hardware uuid or serial as reported, `null` for a placeholder or one character repeated: neither names a machine. */
+export const normalizeHardwareUuid = (value: string | null | undefined): string | null => {
+  const identifier = normalizeIdentifier(value);
+  const compact = (identifier ?? '').replace(/[\s\-_.]+/g, '').toUpperCase();
+  return HARDWARE_UUID_PLACEHOLDERS.has(compact) || new Set(compact).size <= 1 ? null : identifier;
+};
+
 /**
  * A Windows security identifier, upper-cased so two sources spelling one SID differently still
  * match. Anything not shaped like one is dropped rather than stored: a SID is the matcher's join
@@ -237,7 +263,7 @@ export const normalizeMachineProperties = (properties: MachineConnectorPropertie
   ipAddresses: normalizeIps(properties.ipAddresses),
   macAddresses: normalizeMacs(properties.macAddresses),
   seenIp: normalizeIp(properties.seenIp),
-  hardwareUuid: normalizeIdentifier(properties.hardwareUuid),
+  hardwareUuid: normalizeHardwareUuid(properties.hardwareUuid),
   directoryDeviceId: normalizeIdentifier(properties.directoryDeviceId),
   cloudVmId: normalizeIdentifier(properties.cloudVmId),
   cloudResourceId: normalizeIdentifier(properties.cloudResourceId),
