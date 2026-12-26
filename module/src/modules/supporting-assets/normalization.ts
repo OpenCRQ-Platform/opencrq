@@ -62,6 +62,17 @@ export const normalizeIdentifier = (value: string | null | undefined): string | 
   return trimmed ? trimmed : null;
 };
 
+const ABSENT_OS_VALUES = new Set(['unknown', 'n/a', '-']);
+
+/**
+ * An operating system name or version. A source that holds none may spell the absence out, and a
+ * placeholder kept as a value would rank as a version and hide that the asset has none.
+ */
+export const normalizeOsValue = (value: string | null | undefined): string | null => {
+  const identifier = normalizeIdentifier(value);
+  return identifier === null || ABSENT_OS_VALUES.has(identifier.toLowerCase()) ? null : identifier;
+};
+
 /**
  * A Windows security identifier, upper-cased so two sources spelling one SID differently still
  * match. Anything not shaped like one is dropped rather than stored: a SID is the matcher's join
@@ -248,8 +259,8 @@ export const normalizeMachineProperties = (properties: MachineConnectorPropertie
   arch: properties.arch ?? null,
   vendor: normalizeIdentifier(properties.vendor),
   model: normalizeIdentifier(properties.model),
-  operatingSystem: normalizeIdentifier(properties.operatingSystem),
-  osVersion: normalizeIdentifier(properties.osVersion),
+  operatingSystem: normalizeOsValue(properties.operatingSystem),
+  osVersion: normalizeOsValue(properties.osVersion),
   isEol: properties.isEol ?? null,
   agentExternalReference: normalizeIdentifier(properties.agentExternalReference),
   agentExecutorType: normalizeIdentifier(properties.agentExecutorType),

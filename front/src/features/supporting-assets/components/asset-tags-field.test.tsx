@@ -78,14 +78,16 @@ describe('AssetTagsField', () => {
     expect(screen.getByTestId('tags').textContent).toBe('production,Production');
   });
 
-  it('should not offer a connector-reported tag for prefill, only the manual author\'s own', async () => {
+  it('should not offer a tag a connector reported or XTM One pushed for prefill, only a person\'s own', async () => {
     const assetTags = [
-      { id: 'tag-1', name: 'Critical', color: null, isManual: false },
-      { id: 'tag-2', name: 'PCI', color: null, isManual: true },
+      { id: 'tag-1', name: 'Critical', color: null, authors: ['connector' as const] },
+      { id: 'tag-2', name: 'PCI', color: null, authors: ['person' as const] },
+      { id: 'tag-3', name: 'Pushed', color: null, authors: ['xtm_one' as const] },
     ];
     await renderField(assetTagsFormValuesFrom(assetTags), []);
 
     expect(screen.getByTestId('tags').textContent).toBe('PCI');
     expect(screen.queryByText('Critical')).toBeNull();
+    expect(screen.queryByText('Pushed')).toBeNull();
   });
 });

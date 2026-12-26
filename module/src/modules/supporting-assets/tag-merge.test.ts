@@ -71,49 +71,69 @@ describe('checkTagMerge', () => {
 describe('displayAssetTags', () => {
   const tagA = { id: 'A', name: 'PII', color: '#aaa' };
   const tagB = { id: 'B', name: 'pii', color: '#bbb' };
+  const byConnector = (tagId: string) => ({ tagId, connectorId: 'connector-1', pushedByXtmOne: false });
+  const byXtmOne = (tagId: string) => ({ tagId, connectorId: null, pushedByXtmOne: true });
+  const byPerson = (tagId: string) => ({ tagId, connectorId: null, pushedByXtmOne: false });
 
   it('shows a root once when an asset carries both the merged tag and the root', () => {
     const result = displayAssetTags(
       [tagA, tagB],
-      new Set(),
+      [byConnector('A'), byConnector('B')],
       new Map([['A', 'B']]),
       new Map([['B', tagB]]),
     );
 
-    expect(result).toEqual([{ ...tagB, isManual: false }]);
+    expect(result).toEqual([{ ...tagB, authors: ['connector'], isManual: false }]);
   });
 
   it('takes the name and color of a root the asset is not directly linked to', () => {
     const result = displayAssetTags(
       [tagA],
-      new Set(),
+      [byConnector('A')],
       new Map([['A', 'B']]),
       new Map([['B', tagB]]),
     );
 
-    expect(result).toEqual([{ id: 'B', name: 'pii', color: '#bbb', isManual: false }]);
+    expect(result).toEqual([{ id: 'B', name: 'pii', color: '#bbb', authors: ['connector'], isManual: false }]);
   });
 
   it('takes a tag that is its own root from the linked tag when rootsById does not hold it', () => {
-    expect(displayAssetTags([tagB], new Set(), new Map(), new Map())).toEqual([{ ...tagB, isManual: false }]);
+    expect(displayAssetTags([tagB], [byConnector('B')], new Map(), new Map())).toEqual([{ ...tagB, authors: ['connector'], isManual: false }]);
   });
 
   it('marks a root manual when only the merged tag was linked by hand', () => {
     const result = displayAssetTags(
       [tagA, tagB],
-      new Set(['A']),
+      [byConnector('B'), byPerson('A')],
       new Map([['A', 'B']]),
       new Map([['B', tagB]]),
     );
 
-    expect(result).toEqual([{ ...tagB, isManual: true }]);
+    expect(result).toEqual([{ ...tagB, authors: ['person', 'connector'], isManual: true }]);
+  });
+
+  it('tells a tag XTM One pushed from one a person set', () => {
+    const result = displayAssetTags([tagA, tagB], [byXtmOne('A'), byPerson('B')], new Map(), new Map());
+
+    expect(result.map((tag) => tag.authors)).toEqual([['xtm_one'], ['person']]);
+  });
+
+  it('names every author of a tag once', () => {
+    const result = displayAssetTags(
+      [tagA],
+      [byConnector('A'), { ...byConnector('A'), connectorId: 'connector-2' }, byXtmOne('A'), byPerson('A')],
+      new Map(),
+      new Map(),
+    );
+
+    expect(result.map((tag) => tag.authors)).toEqual([['person', 'xtm_one', 'connector']]);
   });
 
   it('keeps the order in which the roots first appear', () => {
     const tagC = { id: 'C', name: 'cde', color: null };
     const result = displayAssetTags(
       [tagC, tagA, tagB],
-      new Set(),
+      [],
       new Map([['A', 'B']]),
       new Map([['B', tagB]]),
     );
@@ -122,7 +142,7 @@ describe('displayAssetTags', () => {
   });
 
   it('throws when a root that differs from the linked tag is missing from rootsById', () => {
-    expect(() => displayAssetTags([tagA], new Set(), new Map([['A', 'B']]), new Map())).toThrow();
+    expect(() => displayAssetTags([tagA], [], new Map([['A', 'B']]), new Map())).toThrow();
   });
 });
 

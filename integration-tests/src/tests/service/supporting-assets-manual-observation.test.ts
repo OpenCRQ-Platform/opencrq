@@ -591,6 +591,24 @@ describe('Supporting Assets Service', () => {
       expect(links.filter((l) => !l.pushedByXtmOne)).toHaveLength(2);
     });
 
+    it('names who set each tag, and saving a person\'s own tags leaves the pushed ones pushed', async () => {
+      const tagIdBySourceTagId = await services.withOrigin(connectorOrigin).supportingAssets.upsertTagVocabulary(connectorId, [
+        { sourceTagId: 'oa-tag-4', name: 'Reported', color: null },
+      ]);
+      const assetId = await createConnectorAssetTaggedWith([tagIdBySourceTagId.get('oa-tag-4')!]);
+      await services.withOrigin(connectorOrigin).supportingAssets.updateSupportingAsset(assetId, { tagNames: ['Pushed', 'Shared by both'] });
+      await services.withOrigin(adminOrigin).supportingAssets.updateSupportingAsset(assetId, { tagNames: ['Shared by both', 'Typed'] });
+      const readTags = async () => (await services.withOrigin(adminOrigin).supportingAssets.getSupportingAsset(assetId))!.tags;
+      const expected = { 'Pushed': ['xtm_one'], 'Reported': ['connector'], 'Shared by both': ['person', 'xtm_one'], 'Typed': ['person'] };
+      const before = await readTags();
+      expect(Object.fromEntries(before.map((tag) => [tag.name, tag.authors]))).toEqual(expected);
+
+      const ownTagNames = before.filter((tag) => tag.authors.includes('person')).map((tag) => tag.name);
+      await services.withOrigin(adminOrigin).supportingAssets.updateSupportingAsset(assetId, { tagNames: ownTagNames });
+
+      expect(Object.fromEntries((await readTags()).map((tag) => [tag.name, tag.authors]))).toEqual(expected);
+    });
+
     it('removing a manual tag does not remove a connector\'s link to the same tag', async () => {
       const tagIdBySourceTagId = await services.withOrigin(connectorOrigin).supportingAssets.upsertTagVocabulary(connectorId, [
         { sourceTagId: 'oa-tag-3', name: 'Shared', color: null },

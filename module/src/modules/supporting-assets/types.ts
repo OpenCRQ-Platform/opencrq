@@ -266,6 +266,8 @@ export interface PushedAssetInput {
     userPrincipalName?: string | null,
     cloudSid?: string | null,
     onPremSid?: string | null,
+    operatingSystem?: string | null,
+    osVersion?: string | null,
   },
 }
 

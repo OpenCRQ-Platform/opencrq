@@ -907,25 +907,20 @@ export const supportingAssetsRepository = defineRepository({
       );
   },
   /**
-   * Every (asset, tag) pair the manual author — never a connector — asserted, straight off
-   * `supportingAssetTags.connectorId`: that column, not `tagSources` (which speaks to a tag's own
-   * *name* origin, not to any one asset's link), is what tells this asset's link apart from a
-   * connector's. A tag a connector also reports on the same asset still has its own row here
-   * (`supporting_asset_tags_asset_tag_connector_uq` keeps one row per author), so this never
-   * conflates the two.
+   * What tells who asserted each of the asset's tags, one row per link, straight off
+   * `supportingAssetTags`: `tagSources` speaks to a tag's own *name* origin, not to any one asset's
+   * link. A tag several authors assert has one row per author
+   * (`supporting_asset_tags_asset_tag_connector_uq`).
    */
-  findManualTagLinksByAssetIds: ({ db, views }, assetIds: Array<string>): Promise<Array<{ supportingAssetId: string, tagId: string }>> => {
-    if (assetIds.length === 0) {
-      return Promise.resolve([]);
-    }
-    return db
-      .select({ supportingAssetId: views.supportingAssetTags.supportingAssetId, tagId: views.supportingAssetTags.tagId })
+  findTagLinkAuthorsByAssetId: ({ db, views }, assetId: string): Promise<Array<{ tagId: string, connectorId: string | null, pushedByXtmOne: boolean }>> =>
+    db
+      .select({
+        tagId: views.supportingAssetTags.tagId,
+        connectorId: views.supportingAssetTags.connectorId,
+        pushedByXtmOne: views.supportingAssetTags.pushedByXtmOne,
+      })
       .from(views.supportingAssetTags)
-      .where(and(
-        inArray(views.supportingAssetTags.supportingAssetId, assetIds),
-        isNull(views.supportingAssetTags.connectorId),
-      ));
-  },
+      .where(eq(views.supportingAssetTags.supportingAssetId, assetId)),
   findManualValuesByAssetIds: ({ db, views }, assetIds: Array<string>) => {
     if (assetIds.length === 0) {
       return Promise.resolve([]);

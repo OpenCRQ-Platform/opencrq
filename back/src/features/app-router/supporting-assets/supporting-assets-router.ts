@@ -221,6 +221,8 @@ const PUSHED_ASSET_SCHEMA = z.object({
     userPrincipalName: z.string().nullable().optional(),
     cloudSid: z.string().nullable().optional(),
     onPremSid: z.string().nullable().optional(),
+    operatingSystem: z.string().nullable().optional(),
+    osVersion: z.string().nullable().optional(),
   }).optional(),
   /** XTM One's hint of the asset it believes this is; read for nothing, the identity matcher decides. */
   supportingAssetId: z.uuid().optional(),
