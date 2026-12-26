@@ -51,7 +51,13 @@ describe('XTM One push folding the assets its sameAs names', () => {
     sameAs: records.map((record) => ({ source: 'openaev', sourceAssetId: record })),
   });
 
-  const push = (assets: Array<PushedAssetInput>) => services.withOrigin(adminOrigin).supportingAssets.upsertPushedAssets(assets);
+  const pushWithFolds = async (assets: Array<PushedAssetInput>) => {
+    const result = await services.withOrigin(adminOrigin).supportingAssets.upsertPushedAssets(assets);
+    expect(result.failedFolds).toEqual([]);
+    return result;
+  };
+  const push = async (assets: Array<PushedAssetInput>) => (await pushWithFolds(assets)).items;
+  const refusalsOf = async (assets: Array<PushedAssetInput>) => (await pushWithFolds(assets)).refusedFolds.map((r) => r.reason);
 
   const assetIds = async () => (await db.select({ id: supportingAssets.id }).from(supportingAssets).where(eq(supportingAssets.tenantId, tenantId)))
     .map((row) => row.id).sort();
@@ -93,8 +99,14 @@ describe('XTM One push folding the assets its sameAs names', () => {
     const newer = await sync(host('ep-2'));
     expect(newer).not.toBe(older);
 
-    const items = await push([pushed('xtm-1', ['ep-2', 'ep-1'])]);
+    const { items, folds, refusedFolds } = await pushWithFolds([pushed('xtm-1', ['ep-2', 'ep-1'])]);
 
+    expect(refusedFolds).toEqual([]);
+    expect(folds).toEqual([expect.objectContaining({
+      survivorId: older,
+      foldedIds: [newer],
+      group: expect.objectContaining({ pushedId: 'xtm_one:xtm-1', recordKeys: ['openaev::ep-2', 'openaev::ep-1'] }),
+    })]);
     expect(items).toEqual([{ sourceAssetId: 'xtm-1', supportingAssetId: older, outcome: 'matched' }]);
     expect(await assetIds()).toEqual([older]);
     expect(await recordsOf(older)).toEqual(['ep-1', 'ep-2', 'xtm_one:xtm-1']);
@@ -128,14 +140,14 @@ describe('XTM One push folding the assets its sameAs names', () => {
   });
 
   it.each([
-    ['hardware UUIDs', { hardwareUuid: '4C4C4544-0051-3510-8052-B4C04F4A5931' }, { hardwareUuid: '4C4C4544-0051-3510-8052-B4C04F4A5932' }],
-    ['cloud resource ids', { cloudResourceId: '/vm/one' }, { cloudResourceId: '/vm/two' }],
-  ])('refuses two hosts carrying different %s', async (_, first, second) => {
+    ['hardware UUIDs', 'different_hardware_uuid', { hardwareUuid: '4C4C4544-0051-3510-8052-B4C04F4A5931' }, { hardwareUuid: '4C4C4544-0051-3510-8052-B4C04F4A5932' }],
+    ['cloud resource ids', 'different_cloud_resource_id', { cloudResourceId: '/vm/one' }, { cloudResourceId: '/vm/two' }],
+  ])('refuses two hosts carrying different %s', async (_, reason, first, second) => {
     await sync(host('ep-1', first));
     await sync(host('ep-2', second));
     const before = await assetIds();
 
-    await push([pushed('xtm-1', ['ep-1', 'ep-2'])]);
+    expect(await refusalsOf([pushed('xtm-1', ['ep-1', 'ep-2'])])).toEqual([reason]);
 
     expect(await assetIds()).toEqual(before);
     expect(before).toHaveLength(2);
@@ -145,7 +157,7 @@ describe('XTM One push folding the assets its sameAs names', () => {
     await sync(host('ep-1'));
     await sync({ sourceAssetId: 'web-1', categoryId: 'web_application', connectorId: openaevId, source: 'openaev', name: 'portal.corp.example' });
 
-    await push([pushed('xtm-1', ['ep-1', 'web-1'])]);
+    expect(await refusalsOf([pushed('xtm-1', ['ep-1', 'web-1'])])).toEqual(['different_family']);
 
     expect(await assetIds()).toHaveLength(2);
   });
@@ -171,7 +183,7 @@ describe('XTM One push folding the assets its sameAs names', () => {
     await sync(host('ep-3'));
     const batch = [pushed('xtm-1', ['ep-1', 'ep-2']), pushed('xtm-2', ['ep-2', 'ep-3'])];
 
-    await push(reversed ? batch.reverse() : batch);
+    expect(await refusalsOf(reversed ? batch.reverse() : batch)).toEqual(['named_by_another_push', 'named_by_another_push']);
 
     expect(await assetIds()).toHaveLength(3);
   });
@@ -181,7 +193,7 @@ describe('XTM One push folding the assets its sameAs names', () => {
     const second = await sync(host('ep-2'));
     await push([pushed('xtm-1', ['ep-1']), pushed('xtm-2', ['ep-2'])]);
 
-    await push([pushed('xtm-1', ['ep-1', 'ep-2'])]);
+    expect(await refusalsOf([pushed('xtm-1', ['ep-1', 'ep-2'])])).toEqual(['holds_another_pushed_asset']);
 
     expect(await assetIds()).toEqual([first, second].sort());
     expect(await recordsOf(second)).toEqual(['ep-2', 'xtm_one:xtm-2']);

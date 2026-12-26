@@ -45,6 +45,9 @@ import { pagedInput, pagedOutput } from '../pagination';
 import { TIME_ZONE_INPUT } from '../time-zone';
 import { router } from '../../../trpc';
 import { withBadRequestOn, withConflictOn, withNotFoundOn } from '../structured-error-conflict';
+import { createLogger } from '../../../utils/logger';
+
+const { logTrace, logWarn, logFromError } = createLogger({ feature: 'supporting-assets' });
 
 /** How many of an asset's post-quantum check verdicts its page shows. */
 const TLS_PQC_VERDICT_HISTORY_LIMIT = 10;
@@ -325,7 +328,8 @@ export const supportingAssetsRouter = (procedure: TenantProcedure, securityProce
       services.withOrigin(origin).supportingAssets.withdrawPushedEvidence(input.findings)),
   /**
    * An XTM One push (opencrq #669): each asset is resolved through the identity matcher against the
-   * tenant's assets, so a host another source already reports is joined, never duplicated.
+   * tenant's assets, so a host another source already reports is joined, never duplicated. Assets one
+   * `sameAs` proves to be the same are folded for good, which leaves its trace in the log.
    */
   // eslint-disable-next-line app/no-unused-router-endpoint -- XTM One pushes its assets through it, by name; no screen calls it
   upsertPushedAssets: procedure
@@ -342,8 +346,21 @@ export const supportingAssetsRouter = (procedure: TenantProcedure, securityProce
     }))
     .mutation(async ({ input, ctx: { services, origin } }) => {
       const assets = input.assets.map(({ supportingAssetId: _hint, ...asset }) => asset);
-      const items = await withBadRequestOn(InvalidAssetClassificationError, () =>
-        services.withOrigin(origin).supportingAssets.upsertPushedAssets(assets));
+      const svc = services.withOrigin(origin);
+      const { items, folds, refusedFolds, failedFolds } = await withBadRequestOn(InvalidAssetClassificationError, () => svc.supportingAssets.upsertPushedAssets(assets));
+      const { tenantId } = origin;
+      for (const { group, survivorId, foldedIds } of folds) {
+        logTrace('Assets one push names as the same folded', { tenantId, survivorId, foldedIds, pushedAsset: group.pushedId, records: group.recordKeys });
+      }
+      for (const { group, reason } of refusedFolds) {
+        logWarn('Assets one push names as the same kept apart', { tenantId, reason, assetIds: group.assetIds, pushedAsset: group.pushedId, records: group.recordKeys });
+      }
+      for (const { group, error } of failedFolds) {
+        logFromError(error, 'Assets one push names as the same not folded', { tenantId, assetIds: group.assetIds, pushedAsset: group.pushedId, records: group.recordKeys });
+      }
+      if (folds.length > 0) {
+        await requestFindingScoreRecompute(svc, origin, tenantId);
+      }
       return { items };
     }),
   /**

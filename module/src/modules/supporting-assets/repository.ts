@@ -1139,23 +1139,22 @@ export const supportingAssetsRepository = defineRepository({
       createdAt: views.supportingAssets.createdAt,
     }).from(views.supportingAssets).where(inArray(views.supportingAssets.id, ids))),
   /**
-   * Folds `duplicateIds` into `survivorId` (opencrq #767): every row keyed on a duplicate moves to
+   * Folds `duplicateId` into `survivorId` (opencrq #767): every row keyed on the duplicate moves to
    * the survivor, unless the survivor already holds a row with the same key, in which case the
    * duplicate's row is dropped with the duplicate (a finding the two shared keeps the survivor's
-   * finding, and the duplicate's sources move onto it first). The duplicates are then deleted.
-   * Runs on the caller's transaction, after both sides are locked for deletion.
+   * finding, and the duplicate's sources move onto it first). The duplicate is then deleted.
+   * Runs on the caller's transaction, after both sides are locked for deletion. One duplicate a
+   * call: two holding the same key would collide on the survivor. Answers the survivor's findings
+   * that took a source of the duplicate's.
    */
-  mergeSupportingAssetsInto: async ({ rawDb }, tenantId: string, survivorId: string, duplicateIds: Array<string>) => {
-    if (duplicateIds.length === 0) {
-      return;
-    }
-    const dups = sql`array[${sql.join(duplicateIds.map((id) => sql`${id}::uuid`), sql`, `)}]`;
+  mergeSupportingAssetInto: async ({ rawDb }, tenantId: string, survivorId: string, duplicateId: string): Promise<Array<string>> => {
+    const dups = sql`array[${duplicateId}::uuid]`;
     const s = sql`${survivorId}::uuid`;
     const t = sql`${tenantId}::uuid`;
     // eslint-disable-next-line no-restricted-syntax -- a merge rewrites the asset key of rows across tables no view writes; every statement is scoped on the tenant and on assets the caller locked
     const tx = rawDb();
     // Findings first: a duplicate's finding the survivor also holds folds its sources onto the survivor's.
-    await tx.execute(sql`
+    const { rows: sharedSources } = await tx.execute<{ asset_evidence_id: string }>(sql`
       with pairs as (
         select d.id as dup_id, k.id as keep_id
         from asset_evidence d
@@ -1180,6 +1179,7 @@ export const supportingAssetsRepository = defineRepository({
             and o.connector_id is not distinct from src.connector_id
             and o.source_finding_id = src.source_finding_id
         )
+      returning src.asset_evidence_id
     `);
     await tx.execute(sql`
       update asset_evidence d set supporting_asset_id = ${s}
@@ -1230,8 +1230,16 @@ export const supportingAssetsRepository = defineRepository({
     }
     // The lift points at the asset it came from: a lift from a duplicate now comes from the survivor.
     await tx.execute(sql`update supporting_asset_criticality_lifts set from_asset_id = ${s} where tenant_id = ${t} and from_asset_id = any(${dups}) and supporting_asset_id <> ${s}`);
+    // The owner sits on the asset row, not among the hand-set values: one a person chose outranks one a push resolved.
+    await tx.execute(sql`
+      update supporting_assets k set owner_id = d.owner_id, owner_source = d.owner_source
+      from supporting_assets d
+      where k.id = ${s} and k.tenant_id = ${t} and d.tenant_id = ${t} and d.id = any(${dups}) and d.owner_id is not null
+        and (k.owner_id is null or (k.owner_source = 'resolved' and d.owner_source is distinct from 'resolved'))
+    `);
     // Whatever did not move (a twin the survivor already holds, the reach the job rewrites) cascades.
-    await tx.delete(supportingAssets).where(and(eq(supportingAssets.tenantId, tenantId), inArray(supportingAssets.id, duplicateIds)));
+    await tx.delete(supportingAssets).where(and(eq(supportingAssets.tenantId, tenantId), eq(supportingAssets.id, duplicateId)));
+    return [...new Set(sharedSources.map((row) => row.asset_evidence_id))];
   },
   /** The same rows, narrowed to a few assets: what a reprojection or a single resync needs. */
   findAssetObservationsByAssetIds: ({ db, views }, assetIds: Array<string>) => (
