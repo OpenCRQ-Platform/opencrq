@@ -1,5 +1,5 @@
 import type { ConnectorAssetInput, EventOrigin, PushedAssetInput } from '@app/module';
-import { supportingAssets, supportingAssetSources } from '@app/module';
+import { supportingAssetMachineProperties, supportingAssets, supportingAssetSources } from '@app/module';
 import { eq } from 'drizzle-orm';
 import { uuidv7 } from 'uuidv7';
 import { beforeEach, describe, expect, it } from 'vitest';
@@ -99,10 +99,10 @@ describe('XTM One asset push', () => {
 
   it('keeps apart a host a stronger identifier disagrees on', async () => {
     const ids = await services.withOrigin(openaevOrigin).supportingAssets.bulkUpsertAssets([
-      openaevHost('oaev-1', 'srv-01.corp.example', { hardwareUuid: '11111111-1111-1111-1111-111111111111' }),
+      openaevHost('oaev-1', 'srv-01.corp.example', { hardwareUuid: '4C4C4544-0051-3510-8052-B4C04F4A5931' }),
     ]);
 
-    const [item] = await push([pushedHost('xtm-1', 'srv-01.corp.example', { hardwareUuid: '22222222-2222-2222-2222-222222222222' })]);
+    const [item] = await push([pushedHost('xtm-1', 'srv-01.corp.example', { hardwareUuid: '4C4C4544-0051-3510-8052-B4C04F4A5932' })]);
 
     expect(item.outcome).toBe('created');
     expect(item.supportingAssetId).not.toBe(ids.get('oaev-1'));
@@ -213,15 +213,61 @@ describe('XTM One asset push', () => {
     await push([{ sourceAssetId: 'dmz-1', categoryId: 'host', name: 'air-dmz.dev.example', properties: { hostname: 'air-dmz.dev.example' } }]);
     expect(await resolve()).toEqual([{ sourceAssetId: 'dmz-1', supportingAssetId: duplicateId }]);
 
-    const applied = await services.withOrigin(adminOrigin).supportingAssets.dedupeTenantAssets({ dryRun: false });
+    const dedupe = (input: { dryRun: boolean, survivorIds?: Array<string> }) => services.withOrigin(adminOrigin).supportingAssets.dedupeTenantAssets(input);
+    const group = expect.objectContaining({
+      survivor: expect.objectContaining({ id: openaevAssetId }),
+      duplicates: [expect.objectContaining({ id: duplicateId, joinedBy: 'hostname' })],
+      nameOnly: true,
+    });
+    // A hostname alone proves nothing: the group is listed, and stays until a caller names it.
+    const unnamed = await dedupe({ dryRun: false });
+    expect(unnamed).toMatchObject({ groups: 1, assetsMerged: 0, report: [{ selected: false }] });
+    expect(unnamed.report).toEqual([group]);
+    expect(await assetCount()).toBe(2);
 
-    expect(applied.report).toEqual([expect.objectContaining({ survivor: expect.objectContaining({ id: openaevAssetId }) })]);
+    const planned = await dedupe({ dryRun: true, survivorIds: [openaevAssetId] });
+    expect(planned).toMatchObject({ groups: 1, assetsMerged: 1, report: [{ selected: true }] });
+    expect(await assetCount()).toBe(2);
+
+    const applied = await dedupe({ dryRun: false, survivorIds: [openaevAssetId] });
+
+    expect(applied.assetsMerged).toBe(1);
+    expect(applied.report).toEqual([group]);
     expect(await assetCount()).toBe(1);
     expect(await resolve()).toEqual([{ sourceAssetId: 'dmz-1', supportingAssetId: openaevAssetId }]);
     // A fresh push of a new copy joins the host on its name: nothing is created.
     const [item] = await push([{ sourceAssetId: 'dmz-2', categoryId: 'host', name: 'AIR-DMZ.dev.example', properties: { hostname: 'AIR-DMZ.dev.example.' } }]);
     expect(item).toEqual({ sourceAssetId: 'dmz-2', supportingAssetId: openaevAssetId, outcome: 'matched' });
     expect(await assetCount()).toBe(1);
+  });
+
+  it.each([['in one order', ['id-1', 'id-2']], ['in the other', ['id-2', 'id-1']]])('joins no machine to a host on a default name two of them carry, pushed %s', async (_, deviceIds) => {
+    const ids = await services.withOrigin(openaevOrigin).supportingAssets.bulkUpsertAssets([
+      { sourceAssetId: 'oaev-1', categoryId: 'host', connectorId: openaevConnectorId, source: 'openaev', name: 'macbook-pro', properties: { family: 'machine', hostname: 'macbook-pro' } },
+    ]);
+
+    const items = await push(deviceIds.map((directoryDeviceId) => ({
+      sourceAssetId: directoryDeviceId, categoryId: 'host', name: 'macbook-pro', properties: { hostname: 'macbook-pro', directoryDeviceId },
+    })));
+
+    expect(items.map((item) => item.outcome)).toEqual(['created', 'created']);
+    expect(items.map((item) => item.supportingAssetId)).not.toContain(ids.get('oaev-1'));
+    expect(await assetCount()).toBe(3);
+    expect((await services.withOrigin(adminOrigin).supportingAssets.dedupeTenantAssets({ dryRun: true })).report).toEqual([]);
+  });
+
+  it('never joins two hosts on a placeholder serial, one stored before it was dropped included', async () => {
+    const ids = await services.withOrigin(openaevOrigin).supportingAssets.bulkUpsertAssets([
+      { sourceAssetId: 'oaev-1', categoryId: 'host', connectorId: openaevConnectorId, source: 'openaev', name: 'desk-0058', properties: { family: 'machine', hostname: 'desk-0058', directoryDeviceId: 'id-1' } },
+    ]);
+    await db.update(supportingAssetMachineProperties).set({ hardwareUuid: 'Defaultstring' }).where(eq(supportingAssetMachineProperties.tenantId, tenantId));
+
+    const [item] = await push([{ sourceAssetId: 'xtm-1', categoryId: 'host', name: 'desk-0099', properties: { hostname: 'desk-0099', hardwareUuid: 'Defaultstring', directoryDeviceId: 'id-2' } }]);
+
+    expect(item.outcome).toBe('created');
+    expect(item.supportingAssetId).not.toBe(ids.get('oaev-1'));
+    await db.update(supportingAssetMachineProperties).set({ hardwareUuid: 'Defaultstring' }).where(eq(supportingAssetMachineProperties.tenantId, tenantId));
+    expect((await services.withOrigin(adminOrigin).supportingAssets.dedupeTenantAssets({ dryRun: true })).report).toEqual([]);
   });
 
   it('counts an XTM One criticality like a connector\'s: the most severe band of the sources wins', async () => {

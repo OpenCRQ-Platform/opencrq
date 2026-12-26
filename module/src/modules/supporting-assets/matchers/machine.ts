@@ -1,5 +1,6 @@
 import type { AssetObservation, MachineAssetProperties } from '../types';
-import { isIpLiteral } from '../normalization';
+import type { AssetMatch } from './match';
+import { isIpLiteral, normalizeHardwareUuid } from '../normalization';
 
 /**
  * Cross-connector identity for the Machine family, in descending strength, with a veto: a match at
@@ -7,12 +8,13 @@ import { isIpLiteral } from '../normalization';
  * confidence score, no threshold, no suggestion queue — what no tier joins stays separate.
  *
  * Modelled on `threat-analyses/identity.ts`: additive registration (`register`) so later
- * observations in the same ingestion batch resolve against earlier ones, and `resolve` never
- * mutates the index.
+ * observations in the same ingestion batch resolve against earlier ones, and `match` never
+ * mutates the index. A hostname on its own is not a tier here: `joinByHostname` reads it, over
+ * every machine at once.
  */
 export interface MachineIdentityIndex {
-  /** The canonical asset id this observation belongs to, or undefined for a new machine. */
-  resolve: (observation: AssetObservation) => string | undefined,
+  /** The canonical asset this observation belongs to, or undefined for a new machine. */
+  match: (observation: AssetObservation) => AssetMatch | undefined,
   register: (assetId: string, observation: AssetObservation) => void,
   /** The tier-0/tier-1 veto, offered to the common tier as well — see `FamilyIdentityIndex`. */
   disagreesWith: (assetId: string, observation: AssetObservation) => boolean,
@@ -43,7 +45,7 @@ const EMPTY_MACHINE_PROPERTIES: MachineAssetProperties = {
 };
 
 /** A machine-family observation carrying no properties block reads as one with nothing set — never as a match on shared absence. */
-const machineProperties = (observation: AssetObservation): MachineAssetProperties =>
+export const machineProperties = (observation: AssetObservation): MachineAssetProperties =>
   (observation.properties?.family === 'machine' ? observation.properties : EMPTY_MACHINE_PROPERTIES);
 
 /**
@@ -57,7 +59,7 @@ export const isMdeExecutor = (executorType: string | null): boolean =>
   || (executorType ?? '').toLowerCase().includes('defender');
 
 /** Tier 0's key: the Defender machine id, however each side names it. */
-const tier0Key = (observation: AssetObservation): string | null => {
+export const tier0Key = (observation: AssetObservation): string | null => {
   const props = machineProperties(observation);
   if (observation.source === 'microsoft_graph') {
     return observation.sourceAssetId;
@@ -73,7 +75,7 @@ const tier0Key = (observation: AssetObservation): string | null => {
  * one by recycling or coincidence. Neither is a dotted address, which satisfies the same shape
  * while naming a location rather than a machine.
  */
-const isFqdn = (hostname: string): boolean => {
+export const isFqdn = (hostname: string): boolean => {
   if (isIpLiteral(hostname)) {
     return false;
   }
@@ -85,14 +87,20 @@ const isFqdn = (hostname: string): boolean => {
 // itself the rule: an observation whose kinds point at two different assets resolves onto the one
 // its strongest kind names, a hardware uuid outliving a re-enrollment that a cloud id does not.
 type Tier1Kind = 'hardwareUuid' | 'directoryDeviceId' | 'cloudVmId' | 'cloudResourceId';
-const TIER1_KINDS: ReadonlyArray<Tier1Kind> = ['hardwareUuid', 'directoryDeviceId', 'cloudVmId', 'cloudResourceId'];
+export const TIER1_KINDS: ReadonlyArray<Tier1Kind> = ['hardwareUuid', 'directoryDeviceId', 'cloudVmId', 'cloudResourceId'];
 
 // A source that serializes an absent attribute as `""` rather than `null` must not have every
 // device sharing that absence collide on it: callers are expected to normalize upstream, but the
-// index treats an empty tier-1 value as absent regardless, so it can never join two machines.
-const tier1Value = (observation: AssetObservation, kind: Tier1Kind): string | null => {
+// index treats an empty tier-1 value as absent regardless, so it can never join two machines. The
+// same goes for a firmware placeholder, which rows stored as reported may still hold.
+export const tier1Value = (observation: AssetObservation, kind: Tier1Kind): string | null => {
   const value = machineProperties(observation)[kind];
-  return value ? value : null;
+  return kind === 'hardwareUuid' ? normalizeHardwareUuid(value) : value || null;
+};
+
+export const tier0Disagrees = (a: AssetObservation, b: AssetObservation): boolean => {
+  const [aTier0, bTier0] = [tier0Key(a), tier0Key(b)];
+  return aTier0 !== null && bTier0 !== null && aTier0 !== bTier0;
 };
 
 /**
@@ -100,10 +108,8 @@ const tier1Value = (observation: AssetObservation, kind: Tier1Kind): string | nu
  * and those values disagree — the veto that protects a weaker-tier match from fusing two machines
  * that merely share a MAC or a hostname.
  */
-const strongIdentifiersDisagree = (a: AssetObservation, b: AssetObservation): boolean => {
-  const aTier0 = tier0Key(a);
-  const bTier0 = tier0Key(b);
-  if (aTier0 !== null && bTier0 !== null && aTier0 !== bTier0) {
+export const strongIdentifiersDisagree = (a: AssetObservation, b: AssetObservation): boolean => {
+  if (tier0Disagrees(a, b)) {
     return true;
   }
   return TIER1_KINDS.some((kind) => {
@@ -136,21 +142,18 @@ export const hostKey = (hostname: string | null): string | null => {
   return key && !isIpLiteral(key) ? key : null;
 };
 
-/** XTM One or a person reported it: no connector observes the machine through this observation. */
-const isNonConnector = (observation: AssetObservation): boolean => observation.origin !== 'connector';
-
 /**
  * True when both observations list MAC addresses and none is shared: two NICs that never overlap
  * name two machines, the one weaker signal strong enough to keep a same-name pair apart.
  */
-const macsDisagree = (a: AssetObservation, b: AssetObservation): boolean => {
+export const macsDisagree = (a: AssetObservation, b: AssetObservation): boolean => {
   const aMacs = machineProperties(a).macAddresses;
   const bMacs = machineProperties(b).macAddresses;
   return aMacs.length > 0 && bMacs.length > 0 && !aMacs.some((mac) => bMacs.includes(mac));
 };
 
 /** Both sides name an OS family and those differ: a name shared by a Windows and a Linux box is a coincidence. */
-const platformsDisagree = (a: AssetObservation, b: AssetObservation): boolean => {
+export const platformsDisagree = (a: AssetObservation, b: AssetObservation): boolean => {
   const aPlatform = machineProperties(a).platform;
   const bPlatform = machineProperties(b).platform;
   return aPlatform !== null && bPlatform !== null && aPlatform !== bPlatform;
@@ -161,8 +164,6 @@ export const buildMachineIdentityIndex = (): MachineIdentityIndex => {
   const assetIdByTier1Key = new Map<Tier1Kind, Map<string, string>>(TIER1_KINDS.map((kind) => [kind, new Map()]));
   const assetIdsByMac = new Map<string, Array<string>>();
   const assetIdsByHostname = new Map<string, Array<string>>();
-  // Every hostname, short ones included, by its comparison key: what the name tier reads.
-  const assetIdsByHostKey = new Map<string, Array<string>>();
   // The observations registered per asset: what a veto or a corroborating overlap is checked against.
   const observationsByAssetId = new Map<string, Array<AssetObservation>>();
 
@@ -193,14 +194,6 @@ export const buildMachineIdentityIndex = (): MachineIdentityIndex => {
       }
       assetIdsByHostname.set(props.hostname, assetIds);
     }
-    const key = hostKey(props.hostname);
-    if (key !== null) {
-      const assetIds = assetIdsByHostKey.get(key) ?? [];
-      if (!assetIds.includes(assetId)) {
-        assetIds.push(assetId);
-      }
-      assetIdsByHostKey.set(key, assetIds);
-    }
     const observations = observationsByAssetId.get(assetId) ?? [];
     observations.push(observation);
     observationsByAssetId.set(assetId, observations);
@@ -214,16 +207,8 @@ export const buildMachineIdentityIndex = (): MachineIdentityIndex => {
    * tier-1 kinds may legitimately disagree on one machine (a re-enrolled device keeps its
    * hardware uuid and gets a new directory id).
    */
-  const tier0Disagrees = (assetId: string, observation: AssetObservation): boolean => {
-    const tier0 = tier0Key(observation);
-    if (tier0 === null) {
-      return false;
-    }
-    return (observationsByAssetId.get(assetId) ?? []).some((candidate) => {
-      const candidateTier0 = tier0Key(candidate);
-      return candidateTier0 !== null && candidateTier0 !== tier0;
-    });
-  };
+  const contradictsTier0 = (assetId: string, observation: AssetObservation): boolean =>
+    (observationsByAssetId.get(assetId) ?? []).some((candidate) => tier0Disagrees(observation, candidate));
 
   // A MAC carries no corroboration of its own, so both vetoes apply: the strong one against a
   // disagreeing machine id, the hostname one against a name that says "not me".
@@ -263,48 +248,12 @@ export const buildMachineIdentityIndex = (): MachineIdentityIndex => {
     return undefined;
   };
 
-  /**
-   * The name tier (opencrq #769): one machine reported by two sources under the same hostname, in
-   * the same category, with nothing strong saying otherwise. An FQDN is enough between two
-   * connectors; a short name only when one side is XTM One's or a person's report, which carries no
-   * agent of its own and names the host its author saw (an XTM One push holds the hostname the
-   * OpenAEV agent reported): two connectors' machines sharing a short name stay apart, as tier 3
-   * already rules. Vetoed by a disagreeing Defender id or tier-1 id, by two MAC lists with
-   * no address in common, and by two different OS families. A connector-observed candidate is preferred, then the first
-   * registered: in the dedupe job that is the survivor order, oldest connector-observed asset first.
-   */
-  const resolveByHostnameEquality = (observation: AssetObservation): string | undefined => {
-    const key = hostKey(machineProperties(observation).hostname);
-    if (key === null) {
-      return undefined;
-    }
-    const assetIds = assetIdsByHostKey.get(key) ?? [];
-    const connectorObserved = (assetId: string) =>
-      (observationsByAssetId.get(assetId) ?? []).some((candidate) => !isNonConnector(candidate));
-    const ordered = [...assetIds.filter(connectorObserved), ...assetIds.filter((assetId) => !connectorObserved(assetId))];
-    for (const assetId of ordered) {
-      const candidates = observationsByAssetId.get(assetId) ?? [];
-      const named = candidates.filter((candidate) => hostKey(machineProperties(candidate).hostname) === key);
-      const sameCategory = named.some((candidate) => candidate.reportedCategoryId === observation.reportedCategoryId);
-      const nonConnectorSide = isNonConnector(observation) || candidates.every(isNonConnector);
-      if (!sameCategory || (!nonConnectorSide && !isFqdn(key))) {
-        continue;
-      }
-      const contradicted = candidates.some((candidate) =>
-        strongIdentifiersDisagree(observation, candidate) || macsDisagree(observation, candidate) || platformsDisagree(observation, candidate));
-      if (!contradicted) {
-        return assetId;
-      }
-    }
-    return undefined;
-  };
-
-  const resolve: MachineIdentityIndex['resolve'] = (observation) => {
+  const match: MachineIdentityIndex['match'] = (observation) => {
     const tier0 = tier0Key(observation);
     if (tier0 !== null) {
       const byTier0 = assetIdByTier0Key.get(tier0);
       if (byTier0 !== undefined) {
-        return byTier0;
+        return { assetId: byTier0, key: 'defenderId' };
       }
     }
 
@@ -312,14 +261,19 @@ export const buildMachineIdentityIndex = (): MachineIdentityIndex => {
       const value = tier1Value(observation, kind);
       if (value !== null) {
         const byTier1 = assetIdByTier1Key.get(kind)!.get(value);
-        if (byTier1 !== undefined && !tier0Disagrees(byTier1, observation)) {
-          return byTier1;
+        if (byTier1 !== undefined && !contradictsTier0(byTier1, observation)) {
+          return { assetId: byTier1, key: kind };
         }
       }
     }
 
-    return resolveByMacOverlap(observation) ?? resolveByHostname(observation) ?? resolveByHostnameEquality(observation);
+    const byMac = resolveByMacOverlap(observation);
+    if (byMac !== undefined) {
+      return { assetId: byMac, key: 'macAddress' };
+    }
+    const byHostname = resolveByHostname(observation);
+    return byHostname === undefined ? undefined : { assetId: byHostname, key: 'hostnameAndAddress' };
   };
 
-  return { resolve, register, disagreesWith: vetoedAgainst };
+  return { match, register, disagreesWith: vetoedAgainst };
 };
