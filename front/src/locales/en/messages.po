@@ -13348,8 +13348,8 @@ msgstr "Tags"
 msgid "Tags merged successfully."
 msgstr "Tags merged successfully."
 
-msgid "Tags reported by a connector aren't shown here — they follow their own sync and can't be edited by hand."
-msgstr "Tags reported by a connector aren't shown here — they follow their own sync and can't be edited by hand."
+msgid "Tags reported by a connector or pushed by XTM One aren't shown here: they follow their own sync and can't be edited by hand."
+msgstr "Tags reported by a connector or pushed by XTM One aren't shown here: they follow their own sync and can't be edited by hand."
 
 msgid "Target"
 msgstr "Target"

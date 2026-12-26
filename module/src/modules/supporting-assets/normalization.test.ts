@@ -11,6 +11,7 @@ import {
   normalizeMac,
   normalizeMachineProperties,
   normalizeMacs,
+  normalizeOsValue,
   normalizePlatform,
   normalizeRoleNames,
   normalizeSid,
@@ -200,6 +201,17 @@ describe('normalizeMachineProperties', () => {
     expect(result.isEol).toBeNull();
     expect(result.macAddresses).toEqual([]);
     expect(result.ipAddresses).toEqual([]);
+  });
+});
+
+describe('normalizeOsValue', () => {
+  it.each(['unknown', 'Unknown', ' UNKNOWN ', 'N/A', 'n/a', '-', '', '  ', null, undefined])('should read %j as absent', (value) => {
+    expect(normalizeOsValue(value)).toBeNull();
+    expect(normalizeMachineProperties({ family: 'machine', operatingSystem: value, osVersion: value }))
+      .toMatchObject({ operatingSystem: null, osVersion: null });
+  });
+  it.each([[' 10.0.26200.9711 ', '10.0.26200.9711'], ['24.04-lts', '24.04-lts'], ['Unknown Linux 6.1', 'Unknown Linux 6.1']])('should keep %j', (value, expected) => {
+    expect(normalizeOsValue(value)).toBe(expected);
   });
 });
 

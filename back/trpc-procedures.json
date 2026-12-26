@@ -12742,6 +12742,18 @@
                         "string",
                         "null"
                       ]
+                    },
+                    "operatingSystem": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "osVersion": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
                     }
                   }
                 },

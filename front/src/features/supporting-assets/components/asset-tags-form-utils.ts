@@ -8,14 +8,14 @@ export interface AssetTagOption {
 export const emptyAssetTagsFormValue: Array<AssetTagOption> = [];
 
 /**
- * Prefills the form from the asset's own tags (`getSupportingAsset`'s `tags`), kept to the ones
- * the manual author asserted (`isManual`) — never a connector's. Submitting sends `tagNames` as a
- * full replacement of the manual author's links: starting from every tag the page shows,
- * connector-reported ones included, would pin a connector's tag as if the user had chosen it, and
- * that pin would outlive the connector's own report since a resync deliberately spares manual tags.
+ * Prefills the form from the asset's own tags (`getSupportingAsset`'s `tags`), kept to the ones a
+ * person set — never one only a connector reports or XTM One pushed. Submitting sends `tagNames` as
+ * a full replacement of the person's links: starting from every tag the page shows would pin a
+ * connector's or XTM One's tag as if the user had chosen it, and that pin would outlive the
+ * source's own report since a sync or a push deliberately spares a person's tags.
  */
-export const assetTagsFormValuesFrom = (tags: ReadonlyArray<{ id: string, name: string, color: string | null, isManual: boolean }>): Array<AssetTagOption> =>
-  tags.filter((tag) => tag.isManual).map((tag) => ({ id: tag.id, name: tag.name, color: tag.color }));
+export const assetTagsFormValuesFrom = (tags: ReadonlyArray<{ id: string, name: string, color: string | null, authors: ReadonlyArray<'person' | 'xtm_one' | 'connector'> }>): Array<AssetTagOption> =>
+  tags.filter((tag) => tag.authors.includes('person')).map((tag) => ({ id: tag.id, name: tag.name, color: tag.color }));
 
 /**
  * Builds a selectable value for a name typed into the field that matches no vocabulary entry. Its

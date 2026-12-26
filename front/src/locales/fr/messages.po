@@ -13348,8 +13348,8 @@ msgstr "Tags"
 msgid "Tags merged successfully."
 msgstr "Tags fusionnés avec succès."
 
-msgid "Tags reported by a connector aren't shown here — they follow their own sync and can't be edited by hand."
-msgstr "Les tags rapportés par un connecteur n'apparaissent pas ici — ils suivent leur propre synchronisation et ne sont pas modifiables à la main."
+msgid "Tags reported by a connector or pushed by XTM One aren't shown here: they follow their own sync and can't be edited by hand."
+msgstr "Les tags rapportés par un connecteur ou envoyés par XTM One n'apparaissent pas ici : ils suivent leur propre synchronisation et ne sont pas modifiables à la main."
 
 msgid "Target"
 msgstr "Cible"

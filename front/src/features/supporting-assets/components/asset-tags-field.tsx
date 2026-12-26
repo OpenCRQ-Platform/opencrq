@@ -43,9 +43,9 @@ interface AssetTagsFieldProps<TFieldValues extends AssetTagsFormFields> {
  * connector's, need a way in. `listTags` supplies the tenant's whole vocabulary; typing a name it
  * does not carry offers to create it, resolved on the backend by name alone.
  *
- * Labelled "Your tags", not "Tags": the field only ever prefills with the manual author's own
- * links (see `assetTagsFormValuesFrom`), since submitting replaces exactly that set. A
- * connector-reported tag the detail page shows is deliberately absent here, and the label plus
+ * Labelled "Your tags", not "Tags": the field only ever prefills with the links a person set (see
+ * `assetTagsFormValuesFrom`), since submitting replaces exactly that set. A tag only a connector
+ * reports or XTM One pushed is on the detail page and deliberately absent here, and the label plus
  * helper text are what keep that reading as intentional rather than a rendering bug.
  */
 export const AssetTagsField = <TFieldValues extends AssetTagsFormFields>({
@@ -89,7 +89,7 @@ export const AssetTagsField = <TFieldValues extends AssetTagsFormFields>({
             </ComboboxControls>
           </ComboboxField>
           <ComboboxPanel emptyMessage={t`No tags found`} listAriaLabel={t`Suggestions`} />
-          <ComboboxHelperText>{fieldState.error?.message ?? t`Tags reported by a connector aren't shown here — they follow their own sync and can't be edited by hand.`}</ComboboxHelperText>
+          <ComboboxHelperText>{fieldState.error?.message ?? t`Tags reported by a connector or pushed by XTM One aren't shown here: they follow their own sync and can't be edited by hand.`}</ComboboxHelperText>
         </Combobox>
       )}
     />

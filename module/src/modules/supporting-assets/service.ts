@@ -1205,6 +1205,8 @@ const pushedProperties = (a: PushedAssetInput): ConnectorAssetProperties | undef
       hardwareUuid: p.hardwareUuid ?? null,
       directoryDeviceId: p.directoryDeviceId ?? null,
       cloudResourceId: p.cloudResourceId ?? null,
+      operatingSystem: p.operatingSystem ?? null,
+      osVersion: p.osVersion ?? null,
     };
   }
   if (family === 'ai_target') {
@@ -1938,11 +1940,11 @@ export const supportingAssetsService = defineService(
     if (!asset) {
       return null;
     }
-    const [sources, manualValues, linkedTags, manualTagLinks, pointers, relations, lift, derived] = await Promise.all([
+    const [sources, manualValues, linkedTags, tagLinkAuthors, pointers, relations, lift, derived] = await Promise.all([
       repo.findSourcesByAssetIds([id]),
       repo.findManualValuesByAssetIds([id]),
       repo.findTagsByAssetIds([id]),
-      repo.findManualTagLinksByAssetIds([id]),
+      repo.findTagLinkAuthorsByAssetId(id),
       repo.findMergedTagPointers(),
       repo.findRelationsByAssetId(id),
       repo.findCriticalityLiftByAssetId(id),
@@ -1950,7 +1952,6 @@ export const supportingAssetsService = defineService(
     ]);
     const relatedDerived = await derivedCriticalityOf(repo, relations.map((relation) => relation.otherAsset.id));
     const manualSource = sources.find((s) => s.origin === 'user');
-    const manualTagIds = new Set(manualTagLinks.map((link) => link.tagId));
     const rootsById = new Map<string, DisplayedTag>(linkedTags.filter((tag) => !pointers.has(tag.id)).map((tag) => [tag.id, tag]));
     const missingRootIds = [...new Set(linkedTags.map((tag) => resolveTagRoot(pointers, tag.id)))].filter((rootId) => !rootsById.has(rootId));
     for (const root of await repo.findTagsByIds(missingRootIds)) {
@@ -1975,9 +1976,9 @@ export const supportingAssetsService = defineService(
         }];
       }),
       manualValues,
-      // `isManual` marks the asset's own link to that tag, not the tag's own name origin: a tag a
-      // connector also asserts here still reads manual, since the two links are separate rows.
-      tags: displayAssetTags(linkedTags, manualTagIds, pointers, rootsById),
+      // `authors` and `isManual` speak to the asset's own links to that tag, not to the tag's own
+      // name origin: each author's link is a separate row, so one tag can have several.
+      tags: displayAssetTags(linkedTags, tagLinkAuthors, pointers, rootsById),
       relations: relations.map((relation) => ({ ...relation, otherAsset: { ...relation.otherAsset, derivedCriticality: relatedDerived(relation.otherAsset.id) } })),
       criticalityLift: lift === null ? null : {
         criticality: lift.criticality,

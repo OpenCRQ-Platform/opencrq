@@ -45,26 +45,47 @@ export const checkTagMerge = (
 
 export interface DisplayedTag { id: string, name: string, color: string | null }
 
+const TAG_LINK_AUTHORS = ['person', 'xtm_one', 'connector'] as const;
+
+export type TagLinkAuthor = typeof TAG_LINK_AUTHORS[number];
+
+export interface AssetTag extends DisplayedTag {
+  /** Everyone who put the tag on the asset, each once. */
+  authors: Array<TagLinkAuthor>,
+  /** Whether an author other than a connector did: a person or an XTM One push, which `authors` tells apart. */
+  isManual: boolean,
+}
+
+const authorOfLink = (link: { connectorId: string | null, pushedByXtmOne: boolean }): TagLinkAuthor => {
+  if (link.connectorId !== null) {
+    return 'connector';
+  }
+  return link.pushedByXtmOne ? 'xtm_one' : 'person';
+};
+
 export const displayAssetTags = (
   linked: ReadonlyArray<DisplayedTag>,
-  manualTagIds: ReadonlySet<string>,
+  links: ReadonlyArray<{ tagId: string, connectorId: string | null, pushedByXtmOne: boolean }>,
   pointers: TagMergePointers,
   rootsById: ReadonlyMap<string, DisplayedTag>,
-): Array<DisplayedTag & { isManual: boolean }> => {
-  const byRoot = new Map<string, DisplayedTag & { isManual: boolean }>();
+): Array<AssetTag> => {
+  const authorsByRoot = new Map<string, Set<TagLinkAuthor>>();
+  for (const link of links) {
+    const rootId = resolveTagRoot(pointers, link.tagId);
+    authorsByRoot.set(rootId, (authorsByRoot.get(rootId) ?? new Set()).add(authorOfLink(link)));
+  }
+  const byRoot = new Map<string, AssetTag>();
   for (const tag of linked) {
     const rootId = resolveTagRoot(pointers, tag.id);
-    const isManual = manualTagIds.has(tag.id);
-    const seen = byRoot.get(rootId);
-    if (seen) {
-      seen.isManual ||= isManual;
+    if (byRoot.has(rootId)) {
       continue;
     }
     const root = rootsById.get(rootId) ?? (rootId === tag.id ? tag : undefined);
     if (!root) {
       throw newError('Tag root is missing from rootsById', { tagId: tag.id, rootId });
     }
-    byRoot.set(rootId, { id: root.id, name: root.name, color: root.color, isManual });
+    const authors = TAG_LINK_AUTHORS.filter((author) => authorsByRoot.get(rootId)?.has(author) === true);
+    byRoot.set(rootId, { id: root.id, name: root.name, color: root.color, authors, isManual: authors.some((author) => author !== 'connector') });
   }
   return [...byRoot.values()];
 };
