@@ -1,12 +1,13 @@
 import type { AssetObservation } from '../types';
 import type { IdentityFamily } from '../identity-families';
+import type { AssetMatch, AssetMatchKey } from './match';
 import { buildAiTargetIdentityIndex } from './ai-target';
 import { buildApplicationIdentityIndex } from './application';
 import { buildIdentityIdentityIndex } from './identity';
 import { buildMachineIdentityIndex } from './machine';
 
 export interface FamilyIdentityIndex {
-  resolve: (observation: AssetObservation) => string | undefined,
+  match: (observation: AssetObservation) => AssetMatch | undefined,
   register: (assetId: string, observation: AssetObservation) => void,
   /**
    * True when this asset's registered observations carry a strong identifier the incoming one
@@ -17,6 +18,22 @@ export interface FamilyIdentityIndex {
 }
 
 export type FamilyMatcherFactory = () => FamilyIdentityIndex;
+
+interface SingleKeyIndex extends Omit<FamilyIdentityIndex, 'match'> {
+  resolve: (observation: AssetObservation) => string | undefined,
+}
+
+const matchingOn = (key: AssetMatchKey, factory: () => SingleKeyIndex): FamilyMatcherFactory => () => {
+  const { resolve, register, disagreesWith } = factory();
+  return {
+    match: (observation) => {
+      const assetId = resolve(observation);
+      return assetId === undefined ? undefined : { assetId, key };
+    },
+    register,
+    disagreesWith,
+  };
+};
 
 /**
  * Which family has a matcher at all. A family absent here (`security_platform`, `unclassified`)
@@ -29,9 +46,9 @@ export type FamilyMatcherFactory = () => FamilyIdentityIndex;
  */
 export const MATCHER_BY_FAMILY: Partial<Record<IdentityFamily, FamilyMatcherFactory>> = {
   machine: buildMachineIdentityIndex,
-  ai_target: buildAiTargetIdentityIndex,
-  application: buildApplicationIdentityIndex,
-  identity: buildIdentityIdentityIndex,
+  ai_target: matchingOn('aiEndpoint', buildAiTargetIdentityIndex),
+  application: matchingOn('applicationAddress', buildApplicationIdentityIndex),
+  identity: matchingOn('directoryAccount', buildIdentityIdentityIndex),
 };
 
 export const isFamilyMatchable = (family: IdentityFamily): boolean => MATCHER_BY_FAMILY[family] !== undefined;
