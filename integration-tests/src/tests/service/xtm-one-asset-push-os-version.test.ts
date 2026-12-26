@@ -29,7 +29,7 @@ describe('XTM One asset push: operating system version', () => {
   };
 
   const push = async (properties: PushedAssetInput['properties'] = {}) => {
-    const [item] = await services.withOrigin(openaevOrigin).supportingAssets.upsertPushedAssets([{
+    const { items: [item] } = await services.withOrigin(openaevOrigin).supportingAssets.upsertPushedAssets([{
       sourceAssetId: 'xtm-1',
       categoryId: 'host',
       name: 'srv-01',
