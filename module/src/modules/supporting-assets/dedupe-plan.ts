@@ -29,7 +29,7 @@ export interface DedupeGroup {
 }
 
 /** Survivor first: the oldest connector-observed asset, then the oldest of the rest; the id breaks a tie. */
-const rank = (a: DedupeAsset, b: DedupeAsset): number => (
+export const compareSurvivors = (a: Omit<DedupeAsset, 'observations'>, b: Omit<DedupeAsset, 'observations'>): number => (
   Number(b.connectorObserved) - Number(a.connectorObserved)
   || a.createdAt.getTime() - b.createdAt.getTime()
   || a.id.localeCompare(b.id)
@@ -47,7 +47,7 @@ const rank = (a: DedupeAsset, b: DedupeAsset): number => (
  * name-only group is made of the survivors of the first ones: merge in the order given.
  */
 export const planAssetDedupe = (assets: ReadonlyArray<DedupeAsset>): Array<DedupeGroup> => {
-  const ordered = [...assets].sort(rank);
+  const ordered = [...assets].sort(compareSurvivors);
   const position = new Map(ordered.map((asset, i) => [asset.id, i]));
   const sets = createDisjointSets();
   const joinedBy = new Map<string, AssetMatchKey>();

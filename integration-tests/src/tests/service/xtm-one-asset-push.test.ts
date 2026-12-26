@@ -40,7 +40,7 @@ describe('XTM One asset push', () => {
     properties: { hostname, macAddresses: [macOf(hostname)], ...extra },
   });
 
-  const push = (assets: Array<PushedAssetInput>) => services.withOrigin(adminOrigin).supportingAssets.upsertPushedAssets(assets);
+  const push = async (assets: Array<PushedAssetInput>) => (await services.withOrigin(adminOrigin).supportingAssets.upsertPushedAssets(assets)).items;
 
   const assetCount = async () => (await db.select({ id: supportingAssets.id }).from(supportingAssets).where(eq(supportingAssets.tenantId, tenantId))).length;
 

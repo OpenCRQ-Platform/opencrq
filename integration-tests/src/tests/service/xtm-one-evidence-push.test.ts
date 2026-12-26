@@ -25,7 +25,7 @@ describe('XTM One evidence push', () => {
     services.withOrigin(adminOrigin).supportingAssets.withdrawPushedEvidence(findings);
 
   const pushedHost = async (sourceAssetId: string, categoryId: 'host' | 'source_code' = 'host') => {
-    const [item] = await services.withOrigin(adminOrigin).supportingAssets.upsertPushedAssets([{
+    const { items: [item] } = await services.withOrigin(adminOrigin).supportingAssets.upsertPushedAssets([{
       sourceAssetId, categoryId, name: `asset ${sourceAssetId}`, criticality: 'high',
       ...(categoryId === 'source_code' ? { subcategoryId: 'code_repository' as const } : {}),
       ...(categoryId === 'host' ? { properties: { hostname: `${sourceAssetId}.corp.example` } } : {}),

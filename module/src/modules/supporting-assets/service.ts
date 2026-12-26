@@ -32,6 +32,7 @@ import type { AssetOwnerSource, OwnerDecision } from './owner-resolution';
 import type { PushedAssetGroup } from './asset-group-resolution';
 import type { BatchObservation } from './batch-resolution';
 import type { DedupeAsset } from './dedupe-plan';
+import type { PushedRecords, SameAsGroup, SameAsRefusalReason } from './same-as-groups';
 import type { EventOrigin } from '../../security';
 import type { DerivedCriticality } from '../asset-dependencies/derived-criticality';
 import { isUniqueViolationOf } from '../../db/pg-errors';
@@ -43,7 +44,8 @@ import { cveService } from '../cve/service';
 import { organizationsService } from '../organizations/service';
 import { techniqueMappingService } from '../technique-mapping/service';
 import { identityFamilyOf } from './identity-families';
-import { planAssetDedupe, selectDedupeGroups } from './dedupe-plan';
+import { compareSurvivors, planAssetDedupe, selectDedupeGroups } from './dedupe-plan';
+import { planSameAsGroups, sameAsKey, sameAsRefusal } from './same-as-groups';
 import { normalizeApplicationName, normalizeApplicationUrl } from './matchers/application';
 import { ASSET_CRITICALITY_VALUES, DISMISSAL_REASON_CODES_BY_TYPE, EVIDENCE_ACTIVITY_DAYS, SUBCATEGORY_TO_CATEGORY } from './constants';
 import { criticalityDetailsOf, XTM_ONE_REPORTING_SOURCE } from './criticality-details';
@@ -1166,9 +1168,6 @@ type ObservationInput = Omit<ConnectorAssetInput, 'connectorId'> & {
   sameAs?: ReadonlyArray<{ source: string, sourceAssetId: string }>,
 };
 
-/** The key a connector observation is found under by a push's `sameAs`: the connector family and its own id. */
-const sameAsKey = (source: string, sourceAssetId: string) => `${source}::${sourceAssetId}`;
-
 /** What a push did with one asset: its own observation was on file, it joined an asset the tenant held, or it created one. */
 export type PushOutcome = 'updated' | 'matched' | 'created';
 
@@ -1239,7 +1238,7 @@ const writeAssetObservations = async (
   deduped: ReadonlyArray<ObservationInput>,
   supersededAliases: ReadonlyMap<string, string>,
   origin: Exclude<AssetSourceOrigin, 'user'>,
-): Promise<{ sourceAssetIdToAssetId: Map<string, string>, outcomes: Map<string, PushOutcome> }> => {
+): Promise<{ sourceAssetIdToAssetId: Map<string, string>, outcomes: Map<string, PushOutcome>, pushedRecords: Array<PushedRecords> }> => {
   // Bounded by what this batch itself carries, never the whole tenant: a row sharing none of
   // these could never be chosen by the matcher below regardless of what else it holds.
   // `sourceAssetIds` is family-independent — it is what lets a resync of an existing row (of
@@ -1310,7 +1309,7 @@ const writeAssetObservations = async (
   const identityPropertiesByKey = new Map<string, Omit<typeof supportingAssetIdentityProperties.$inferInsert, 'id' | 'supportingAssetSourceId'>>();
   const touchedAssetIds = new Set<string>();
   const knownAssetIds = new Set(candidates.map((c) => c.supportingAssetId));
-  const reports: Array<BatchObservation & { a: ObservationInput, key: string }> = [];
+  const reports: Array<BatchObservation & { a: ObservationInput, key: string, records: PushedRecords['records'] }> = [];
 
   for (const a of deduped) {
     const key = observationKey(a);
@@ -1360,15 +1359,12 @@ const writeAssetObservations = async (
       properties,
     };
 
-    reports.push({
-      a,
-      key,
-      observation,
-      storedAssetId: existingAssetIdByKey.get(key),
-      sameAsAssetId: (a.sameAs ?? [])
-        .map((s) => connectorAssetIdBySameAsKey.get(sameAsKey(s.source, s.sourceAssetId)))
-        .find((id) => id !== undefined),
+    const records = (a.sameAs ?? []).flatMap((s) => {
+      const recordKey = sameAsKey(s.source, s.sourceAssetId);
+      const assetId = connectorAssetIdBySameAsKey.get(recordKey);
+      return assetId === undefined ? [] : [{ key: recordKey, assetId }];
     });
+    reports.push({ a, key, observation, records, storedAssetId: existingAssetIdByKey.get(key), sameAsAssetId: records.at(0)?.assetId });
   }
 
   const assetIds = resolveBatchAssets(
@@ -1566,7 +1562,55 @@ const writeAssetObservations = async (
   }
 
   await reprojectAssets(atomicRepo, [...touchedAssetIds]);
-  return { sourceAssetIdToAssetId, outcomes };
+  return {
+    sourceAssetIdToAssetId,
+    outcomes,
+    pushedRecords: reports.map(({ a, records }, i) => ({ pushedId: a.sourceAssetId, assetId: assetIds[i], records })),
+  };
+};
+
+interface MergeDeps { organizations: { markEstateChangedByAssets: (ids: Array<string>) => Promise<void> } }
+
+/**
+ * Folds the duplicates into the survivor, every asset already locked for deletion. A finding both
+ * held now stands on the sources of both, so its state is derived again: it closes only once none of
+ * them reports it.
+ */
+const mergeLockedAssets = async (repo: SupportingAssetsRepo, deps: MergeDeps, tenantId: string, survivorId: string, duplicateIds: Array<string>): Promise<void> => {
+  await claimFindingLocks(repo);
+  await repo.lockFindingsOnAssets([survivorId, ...duplicateIds]);
+  await deps.organizations.markEstateChangedByAssets(duplicateIds);
+  const sharedEvidenceIds = new Set<string>();
+  for (const duplicateId of duplicateIds) {
+    for (const id of await repo.mergeSupportingAssetInto(tenantId, survivorId, duplicateId)) {
+      sharedEvidenceIds.add(id);
+    }
+  }
+  await rederiveFindings(repo, tenantId, { evidenceIds: [...sharedEvidenceIds] }, null);
+  await reprojectAssets(repo, [survivorId]);
+};
+
+/** Folds the assets of one group a push proved, unless what is on file once locked refuses it. */
+const foldSameAsGroup = async (
+  repo: SupportingAssetsRepo,
+  deps: MergeDeps,
+  tenantId: string,
+  group: SameAsGroup,
+): Promise<{ survivorId: string, foldedIds: Array<string> } | { reason: SameAsRefusalReason }> => {
+  await repo.lockSupportingAssetsForDeletion(group.assetIds);
+  const heads = await repo.findAssetHeadsByIds(group.assetIds);
+  const rowsByAssetId = groupBy(await repo.findAssetObservationsByAssetIds(group.assetIds), (r) => r.supportingAssetId);
+  const assets = heads.map((head) => {
+    const rows = rowsByAssetId.get(head.id) ?? [];
+    return { ...head, connectorObserved: rows.some((r) => r.origin === 'connector'), observations: rows.map(toAssetObservation) };
+  });
+  const reason = sameAsRefusal(group, assets);
+  if (reason !== null) {
+    return { reason };
+  }
+  const [survivorId, ...foldedIds] = assets.sort(compareSurvivors).map((asset) => asset.id);
+  await mergeLockedAssets(repo, deps, tenantId, survivorId, foldedIds);
+  return { survivorId, foldedIds };
 };
 
 export const supportingAssetsService = defineService(
@@ -1621,13 +1665,8 @@ export const supportingAssetsService = defineService(
       for (const group of selected) {
         const duplicateIds = group.duplicates.map((d) => d.id);
         await atomic(async ({ repo, deps }) => {
-          const ids = [group.survivorId, ...duplicateIds];
-          await repo.lockSupportingAssetsForDeletion(ids);
-          await claimFindingLocks(repo);
-          await repo.lockFindingsOnAssets(ids);
-          await deps.organizations.markEstateChangedByAssets(duplicateIds);
-          await repo.mergeSupportingAssetsInto(tenantId, group.survivorId, duplicateIds);
-          await reprojectAssets(repo, [group.survivorId]);
+          await repo.lockSupportingAssetsForDeletion([group.survivorId, ...duplicateIds]);
+          await mergeLockedAssets(repo, deps, tenantId, group.survivorId, duplicateIds);
         });
       }
     }
@@ -2390,11 +2429,16 @@ export const supportingAssetsService = defineService(
    * connector's report, and resolved through the same identity matcher: a pushed host OpenAEV or
    * Microsoft Graph already reports joins that asset instead of duplicating it. A second push of the
    * same asset updates its observation. Tags and groups keep their `xtm_one` authorship.
+   *
+   * When the `sameAs` of one pushed asset names connector records held by several assets, those assets
+   * are folded into one (opencrq #1065), for good: `folds` and `refusedFolds` say which and why not.
+   * Decided on the whole batch, then one transaction per fold once the push is written. A fold that
+   * fails is in `failedFolds` and undoes nothing else: the next push tries it again.
    */
   upsertPushedAssets: async ({ atomic, eventOrigin }, assets: Array<PushedAssetInput>) => {
     const tenantId = requireTenantId(eventOrigin);
     if (assets.length === 0) {
-      return [];
+      return { items: [], folds: [], refusedFolds: [], failedFolds: [] };
     }
     // The last entry of an asset listed twice wins, as a connector's page dedup keeps its last row.
     const bySourceAssetId = new Map(assets.map((a) => [a.sourceAssetId, a]));
@@ -2414,8 +2458,8 @@ export const supportingAssetsService = defineService(
       properties: pushedProperties(a),
       sameAs: a.sameAs ?? [],
     }));
-    return atomic(async ({ repo: atomicRepo }) => {
-      const { sourceAssetIdToAssetId, outcomes } = await writeAssetObservations(atomicRepo, tenantId, deduped, new Map(), 'xtm_one');
+    const written = await atomic(async ({ repo: atomicRepo }) => {
+      const { sourceAssetIdToAssetId, outcomes, pushedRecords } = await writeAssetObservations(atomicRepo, tenantId, deduped, new Map(), 'xtm_one');
       const items: Array<{ sourceAssetId: string, supportingAssetId: string, outcome: PushOutcome }> = [];
       for (const a of bySourceAssetId.values()) {
         const key = xtmOneObservationId(a.sourceAssetId);
@@ -2432,8 +2476,32 @@ export const supportingAssetsService = defineService(
         }
         items.push({ sourceAssetId: a.sourceAssetId, supportingAssetId, outcome });
       }
-      return items;
+      return { items, pushedRecords };
     });
+
+    const { groups, refused } = planSameAsGroups(written.pushedRecords);
+    const folds: Array<{ group: SameAsGroup, survivorId: string, foldedIds: Array<string> }> = [];
+    const refusedFolds: Array<{ group: SameAsGroup, reason: SameAsRefusalReason }> = refused.map((group) => ({ group, reason: 'named_by_another_push' }));
+    const failedFolds: Array<{ group: SameAsGroup, error: unknown }> = [];
+    for (const group of groups) {
+      try {
+        const result = await atomic(({ repo, deps }) => foldSameAsGroup(repo, deps, tenantId, group));
+        if ('reason' in result) {
+          refusedFolds.push({ group, reason: result.reason });
+        } else {
+          folds.push({ group, ...result });
+        }
+      } catch (error) {
+        failedFolds.push({ group, error });
+      }
+    }
+    const survivorIdByFoldedId = new Map(folds.flatMap(({ survivorId, foldedIds }) => foldedIds.map((id) => [id, survivorId] as const)));
+    return {
+      items: written.items.map((item) => ({ ...item, supportingAssetId: survivorIdByFoldedId.get(item.supportingAssetId) ?? item.supportingAssetId })),
+      folds,
+      refusedFolds,
+      failedFolds,
+    };
   },
 
   /**
