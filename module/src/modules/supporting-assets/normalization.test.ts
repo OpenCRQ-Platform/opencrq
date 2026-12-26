@@ -3,6 +3,7 @@ import {
   isIpLiteral,
   normalizeAiTargetProperties,
   normalizeEndpointUrl,
+  normalizeHardwareUuid,
   normalizeHostname,
   normalizeIdentifier,
   normalizeIdentityProperties,
@@ -10,7 +11,6 @@ import {
   normalizeMac,
   normalizeMachineProperties,
   normalizeMacs,
-  normalizeOsValue,
   normalizePlatform,
   normalizeRoleNames,
   normalizeSid,
@@ -183,6 +183,16 @@ describe('normalizeMachineProperties', () => {
       platform: 'windows',
     });
   });
+  it.each([
+    'Defaultstring', 'Default string', 'DEFAULT-STRING', 'To Be Filled By O.E.M.', 'System Serial Number', 'N/A', 'none', '1234567890',
+    '0', '00000000-0000-0000-0000-000000000000', 'FFFFFFFF-FFFF-FFFF-FFFF-FFFFFFFFFFFF', ' - ', '', null, undefined,
+  ])('drops the hardware uuid %s, which names no machine', (value) => {
+    expect(normalizeHardwareUuid(value)).toBeNull();
+    expect(normalizeMachineProperties({ family: 'machine', hardwareUuid: value }).hardwareUuid).toBeNull();
+  });
+  it('keeps a real hardware uuid as reported', () => {
+    expect(normalizeHardwareUuid(' 4C4C4544-0051-3510-8052-B4C04F4A5931 ')).toBe('4C4C4544-0051-3510-8052-B4C04F4A5931');
+  });
   it('defaults an absent optional field to null, never to undefined', () => {
     const result = normalizeMachineProperties({ family: 'machine' });
     expect(result.cloudProvider).toBeNull();
@@ -190,17 +200,6 @@ describe('normalizeMachineProperties', () => {
     expect(result.isEol).toBeNull();
     expect(result.macAddresses).toEqual([]);
     expect(result.ipAddresses).toEqual([]);
-  });
-});
-
-describe('normalizeOsValue', () => {
-  it.each(['unknown', 'Unknown', ' UNKNOWN ', 'N/A', 'n/a', '-', '', '  ', null, undefined])('should read %j as absent', (value) => {
-    expect(normalizeOsValue(value)).toBeNull();
-    expect(normalizeMachineProperties({ family: 'machine', operatingSystem: value, osVersion: value }))
-      .toMatchObject({ operatingSystem: null, osVersion: null });
-  });
-  it.each([[' 10.0.26200.9711 ', '10.0.26200.9711'], ['24.04-lts', '24.04-lts'], ['Unknown Linux 6.1', 'Unknown Linux 6.1']])('should keep %j', (value, expected) => {
-    expect(normalizeOsValue(value)).toBe(expected);
   });
 });
 

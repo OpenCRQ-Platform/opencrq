@@ -62,15 +62,30 @@ export const normalizeIdentifier = (value: string | null | undefined): string | 
   return trimmed ? trimmed : null;
 };
 
-const ABSENT_OS_VALUES = new Set(['unknown', 'n/a', '-']);
+/** What firmware writes when nobody set a serial, spaces and `-_.` dropped, upper-cased. Many machines share one. */
+const HARDWARE_UUID_PLACEHOLDERS = new Set([
+  '1234567890',
+  '123456789',
+  'NA',
+  'N/A',
+  'NONE',
+  'NULL',
+  'UNKNOWN',
+  'DEFAULT',
+  'DEFAULTSTRING',
+  'TOBEFILLEDBYOEM',
+  'SYSTEMSERIALNUMBER',
+  'CHASSISSERIALNUMBER',
+  'NOTSPECIFIED',
+  'NOTAPPLICABLE',
+  'INVALID',
+]);
 
-/**
- * An operating system name or version. A source that holds none may spell the absence out, and a
- * placeholder kept as a value would rank as a version and hide that the asset has none.
- */
-export const normalizeOsValue = (value: string | null | undefined): string | null => {
+/** A hardware uuid or serial as reported, `null` for a placeholder or one character repeated: neither names a machine. */
+export const normalizeHardwareUuid = (value: string | null | undefined): string | null => {
   const identifier = normalizeIdentifier(value);
-  return identifier === null || ABSENT_OS_VALUES.has(identifier.toLowerCase()) ? null : identifier;
+  const compact = (identifier ?? '').replace(/[\s\-_.]+/g, '').toUpperCase();
+  return HARDWARE_UUID_PLACEHOLDERS.has(compact) || new Set(compact).size <= 1 ? null : identifier;
 };
 
 /**
@@ -248,7 +263,7 @@ export const normalizeMachineProperties = (properties: MachineConnectorPropertie
   ipAddresses: normalizeIps(properties.ipAddresses),
   macAddresses: normalizeMacs(properties.macAddresses),
   seenIp: normalizeIp(properties.seenIp),
-  hardwareUuid: normalizeIdentifier(properties.hardwareUuid),
+  hardwareUuid: normalizeHardwareUuid(properties.hardwareUuid),
   directoryDeviceId: normalizeIdentifier(properties.directoryDeviceId),
   cloudVmId: normalizeIdentifier(properties.cloudVmId),
   cloudResourceId: normalizeIdentifier(properties.cloudResourceId),
@@ -259,8 +274,8 @@ export const normalizeMachineProperties = (properties: MachineConnectorPropertie
   arch: properties.arch ?? null,
   vendor: normalizeIdentifier(properties.vendor),
   model: normalizeIdentifier(properties.model),
-  operatingSystem: normalizeOsValue(properties.operatingSystem),
-  osVersion: normalizeOsValue(properties.osVersion),
+  operatingSystem: normalizeIdentifier(properties.operatingSystem),
+  osVersion: normalizeIdentifier(properties.osVersion),
   isEol: properties.isEol ?? null,
   agentExternalReference: normalizeIdentifier(properties.agentExternalReference),
   agentExecutorType: normalizeIdentifier(properties.agentExecutorType),

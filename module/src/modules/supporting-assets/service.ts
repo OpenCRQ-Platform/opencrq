@@ -30,6 +30,7 @@ import type { DependencyCandidateScope } from './repository';
 import type { DisplayedTag, TagMergeRefusal } from './tag-merge';
 import type { AssetOwnerSource, OwnerDecision } from './owner-resolution';
 import type { PushedAssetGroup } from './asset-group-resolution';
+import type { BatchObservation } from './batch-resolution';
 import type { DedupeAsset } from './dedupe-plan';
 import type { EventOrigin } from '../../security';
 import type { DerivedCriticality } from '../asset-dependencies/derived-criticality';
@@ -42,15 +43,15 @@ import { cveService } from '../cve/service';
 import { organizationsService } from '../organizations/service';
 import { techniqueMappingService } from '../technique-mapping/service';
 import { identityFamilyOf } from './identity-families';
-import { planAssetDedupe } from './dedupe-plan';
+import { planAssetDedupe, selectDedupeGroups } from './dedupe-plan';
 import { normalizeApplicationName, normalizeApplicationUrl } from './matchers/application';
 import { ASSET_CRITICALITY_VALUES, DISMISSAL_REASON_CODES_BY_TYPE, EVIDENCE_ACTIVITY_DAYS, SUBCATEGORY_TO_CATEGORY } from './constants';
 import { criticalityDetailsOf, XTM_ONE_REPORTING_SOURCE } from './criticality-details';
 import { calendarDayIn, countSpansByDay, daysEndingOn } from './evidence-activity';
 import { supportingAssetsRepository } from './repository';
 import { ASSET_EVIDENCE_KEY, ASSET_EVIDENCE_UNIQUE, TAG_NAME_UNIQUE } from './schema';
-import { normalizeAiTargetProperties, normalizeEndpointUrl, normalizeHostname, normalizeIdentifier, normalizeIdentityProperties, normalizeMachineProperties, normalizeMacs, normalizeSid } from './normalization';
-import { buildAssetIdentityIndex } from './asset-identity';
+import { normalizeAiTargetProperties, normalizeEndpointUrl, normalizeHardwareUuid, normalizeHostname, normalizeIdentifier, normalizeIdentityProperties, normalizeMachineProperties, normalizeMacs, normalizeSid } from './normalization';
+import { resolveBatchAssets } from './batch-resolution';
 import { isSourceStillReporting, sourceVerdictAt } from './evidence-source-freshness';
 import { compareFindingKeys } from './finding-lock-order';
 import { deriveFindingState } from './finding-state';
@@ -828,7 +829,7 @@ const deleteAssetsAndStampEstate = async (
 const machineProps = (a: Pick<ConnectorAssetInput, 'properties'>) => (a.properties?.family === 'machine' ? a.properties : undefined);
 
 /** One machine identifier off a connector input, as a 0-or-1-element array ready for `flatMap`. */
-const machinePropValue = (a: Pick<ConnectorAssetInput, 'properties'>, key: 'hardwareUuid' | 'directoryDeviceId' | 'cloudVmId' | 'cloudResourceId' | 'agentExternalReference'): Array<string> => {
+const machinePropValue = (a: Pick<ConnectorAssetInput, 'properties'>, key: 'directoryDeviceId' | 'cloudVmId' | 'cloudResourceId' | 'agentExternalReference'): Array<string> => {
   const value = machineProps(a)?.[key];
   return value ? [value] : [];
 };
@@ -1205,8 +1206,6 @@ const pushedProperties = (a: PushedAssetInput): ConnectorAssetProperties | undef
       hardwareUuid: p.hardwareUuid ?? null,
       directoryDeviceId: p.directoryDeviceId ?? null,
       cloudResourceId: p.cloudResourceId ?? null,
-      operatingSystem: p.operatingSystem ?? null,
-      osVersion: p.osVersion ?? null,
     };
   }
   if (family === 'ai_target') {
@@ -1265,7 +1264,7 @@ const writeAssetObservations = async (
         const hostname = normalizeHostname(machineProps(a)?.hostname);
         return hostname === null ? [] : [hostname, hostname.replace(/\.+$/, '')].filter(Boolean);
       }))],
-      hardwareUuids: [...new Set(machineAssets.flatMap((a) => machinePropValue(a, 'hardwareUuid')))],
+      hardwareUuids: [...new Set(machineAssets.flatMap((a) => normalizeHardwareUuid(machineProps(a)?.hardwareUuid) ?? []))],
       directoryDeviceIds: [...new Set(machineAssets.flatMap((a) => machinePropValue(a, 'directoryDeviceId')))],
       cloudVmIds: [...new Set(machineAssets.flatMap((a) => machinePropValue(a, 'cloudVmId')))],
       cloudResourceIds: [...new Set(machineAssets.flatMap((a) => machinePropValue(a, 'cloudResourceId')))],
@@ -1299,12 +1298,6 @@ const writeAssetObservations = async (
   const connectorAssetIdBySameAsKey = new Map(candidates.flatMap((c) => (
     c.origin === 'connector' && c.source !== null ? [[sameAsKey(c.source, c.sourceAssetId), c.supportingAssetId] as const] : []
   )));
-  // Only a source whose category belongs to the asset's current family is matched on. An asset
-  // a person moved to another family keeps the old family's properties on file, so moving it
-  // back restores them, but those must not pull the old family's observations onto it.
-  const index = buildAssetIdentityIndex(candidates
-    .filter((c) => identityFamilyOf(c.reportedCategoryId) === identityFamilyOf(c.assetCategoryId))
-    .map((c) => ({ assetId: c.supportingAssetId, observation: toAssetObservation(c) })));
 
   const sourceAssetIdToAssetId = new Map<string, string>();
   const outcomes = new Map<string, PushOutcome>();
@@ -1317,6 +1310,7 @@ const writeAssetObservations = async (
   const identityPropertiesByKey = new Map<string, Omit<typeof supportingAssetIdentityProperties.$inferInsert, 'id' | 'supportingAssetSourceId'>>();
   const touchedAssetIds = new Set<string>();
   const knownAssetIds = new Set(candidates.map((c) => c.supportingAssetId));
+  const reports: Array<BatchObservation & { a: ObservationInput, key: string }> = [];
 
   for (const a of deduped) {
     const key = observationKey(a);
@@ -1366,16 +1360,27 @@ const writeAssetObservations = async (
       properties,
     };
 
-    const existingAssetId = existingAssetIdByKey.get(key);
-    const sameAsAssetId = (a.sameAs ?? [])
-      .map((s) => connectorAssetIdBySameAsKey.get(sameAsKey(s.source, s.sourceAssetId)))
-      .find((id) => id !== undefined);
-    const resolvedAssetId = existingAssetId ?? sameAsAssetId ?? index.resolve(observation) ?? uuidv7();
+    reports.push({
+      a,
+      key,
+      observation,
+      storedAssetId: existingAssetIdByKey.get(key),
+      sameAsAssetId: (a.sameAs ?? [])
+        .map((s) => connectorAssetIdBySameAsKey.get(sameAsKey(s.source, s.sourceAssetId)))
+        .find((id) => id !== undefined),
+    });
+  }
 
-    if (!existingAssetId) {
-      index.register(resolvedAssetId, observation);
-    }
-    outcomes.set(a.sourceAssetId, existingAssetId ? 'updated' : (knownAssetIds.has(resolvedAssetId) ? 'matched' : 'created'));
+  const assetIds = resolveBatchAssets(
+    candidates.map((c) => ({ assetId: c.supportingAssetId, assetCategoryId: c.assetCategoryId, observation: toAssetObservation(c) })),
+    reports,
+    () => uuidv7(),
+  );
+
+  for (const [i, { a, key, observation, storedAssetId }] of reports.entries()) {
+    const { properties } = observation;
+    const resolvedAssetId = assetIds[i];
+    outcomes.set(a.sourceAssetId, storedAssetId ? 'updated' : (knownAssetIds.has(resolvedAssetId) ? 'matched' : 'created'));
     if (!knownAssetIds.has(resolvedAssetId)) {
       knownAssetIds.add(resolvedAssetId);
       newAssetRows.push({
@@ -1569,13 +1574,15 @@ export const supportingAssetsService = defineService(
   supportingAssetsRepository,
 ).dependsOn(() => [cveService, organizationsService, techniqueMappingService]).implement({
   /**
-   * Folds the tenant's duplicate assets (opencrq #767): re-runs the identity resolution over every
-   * observation on file, and merges each group the resolution now joins into its survivor (the
-   * oldest connector-observed asset). Idempotent: a second run finds nothing. `dryRun` answers the
-   * plan and writes nothing. One transaction per group, so a large tenant never holds one lock for
-   * the whole estate.
+   * Folds the tenant's duplicate assets: re-runs the identity resolution over every observation on
+   * file, and merges the groups it joins into their survivor (the oldest connector-observed asset).
+   * A merge cannot be undone, so a group held together by a hostname alone is reported and left as
+   * it is, unless `survivorIds` names its survivor; `survivorIds` then lists every group to merge.
+   * Idempotent: a second run merges nothing more. `dryRun` answers the plan and writes nothing,
+   * `assetsMerged` then counting what the same call would merge. One transaction per group, so a
+   * large tenant never holds one lock for the whole estate.
    */
-  dedupeTenantAssets: async ({ atomic, eventOrigin }, params: { dryRun: boolean }) => {
+  dedupeTenantAssets: async ({ atomic, eventOrigin }, params: { dryRun: boolean, survivorIds?: Array<string> }) => {
     const tenantId = requireTenantId(eventOrigin);
     const assets: Array<DedupeAsset> = [];
     const heads = new Map<string, { name: string | null, categoryId: AssetCategory }>();
@@ -1608,17 +1615,18 @@ export const supportingAssetsService = defineService(
       after = page.lastAssetId;
     }
     const groups = planAssetDedupe(assets);
+    const selected = selectDedupeGroups(groups, params.survivorIds);
     const describe = (id: string) => ({ id, name: heads.get(id)?.name ?? null, categoryId: heads.get(id)?.categoryId ?? null });
-    const report = groups.map((g) => ({ survivor: describe(g.survivorId), duplicates: g.duplicateIds.map(describe) }));
     if (!params.dryRun) {
-      for (const group of groups) {
+      for (const group of selected) {
+        const duplicateIds = group.duplicates.map((d) => d.id);
         await atomic(async ({ repo, deps }) => {
-          const ids = [group.survivorId, ...group.duplicateIds];
+          const ids = [group.survivorId, ...duplicateIds];
           await repo.lockSupportingAssetsForDeletion(ids);
           await claimFindingLocks(repo);
           await repo.lockFindingsOnAssets(ids);
-          await deps.organizations.markEstateChangedByAssets(group.duplicateIds);
-          await repo.mergeSupportingAssetsInto(tenantId, group.survivorId, group.duplicateIds);
+          await deps.organizations.markEstateChangedByAssets(duplicateIds);
+          await repo.mergeSupportingAssetsInto(tenantId, group.survivorId, duplicateIds);
           await reprojectAssets(repo, [group.survivorId]);
         });
       }
@@ -1626,9 +1634,14 @@ export const supportingAssetsService = defineService(
     return {
       dryRun: params.dryRun,
       assetsRead: assets.length,
-      groups: report.length,
-      assetsMerged: groups.reduce((n, g) => n + g.duplicateIds.length, 0),
-      report,
+      groups: groups.length,
+      assetsMerged: selected.reduce((n, g) => n + g.duplicates.length, 0),
+      report: groups.map((group) => ({
+        survivor: describe(group.survivorId),
+        duplicates: group.duplicates.map((d) => ({ ...describe(d.id), joinedBy: d.joinedBy })),
+        nameOnly: group.nameOnly,
+        selected: selected.includes(group),
+      })),
     };
   },
   /**
@@ -1886,11 +1899,11 @@ export const supportingAssetsService = defineService(
     if (!asset) {
       return null;
     }
-    const [sources, manualValues, linkedTags, tagLinkAuthors, pointers, relations, lift, derived] = await Promise.all([
+    const [sources, manualValues, linkedTags, manualTagLinks, pointers, relations, lift, derived] = await Promise.all([
       repo.findSourcesByAssetIds([id]),
       repo.findManualValuesByAssetIds([id]),
       repo.findTagsByAssetIds([id]),
-      repo.findTagLinkAuthorsByAssetId(id),
+      repo.findManualTagLinksByAssetIds([id]),
       repo.findMergedTagPointers(),
       repo.findRelationsByAssetId(id),
       repo.findCriticalityLiftByAssetId(id),
@@ -1898,6 +1911,7 @@ export const supportingAssetsService = defineService(
     ]);
     const relatedDerived = await derivedCriticalityOf(repo, relations.map((relation) => relation.otherAsset.id));
     const manualSource = sources.find((s) => s.origin === 'user');
+    const manualTagIds = new Set(manualTagLinks.map((link) => link.tagId));
     const rootsById = new Map<string, DisplayedTag>(linkedTags.filter((tag) => !pointers.has(tag.id)).map((tag) => [tag.id, tag]));
     const missingRootIds = [...new Set(linkedTags.map((tag) => resolveTagRoot(pointers, tag.id)))].filter((rootId) => !rootsById.has(rootId));
     for (const root of await repo.findTagsByIds(missingRootIds)) {
@@ -1922,9 +1936,9 @@ export const supportingAssetsService = defineService(
         }];
       }),
       manualValues,
-      // `authors` and `isManual` speak to the asset's own links to that tag, not to the tag's own
-      // name origin: each author's link is a separate row, so one tag can have several.
-      tags: displayAssetTags(linkedTags, tagLinkAuthors, pointers, rootsById),
+      // `isManual` marks the asset's own link to that tag, not the tag's own name origin: a tag a
+      // connector also asserts here still reads manual, since the two links are separate rows.
+      tags: displayAssetTags(linkedTags, manualTagIds, pointers, rootsById),
       relations: relations.map((relation) => ({ ...relation, otherAsset: { ...relation.otherAsset, derivedCriticality: relatedDerived(relation.otherAsset.id) } })),
       criticalityLift: lift === null ? null : {
         criticality: lift.criticality,
