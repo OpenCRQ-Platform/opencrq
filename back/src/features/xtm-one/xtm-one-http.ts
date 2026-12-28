@@ -323,6 +323,19 @@ export const registerXtmOneRoutes = (server: FastifyInstance, db: DrizzleDB): vo
     return forwardJson(reply, ctx, 'POST', '/api/v1/platform/chat/messages/steer', req.body ?? {}, clientIdHeader(req));
   });
 
+  // -- Stop ------------------------------------------------------------------
+  // Ends the running turn, which XTM One may keep running when its stream closes
+  // once a send carries `supports_cancel`. Its refusal passes through untouched:
+  // the panel tells an XTM One without this route (`Not Found`) from a
+  // conversation it does not know.
+  server.post(`${CHAT_BASE}/messages/cancel`, async (req, reply) => {
+    const ctx = await chatContext(req, reply);
+    if (!ctx) {
+      return;
+    }
+    return forwardJson(reply, ctx, 'POST', '/api/v1/platform/chat/messages/cancel', req.body ?? {}, clientIdHeader(req));
+  });
+
   // -- Tool approval (human-in-the-loop) ------------------------------------
   // Same shape as steering - a POST into a turn that is already streaming -
   // answering a turn XTM One paused because the agent proposed a gated tool

@@ -919,6 +919,21 @@ describe('the panel id on the routes that start or steer a turn', () => {
     expect(sentClientId()).toBe('panel-1');
   });
 
+  it.each(['Not Found', 'Conversation not found'])('hands a Stop on with it, and a refusal saying "%s" back untouched', async (detail) => {
+    fetchMock.mockResolvedValue(Response.json({ detail }, { status: 404 }));
+    const payload = { conversation_id: '33333333-3333-4333-8333-333333333333', awaiting_send: true };
+
+    const response = await app.inject({
+      method: 'POST', url: '/api/xtm-one/chat/messages/cancel', payload, headers: { 'x-chat-client-id': 'panel-1' },
+    });
+
+    expect(fetchMock.mock.calls[0]?.[0]).toMatch(/\/api\/v1\/platform\/chat\/messages\/cancel$/);
+    expect(fetchMock.mock.calls[0]?.[1]?.body).toBe(JSON.stringify(payload));
+    expect(sentClientId()).toBe('panel-1');
+    expect(response.statusCode).toBe(404);
+    expect(response.json()).toEqual({ detail });
+  });
+
   it('passes it on with a tool approval', async () => {
     vi.mocked(parseApprovalRequest).mockReturnValue({ conversation_id: '33333333-3333-4333-8333-333333333333', decisions: [] });
 
