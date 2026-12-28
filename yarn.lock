@@ -110,7 +110,7 @@ __metadata:
     babel-plugin-react-compiler: "npm:1.0.0"
     class-variance-authority: "npm:0.7.1"
     clsx: "npm:2.1.1"
-    flag-icons: "npm:7.9.0"
+    flag-icons: "npm:7.10.0"
     jsdom: "npm:31.3.0"
     lucide-react: "npm:1.94.0"
     maplibre-gl: "npm:6.23.0"
@@ -9041,10 +9041,10 @@ __metadata:
   languageName: node
   linkType: hard
 
-"flag-icons@npm:7.9.0":
-  version: 7.9.0
-  resolution: "flag-icons@npm:7.9.0"
-  checksum: 10c0/ba8ffb6ba84511402eef17d67c961af8ef53f1a4dad4e504695787fd8f26aa751a1479d4928ccd1d596bb845e30baf5e9b25490ec9ea55126e30023c9521311d
+"flag-icons@npm:7.10.0":
+  version: 7.10.0
+  resolution: "flag-icons@npm:7.10.0"
+  checksum: 10c0/c1371718cae1588c03a1e48ac6a7d7cc0c823b09391eca5f2a31ac0034cb60b12f5a6e8dde7b8083dbb1f163e6ef911bb346f741ba59eb05da99b349f42c1187
   languageName: node
   linkType: hard
 
