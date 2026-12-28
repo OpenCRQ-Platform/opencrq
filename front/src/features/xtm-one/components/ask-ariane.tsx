@@ -106,6 +106,10 @@ const AskArianePanel: FunctionComponent<AskArianePanelProps> = ({
           agents: '/agents',
           messages: '/messages',
           steer: '/messages/steer',
+          // Stop asks XTM One to end the turn, and the panel advertises
+          // `supports_cancel`: a turn then goes on when the tab is hidden or
+          // its connection drops.
+          cancel: '/messages/cancel',
           // Human-in-the-loop tool approval. Both have no default in the
           // chatbot on purpose: setting `approve` is what makes the panel
           // advertise `supports_tool_approval`, and that flag is a promise to
