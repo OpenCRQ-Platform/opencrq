@@ -64,6 +64,9 @@ const CuratedOutcomeTechniqueSchema = AttackOutcomeMitreTechniqueSchema
   .pick({ mitreTechniqueId: true, externalId: true, name: true, revoked: true })
   .extend({ category: z.enum(['signature', 'related']) });
 
+const ImpactOutcomeTechniqueSchema = AttackOutcomeMitreTechniqueSchema
+  .pick({ mitreTechniqueId: true, externalId: true, name: true, revoked: true });
+
 export const attackOutcomesRouter = (procedure: TenantProcedure) => router({
   getAttackOutcome: procedure
     .input(z.object({ id: z.uuid() }))
@@ -72,7 +75,7 @@ export const attackOutcomesRouter = (procedure: TenantProcedure) => router({
       .attackOutcomes.getAttackOutcome(input.id) ?? null),
   // bounded-by: the attack-outcome catalogue, 7 outcomes seeded into every tenant
   getAttackOutcomes: procedure
-    .output(z.array(AttackOutcomesSchema.pick({ id: true, name: true, description: true }).extend({
+    .output(z.array(AttackOutcomesSchema.pick({ id: true, name: true, description: true, pqc: true }).extend({
       /** What a scenario of this outcome is offered to choose beyond the defaults when it is created. */
       scenarioProposals: z.array(z.enum(SCENARIO_PROPOSALS)),
     })))
@@ -97,4 +100,11 @@ export const attackOutcomesRouter = (procedure: TenantProcedure) => router({
     .output(z.array(CuratedOutcomeTechniqueSchema))
     .query(({ input, ctx: { services, origin } }) => services.withOrigin(origin)
       .attackOutcomes.getCuratedMitreTechniquesForOutcome(input.attackOutcomeId)),
+  // bounded-by: one outcome's impact techniques, the non-revoked techniques of one ATT&CK tactic, 33 at most
+  // eslint-disable-next-line app/no-unused-router-endpoint -- the attack outcome screen reads it once it lists the impact techniques
+  getImpactMitreTechniquesForOutcome: procedure
+    .input(z.object({ attackOutcomeId: z.uuid() }))
+    .output(z.array(ImpactOutcomeTechniqueSchema))
+    .query(({ input, ctx: { services, origin } }) => services.withOrigin(origin)
+      .attackOutcomes.getImpactMitreTechniquesForOutcome(input.attackOutcomeId)),
 });

@@ -1,11 +1,15 @@
 import type { MixturePair, ScenarioMixturePair, StoredMixtureGroupRow, StoredMixtureRow, StoredMixtureRows } from './stored-mixture';
 import { and, asc, eq, inArray, sql } from 'drizzle-orm';
+import type { CuratedCategory } from './outcome-techniques';
 import { defineRepository } from '../../registry';
 import { orderByFolded } from '../../db/fold-text';
 import { inUuids } from '../../db/uuid-array';
 import { chunk } from '../../seed-batch';
 import { attackOutcomeMixtureGroups, attackOutcomeMixtures } from './schema';
 import { mixturePairKey } from './stored-mixture';
+
+// The junction also holds the `impact` rows, which the curated reads below never return.
+const CURATED_CATEGORIES: Array<CuratedCategory> = ['signature', 'related'];
 
 // A group row binds 20 parameters, so 1,000 rows stay far under Postgres' 65,535 limit.
 const MIXTURE_WRITE_CHUNK_SIZE = 1000;
@@ -42,14 +46,32 @@ export const attackOutcomesRepository = defineRepository({
   findMitreTechniquesForOutcome: async ({ db, views }, attackOutcomeId: string) =>
     db.select({
       mitreTechniqueId: views.attackOutcomeMitreTechniques.mitreTechniqueId,
-      category: views.attackOutcomeMitreTechniques.category,
+      category: sql<CuratedCategory>`${views.attackOutcomeMitreTechniques.category}`,
       externalId: views.mitreTechniques.externalId,
       name: views.mitreTechniques.name,
       revoked: views.mitreTechniques.revoked,
     })
       .from(views.attackOutcomeMitreTechniques)
       .innerJoin(views.mitreTechniques, eq(views.attackOutcomeMitreTechniques.mitreTechniqueId, views.mitreTechniques.id))
-      .where(eq(views.attackOutcomeMitreTechniques.attackOutcomeId, attackOutcomeId)),
+      .where(and(
+        eq(views.attackOutcomeMitreTechniques.attackOutcomeId, attackOutcomeId),
+        inArray(views.attackOutcomeMitreTechniques.category, CURATED_CATEGORIES),
+      )),
+
+  findImpactMitreTechniquesForOutcome: async ({ db, views }, attackOutcomeId: string) =>
+    db.select({
+      mitreTechniqueId: views.attackOutcomeMitreTechniques.mitreTechniqueId,
+      externalId: views.mitreTechniques.externalId,
+      name: views.mitreTechniques.name,
+      revoked: views.mitreTechniques.revoked,
+    })
+      .from(views.attackOutcomeMitreTechniques)
+      .innerJoin(views.mitreTechniques, eq(views.attackOutcomeMitreTechniques.mitreTechniqueId, views.mitreTechniques.id))
+      .where(and(
+        eq(views.attackOutcomeMitreTechniques.attackOutcomeId, attackOutcomeId),
+        eq(views.attackOutcomeMitreTechniques.category, 'impact'),
+      ))
+      .orderBy(asc(views.mitreTechniques.externalId)),
 
   findMitreTechniquesForOutcomes: async ({ db, views }, attackOutcomeIds: Array<string>) => {
     if (attackOutcomeIds.length === 0) {
@@ -58,14 +80,17 @@ export const attackOutcomesRepository = defineRepository({
     return db.select({
       attackOutcomeId: views.attackOutcomeMitreTechniques.attackOutcomeId,
       mitreTechniqueId: views.attackOutcomeMitreTechniques.mitreTechniqueId,
-      category: views.attackOutcomeMitreTechniques.category,
+      category: sql<CuratedCategory>`${views.attackOutcomeMitreTechniques.category}`,
       externalId: views.mitreTechniques.externalId,
       name: views.mitreTechniques.name,
       revoked: views.mitreTechniques.revoked,
     })
       .from(views.attackOutcomeMitreTechniques)
       .innerJoin(views.mitreTechniques, eq(views.attackOutcomeMitreTechniques.mitreTechniqueId, views.mitreTechniques.id))
-      .where(inArray(views.attackOutcomeMitreTechniques.attackOutcomeId, attackOutcomeIds));
+      .where(and(
+        inArray(views.attackOutcomeMitreTechniques.attackOutcomeId, attackOutcomeIds),
+        inArray(views.attackOutcomeMitreTechniques.category, CURATED_CATEGORIES),
+      ));
   },
 
   // Catalog lookup for the inferred set: the mixture yields MITRE external ids (the ingested

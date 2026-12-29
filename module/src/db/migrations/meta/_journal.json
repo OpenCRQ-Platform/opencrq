@@ -692,6 +692,13 @@
       "when": 1797644661006,
       "tag": "0098_unique_findings_by_their_definition",
       "breakpoints": true
+    },
+    {
+      "idx": 99,
+      "version": "7",
+      "when": 1798554706316,
+      "tag": "0099_natural_mastermind",
+      "breakpoints": true
     }
   ],
   "version": "7",

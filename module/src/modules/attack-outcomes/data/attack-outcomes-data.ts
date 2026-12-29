@@ -59,6 +59,22 @@ export interface BorrowedFrequency {
   readonly reason: BorrowedFrequencyReason,
 }
 
+/** Every non-revoked technique and sub-technique of the exfiltration tactic, TA0010. */
+const EXFILTRATION_TECHNIQUES: ReadonlyArray<string> = [
+  'T1011', 'T1011.001', 'T1020', 'T1020.001', 'T1029', 'T1030', 'T1041', 'T1048',
+  'T1048.001', 'T1048.002', 'T1048.003', 'T1052', 'T1052.001', 'T1537', 'T1567', 'T1567.001',
+  'T1567.002', 'T1567.003', 'T1567.004', 'T1700',
+];
+
+/** Every non-revoked technique and sub-technique of the impact tactic, TA0040. */
+const IMPACT_TECHNIQUES: ReadonlyArray<string> = [
+  'T1485', 'T1485.001', 'T1486', 'T1489', 'T1490', 'T1491', 'T1491.001', 'T1491.002',
+  'T1495', 'T1496', 'T1496.001', 'T1496.002', 'T1496.003', 'T1496.004', 'T1498', 'T1498.001',
+  'T1498.002', 'T1499', 'T1499.001', 'T1499.002', 'T1499.003', 'T1499.004', 'T1529', 'T1531',
+  'T1561', 'T1561.001', 'T1561.002', 'T1565', 'T1565.001', 'T1565.002', 'T1565.003', 'T1657',
+  'T1667',
+];
+
 export interface AttackOutcomeReference {
   id: string,
   name: string,
@@ -72,6 +88,10 @@ export interface AttackOutcomeReference {
    */
   criteriaReached: CriteriaReached,
   terminalStep: TerminalStep,
+  /** The techniques whose success realizes the outcome, held in the junction table as `impact`. */
+  impactTechniqueExternalIds: ReadonlyArray<string>,
+  /** Encryption does not stop the capture: what was taken is a loss as far as it is readable while still sensitive. */
+  pqc: boolean,
   signatureTechniqueExternalIds: ReadonlyArray<string>,
   relatedTechniqueExternalIds: ReadonlyArray<string>,
   /** What a scenario of this outcome may choose beyond the defaults; none when absent. */
@@ -98,6 +118,8 @@ export const ATTACK_OUTCOMES: ReadonlyArray<AttackOutcomeReference> = [
   {
     id: AttackOutcome_Ransomware,
     terminalStep: { tacticExternalId: 'TA0040' },
+    impactTechniqueExternalIds: IMPACT_TECHNIQUES,
+    pqc: false,
     name: 'Ransomware',
     description: 'Encryption-led extortion monetized by ransom, with exfiltration usually riding along.',
     referenceDwellDays: 3,
@@ -108,6 +130,8 @@ export const ATTACK_OUTCOMES: ReadonlyArray<AttackOutcomeReference> = [
   {
     id: AttackOutcome_DataTheftExtortion,
     terminalStep: { tacticExternalId: 'TA0010' },
+    impactTechniqueExternalIds: EXFILTRATION_TECHNIQUES,
+    pqc: false,
     name: 'Data Theft Extortion',
     description: 'Data copied and monetized through publication or suppression pressure, without encryption.',
     referenceDwellDays: 5,
@@ -118,6 +142,8 @@ export const ATTACK_OUTCOMES: ReadonlyArray<AttackOutcomeReference> = [
   {
     id: AttackOutcome_DataBreachResale,
     terminalStep: { tacticExternalId: 'TA0010' },
+    impactTechniqueExternalIds: EXFILTRATION_TECHNIQUES,
+    pqc: false,
     name: 'Data Breach & Resale',
     description: 'Data copied and monetized away from the victim, learned through disclosure or downstream fraud.',
     referenceDwellDays: 21,
@@ -128,6 +154,8 @@ export const ATTACK_OUTCOMES: ReadonlyArray<AttackOutcomeReference> = [
   {
     id: AttackOutcome_FinancialFraudFundsTheft,
     terminalStep: { tacticExternalId: 'TA0040' },
+    impactTechniqueExternalIds: IMPACT_TECHNIQUES,
+    pqc: false,
     name: 'Financial Fraud & Funds Theft',
     description: 'Money obtained directly through business email compromise, payment diversion, payroll fraud and payment-infrastructure raids.',
     referenceDwellDays: 5,
@@ -138,6 +166,8 @@ export const ATTACK_OUTCOMES: ReadonlyArray<AttackOutcomeReference> = [
   {
     id: AttackOutcome_Espionage,
     terminalStep: { tacticExternalId: 'TA0010' },
+    impactTechniqueExternalIds: EXFILTRATION_TECHNIQUES,
+    pqc: false,
     name: 'Espionage',
     description: 'Sustained covert collection of strategic information.',
     referenceDwellDays: 122,
@@ -150,7 +180,9 @@ export const ATTACK_OUTCOMES: ReadonlyArray<AttackOutcomeReference> = [
     terminalStep: {
       harvestTechniqueExternalIds: ['T1040', 'T1557', 'T1020.001', 'T1530', 'T1039', 'T1602', 'T1599', 'T1600', 'T1689'],
     },
-    name: 'Encrypted Data Exfiltration',
+    impactTechniqueExternalIds: ['T1040', 'T1557', 'T1020.001', 'T1530', 'T1039', 'T1602', 'T1599', 'T1600', 'T1689'],
+    pqc: true,
+    name: 'Encrypted Data Exfiltration (HNDL)',
     description: 'Data taken while encrypted, which nobody can read today: the loss comes only if it becomes readable, for instance once a quantum computer breaks its key exchange, while it is still sensitive.',
     referenceDwellDays: 122,
     criteriaReached: { availability: 'none', integrity: 'none', confidentiality: 'full', traceability: 'none' },
@@ -164,6 +196,8 @@ export const ATTACK_OUTCOMES: ReadonlyArray<AttackOutcomeReference> = [
   {
     id: AttackOutcome_ServiceDisruption,
     terminalStep: { tacticExternalId: 'TA0040' },
+    impactTechniqueExternalIds: IMPACT_TECHNIQUES,
+    pqc: false,
     name: 'Service Disruption',
     description: 'Interruption of a service as the end state itself.',
     referenceDwellDays: 1,
@@ -174,6 +208,8 @@ export const ATTACK_OUTCOMES: ReadonlyArray<AttackOutcomeReference> = [
   {
     id: AttackOutcome_DestructiveAttack,
     terminalStep: { tacticExternalId: 'TA0040' },
+    impactTechniqueExternalIds: IMPACT_TECHNIQUES,
+    pqc: false,
     name: 'Destructive Attack',
     description: 'Irreversible damage with no monetization channel.',
     referenceDwellDays: 30,
