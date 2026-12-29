@@ -71,9 +71,9 @@ __metadata:
     "@dnd-kit/utilities": "npm:3.2.2"
     "@filigran/chatbot": "npm:17.0.0"
     "@filigran/design-system": "npm:2.0.0"
-    "@fontsource-variable/geologica": "npm:5.3.1"
-    "@fontsource-variable/ibm-plex-sans": "npm:5.3.1"
-    "@fontsource/ibm-plex-mono": "npm:5.3.2"
+    "@fontsource-variable/geologica": "npm:6.0.0"
+    "@fontsource-variable/ibm-plex-sans": "npm:6.0.0"
+    "@fontsource/ibm-plex-mono": "npm:6.0.0"
     "@hookform/resolvers": "npm:7.0.29"
     "@lingui/babel-plugin-lingui-macro": "npm:6.13.0"
     "@lingui/cli": "npm:6.13.0"
@@ -1721,24 +1721,24 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@fontsource-variable/geologica@npm:5.3.1":
-  version: 5.3.1
-  resolution: "@fontsource-variable/geologica@npm:5.3.1"
-  checksum: 10c0/cf041d4583faff7faf0f2a57431f1e44f3912ca000013db4762215152958d3f715bae2e29100cbc114230804d540f301ea4d3c6b664bdc1292d4f963586686e6
+"@fontsource-variable/geologica@npm:6.0.0":
+  version: 6.0.0
+  resolution: "@fontsource-variable/geologica@npm:6.0.0"
+  checksum: 10c0/1f545efa2f6464429c2819f1998ddae93c537ec027c464aea80983ff163909f769eecdc9e558a268a8abf7548416352b663c148e39efae80767d40934b857173
   languageName: node
   linkType: hard
 
-"@fontsource-variable/ibm-plex-sans@npm:5.3.1":
-  version: 5.3.1
-  resolution: "@fontsource-variable/ibm-plex-sans@npm:5.3.1"
-  checksum: 10c0/d72f759984f1c63990f76d4e0670a23c7459cd6686abd8a10cadfd2a7442bd93ecbf994d029e3b3e5c05192b0c26840b28fbc975023ae4d428dfa63177a1cc2e
+"@fontsource-variable/ibm-plex-sans@npm:6.0.0":
+  version: 6.0.0
+  resolution: "@fontsource-variable/ibm-plex-sans@npm:6.0.0"
+  checksum: 10c0/41765577e81487d2a557970429b9b613e7f22c9d68e0a90ae5af7b5ec80958467f9e11e84f148d81492a959189431904456207400cf807064e4db65f6fb1ce7e
   languageName: node
   linkType: hard
 
-"@fontsource/ibm-plex-mono@npm:5.3.2":
-  version: 5.3.2
-  resolution: "@fontsource/ibm-plex-mono@npm:5.3.2"
-  checksum: 10c0/4989f7b2275237a5312e8e6b694cc8d850eec541d2996bb32d75a922acf1024fd901260159c97050d50bfdc266ad84d503f935aae1e113b0118959b45edbf27a
+"@fontsource/ibm-plex-mono@npm:6.0.0":
+  version: 6.0.0
+  resolution: "@fontsource/ibm-plex-mono@npm:6.0.0"
+  checksum: 10c0/37b659a441f64bccee8cd412adcbc4a7e9129f9076dd900cb7632e08d7028bab996f43700efcc5b7cce3a4907ecf4a061427c8daad7392c71d3f5ae84bf6e2ae
   languageName: node
   linkType: hard
 
