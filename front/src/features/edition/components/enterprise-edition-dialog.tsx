@@ -21,7 +21,6 @@ import {
   DialogDescription,
   DialogFooter,
   DialogTitle,
-  Icon,
 } from '@filigran/design-system';
 import { t } from '@lingui/core/macro';
 import type { FunctionComponent, RefObject } from 'react';
@@ -30,6 +29,7 @@ import { useCanManagePlatform } from '../../../hooks/utils/use-can-manage-platfo
 import { useXtmOneSettings } from '../../xtm-one/hooks/use-xtm-one-settings';
 import { toHttpUrl } from '../../xtm-one/utils/to-http-url';
 import { xtmOneLicenseSettingsUrl } from '../filigran-license-utils';
+import { EnterpriseOffer } from './enterprise-offer';
 
 interface EnterpriseEditionDialogProps {
   open: boolean,
@@ -64,18 +64,11 @@ export const EnterpriseEditionDialog: FunctionComponent<EnterpriseEditionDialogP
       >
         <DialogTitle>{title}</DialogTitle>
         <DialogDescription>{canManagePlatform ? adminDescription : memberDescription}</DialogDescription>
+        <EnterpriseOffer installUrl={canManagePlatform && xtmOneUrl !== null ? xtmOneLicenseSettingsUrl(xtmOneUrl) : null} />
         <DialogFooter>
           <DialogClose asChild>
             <Button priority="secondary">{t`Close`}</Button>
           </DialogClose>
-          {canManagePlatform && xtmOneUrl !== null && (
-            <Button asChild>
-              <a href={xtmOneLicenseSettingsUrl(xtmOneUrl)} target="_blank" rel="noopener noreferrer">
-                {t`Install the license in XTM One`}
-                <Icon name="external-link" size={16} />
-              </a>
-            </Button>
-          )}
         </DialogFooter>
       </DialogContent>
     </Dialog>

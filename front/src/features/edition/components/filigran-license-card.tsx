@@ -13,7 +13,7 @@ distributed under the License is distributed on an "AS IS" BASIS,
 WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 */
 
-import { Alert, Button, Chip, Icon } from '@filigran/design-system';
+import { Alert, Button, Chip } from '@filigran/design-system';
 import { i18n } from '@lingui/core';
 import { msg, plural, t } from '@lingui/core/macro';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -31,9 +31,10 @@ import { useEditionStatus } from '../hooks/use-edition-status';
 import { useEnterpriseEdition } from '../hooks/use-enterprise-edition';
 import { formatDate } from '../../../utils';
 import { useTRPC } from '../../../lib';
-import { installedLicenseRefusal, licenseMessage, shownLicense, xtmOneLicenseSettingsUrl } from '../filigran-license-utils';
+import { installedLicenseRefusal, licenseMessage, offersEnterpriseEdition, shownLicense, xtmOneLicenseSettingsUrl } from '../filigran-license-utils';
 import { licenseDaysRemaining } from '../license-expiry-utils';
 import { xtmOneOutageConsequence, xtmOneOutageEdition } from '../xtm-one-outage-consequence';
+import { EnterpriseOffer } from './enterprise-offer';
 
 const LICENSE_TYPE_LABELS: Record<LicenseType, () => string> = {
   standard: () => t`Standard`,
@@ -100,10 +101,10 @@ const LicenseFields: FunctionComponent<{ license: ShownLicense }> = ({ license }
 interface LicenseMessageViewProps {
   message: LicenseMessage,
   outageEdition: XtmOneOutageEdition,
-  xtmOneUrl: string | null,
+  canManagePlatform: boolean,
 }
 
-const LicenseMessageView: FunctionComponent<LicenseMessageViewProps> = ({ message, outageEdition, xtmOneUrl }) => {
+const LicenseMessageView: FunctionComponent<LicenseMessageViewProps> = ({ message, outageEdition, canManagePlatform }) => {
   switch (message.kind) {
     case 'xtm-one-outage':
       return outageEdition.kind === 'community'
@@ -115,19 +116,13 @@ const LicenseMessageView: FunctionComponent<LicenseMessageViewProps> = ({ messag
     }
     case 'install-in-xtm-one':
       return (
-        <>
-          <Alert elevation={1} severity="info" title={t`Install the Filigran license in XTM One to switch this instance to Enterprise Edition.`} />
-          {xtmOneUrl !== null && (
-            <div>
-              <Button asChild>
-                <a href={xtmOneLicenseSettingsUrl(xtmOneUrl)} target="_blank" rel="noopener noreferrer">
-                  {t`Install the license in XTM One`}
-                  <Icon name="external-link" size={16} />
-                </a>
-              </Button>
-            </div>
-          )}
-        </>
+        <Alert
+          elevation={1}
+          severity="info"
+          title={canManagePlatform
+            ? t`Install the Filigran license in XTM One to switch this instance to Enterprise Edition.`
+            : t`Ask an administrator to install the Filigran license in XTM One to switch this instance to Enterprise Edition.`}
+        />
       );
   }
 };
@@ -179,6 +174,8 @@ export const FiligranLicenseCard: FunctionComponent = () => {
   const license = shownLicense(input);
   const installedRefusal = installedLicenseRefusal(input);
   const message = licenseMessage(input);
+  const xtmOneUrl = toHttpUrl(xtmOne?.url);
+  const installUrl = message?.kind === 'install-in-xtm-one' && canManagePlatform && xtmOneUrl !== null ? xtmOneLicenseSettingsUrl(xtmOneUrl) : null;
   const outageEdition = xtmOneOutageEdition(isEnterpriseEdition, license?.source ?? status?.licenseSource, toDate(status?.endsAt));
 
   return (
@@ -201,7 +198,7 @@ export const FiligranLicenseCard: FunctionComponent = () => {
           description={installedRefusal}
         />
       )}
-      {message !== null && <LicenseMessageView message={message} outageEdition={outageEdition} xtmOneUrl={toHttpUrl(xtmOne?.url)} />}
+      {message !== null && <LicenseMessageView message={message} outageEdition={outageEdition} canManagePlatform={canManagePlatform} />}
       {canManagePlatform && installed != null && (
         <div>
           <Button priority="secondary" onClick={() => remove.mutate()} disabled={remove.isPending}>
@@ -212,6 +209,7 @@ export const FiligranLicenseCard: FunctionComponent = () => {
       {xtmOneConfigured === false && (
         <Alert elevation={1} severity="info" title={t`OpenCRQ takes its Filigran license from XTM One. Connect this instance to XTM One to switch it to Enterprise Edition.`} />
       )}
+      {offersEnterpriseEdition(input) && <EnterpriseOffer installUrl={installUrl} />}
     </SettingsCard>
   );
 };

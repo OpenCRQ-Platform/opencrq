@@ -4259,6 +4259,9 @@ msgstr "Constantes en bord de domaine, pas en un point calibré"
 msgid "Constants the calibration could not anchor and that the law holds at one end of their range."
 msgstr "Constantes que la calibration n'a pas pu ancrer et que la loi maintient à une extrémité de leur plage."
 
+msgid "Contact sales"
+msgstr "Contacter les ventes"
+
 msgid "Container"
 msgstr "Conteneur"
 
@@ -12943,6 +12946,9 @@ msgstr "Commencez à collecter des preuves"
 msgid "Start date"
 msgstr "Début"
 
+msgid "Start free trial"
+msgstr "Démarrer l'essai gratuit"
+
 msgid "Start from a risk scope"
 msgstr "Partir d'un périmètre de risque"
 
@@ -13877,6 +13883,9 @@ msgstr "La première règle qui s'applique l'emporte. Hors catégorie : la caté
 
 msgid "The first time a worker claimed this run, not when it was put in the queue."
 msgstr "La première prise par un worker, pas la mise en file."
+
+msgid "The free trial is for XTM One: its license is installed there, and covers OpenCRQ once this instance is connected to it."
+msgstr "L'essai gratuit porte sur XTM One : sa licence s'y installe, et couvre OpenCRQ dès que cette instance y est connectée."
 
 msgid "The frequencies could not be loaded."
 msgstr "Les fréquences n'ont pas pu être chargées."

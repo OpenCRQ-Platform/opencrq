@@ -90,4 +90,15 @@ export const licenseMessage = ({ isEnterpriseEdition, xtmOneConfigured, registra
   return { kind: 'install-in-xtm-one' };
 };
 
+/** Whether a new license is what a Community platform lacks: an outage or a withheld license is fixed on XTM One instead. */
+export const offersEnterpriseEdition = (input: LicenseCardInput): boolean => {
+  if (input.isEnterpriseEdition) {
+    return false;
+  }
+  const message = licenseMessage(input);
+  return input.xtmOneConfigured === false
+    || message?.kind === 'install-in-xtm-one'
+    || (message?.kind === 'refusal' && message.refusal === 'license_invalid');
+};
+
 export const xtmOneLicenseSettingsUrl = (xtmOneUrl: string): string => `${xtmOneUrl}/settings/platform`;
