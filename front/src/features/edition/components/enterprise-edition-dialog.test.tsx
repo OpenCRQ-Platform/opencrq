@@ -101,6 +101,16 @@ describe('EnterpriseEditionDialog', () => {
     expect(linkNames(dialog)).toEqual(['Install the license in XTM One', 'Contact sales', 'Start free trial']);
   });
 
+  it.each([
+    [{ registration: 'unreachable' }, 'Ask Ariane and license activation are unavailable.'],
+    [{ entitlementRefusal: 'license_invalid' }, 'The Filigran license from XTM One does not entitle this instance'],
+  ] as const)('should paint its alert one layer below its own surface: %o', async (state, title) => {
+    const dialog = await renderDialog({ ...state, canManagePlatform: true });
+
+    const alert = (await within(dialog).findByText(title)).closest('[class*="layer-"]');
+    expect(alert?.classList.contains('layer-1')).toBe(true);
+  });
+
   it('should be described by the message it shows', async () => {
     const dialog = await renderDialog({ registration: 'unreachable', canManagePlatform: true });
 
