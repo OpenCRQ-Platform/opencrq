@@ -10055,6 +10055,9 @@ msgstr "OpenCRQ Posture score: {score} out of 100, {word}"
 msgid "OpenCRQ Posture: no applicable finding to measure"
 msgstr "OpenCRQ Posture: no applicable finding to measure"
 
+msgid "OpenCRQ takes its Filigran license from XTM One. Ask an administrator to connect this instance to XTM One to switch it to Enterprise Edition."
+msgstr "OpenCRQ takes its Filigran license from XTM One. Ask an administrator to connect this instance to XTM One to switch it to Enterprise Edition."
+
 msgid "OpenCRQ takes its Filigran license from XTM One. Connect this instance to XTM One to switch it to Enterprise Edition."
 msgstr "OpenCRQ takes its Filigran license from XTM One. Connect this instance to XTM One to switch it to Enterprise Edition."
 
