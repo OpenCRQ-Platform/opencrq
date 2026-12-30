@@ -14,22 +14,18 @@ WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 */
 
 import {
-  Button,
   Dialog,
-  DialogClose,
   DialogContent,
   DialogDescription,
   DialogFooter,
   DialogTitle,
 } from '@filigran/design-system';
-import { t } from '@lingui/core/macro';
 import type { FunctionComponent, RefObject } from 'react';
 import { useCanManagePlatform } from '../../../hooks/utils/use-can-manage-platform';
-// Direct module imports: the xtm-one barrel reaches Ask Ariane, which imports this dialog.
-import { useXtmOneSettings } from '../../xtm-one/hooks/use-xtm-one-settings';
-import { toHttpUrl } from '../../xtm-one/utils/to-http-url';
-import { xtmOneLicenseSettingsUrl } from '../filigran-license-utils';
-import { EnterpriseOffer } from './enterprise-offer';
+import { useXtmOneLicense } from '../hooks/use-xtm-one-license';
+import { isXtmOneAnswerPending } from '../filigran-license-utils';
+import { EnterpriseOffer, EnterpriseOfferLinks } from './enterprise-offer';
+import { connectXtmOneText, LicenseMessageView } from './license-message-view';
 
 interface EnterpriseEditionDialogProps {
   open: boolean,
@@ -51,8 +47,9 @@ export const EnterpriseEditionDialog: FunctionComponent<EnterpriseEditionDialogP
 }) => {
   // Read while the dialog is closed, so it never opens on the wrong audience's text.
   const canManagePlatform = useCanManagePlatform();
-  const { data: settings } = useXtmOneSettings();
-  const xtmOneUrl = settings?.configured === true ? toHttpUrl(settings.url) : null;
+  const { state, message, offersEnterprise, installUrl } = useXtmOneLicense();
+  const isOffered = offersEnterprise || isXtmOneAnswerPending(state);
+  const installDescription = canManagePlatform ? adminDescription : memberDescription;
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
@@ -63,13 +60,23 @@ export const EnterpriseEditionDialog: FunctionComponent<EnterpriseEditionDialogP
         }}
       >
         <DialogTitle>{title}</DialogTitle>
-        <DialogDescription>{canManagePlatform ? adminDescription : memberDescription}</DialogDescription>
-        <EnterpriseOffer installUrl={canManagePlatform && xtmOneUrl !== null ? xtmOneLicenseSettingsUrl(xtmOneUrl) : null} />
-        <DialogFooter>
-          <DialogClose asChild>
-            <Button priority="secondary">{t`Close`}</Button>
-          </DialogClose>
-        </DialogFooter>
+        {message === null || message.kind === 'install-in-xtm-one'
+          ? <DialogDescription>{state.xtmOneConfigured === false ? connectXtmOneText(canManagePlatform) : installDescription}</DialogDescription>
+          : (
+            <DialogDescription asChild>
+              <div>
+                <LicenseMessageView message={message} outageEdition={{ kind: 'community' }} canManagePlatform={canManagePlatform} />
+              </div>
+            </DialogDescription>
+          )}
+        {isOffered && (
+          <>
+            <EnterpriseOffer installUrl={installUrl} />
+            <DialogFooter>
+              <EnterpriseOfferLinks />
+            </DialogFooter>
+          </>
+        )}
       </DialogContent>
     </Dialog>
   );

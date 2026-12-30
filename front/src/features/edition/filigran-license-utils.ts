@@ -44,12 +44,15 @@ export type LicenseMessage =
   | { kind: 'refusal', refusal: EntitlementRefusal }
   | { kind: 'install-in-xtm-one' };
 
-export interface LicenseCardInput {
+export interface XtmOneLicenseState {
   isEnterpriseEdition: boolean,
   /** `undefined` while the XTM One settings are not read yet. */
   xtmOneConfigured: boolean | undefined,
   registration: XtmOneRegistration | undefined,
   entitlementRefusal: EntitlementRefusal | null | undefined,
+}
+
+export interface LicenseCardInput extends XtmOneLicenseState {
   status: { licenseType: LicenseType | null, licenseExpiresAt: Date | null, licenseSource: LicenseSource | null } | undefined,
   /** `undefined` for a user who does not administer the platform, `null` when none is installed. */
   installed: InstalledLicense | null | undefined,
@@ -73,8 +76,12 @@ export const shownLicense = ({ isEnterpriseEdition, status, installed }: License
 export const installedLicenseRefusal = ({ installed }: LicenseCardInput): string | null =>
   installed?.entitled === false ? installed.reason ?? '' : null;
 
+/** Whether XTM One has yet to say anything about the license, its settings not being read or its registration not finished. */
+export const isXtmOneAnswerPending = ({ xtmOneConfigured, registration }: XtmOneLicenseState): boolean =>
+  xtmOneConfigured === undefined || registration === 'pending';
+
 /** What XTM One's state means for the license. Until it first answers, nothing: its answer may carry one. */
-export const licenseMessage = ({ isEnterpriseEdition, xtmOneConfigured, registration, entitlementRefusal }: LicenseCardInput): LicenseMessage | null => {
+export const licenseMessage = ({ isEnterpriseEdition, xtmOneConfigured, registration, entitlementRefusal }: XtmOneLicenseState): LicenseMessage | null => {
   if (xtmOneConfigured !== true || registration === 'pending') {
     return null;
   }
@@ -91,7 +98,7 @@ export const licenseMessage = ({ isEnterpriseEdition, xtmOneConfigured, registra
 };
 
 /** Whether a new license is what a Community platform lacks: an outage or a withheld license is fixed on XTM One instead. */
-export const offersEnterpriseEdition = (input: LicenseCardInput): boolean => {
+export const offersEnterpriseEdition = (input: XtmOneLicenseState): boolean => {
   if (input.isEnterpriseEdition) {
     return false;
   }

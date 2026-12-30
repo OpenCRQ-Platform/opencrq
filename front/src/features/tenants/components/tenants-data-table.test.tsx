@@ -146,7 +146,7 @@ describe('TenantsDataTable, Enterprise Edition gate on creation', () => {
 
     const dialog = await screen.findByRole('dialog');
     expect(within(dialog).getByText(/^Ask an administrator/)).toBeTruthy();
-    expect(within(dialog).getAllByRole('link').map((link) => link.textContent)).toEqual(['Start free trial', 'Contact sales']);
+    expect(within(dialog).getAllByRole('link').map((link) => link.textContent?.replace(/\W*\(opens in a new tab\)$/, ''))).toEqual(['Contact sales', 'Start free trial']);
   });
 
   it('offers the trial and the sales contact, with no link to install the license, without XTM One', async () => {
@@ -155,7 +155,9 @@ describe('TenantsDataTable, Enterprise Edition gate on creation', () => {
     await userEvent.click(await screen.findByRole('button', { name: /^Create/ }));
 
     const dialog = await screen.findByRole('dialog');
-    expect(within(dialog).getAllByRole('link').map((link) => link.textContent)).toEqual(['Start free trial', 'Contact sales']);
+    expect(within(dialog).getByText(/Connect this instance to XTM One/)).toBeTruthy();
+    expect(within(dialog).queryByText(/Install the Filigran license in XTM One/)).toBeNull();
+    expect(within(dialog).getAllByRole('link').map((link) => link.textContent?.replace(/\W*\(opens in a new tab\)$/, ''))).toEqual(['Contact sales', 'Start free trial']);
   });
 
   it('opens the drawer with no chip on a Community platform with no tenant yet', async () => {

@@ -14,7 +14,7 @@ WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 */
 
 import type { ComponentProps, FunctionComponent } from 'react';
-import { Button, Icon, Text } from '@filigran/design-system';
+import { Button, Icon, Link, Text } from '@filigran/design-system';
 import { t } from '@lingui/core/macro';
 import { ENTERPRISE_TRIAL_URL, FILIGRAN_CONTACT_URL } from '../enterprise-offer-urls';
 
@@ -22,15 +22,33 @@ interface OfferLinkProps {
   href: string,
   label: string,
   priority: ComponentProps<typeof Button>['priority'],
+  withIcon: boolean,
 }
 
-const OfferLink: FunctionComponent<OfferLinkProps> = ({ href, label, priority }) => (
+const OfferLink: FunctionComponent<OfferLinkProps> = ({ href, label, priority, withIcon }) => (
   <Button priority={priority} asChild>
     <a href={href} target="_blank" rel="noopener noreferrer">
-      {label}
-      <Icon name="external-link" size={16} />
+      <span>
+        {label}
+        {' '}
+        <span className="sr-only">{t`(opens in a new tab)`}</span>
+      </span>
+      {withIcon && <Icon name="external-link" size={16} />}
     </a>
   </Button>
+);
+
+interface EnterpriseOfferLinksProps {
+  /** Off in a dialog, whose buttons carry no icon in the design system. */
+  withIcon?: boolean,
+}
+
+/** The two buttons of the offer, for the caller's own row: a dialog puts them in its footer. */
+export const EnterpriseOfferLinks: FunctionComponent<EnterpriseOfferLinksProps> = ({ withIcon }) => (
+  <>
+    <OfferLink href={FILIGRAN_CONTACT_URL} label={t`Contact sales`} priority="secondary" withIcon={withIcon === true} />
+    <OfferLink href={ENTERPRISE_TRIAL_URL} label={t`Start free trial`} priority="primary" withIcon={withIcon === true} />
+  </>
 );
 
 interface EnterpriseOfferProps {
@@ -41,13 +59,13 @@ interface EnterpriseOfferProps {
 /** The ways to the Enterprise Edition, for a Community platform only: the caller checks the edition. */
 export const EnterpriseOffer: FunctionComponent<EnterpriseOfferProps> = ({ installUrl }) => (
   <div className="flex flex-col gap-3">
+    {installUrl !== null && (
+      <div>
+        <Link href={installUrl} external externalLabel={t`(opens in a new tab)`}>{t`Install the license in XTM One`}</Link>
+      </div>
+    )}
     <Text as="p" variant="content-compact" className="text-default-secondary">
       {t`The free trial is for XTM One: its license is installed there, and covers OpenCRQ once this instance is connected to it.`}
     </Text>
-    <div className="flex flex-wrap gap-2">
-      <OfferLink href={ENTERPRISE_TRIAL_URL} label={t`Start free trial`} priority="primary" />
-      <OfferLink href={FILIGRAN_CONTACT_URL} label={t`Contact sales`} priority="secondary" />
-      {installUrl !== null && <OfferLink href={installUrl} label={t`Install the license in XTM One`} priority="secondary" />}
-    </div>
   </div>
 );

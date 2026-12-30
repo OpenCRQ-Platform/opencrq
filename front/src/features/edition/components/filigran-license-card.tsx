@@ -18,23 +18,19 @@ import { i18n } from '@lingui/core';
 import { msg, plural, t } from '@lingui/core/macro';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { FunctionComponent } from 'react';
-import type { EntitlementRefusal, LicenseMessage, LicenseType, ShownLicense } from '../filigran-license-utils';
-import type { XtmOneOutageEdition } from '../xtm-one-outage-consequence';
+import type { LicenseType, ShownLicense } from '../filigran-license-utils';
 import { SettingsCard, SettingsField } from '../../../components/shared';
 import { EmptyValue } from '../../../components/ui/empty-value';
-// Direct module import: the xtm-one barrel reaches Ask Ariane, which reads
-// the edition, and the cycle would break at boot.
-import { useXtmOneSettings } from '../../xtm-one/hooks/use-xtm-one-settings';
-import { toHttpUrl } from '../../xtm-one/utils/to-http-url';
 import { useCanManagePlatform } from '../../../hooks/utils/use-can-manage-platform';
 import { useEditionStatus } from '../hooks/use-edition-status';
-import { useEnterpriseEdition } from '../hooks/use-enterprise-edition';
+import { useXtmOneLicense } from '../hooks/use-xtm-one-license';
 import { formatDate } from '../../../utils';
 import { useTRPC } from '../../../lib';
-import { installedLicenseRefusal, licenseMessage, offersEnterpriseEdition, shownLicense, xtmOneLicenseSettingsUrl } from '../filigran-license-utils';
+import { installedLicenseRefusal, shownLicense } from '../filigran-license-utils';
 import { licenseDaysRemaining } from '../license-expiry-utils';
-import { xtmOneOutageConsequence, xtmOneOutageEdition } from '../xtm-one-outage-consequence';
-import { EnterpriseOffer } from './enterprise-offer';
+import { xtmOneOutageEdition } from '../xtm-one-outage-consequence';
+import { EnterpriseOffer, EnterpriseOfferLinks } from './enterprise-offer';
+import { connectXtmOneText, LicenseMessageView } from './license-message-view';
 
 const LICENSE_TYPE_LABELS: Record<LicenseType, () => string> = {
   standard: () => t`Standard`,
@@ -42,34 +38,6 @@ const LICENSE_TYPE_LABELS: Record<LicenseType, () => string> = {
   trial: () => t`Trial`,
   nfr: () => t`NFR (not for resale)`,
   ci: () => t`CI (continuous integration)`,
-};
-
-// A Record keyed on the backend's refusal codes: a new code fails type-check until it has a text.
-const REFUSALS: Record<EntitlementRefusal, () => { title: string, description: string }> = {
-  license_withheld_default_token: () => ({
-    title: t`XTM One does not pass on the Filigran license`,
-    description: t`The password linking OpenCRQ to XTM One is still the one shipped with the installation. For security, XTM One keeps the license until it is changed. Ask whoever manages the installation to replace it.`,
-  }),
-  xtm_one_outdated: () => ({
-    title: t`XTM One does not pass on the Filigran license`,
-    description: t`This version of XTM One reports Enterprise Edition without the signed Filigran license that proves it. Upgrade XTM One to a release that returns it.`,
-  }),
-  license_withheld: () => ({
-    title: t`XTM One does not pass on the Filigran license`,
-    description: t`XTM One reports Enterprise Edition without returning the Filigran license that proves it. The backend log gives the reason.`,
-  }),
-  license_missing: () => ({
-    title: t`XTM One does not pass on the Filigran license`,
-    description: t`XTM One reports Enterprise Edition without returning the Filigran license that proves it. The backend log gives the reason.`,
-  }),
-  license_untrusted: () => ({
-    title: t`The Filigran license from XTM One cannot be verified`,
-    description: t`This instance cannot verify it as signed by Filigran. The backend log gives the reason.`,
-  }),
-  license_invalid: () => ({
-    title: t`The Filigran license from XTM One does not entitle this instance`,
-    description: t`It may have expired, not sub-license this instance, or cover another product. The backend log gives the reason.`,
-  }),
 };
 
 const validityText = (expiresAt: Date): string => {
@@ -98,35 +66,6 @@ const LicenseFields: FunctionComponent<{ license: ShownLicense }> = ({ license }
   </div>
 );
 
-interface LicenseMessageViewProps {
-  message: LicenseMessage,
-  outageEdition: XtmOneOutageEdition,
-  canManagePlatform: boolean,
-}
-
-const LicenseMessageView: FunctionComponent<LicenseMessageViewProps> = ({ message, outageEdition, canManagePlatform }) => {
-  switch (message.kind) {
-    case 'xtm-one-outage':
-      return outageEdition.kind === 'community'
-        ? <Alert elevation={1} severity="info" title={t`Ask Ariane and license activation are unavailable.`} />
-        : <Alert elevation={1} severity={outageEdition.kind === 'xtm-one' ? 'warning' : 'info'} title={xtmOneOutageConsequence(outageEdition)} />;
-    case 'refusal': {
-      const { title, description } = REFUSALS[message.refusal]();
-      return <Alert elevation={1} severity="warning" title={title} description={description} />;
-    }
-    case 'install-in-xtm-one':
-      return (
-        <Alert
-          elevation={1}
-          severity="info"
-          title={canManagePlatform
-            ? t`Install the Filigran license in XTM One to switch this instance to Enterprise Edition.`
-            : t`Ask an administrator to install the Filigran license in XTM One to switch this instance to Enterprise Edition.`}
-        />
-      );
-  }
-};
-
 const useRefreshLicense = () => {
   const trpc = useTRPC();
   const queryClient = useQueryClient();
@@ -143,8 +82,8 @@ const useRefreshLicense = () => {
  */
 export const FiligranLicenseCard: FunctionComponent = () => {
   const trpc = useTRPC();
-  const isEnterpriseEdition = useEnterpriseEdition();
-  const { data: xtmOne } = useXtmOneSettings();
+  const { state, message, offersEnterprise, installUrl } = useXtmOneLicense();
+  const { isEnterpriseEdition } = state;
   const { data: status } = useEditionStatus();
   const canManagePlatform = useCanManagePlatform();
   const { data: installed } = useQuery(trpc.edition.getFiligranLicense.queryOptions(undefined, {
@@ -158,12 +97,8 @@ export const FiligranLicenseCard: FunctionComponent = () => {
     onSuccess: refresh,
   }));
 
-  const xtmOneConfigured = xtmOne === undefined ? undefined : xtmOne.configured === true;
   const input = {
-    isEnterpriseEdition,
-    xtmOneConfigured,
-    registration: xtmOne?.registration,
-    entitlementRefusal: xtmOne?.entitlementRefusal,
+    ...state,
     status: status && {
       licenseType: status.licenseType,
       licenseExpiresAt: toDate(status.licenseExpiresAt),
@@ -173,9 +108,6 @@ export const FiligranLicenseCard: FunctionComponent = () => {
   };
   const license = shownLicense(input);
   const installedRefusal = installedLicenseRefusal(input);
-  const message = licenseMessage(input);
-  const xtmOneUrl = toHttpUrl(xtmOne?.url);
-  const installUrl = message?.kind === 'install-in-xtm-one' && canManagePlatform && xtmOneUrl !== null ? xtmOneLicenseSettingsUrl(xtmOneUrl) : null;
   const outageEdition = xtmOneOutageEdition(isEnterpriseEdition, license?.source ?? status?.licenseSource, toDate(status?.endsAt));
 
   return (
@@ -206,10 +138,15 @@ export const FiligranLicenseCard: FunctionComponent = () => {
           </Button>
         </div>
       )}
-      {xtmOneConfigured === false && (
-        <Alert elevation={1} severity="info" title={t`OpenCRQ takes its Filigran license from XTM One. Connect this instance to XTM One to switch it to Enterprise Edition.`} />
+      {state.xtmOneConfigured === false && <Alert elevation={1} severity="info" title={connectXtmOneText(canManagePlatform)} />}
+      {offersEnterprise && (
+        <>
+          <EnterpriseOffer installUrl={installUrl} />
+          <div className="flex flex-wrap gap-2">
+            <EnterpriseOfferLinks withIcon />
+          </div>
+        </>
       )}
-      {offersEnterpriseEdition(input) && <EnterpriseOffer installUrl={installUrl} />}
     </SettingsCard>
   );
 };
