@@ -85,7 +85,8 @@ describe('Auth Flow (HTTP/tRPC)', () => {
 
       const signOutRes = await client.mutation('signOut');
       expect(signOutRes.status).toBe(200);
-      expect(signOutRes.json.result.data).toEqual({ success: true });
+      // No XTM One answers here, so the browser has no XTM One session to end.
+      expect(signOutRes.json.result.data).toEqual({ success: true, logoutUrl: null });
 
       const afterRes = await client.query('getMe');
       expect(afterRes.json.error.data.code).toBe('UNAUTHORIZED');
@@ -152,7 +153,7 @@ describe('Auth Flow (HTTP/tRPC)', () => {
       const res = await client.mutation('signOut');
 
       expect(res.status).toBe(200);
-      expect(res.json.result.data).toEqual({ success: true });
+      expect(res.json.result.data).toEqual({ success: true, logoutUrl: null });
     });
   });
 

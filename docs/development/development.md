@@ -242,8 +242,9 @@ and you land back in OpenCRQ.
   password.
 - **Anyone else** XTM One knows gets an account at their first sign-in, with access to nothing yet.
 
-XTM One keeps its own session: after signing out of OpenCRQ, "Sign in with XTM One" brings you
-back as the same user without a password. To switch users, sign out of XTM One too, at its own URL.
+Signing out of OpenCRQ signs you out of XTM One too, so you can then sign in as another user. With
+an XTM One that advertises no `end_session_endpoint`, or does not answer, its session stays open:
+OpenCRQ then shows "Sign in with XTM One", which brings you back as the same user.
 
 ### Blank platform or demo data
 
