@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { LicenseCardInput } from './filigran-license-utils';
-import { installedLicenseRefusal, licenseMessage, shownLicense, xtmOneLicenseSettingsUrl } from './filigran-license-utils';
+import { installedLicenseRefusal, licenseMessage, offersEnterpriseEdition, shownLicense, xtmOneLicenseSettingsUrl } from './filigran-license-utils';
 
 const EXPIRY = new Date('2027-11-06T00:00:00.000Z');
 
@@ -84,6 +84,34 @@ describe('installedLicenseRefusal', () => {
     expect(installedLicenseRefusal(input({ installed: { entitled: true, reason: null, expiresAt: EXPIRY, type: 'standard' } }))).toBeNull();
     expect(installedLicenseRefusal(input({ installed: null }))).toBeNull();
     expect(installedLicenseRefusal(input())).toBeNull();
+  });
+});
+
+describe('offersEnterpriseEdition', () => {
+  it('should offer it to a Community instance, connected to XTM One or not', () => {
+    expect(offersEnterpriseEdition(input())).toBe(true);
+    expect(offersEnterpriseEdition(input({ xtmOneConfigured: false, registration: undefined }))).toBe(true);
+  });
+
+  it('should never offer it on Enterprise Edition', () => {
+    expect(offersEnterpriseEdition(input({ isEnterpriseEdition: true }))).toBe(false);
+    expect(offersEnterpriseEdition(input({ isEnterpriseEdition: true, xtmOneConfigured: false, registration: undefined }))).toBe(false);
+  });
+
+  it('should offer it when the license XTM One returns does not entitle', () => {
+    expect(offersEnterpriseEdition(input({ entitlementRefusal: 'license_invalid' }))).toBe(true);
+  });
+
+  it.each(['license_withheld_default_token', 'xtm_one_outdated', 'license_withheld', 'license_missing', 'license_untrusted'] as const)('should not offer another license over one refused as %s', (entitlementRefusal) => {
+    expect(offersEnterpriseEdition(input({ entitlementRefusal }))).toBe(false);
+  });
+
+  it.each(['pending', 'unreachable', 'unreadable', 'refused'] as const)('should not offer it while the XTM One registration is %s', (registration) => {
+    expect(offersEnterpriseEdition(input({ registration }))).toBe(false);
+  });
+
+  it('should not offer it before the XTM One settings are read', () => {
+    expect(offersEnterpriseEdition(input({ xtmOneConfigured: undefined, registration: undefined }))).toBe(false);
   });
 });
 

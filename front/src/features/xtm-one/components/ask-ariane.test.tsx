@@ -67,6 +67,8 @@ const settled = async (queryClient: QueryClient) => {
   });
 };
 
+const linkNames = (dialog: HTMLElement) => within(dialog).queryAllByRole('link').map((link) => link.textContent);
+
 const eeChip = () => screen.queryByText('EE');
 
 describe('the Ask Ariane launcher', () => {
@@ -102,6 +104,7 @@ describe('the Enterprise Edition dialog on a Community platform', () => {
     const install = within(dialog).getByRole('link', { name: 'Install the license in XTM One' });
     expect(install.getAttribute('href')).toBe('https://xtm.example.test/settings/platform');
     expect(install.getAttribute('target')).toBe('_blank');
+    expect(linkNames(dialog)).toEqual(['Start free trial', 'Contact sales', 'Install the license in XTM One']);
   });
 
   it('should offer no install link when the XTM One URL is not http(s)', async () => {
@@ -111,7 +114,7 @@ describe('the Enterprise Edition dialog on a Community platform', () => {
     fireEvent.click(launcher()!);
     const dialog = await screen.findByRole('dialog');
 
-    expect(within(dialog).queryByRole('link')).toBeNull();
+    expect(linkNames(dialog)).toEqual(['Start free trial', 'Contact sales']);
   });
 
   it('should tell any other user to ask an administrator, with nothing to install', async () => {
@@ -122,7 +125,7 @@ describe('the Enterprise Edition dialog on a Community platform', () => {
     const dialog = await screen.findByRole('dialog');
 
     expect(within(dialog).getByText(/Ask an administrator to install the Filigran license/)).toBeTruthy();
-    expect(within(dialog).queryByRole('link')).toBeNull();
+    expect(linkNames(dialog)).toEqual(['Start free trial', 'Contact sales']);
   });
 
   it('should give the focus back to the launcher when the dialog closes from the keyboard', async () => {

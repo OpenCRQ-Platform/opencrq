@@ -32,10 +32,10 @@ const TENANTS = [
   { id: 'tenant-globex', name: 'Globex', memberCount: 1 },
 ];
 
-const renderTable = (canCreateTenants: boolean, { edition = 'ee', tenants = TENANTS, canManagePlatform = true }: { edition?: 'ce' | 'ee', tenants?: typeof TENANTS | typeof NEVER, canManagePlatform?: boolean } = {}) => {
+const renderTable = (canCreateTenants: boolean, { edition = 'ee', tenants = TENANTS, canManagePlatform = true, xtmOneConfigured = true }: { edition?: 'ce' | 'ee', tenants?: typeof TENANTS | typeof NEVER, canManagePlatform?: boolean, xtmOneConfigured?: boolean } = {}) => {
   const answers = {
     authStatus: { edition, featureFlags: [] },
-    'xtmOne.getSettings': { configured: true, url: 'https://xtm.example.test' },
+    'xtmOne.getSettings': { configured: xtmOneConfigured, url: xtmOneConfigured ? 'https://xtm.example.test' : null },
     'tenants.getTenantsWithMemberCount': tenants,
     'platformCapabilities.hasPlatformCapability': ({ capabilityId }: { capabilityId: string }) => (capabilityId === PlatformCapability_CreateTenants ? canCreateTenants : canManagePlatform),
   };
@@ -139,14 +139,23 @@ describe('TenantsDataTable, Enterprise Edition gate on creation', () => {
     expect(rendered.calls.some(({ path }) => path === 'tenants.createTenantsTransaction')).toBe(false);
   });
 
-  it('tells a reader who cannot manage the platform to ask an administrator, with no link', async () => {
+  it('tells a reader who cannot manage the platform to ask an administrator, with no link to install the license', async () => {
     renderTable(true, { edition: 'ce', canManagePlatform: false });
 
     await userEvent.click(await screen.findByRole('button', { name: /^Create/ }));
 
     const dialog = await screen.findByRole('dialog');
     expect(within(dialog).getByText(/^Ask an administrator/)).toBeTruthy();
-    expect(within(dialog).queryByRole('link')).toBeNull();
+    expect(within(dialog).getAllByRole('link').map((link) => link.textContent)).toEqual(['Start free trial', 'Contact sales']);
+  });
+
+  it('offers the trial and the sales contact, with no link to install the license, without XTM One', async () => {
+    renderTable(true, { edition: 'ce', xtmOneConfigured: false });
+
+    await userEvent.click(await screen.findByRole('button', { name: /^Create/ }));
+
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getAllByRole('link').map((link) => link.textContent)).toEqual(['Start free trial', 'Contact sales']);
   });
 
   it('opens the drawer with no chip on a Community platform with no tenant yet', async () => {

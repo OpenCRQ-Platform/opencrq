@@ -17,6 +17,8 @@ afterEach(() => {
 
 const renderCard = (state: EditionCardState = {}) => renderEditionCard(FiligranLicenseCard, state);
 
+const linkNames = () => screen.queryAllByRole('link').map((link) => link.textContent);
+
 describe('FiligranLicenseCard', () => {
   it('should show the type, validity and source of the license XTM One distributes, with no paste form', async () => {
     renderCard({ edition: 'ee', licenseType: 'nfr', licenseExpiresAt: inDays(6), canManagePlatform: true });
@@ -35,6 +37,43 @@ describe('FiligranLicenseCard', () => {
     expect(link.getAttribute('href')).toBe(`${XTM_ONE_URL}/settings/platform`);
     expect(link.getAttribute('target')).toBe('_blank');
     expect(screen.queryByText('Filigran license certificate (PEM)')).toBeNull();
+  });
+
+  it('should offer an administrator of a Community instance the trial, the sales contact, then the install', async () => {
+    renderCard({ edition: 'ce', canManagePlatform: true });
+
+    await screen.findByRole('link', { name: /Install the license in XTM One/ });
+    expect(linkNames()).toEqual(['Start free trial', 'Contact sales', 'Install the license in XTM One']);
+    expect(screen.getByText(/^The free trial is for XTM One/)).toBeDefined();
+    const trial = screen.getByRole('link', { name: 'Start free trial' });
+    expect(trial.getAttribute('href')).toBe('https://filigran.io/enterprise-editions-trial/');
+    expect(trial.getAttribute('target')).toBe('_blank');
+    expect(trial.getAttribute('rel')).toBe('noopener noreferrer');
+    const sales = screen.getByRole('link', { name: 'Contact sales' });
+    expect(sales.getAttribute('href')).toBe('https://filigran.io/contact/');
+    expect(sales.getAttribute('target')).toBe('_blank');
+    expect(sales.getAttribute('rel')).toBe('noopener noreferrer');
+  });
+
+  it('should tell any other user of a Community instance who installs the license, with no link to install it', async () => {
+    renderCard({ edition: 'ce', canManagePlatform: false });
+
+    expect(await screen.findByText('Ask an administrator to install the Filigran license in XTM One to switch this instance to Enterprise Edition.')).toBeDefined();
+    expect(linkNames()).toEqual(['Start free trial', 'Contact sales']);
+  });
+
+  it.each([true, false])('should offer the trial and the sales contact with no XTM One configured, administrator: %s', async (canManagePlatform) => {
+    renderCard({ xtmOneConfigured: false, canManagePlatform });
+
+    await screen.findByText(/Connect this instance to XTM One/);
+    expect(linkNames()).toEqual(['Start free trial', 'Contact sales']);
+  });
+
+  it('should offer no trial nor sales contact on Enterprise Edition', async () => {
+    renderCard({ edition: 'ee', licenseType: 'standard', licenseExpiresAt: inDays(200), canManagePlatform: true });
+
+    await screen.findByText('Distributed by XTM One');
+    expect(linkNames()).toEqual([]);
   });
 
   it('should explain the default token refusal in plain words', async () => {

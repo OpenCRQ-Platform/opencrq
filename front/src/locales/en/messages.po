@@ -4259,6 +4259,9 @@ msgstr "Constants at a corner, not at a calibrated point"
 msgid "Constants the calibration could not anchor and that the law holds at one end of their range."
 msgstr "Constants the calibration could not anchor and that the law holds at one end of their range."
 
+msgid "Contact sales"
+msgstr "Contact sales"
+
 msgid "Container"
 msgstr "Container"
 
@@ -12943,6 +12946,9 @@ msgstr "Start collecting evidence"
 msgid "Start date"
 msgstr "Start date"
 
+msgid "Start free trial"
+msgstr "Start free trial"
+
 msgid "Start from a risk scope"
 msgstr "Start from a risk scope"
 
@@ -13877,6 +13883,9 @@ msgstr "The first matching rule wins. Out of category: the category does not car
 
 msgid "The first time a worker claimed this run, not when it was put in the queue."
 msgstr "The first time a worker claimed this run, not when it was put in the queue."
+
+msgid "The free trial is for XTM One: its license is installed there, and covers OpenCRQ once this instance is connected to it."
+msgstr "The free trial is for XTM One: its license is installed there, and covers OpenCRQ once this instance is connected to it."
 
 msgid "The frequencies could not be loaded."
 msgstr "The frequencies could not be loaded."
