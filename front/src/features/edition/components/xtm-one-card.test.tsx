@@ -57,6 +57,13 @@ describe('XtmOneCard', () => {
     expect(screen.getByText(/^Check that XTM_ONE__URL points to XTM One/)).toBeDefined();
   });
 
+  it('should paint its outage alert one layer above the card', async () => {
+    renderCard({ registration: 'unreadable', failingSince: null });
+
+    const alert = (await screen.findByText('The registration answer cannot be read.')).closest('[class*="layer-"]');
+    expect(alert?.classList.contains('layer-2')).toBe(true);
+  });
+
   it('should say when XTM One last answered', async () => {
     renderCard({ registration: 'ok', lastAnsweredAt: '2026-11-06T09:00:00.000Z' });
 

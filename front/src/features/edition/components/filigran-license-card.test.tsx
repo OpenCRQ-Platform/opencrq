@@ -132,6 +132,20 @@ describe('FiligranLicenseCard', () => {
     expect(screen.getByRole('button', { name: 'Remove' })).toBeDefined();
   });
 
+  it.each([
+    [{ registration: 'unreachable' }, 'Ask Ariane and license activation are unavailable.'],
+    [{ edition: 'ee', registration: 'unreachable', endsAt: inDays(3) }, /^Ask Ariane is unavailable and Enterprise Edition is no longer extended/],
+    [{ entitlementRefusal: 'license_invalid' }, 'The Filigran license from XTM One does not entitle this instance'],
+    [{ edition: 'ce' }, /^Ask an administrator to install the Filigran license in XTM One/],
+    [{ xtmOneConfigured: false }, /^OpenCRQ takes its Filigran license from XTM One/],
+    [{ canManagePlatform: true, installedLicense: { entitled: false, reason: 'expired', expiresAt: null, type: null } }, 'The Filigran license installed on this instance does not entitle it'],
+  ] satisfies Array<[EditionCardState, string | RegExp]>)('should paint its alert one layer above the card: %o', async (state, title) => {
+    renderCard(state);
+
+    const alert = (await screen.findByText(title)).closest('[class*="layer-"]');
+    expect(alert?.classList.contains('layer-2')).toBe(true);
+  });
+
   // Filigran License v2 (17 Nov 2026): OpenCRQ takes its license from XTM One only.
   it('should never offer a platform administrator a way to install a license, even with no XTM One', async () => {
     renderCard({ xtmOneConfigured: false, canManagePlatform: true });

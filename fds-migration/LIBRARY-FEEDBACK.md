@@ -156,3 +156,10 @@ table: the plain-table ask was withdrawn upstream. Stopgap until it reaches `bet
   `features/asset-dependencies/dependency-graph-utils.ts`, `features/dashboard/top-risks-flow-utils.ts`,
   `features/budget-reviews/budget-review-csf-utils.ts`). Ask: an ordered categorical palette, light and
   dark, as `@theme` colours.
+
+## 10. Dialog (`@filigran/design-system@2.0.0`)
+
+- **The close icon's accessible name is English only.** `DialogContent` hard-codes `aria-label="Close"`
+  on its close icon and takes no prop for it, so a French dialog announces "Close" (advisory A2 of the
+  UX review of #1090). No stopgap in the code. Ask: a prop for the translated name. Not reported
+  upstream yet.

@@ -65,7 +65,7 @@ export const EnterpriseEditionDialog: FunctionComponent<EnterpriseEditionDialogP
           : (
             <DialogDescription asChild>
               <div>
-                <LicenseMessageView message={message} outageEdition={{ kind: 'community' }} canManagePlatform={canManagePlatform} />
+                <LicenseMessageView message={message} outageEdition={{ kind: 'community' }} canManagePlatform={canManagePlatform} elevation={1} />
               </div>
             </DialogDescription>
           )}

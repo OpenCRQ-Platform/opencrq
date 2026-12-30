@@ -124,7 +124,6 @@ export const FiligranLicenseCard: FunctionComponent = () => {
       {license !== null && <LicenseFields license={license} />}
       {installedRefusal !== null && (
         <Alert
-          elevation={1}
           severity="warning"
           title={t`The Filigran license installed on this instance does not entitle it`}
           description={installedRefusal}
@@ -138,7 +137,7 @@ export const FiligranLicenseCard: FunctionComponent = () => {
           </Button>
         </div>
       )}
-      {state.xtmOneConfigured === false && <Alert elevation={1} severity="info" title={connectXtmOneText(canManagePlatform)} />}
+      {state.xtmOneConfigured === false && <Alert severity="info" title={connectXtmOneText(canManagePlatform)} />}
       {offersEnterprise && (
         <>
           <EnterpriseOffer installUrl={installUrl} />

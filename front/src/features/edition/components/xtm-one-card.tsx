@@ -132,7 +132,6 @@ export const XtmOneCard: FunctionComponent = () => {
       <Text as="p" variant="content-compact" className="text-default-secondary">{xtmOneLastAnswer(lastAnsweredAt)}</Text>
       {failure !== null && (
         <Alert
-          elevation={1}
           severity="warning"
           title={outageTitle(failure, shown.failingSince)}
           description={(

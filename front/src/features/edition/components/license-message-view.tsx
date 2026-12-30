@@ -15,7 +15,7 @@ WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 
 import { Alert } from '@filigran/design-system';
 import { t } from '@lingui/core/macro';
-import type { FunctionComponent } from 'react';
+import type { ComponentProps, FunctionComponent } from 'react';
 import type { EntitlementRefusal, LicenseMessage } from '../filigran-license-utils';
 import type { XtmOneOutageEdition } from '../xtm-one-outage-consequence';
 import { xtmOneOutageConsequence } from '../xtm-one-outage-consequence';
@@ -57,22 +57,24 @@ interface LicenseMessageViewProps {
   message: LicenseMessage,
   outageEdition: XtmOneOutageEdition,
   canManagePlatform: boolean,
+  /** The host's to say: 1 on a layer-2 surface, a dialog; the alert's own default anywhere else. */
+  elevation?: ComponentProps<typeof Alert>['elevation'],
 }
 
-export const LicenseMessageView: FunctionComponent<LicenseMessageViewProps> = ({ message, outageEdition, canManagePlatform }) => {
+export const LicenseMessageView: FunctionComponent<LicenseMessageViewProps> = ({ message, outageEdition, canManagePlatform, elevation }) => {
   switch (message.kind) {
     case 'xtm-one-outage':
       return outageEdition.kind === 'community'
-        ? <Alert elevation={1} severity="info" title={t`Ask Ariane and license activation are unavailable.`} />
-        : <Alert elevation={1} severity={outageEdition.kind === 'xtm-one' ? 'warning' : 'info'} title={xtmOneOutageConsequence(outageEdition)} />;
+        ? <Alert elevation={elevation} severity="info" title={t`Ask Ariane and license activation are unavailable.`} />
+        : <Alert elevation={elevation} severity={outageEdition.kind === 'xtm-one' ? 'warning' : 'info'} title={xtmOneOutageConsequence(outageEdition)} />;
     case 'refusal': {
       const { title, description } = REFUSALS[message.refusal]();
-      return <Alert elevation={1} severity="warning" title={title} description={description} />;
+      return <Alert elevation={elevation} severity="warning" title={title} description={description} />;
     }
     case 'install-in-xtm-one':
       return (
         <Alert
-          elevation={1}
+          elevation={elevation}
           severity="info"
           title={canManagePlatform
             ? t`Install the Filigran license in XTM One to switch this instance to Enterprise Edition.`
