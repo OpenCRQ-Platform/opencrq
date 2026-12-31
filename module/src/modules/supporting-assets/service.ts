@@ -63,6 +63,7 @@ import { assembleManagedTags, checkTagMerge, displayAssetTags, resolveTagRoot, s
 import { normalizeManualTagNames, resolveTagOrigin } from './tag-resolution';
 import { decideOwnerWrite, resolveOwner } from './owner-resolution';
 import { diffMemberships, matchPushedGroup, normalizePushedGroups } from './asset-group-resolution';
+import { pushedSighting } from './pushed-sighting';
 
 // PostgreSQL limit: 65535 params per query. With ~10 cols per row, 1000 rows stays safe.
 const BATCH_CHUNK_SIZE = 1000;
@@ -2429,7 +2430,8 @@ export const supportingAssetsService = defineService(
    * `xtm_one:<XTM One asset id>` with no connector, normalised as `bulkUpsertAssets` normalises a
    * connector's report, and resolved through the same identity matcher: a pushed host OpenAEV or
    * Microsoft Graph already reports joins that asset instead of duplicating it. A second push of the
-   * same asset updates its observation. Tags and groups keep their `xtm_one` authorship.
+   * same asset updates its observation, its first and last seen dates included: they are replaced by
+   * the ones it carries, or cleared. Tags and groups keep their `xtm_one` authorship.
    *
    * When the `sameAs` of one pushed asset names connector records held by several assets, those assets
    * are folded into one (opencrq #1065), for good: `folds` and `refusedFolds` say which and why not.
@@ -2443,6 +2445,7 @@ export const supportingAssetsService = defineService(
     }
     // The last entry of an asset listed twice wins, as a connector's page dedup keeps its last row.
     const bySourceAssetId = new Map(assets.map((a) => [a.sourceAssetId, a]));
+    const now = new Date();
     const deduped: Array<ObservationInput> = [...bySourceAssetId.values()].map((a) => ({
       sourceAssetId: xtmOneObservationId(a.sourceAssetId),
       connectorId: null,
@@ -2456,6 +2459,8 @@ export const supportingAssetsService = defineService(
       externalReference: a.externalReference ?? null,
       url: a.url ?? null,
       linkedPerson: a.ownerName ?? null,
+      firstSeenAt: pushedSighting(a.firstSeenAt, now),
+      lastSeenAt: pushedSighting(a.lastSeenAt, now),
       properties: pushedProperties(a),
       sameAs: a.sameAs ?? [],
     }));

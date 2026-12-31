@@ -1271,8 +1271,9 @@ export const supportingAssetsRepository = defineRepository({
       // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion -- Drizzle: sql template literal must be cast to Date for timestamp columns
       ? { ...row, lastSeenAt: sql`LEAST(${row.lastSeenAt.toISOString()}::timestamptz, now())` as unknown as Date }
       : row));
-    // Keeps the first-seen and last-seen walks monotonic, and keeps a connector that reports no
-    // date (an OpenAEV endpoint without an agent) from erasing the one we already hold.
+    // Keeps a connector's first-seen and last-seen walks monotonic, and keeps one that reports no
+    // date (an OpenAEV endpoint without an agent) from erasing the one we already hold. XTM One sends
+    // the dates it resolved over its own sources, so its push replaces them, a cleared one included.
     const written = {
       supportingAssetId: sql`excluded.supporting_asset_id`,
       reportedName: sql`COALESCE(excluded.reported_name, supporting_asset_sources.reported_name)`,
@@ -1286,8 +1287,8 @@ export const supportingAssetsRepository = defineRepository({
       reportedUrl: sql`excluded.reported_url`,
       reportedLinkedPerson: sql`excluded.reported_linked_person`,
       reportedMarkingRefs: sql`excluded.reported_marking_refs`,
-      firstSeenAt: sql`LEAST(supporting_asset_sources.first_seen_at, excluded.first_seen_at)`,
-      lastSeenAt: sql`GREATEST(supporting_asset_sources.last_seen_at, excluded.last_seen_at)`,
+      firstSeenAt: sql`CASE WHEN excluded.origin = 'xtm_one' THEN excluded.first_seen_at ELSE LEAST(supporting_asset_sources.first_seen_at, excluded.first_seen_at) END`,
+      lastSeenAt: sql`CASE WHEN excluded.origin = 'xtm_one' THEN excluded.last_seen_at ELSE GREATEST(supporting_asset_sources.last_seen_at, excluded.last_seen_at) END`,
     };
     return db.insert(supportingAssetSources).values(clamped).onConflictDoUpdate({
       target: [supportingAssetSources.tenantId, supportingAssetSources.connectorId, supportingAssetSources.sourceAssetId],
