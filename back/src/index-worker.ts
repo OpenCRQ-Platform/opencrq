@@ -23,6 +23,7 @@ import './features/threat-parser';
 import './features/job-logs';
 import './features/jobs';
 import './features/jobs-retention';
+import './features/withdrawn-assets-purge';
 import './features/microsoft-graph';
 import './features/opencti';
 import './features/deployment-integrations';

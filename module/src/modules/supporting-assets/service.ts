@@ -1082,25 +1082,33 @@ const replaceAuthorMemberships = async (
   })));
 };
 
+interface ApiAuthor { source: 'manual' | 'xtm_one', authorUserId: string | null }
+
 /**
  * The author of a membership written through the asset API: a person's own call is `manual`, a
  * service account's call is an XTM One push. A connector sync writes its groups through
  * `syncConnectorAssetGroups`, never through this path.
  */
-const membershipAuthorOf = (eventOrigin: EventOrigin): { source: 'manual' | 'xtm_one', authorUserId: string | null } =>
+const membershipAuthorOf = (eventOrigin: EventOrigin): ApiAuthor =>
   eventOrigin.type === 'client'
     ? { source: 'manual', authorUserId: originUserId(eventOrigin) ?? null }
     : { source: 'xtm_one', authorUserId: null };
 
+/**
+ * The author of what `upsertPushedAssets` writes: XTM One, whoever signed the call. XTM One signs
+ * its sync with a person's token, which `membershipAuthorOf` would read as that person's own word.
+ */
+const pushAuthorOf = (eventOrigin: EventOrigin): ApiAuthor => ({ source: 'xtm_one', authorUserId: originUserId(eventOrigin) ?? null });
+
 const writeAssetGroupsOfPush = async (
   repo: SupportingAssetsRepo,
-  eventOrigin: EventOrigin,
+  author: ApiAuthor,
   tenantId: string,
   assetId: string,
   groups: ReadonlyArray<PushedAssetGroup>,
 ) => {
   const groupIds = await resolvePushedGroupIds(repo, tenantId, groups);
-  await replaceAuthorMemberships(repo, tenantId, membershipAuthorOf(eventOrigin), [assetId], groupIds.map((assetGroupId) => ({ assetGroupId, supportingAssetId: assetId })));
+  await replaceAuthorMemberships(repo, tenantId, author, [assetId], groupIds.map((assetGroupId) => ({ assetGroupId, supportingAssetId: assetId })));
 };
 
 /**
@@ -1125,12 +1133,12 @@ const writeAssetGroupsOfPush = async (
  * the last asset that carried it by hand no longer does is a product decision, not this method's
  * to make.
  *
- * A service account's call is an XTM One push (#3152, section 2): its origins and links carry
+ * An XTM One push, or a service account's call (#3152, section 2): its origins and links carry
  * `pushedByXtmOne`, so XTM One shows as the tag's origin and a push replaces only what XTM One
  * asserted, never a person's own tags, and the other way round.
  */
-const writeManualAssetTags = async (repo: SupportingAssetsRepo, eventOrigin: EventOrigin, tenantId: string, assetId: string, names: Array<string>) => {
-  const pushedByXtmOne = membershipAuthorOf(eventOrigin).source === 'xtm_one';
+const writeManualAssetTags = async (repo: SupportingAssetsRepo, author: ApiAuthor, tenantId: string, assetId: string, names: Array<string>) => {
+  const pushedByXtmOne = author.source === 'xtm_one';
   const trimmedNames = normalizeManualTagNames(names);
   const tagIds: Array<string> = [];
   if (trimmedNames.length > 0) {
@@ -1752,10 +1760,10 @@ export const supportingAssetsService = defineService(
         await refreshDerivedName(repo, values.id);
       }
       if (values.tagNames) {
-        await writeManualAssetTags(repo, eventOrigin, tenantId, values.id, values.tagNames);
+        await writeManualAssetTags(repo, membershipAuthorOf(eventOrigin), tenantId, values.id, values.tagNames);
       }
       if (values.groups) {
-        await writeAssetGroupsOfPush(repo, eventOrigin, tenantId, values.id, values.groups);
+        await writeAssetGroupsOfPush(repo, membershipAuthorOf(eventOrigin), tenantId, values.id, values.groups);
       }
       // Pin every scalar the creator gave it, on the same basis as `updateSupportingAsset`: once
       // the asset can be adopted by a matching connector, reprojection would otherwise recompute
@@ -1863,10 +1871,10 @@ export const supportingAssetsService = defineService(
         await refreshDerivedName(atomicRepo, id);
       }
       if (values.tagNames) {
-        await writeManualAssetTags(atomicRepo, eventOrigin, tenantId, id, values.tagNames);
+        await writeManualAssetTags(atomicRepo, membershipAuthorOf(eventOrigin), tenantId, id, values.tagNames);
       }
       if (values.groups) {
-        await writeAssetGroupsOfPush(atomicRepo, eventOrigin, tenantId, id, values.groups);
+        await writeAssetGroupsOfPush(atomicRepo, membershipAuthorOf(eventOrigin), tenantId, id, values.groups);
       }
       // A value a person sets by hand outranks every resolution rule from here on; owner is
       // excluded, the platform owns it and no rule resolves it.
@@ -2443,6 +2451,7 @@ export const supportingAssetsService = defineService(
     if (assets.length === 0) {
       return { items: [], folds: [], refusedFolds: [], failedFolds: [] };
     }
+    const author = pushAuthorOf(eventOrigin);
     // The last entry of an asset listed twice wins, as a connector's page dedup keeps its last row.
     const bySourceAssetId = new Map(assets.map((a) => [a.sourceAssetId, a]));
     const now = new Date();
@@ -2475,10 +2484,10 @@ export const supportingAssetsService = defineService(
           continue;
         }
         if (a.tags) {
-          await writeManualAssetTags(atomicRepo, eventOrigin, tenantId, supportingAssetId, a.tags);
+          await writeManualAssetTags(atomicRepo, author, tenantId, supportingAssetId, a.tags);
         }
         if (a.groups) {
-          await writeAssetGroupsOfPush(atomicRepo, eventOrigin, tenantId, supportingAssetId, a.groups);
+          await writeAssetGroupsOfPush(atomicRepo, author, tenantId, supportingAssetId, a.groups);
         }
         items.push({ sourceAssetId: a.sourceAssetId, supportingAssetId, outcome });
       }
@@ -2529,9 +2538,12 @@ export const supportingAssetsService = defineService(
    * Withdraws XTM One's observation of these assets (XTM One asset ids) and nothing else: an asset
    * another source still observes is re-derived from what is left, and an asset left with no
    * source is removed only when nobody put anything into it, the rule a connector leaving follows.
+   * An asset that stays loses the tags and group memberships XTM One pushed on it, unless another
+   * XTM One asset still stands on it.
    */
-  withdrawPushedAssets: async ({ atomic }, sourceAssetIds: Array<string>) =>
-    atomic(async ({ repo: atomicRepo, deps }) => {
+  withdrawPushedAssets: async ({ atomic, eventOrigin }, sourceAssetIds: Array<string>) => {
+    const tenantId = requireTenantId(eventOrigin);
+    return atomic(async ({ repo: atomicRepo, deps }) => {
       const rows = await atomicRepo.findSourcesByConnectorAndSourceAssetIds(null, sourceAssetIds.map(xtmOneObservationId), 'xtm_one');
       if (rows.length === 0) {
         return { sources: 0, assets: 0 };
@@ -2547,9 +2559,50 @@ export const supportingAssetsService = defineService(
       if (removableIds.length > 0) {
         await deleteAssetsAndStampEstate(atomicRepo, deps, removableIds);
       }
+      const removedIds = new Set(removableIds);
+      const stillPushed = new Set(await atomicRepo.findAssetIdsWithConnectorSource(affectedIds, ['xtm_one']));
+      const releasedIds = affectedIds.filter((id) => !removedIds.has(id) && !stillPushed.has(id));
+      await atomicRepo.setAssetTagsBatch(tenantId, null, releasedIds.map((supportingAssetId) => ({ supportingAssetId, tagIds: [] })), true);
+      await replaceAuthorMemberships(atomicRepo, tenantId, pushAuthorOf(eventOrigin), releasedIds, []);
       await reprojectAssets(atomicRepo, affectedIds.filter((id) => stillObserved.has(id)));
       return { sources: rows.length, assets: removableIds.length };
-    }),
+    });
+  },
+
+  /**
+   * Removes the assets an earlier withdrawal left with no source because it took XTM One's own tags
+   * for a person's (opencrq #1099). One transaction per batch, walked by id since the assets a person
+   * put something into stay. The candidates are read again under the lock, so one a source reports
+   * meanwhile is kept.
+   *
+   * @returns how many assets went
+   */
+  purgeWithdrawnPushLeftovers: async ({ repo, atomic, eventOrigin }, signal?: AbortSignal) => {
+    // Markings narrow a member's reads, and what they hide would read as nobody's.
+    if (eventOrigin.type !== 'job') {
+      throw newError('Leftovers of XTM One pushes are purged by their job alone', { origin: eventOrigin.type });
+    }
+    let purged = 0;
+    let afterId: string | null = null;
+    while (signal?.aborted !== true) {
+      const candidateIds: Array<string> = await repo.findWithdrawnPushLeftoverIds({ afterId, limit: BATCH_CHUNK_SIZE });
+      if (candidateIds.length === 0) {
+        break;
+      }
+      purged += await atomic(async ({ repo: atomicRepo, deps }) => {
+        await atomicRepo.lockSupportingAssetsForDeletion(candidateIds);
+        const leftoverIds = await atomicRepo.findWithdrawnPushLeftoverIds({ among: candidateIds });
+        const investedIds = new Set(await atomicRepo.findInvestedAssetIds({ assetIds: leftoverIds, retiringConnectorId: NO_RETIRING_CONNECTOR }));
+        const removableIds = leftoverIds.filter((id) => !investedIds.has(id));
+        if (removableIds.length > 0) {
+          await deleteAssetsAndStampEstate(atomicRepo, deps, removableIds);
+        }
+        return removableIds.length;
+      });
+      afterId = candidateIds[candidateIds.length - 1];
+    }
+    return purged;
+  },
 
   /**
    * Files XTM One's findings (opencrq #713) on the one finding per asset and CVE, as one more source

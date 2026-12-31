@@ -187,13 +187,16 @@ describe('XTM One asset withdrawal', () => {
     await assets().updateSupportingAsset(invested, { tagNames: ['Mine'] });
     await leaveBehind(invested);
     const live = await push('srv-3');
+    const grouped = await push('srv-4');
+    await assets().updateSupportingAsset(grouped, { groups: [{ name: 'My group' }] });
+    await leaveBehind(grouped);
     const byHand = await createThroughApi(adminOrigin, uuidv7());
     const byAgent = await createThroughApi(serviceOrigin, crypto.randomUUID());
 
     expect(await purge()).toBe(1);
 
     expect(await isHeld(leftover)).toBe(false);
-    expect(await Promise.all([invested, live, byHand, byAgent].map(isHeld))).toEqual([true, true, true, true]);
+    expect(await Promise.all([invested, live, grouped, byHand, byAgent].map(isHeld))).toEqual([true, true, true, true, true]);
     expect(await purge()).toBe(0);
   });
 

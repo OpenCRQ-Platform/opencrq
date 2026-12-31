@@ -114,7 +114,7 @@ describe('connector schedule (HTTP/tRPC)', () => {
     const listCards = async (): Promise<Array<ConnectorCard>> => (await client.query('connectors.listConnectors', undefined, { tenantId })).json.result.data;
     const cardOf = async (source: string): Promise<ConnectorCard | undefined> => (await listCards()).find((card) => card.source === source);
 
-    it('should list the seven scheduled-pull connectors, then the eight daily kinds', async () => {
+    it('should list the seven scheduled-pull connectors, then the nine daily kinds', async () => {
       const items = await listSchedules();
 
       expect(items.map((item) => item.kind)).toEqual([
@@ -133,6 +133,7 @@ describe('connector schedule (HTTP/tRPC)', () => {
         'proven-posture-record',
         'attack-outcome-mixture-recompute',
         'jobs-retention',
+        'withdrawn-assets-purge',
       ]);
       expect(items.slice(0, 7).every((item) => item.source !== null)).toBe(true);
       expect(items.slice(7).every((item) => item.source === null)).toBe(true);
