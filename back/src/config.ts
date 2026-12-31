@@ -3,18 +3,15 @@ import nconf from 'nconf';
 import * as path from 'node:path';
 import { merge } from 'ts-deepmerge';
 import type { z } from 'zod';
+import { envStoreOptions } from './config-env';
 import { configSchema } from './config-schema';
 
 const currentPath = process.env.INIT_CWD || process.cwd();
 const resolveEnvFile = (file: string) => path.join(currentPath, 'config', `${file}.json`);
 
 nconf
-  // 1. Load environment variables
-  .env({
-    separator: '__',
-    lowerCase: true,
-    parseValues: true,
-  })
+  // 1. Load environment variables. A variable set to an empty string counts as not set.
+  .env(envStoreOptions)
   // 2. Load command-line arguments
   .argv();
 
