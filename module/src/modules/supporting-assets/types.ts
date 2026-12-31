@@ -244,6 +244,9 @@ export interface PushedAssetInput {
   url?: string | null,
   /** The owner as XTM One names it: kept as the observation's linked person. */
   ownerName?: string | null,
+  /** When XTM One's sources first and last saw the asset: each push replaces both, absent clears. */
+  firstSeenAt?: Date | null,
+  lastSeenAt?: Date | null,
   tags?: Array<string>,
   groups?: Array<{ name: string, externalReference?: string | null }>,
   /**

@@ -190,6 +190,10 @@ const EVIDENCE_ACTIVITY_OUTPUT = z.array(z.object({ day: z.iso.date(), count: z.
 /** The most assets one XTM One push call carries: a larger sync is cut into calls by XTM One. */
 const PUSHED_ASSETS_MAX = 200;
 
+// Not `z.coerce.date()`: it reads `"1"`, `0` and `true` as dates nobody reported.
+const PUSHED_SIGHTING_SCHEMA = z.iso.datetime({ offset: true, error: 'Expected an ISO 8601 date and time with its time zone' })
+  .transform((value) => new Date(value));
+
 const PUSHED_ASSET_SCHEMA = z.object({
   /** XTM One's own asset id: the observation's stable key, so a second push updates it. */
   sourceAssetId: z.string().min(1).max(256),
@@ -202,6 +206,9 @@ const PUSHED_ASSET_SCHEMA = z.object({
   externalReference: z.string().nullable().optional(),
   ownerName: z.string().nullable().optional(),
   url: z.string().nullable().optional(),
+  /** When XTM One's sources first and last saw the asset. A push without them clears the ones it sent before. */
+  firstSeenAt: PUSHED_SIGHTING_SCHEMA.nullable().optional(),
+  lastSeenAt: PUSHED_SIGHTING_SCHEMA.nullable().optional(),
   tags: z.array(z.string()).optional(),
   groups: z.array(ASSET_GROUP_REF_SCHEMA).optional(),
   /**
