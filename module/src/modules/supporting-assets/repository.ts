@@ -1,4 +1,4 @@
-import { and, arrayOverlaps, asc, count, countDistinct, desc, eq, getTableName, gte, inArray, isNotNull, isNull, max, ne, notExists, notInArray, or, sql } from 'drizzle-orm';
+import { and, arrayOverlaps, asc, count, countDistinct, desc, eq, exists, getTableName, gt, gte, inArray, isNotNull, isNull, max, ne, notExists, notInArray, or, sql } from 'drizzle-orm';
 import { uuidv7 } from 'uuidv7';
 import type { PgColumn } from 'drizzle-orm/pg-core';
 import { unionAll } from 'drizzle-orm/pg-core';
@@ -1430,9 +1430,9 @@ export const supportingAssetsRepository = defineRepository({
   /**
    * Of these assets, the ones a source still observes: an observation of `connector` or `xtm_one`
    * origin remains, so a connector leaving never removes an asset XTM One still pushes, nor the
-   * other way round.
+   * other way round. `origins` narrows it to one of the two.
    */
-  findAssetIdsWithConnectorSource: async ({ db, views }, assetIds: Array<string>) => {
+  findAssetIdsWithConnectorSource: async ({ db, views }, assetIds: Array<string>, origins: Array<'connector' | 'xtm_one'> = ['connector', 'xtm_one']) => {
     if (assetIds.length === 0) {
       return [];
     }
@@ -1441,15 +1441,16 @@ export const supportingAssetsRepository = defineRepository({
       .from(views.supportingAssetSources)
       .where(and(
         inArray(views.supportingAssetSources.supportingAssetId, assetIds),
-        inArray(views.supportingAssetSources.origin, ['connector', 'xtm_one']),
+        inArray(views.supportingAssetSources.origin, origins),
       ));
     return rows.map((row) => row.id);
   },
   /**
    * Of these assets, the ones a person put something into, which deleting would destroy. Any
    * table pointing at `supporting_assets` that only a person writes is read here, in one statement
-   * for the whole batch; what jobs and connectors write (postures, scores, lifts, enumerations,
-   * connector tags and findings, the per-family property rows) is not an investment.
+   * for the whole batch; what jobs, connectors and XTM One pushes write (postures, scores, lifts,
+   * enumerations, their tags and findings, an owner resolved from a pushed name, the per-family
+   * property rows) is not an investment.
    *
    * Relations are written by connectors alone but tie the asset to another one, so they count as
    * links nobody should lose silently, except those of `retiringConnectorId`: that connector drops
@@ -1463,7 +1464,11 @@ export const supportingAssetsRepository = defineRepository({
     const [first, ...rest] = [
       db.select({ id: views.supportingAssets.id })
         .from(views.supportingAssets)
-        .where(and(inArray(views.supportingAssets.id, assetIds), isNotNull(views.supportingAssets.ownerId))),
+        .where(and(
+          inArray(views.supportingAssets.id, assetIds),
+          isNotNull(views.supportingAssets.ownerId),
+          sql`${views.supportingAssets.ownerSource} IS DISTINCT FROM 'resolved'`,
+        )),
       db.select({ id: views.supportingAssetManualValues.supportingAssetId })
         .from(views.supportingAssetManualValues)
         .where(inArray(views.supportingAssetManualValues.supportingAssetId, assetIds)),
@@ -1472,7 +1477,11 @@ export const supportingAssetsRepository = defineRepository({
         .where(and(inArray(views.supportingAssetSources.supportingAssetId, assetIds), eq(views.supportingAssetSources.origin, 'user'))),
       db.select({ id: views.supportingAssetTags.supportingAssetId })
         .from(views.supportingAssetTags)
-        .where(and(inArray(views.supportingAssetTags.supportingAssetId, assetIds), isNull(views.supportingAssetTags.connectorId))),
+        .where(and(
+          inArray(views.supportingAssetTags.supportingAssetId, assetIds),
+          isNull(views.supportingAssetTags.connectorId),
+          eq(views.supportingAssetTags.pushedByXtmOne, false),
+        )),
       db.select({ id: views.supportingAssetRelations.fromAssetId })
         .from(views.supportingAssetRelations)
         .where(and(inArray(views.supportingAssetRelations.fromAssetId, assetIds), ne(views.supportingAssetRelations.connectorId, retiringConnectorId))),
@@ -1493,6 +1502,9 @@ export const supportingAssetsRepository = defineRepository({
       db.select({ id: views.organizationAssets.supportingAssetId })
         .from(views.organizationAssets)
         .where(inArray(views.organizationAssets.supportingAssetId, assetIds)),
+      db.select({ id: views.supplierEndpoints.supportingAssetId })
+        .from(views.supplierEndpoints)
+        .where(inArray(views.supplierEndpoints.supportingAssetId, assetIds)),
       db.select({ id: views.assetEvidence.supportingAssetId })
         .from(views.assetEvidence)
         .where(and(inArray(views.assetEvidence.supportingAssetId, assetIds), isNotNull(views.assetEvidence.userId))),
@@ -1502,6 +1514,38 @@ export const supportingAssetsRepository = defineRepository({
         .where(and(inArray(views.assetEvidence.supportingAssetId, assetIds), eq(views.assetEvidenceHistory.origin, 'user'))),
     ];
     const rows = await unionAll(first, ...rest);
+    return rows.map((row) => row.id);
+  },
+  /**
+   * Assets an XTM One push left behind, in id order: no source of any origin, and a tag or a group
+   * membership XTM One pushed. The id must be a UUIDv7, the version every observed asset gets here:
+   * an asset an API client creates has no source either, and XTM One's own create tool gives it a v4
+   * id. What a person put into them is for `findInvestedAssetIds` to say, except a group membership,
+   * which it does not read: an asset a person put in a group is left out here.
+   */
+  findWithdrawnPushLeftoverIds: async ({ db, views }, params: { afterId: string | null, limit: number } | { among: Array<string> }) => {
+    const scope = 'among' in params
+      ? inArray(views.supportingAssets.id, params.among)
+      : params.afterId === null ? undefined : gt(views.supportingAssets.id, params.afterId);
+    const rows = await db
+      .select({ id: views.supportingAssets.id })
+      .from(views.supportingAssets)
+      .where(and(
+        scope,
+        sql`substring(${views.supportingAssets.id}::text from 15 for 1) = '7'`,
+        notExists(db.select({ id: views.supportingAssetSources.id }).from(views.supportingAssetSources)
+          .where(eq(views.supportingAssetSources.supportingAssetId, views.supportingAssets.id))),
+        notExists(db.select({ id: views.assetGroupMembers.id }).from(views.assetGroupMembers)
+          .where(and(eq(views.assetGroupMembers.supportingAssetId, views.supportingAssets.id), eq(views.assetGroupMembers.source, 'manual')))),
+        or(
+          exists(db.select({ id: views.supportingAssetTags.id }).from(views.supportingAssetTags)
+            .where(and(eq(views.supportingAssetTags.supportingAssetId, views.supportingAssets.id), eq(views.supportingAssetTags.pushedByXtmOne, true)))),
+          exists(db.select({ id: views.assetGroupMembers.id }).from(views.assetGroupMembers)
+            .where(and(eq(views.assetGroupMembers.supportingAssetId, views.supportingAssets.id), eq(views.assetGroupMembers.source, 'xtm_one')))),
+        ),
+      ))
+      .orderBy(asc(views.supportingAssets.id))
+      .limit('among' in params ? params.among.length : params.limit);
     return rows.map((row) => row.id);
   },
   /** Every device a connector observes, with the identifiers a relation's device end joins on. */

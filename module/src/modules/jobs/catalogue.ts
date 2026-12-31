@@ -27,6 +27,7 @@ export const JOB_CATALOGUE_KINDS = [
   'primary-asset-reach-recompute',
   'attack-outcome-mixture-recompute',
   'jobs-retention',
+  'withdrawn-assets-purge',
 ] as const;
 
 export type JobCatalogueKind = (typeof JOB_CATALOGUE_KINDS)[number];
@@ -80,6 +81,8 @@ export const JOB_CATALOGUE: Readonly<Record<JobCatalogueKind, JobCatalogueEntry>
   // Works on the clock alone: nothing it reads should wake it, so it is not observed, and what it
   // deletes no reader reads, so the dispatcher routes none of its writes (`UNROUTED_ORIGINS`).
   'jobs-retention': { kind: 'jobs-retention', observed: false, daily: true, serialized: false },
+  // On the clock too, but a kind of its own: the assets it deletes are read everywhere, so its writes are routed.
+  'withdrawn-assets-purge': { kind: 'withdrawn-assets-purge', observed: false, daily: true, serialized: false },
 };
 
 export const JOB_CATALOGUE_ENTRIES: ReadonlyArray<JobCatalogueEntry> = JOB_CATALOGUE_KINDS

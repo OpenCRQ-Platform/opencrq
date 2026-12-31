@@ -32,6 +32,7 @@ import './features/threat-uploader';
 import './features/xtm-peer-tokens';
 import './features/job-logs';
 import './features/jobs-retention';
+import './features/withdrawn-assets-purge';
 import './features/microsoft-graph';
 import './features/opencti';
 import './features/deployment-integrations';
