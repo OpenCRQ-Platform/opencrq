@@ -8,6 +8,7 @@ export * from './display-logo';
 export * from './edit-entity-drawer';
 export * from './entity-hero';
 export * from './cut-text';
+export * from './event-count';
 export * from './detail-page-layout';
 export * from './info-field';
 export * from './info-tooltip';

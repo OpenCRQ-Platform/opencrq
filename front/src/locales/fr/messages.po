@@ -126,10 +126,6 @@ msgstr "{0, plural, one {# citation} other {# citations}}"
 msgid "{0, plural, one {# critical} other {# critical}}"
 msgstr "{0, plural, one {# critique} other {# critiques}}"
 
-#. placeholder {0}: events.length
-msgid "{0, plural, one {# event} other {# events}}"
-msgstr "{0, plural, one {# événement} other {# événements}}"
-
 #. placeholder {0}: highlights.exposed.length
 msgid "{0, plural, one {# exposed} other {# exposed}}"
 msgstr "{0, plural, one {# exposé} other {# exposés}}"
@@ -365,8 +361,8 @@ msgstr "{addedCount, plural, one {# membre a été ajouté à l'administration d
 msgid "{affectedAssetCount, plural, one {Affected asset} other {Affected assets}}"
 msgstr "{affectedAssetCount, plural, one {Actif affecté} other {Actifs affectés}}"
 
-msgid "{affectedAssetCount, plural, one {Worst finding: {worstScore}, on # asset.} other {Worst finding: {worstScore}, on # assets.}}"
-msgstr "{affectedAssetCount, plural, one {Pire finding : {worstScore}, sur # actif.} other {Pire finding : {worstScore}, sur # actifs.}}"
+msgid "{affectedAssetCount, plural, one {Worst finding: {worstScore}, on {assetCount} asset.} other {Worst finding: {worstScore}, on {assetCount} assets.}}"
+msgstr "{affectedAssetCount, plural, one {Pire finding : {worstScore}, sur {assetCount} actif.} other {Pire finding : {worstScore}, sur {assetCount} actifs.}}"
 
 msgid "{alreadyManual, plural, one {# more already linked by hand is left as it is.} other {# more already linked by hand are left as they are.}}"
 msgstr "{alreadyManual, plural, one {# autre, déjà lié à la main, reste tel quel.} other {# autres, déjà liés à la main, restent tels quels.}}"
@@ -500,6 +496,9 @@ msgstr "Le contrôle {control} ne couvre pas cette technique : le moteur ne comp
 
 msgid "{control} does not cover this technique, so the engine reads no declaration of it here."
 msgstr "Le contrôle {control} ne couvre pas cette technique : le moteur n'en lit ici aucune déclaration."
+
+msgid "{count, plural, one {{figure} event} other {{figure} events}}"
+msgstr "{count, plural, one {{figure} événement} other {{figure} événements}}"
 
 msgid "{count, plural, one {{named} and # other} other {{named} and # others}}"
 msgstr "{count, plural, one {{named} et # autre} other {{named} et # autres}}"
@@ -1580,9 +1579,6 @@ msgstr "{total, plural, one {# actif} other {# actifs}}"
 
 msgid "{total, plural, one {# endpoint} other {# endpoints}}, {hidden, plural, one {# hidden by your clearance} other {# hidden by your clearance}}"
 msgstr "{total, plural, one {# endpoint} other {# endpoints}}, dont {hidden, plural, one {# masqué par votre habilitation} other {# masqués par votre habilitation}}"
-
-msgid "{total, plural, one {# event} other {# events}}"
-msgstr "{total, plural, one {# événement} other {# événements}}"
 
 msgid "{total, plural, one {# linked asset} other {# linked assets}}"
 msgstr "{total, plural, one {# actif lié} other {# actifs liés}}"
