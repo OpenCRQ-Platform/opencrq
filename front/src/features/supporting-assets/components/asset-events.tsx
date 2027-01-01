@@ -10,7 +10,7 @@ import { useQuery } from '@tanstack/react-query';
 import type { ColumnDefWithOptionsHeader } from '../../../components/ui/data-table-types';
 import type { PostureCause } from '../posture-lifeline-utils';
 import type { AssetEvent, FindingInCause, FindingInCauseRole, PostureEvent, PostureEventKind } from '../posture-events-utils';
-import { AuditLogTable, changePointsLabel, DisplayDrawer } from '../../../components/shared';
+import { AuditLogTable, changePointsLabel, CutText, DisplayDrawer, EVENT_DATE_WIDTH, TooltipHintProvider } from '../../../components/shared';
 import { useTRPC } from '../../../lib';
 import { cn, formatDateMinute } from '../../../utils';
 import { EMPTY_VALUE } from '../../../utils/empty-value';
@@ -101,7 +101,7 @@ const EventRow: FunctionComponent<{ event: AssetEvent }> = ({ event }) => {
           {postureEventTitle(event)}
           <PointsChip event={event} />
         </span>
-        {cause !== null && <Text as="span" variant="content-compact" className="text-default-secondary">{cause}</Text>}
+        {cause !== null && <Text as="span" variant="content-compact" className="text-default-secondary"><CutText value={cause} /></Text>}
       </span>
     </div>
   );
@@ -223,26 +223,30 @@ export const AssetEvents: FunctionComponent<AssetEventsProps> = ({ tenantId, sup
   }
 
   const columns: Array<ColumnDefWithOptionsHeader<AssetEvent, unknown>> = [
-    { id: 'event', cell: ({ row }) => <EventRow event={row.original} /> },
+    { id: 'event', size: -1, cell: ({ row }) => <EventRow event={row.original} /> },
     {
       id: 'at',
+      size: EVENT_DATE_WIDTH,
       cell: ({ row }) => <Text variant="content-compact" className="whitespace-nowrap text-right text-default-secondary">{formatDateMinute(row.original.at)}</Text>,
     },
   ];
 
   return (
     <>
-      <AuditLogTable
-        data={events}
-        columns={columns}
-        title={<Trans>Events</Trans>}
-        headerActions={(
-          <Text as="span" variant="content-compact" className="text-default-secondary">
-            {plural(events.length, { one: '# event', other: '# events' })}
-          </Text>
-        )}
-        onClickRow={(row) => setSelected(row.original)}
-      />
+      <TooltipHintProvider>
+        <AuditLogTable
+          data={events}
+          columns={columns}
+          title={<Trans>Events</Trans>}
+          headerActions={(
+            <Text as="span" variant="content-compact" className="text-default-secondary">
+              {plural(events.length, { one: '# event', other: '# events' })}
+            </Text>
+          )}
+          onClickRow={(row) => setSelected(row.original)}
+          fixedColumnWidths
+        />
+      </TooltipHintProvider>
 
       {selected !== null && (
         <DisplayDrawer

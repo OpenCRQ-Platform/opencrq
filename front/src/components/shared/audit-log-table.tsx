@@ -5,6 +5,12 @@ import { DataTable } from '../legacy-ui';
 import { cn } from '../../utils/cn';
 import { getDataTableI18nKey } from '../ui/data-table-i18n';
 
+/**
+ * Wide enough for a date with its time (`formatDateMinute`) in English, the longest ("Sep 28, 2026, 08:48 PM"),
+ * for a list of events laid out with `fixedColumnWidths`.
+ */
+export const EVENT_DATE_WIDTH = 180;
+
 interface AuditLogTableProps<T extends { id: string }> {
   data: Array<T>,
   columns: Array<ColumnDefWithOptionsHeader<T, unknown>>,

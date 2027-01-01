@@ -163,3 +163,11 @@ table: the plain-table ask was withdrawn upstream. Stopgap until it reaches `bet
   on its close icon and takes no prop for it, so a French dialog announces "Close" (advisory A2 of the
   UX review of #1090). No stopgap in the code. Ask: a prop for the translated name. Not reported
   upstream yet.
+
+## 11. Combobox (`@filigran/design-system@2.0.0`)
+
+- **The accessible name of a chip's remove button is English only.** In multiple mode, the × of a chosen
+  value is named "Remove" followed by its label: `Chip` takes a `deleteLabel`, but the combobox offers no
+  prop to set it, so a French form announces "Remove Aws" (advisory A2 of the UX review of #1115, on the
+  scanners of the synchronization rules drawer). No stopgap in the code. Ask: a prop for the translated
+  name. Not reported upstream yet.

@@ -1,6 +1,7 @@
 /** @vitest-environment jsdom */
 import { i18n } from '@lingui/core';
 import { cleanup, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import type { ScoreHistoryLine } from '../score-history-utils';
 import { renderWithTrpc } from '../../../providers/trpc-test-harness';
@@ -47,6 +48,22 @@ describe('ScoreHistoryEvents', () => {
     expect(await screen.findByText('Band Medium → High.')).toBeTruthy();
     expect(screen.getByText('Band Medium.')).toBeTruthy();
     expect(screen.queryByText('Band High → High.')).toBeNull();
+  });
+
+  it('should keep the date at a fixed width, give the event the rest, and give a cut detail whole in the tooltip', async () => {
+    renderWith([
+      { at: daysAgo(60), score: 61, band: 'medium' },
+      { at: daysAgo(30), score: 72, band: 'high' },
+    ]);
+
+    const detail = await screen.findByText('Band Medium → High.');
+    const widths = [...detail.closest('tr')?.querySelectorAll('td') ?? []].map((cell) => cell.style.width);
+    expect(detail.closest('table')?.parentElement?.closest('[class*="table-fixed"]')).not.toBeNull();
+    expect(widths).toEqual(['', '180px']);
+    expect(detail.classList.contains('truncate')).toBe(true);
+
+    await userEvent.hover(detail);
+    expect((await screen.findByRole('tooltip')).textContent).toBe('Band Medium → High.');
   });
 
   it('should say a score held when only its band moved, with no points chip', async () => {
