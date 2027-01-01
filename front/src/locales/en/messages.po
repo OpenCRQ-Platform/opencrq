@@ -12611,20 +12611,20 @@ msgstr "Set by {cardLabels} in the risk scope's financial questionnaire."
 msgid "Set by {name}, the only applicable finding."
 msgstr "Set by {name}, the only applicable finding."
 
-msgid "Set by {name}, the worst of {total} applicable findings, which alone takes the whole posture."
-msgstr "Set by {name}, the worst of {total} applicable findings, which alone takes the whole posture."
+msgid "Set by {name}, the worst of <0/> applicable findings, which alone takes the whole posture."
+msgstr "Set by {name}, the worst of <0/> applicable findings, which alone takes the whole posture."
 
-msgid "Set by {name}, the worst of {total} applicable findings. Their number takes {tail} more points."
-msgstr "Set by {name}, the worst of {total} applicable findings. Their number takes {tail} more points."
+msgid "Set by {name}, the worst of <0/> applicable findings. Their number takes {tail} more points."
+msgstr "Set by {name}, the worst of <0/> applicable findings. Their number takes {tail} more points."
 
 msgid "Set by a finding hidden by your clearance, the only applicable finding."
 msgstr "Set by a finding hidden by your clearance, the only applicable finding."
 
-msgid "Set by a finding hidden by your clearance, the worst of {total} applicable findings, which alone takes the whole posture."
-msgstr "Set by a finding hidden by your clearance, the worst of {total} applicable findings, which alone takes the whole posture."
+msgid "Set by a finding hidden by your clearance, the worst of <0/> applicable findings, which alone takes the whole posture."
+msgstr "Set by a finding hidden by your clearance, the worst of <0/> applicable findings, which alone takes the whole posture."
 
-msgid "Set by a finding hidden by your clearance, the worst of {total} applicable findings. Their number takes {tail} more points."
-msgstr "Set by a finding hidden by your clearance, the worst of {total} applicable findings. Their number takes {tail} more points."
+msgid "Set by a finding hidden by your clearance, the worst of <0/> applicable findings. Their number takes {tail} more points."
+msgstr "Set by a finding hidden by your clearance, the worst of <0/> applicable findings. Their number takes {tail} more points."
 
 msgid "Set by an answer in the risk scope's financial questionnaire."
 msgstr "Set by an answer in the risk scope's financial questionnaire."

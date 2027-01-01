@@ -4,6 +4,7 @@ export * from './error-page';
 export * from './audit-log-table';
 export * from './capabilities-checklist';
 export * from './combobox-panel';
+export * from './compact-count';
 export * from './display-logo';
 export * from './edit-entity-drawer';
 export * from './entity-hero';

@@ -12611,20 +12611,20 @@ msgstr "Fixé par {cardLabels} dans le questionnaire financier du périmètre de
 msgid "Set by {name}, the only applicable finding."
 msgstr "Fixée par {name}, le seul finding applicable."
 
-msgid "Set by {name}, the worst of {total} applicable findings, which alone takes the whole posture."
-msgstr "Fixée par {name}, le pire des {total} findings applicables, qui retire à lui seul toute la posture."
+msgid "Set by {name}, the worst of <0/> applicable findings, which alone takes the whole posture."
+msgstr "Fixée par {name}, le pire des <0/> findings applicables, qui retire à lui seul toute la posture."
 
-msgid "Set by {name}, the worst of {total} applicable findings. Their number takes {tail} more points."
-msgstr "Fixée par {name}, le pire des {total} findings applicables. Leur nombre retire {tail} point de plus."
+msgid "Set by {name}, the worst of <0/> applicable findings. Their number takes {tail} more points."
+msgstr "Fixée par {name}, le pire des <0/> findings applicables. Leur nombre retire {tail} point de plus."
 
 msgid "Set by a finding hidden by your clearance, the only applicable finding."
 msgstr "Fixée par un finding masqué par votre habilitation, le seul finding applicable."
 
-msgid "Set by a finding hidden by your clearance, the worst of {total} applicable findings, which alone takes the whole posture."
-msgstr "Fixée par un finding masqué par votre habilitation, le pire des {total} findings applicables, qui retire à lui seul toute la posture."
+msgid "Set by a finding hidden by your clearance, the worst of <0/> applicable findings, which alone takes the whole posture."
+msgstr "Fixée par un finding masqué par votre habilitation, le pire des <0/> findings applicables, qui retire à lui seul toute la posture."
 
-msgid "Set by a finding hidden by your clearance, the worst of {total} applicable findings. Their number takes {tail} more points."
-msgstr "Fixée par un finding masqué par votre habilitation, le pire des {total} findings applicables. Leur nombre retire {tail} point de plus."
+msgid "Set by a finding hidden by your clearance, the worst of <0/> applicable findings. Their number takes {tail} more points."
+msgstr "Fixée par un finding masqué par votre habilitation, le pire des <0/> findings applicables. Leur nombre retire {tail} point de plus."
 
 msgid "Set by an answer in the risk scope's financial questionnaire."
 msgstr "Fixé par une réponse du questionnaire financier du périmètre de risque."

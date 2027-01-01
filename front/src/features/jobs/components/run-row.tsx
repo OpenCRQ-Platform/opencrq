@@ -4,7 +4,7 @@ import type { RunUnit } from '@app/module/client';
 import type { FunctionComponent } from 'react';
 import type { JobRunListItem } from '../run-types';
 import type { ResolvedReference } from '../run-references-utils';
-import { CardField, TooltipHint, TooltipHintProvider } from '../../../components/shared';
+import { CardField, CompactCount, TooltipHint, TooltipHintProvider } from '../../../components/shared';
 import { EmptyValue } from '../../../components/ui/empty-value';
 import { useNow } from '../../../hooks';
 import { cn, formatDateTime, formatDurationMs } from '../../../utils';
@@ -12,7 +12,6 @@ import { RUN_PROGRESS_TONE, RUN_STATUS_SEVERITY, runStatusLabel, runUnitLabels }
 import { runDisplayName, runProgressPercent, runPulse, runRetryWait } from '../run-utils';
 import { runTimings } from '../run-timings';
 import { RunErrorsDrawer } from './run-errors-drawer';
-import { RunCount } from './run-count';
 import { RunReferenceList } from './run-reference-list';
 import { RunStepCounts } from './run-step-counts';
 
@@ -31,7 +30,7 @@ const runLastRow = (shown: { progress: boolean, currentStep: boolean, lastAttemp
 
 const Figure: FunctionComponent<{ title: string, value: number | null }> = ({ title, value }) => (
   <CardField title={title}>
-    {value === null ? <EmptyValue /> : <Text as="span" variant="title-md" className="font-bold"><RunCount value={value} /></Text>}
+    {value === null ? <EmptyValue /> : <Text as="span" variant="title-md" className="font-bold"><CompactCount value={value} /></Text>}
   </CardField>
 );
 

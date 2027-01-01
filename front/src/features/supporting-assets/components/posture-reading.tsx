@@ -4,6 +4,7 @@ import { Trans } from '@lingui/react/macro';
 import type { SeverityBand } from '@app/module/client';
 import { SEVERITY_BANDS } from '@app/module/client';
 import type { FunctionComponent } from 'react';
+import { CompactCount } from '../../../components/shared';
 import { formatPosturePoints } from './crq-posture-utils';
 
 export const worstHiddenLabel = (): string => t`Worst finding hidden by your clearance`;
@@ -21,8 +22,8 @@ export const PostureReading: FunctionComponent<PostureReadingProps> = ({ name, e
   const total = SEVERITY_BANDS.reduce((sum, band) => sum + countsByBand[band], 0);
   if (exploitability >= 100) {
     return name === null
-      ? <Trans>Set by a finding hidden by your clearance, the worst of {total} applicable findings, which alone takes the whole posture.</Trans>
-      : <Trans>Set by {name}, the worst of {total} applicable findings, which alone takes the whole posture.</Trans>;
+      ? <Trans>Set by a finding hidden by your clearance, the worst of <CompactCount value={total} /> applicable findings, which alone takes the whole posture.</Trans>
+      : <Trans>Set by {name}, the worst of <CompactCount value={total} /> applicable findings, which alone takes the whole posture.</Trans>;
   }
   if (total === 1) {
     return name === null
@@ -31,6 +32,6 @@ export const PostureReading: FunctionComponent<PostureReadingProps> = ({ name, e
   }
   const tail = formatPosturePoints(tailPoints, at);
   return name === null
-    ? <Trans>Set by a finding hidden by your clearance, the worst of {total} applicable findings. Their number takes {tail} more points.</Trans>
-    : <Trans>Set by {name}, the worst of {total} applicable findings. Their number takes {tail} more points.</Trans>;
+    ? <Trans>Set by a finding hidden by your clearance, the worst of <CompactCount value={total} /> applicable findings. Their number takes {tail} more points.</Trans>
+    : <Trans>Set by {name}, the worst of <CompactCount value={total} /> applicable findings. Their number takes {tail} more points.</Trans>;
 };
