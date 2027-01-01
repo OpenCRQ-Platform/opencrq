@@ -680,7 +680,10 @@ export const assetEvidenceSources = pgTable('asset_evidence_sources', {
   pushedSource: text('pushed_source'),
   /** Whether the source reads installed versions, so its look at the asset counts as patch coverage. */
   readsVersion: boolean('reads_version').notNull().default(false),
-  /** When XTM One withdrew its report: the source then no longer stands behind any verdict. */
+  /**
+   * When XTM One withdrew its report, or a synchronization rule left a connector's report out: the
+   * source then no longer stands behind any verdict. Cleared when the finding is written again.
+   */
   withdrawnAt: timestamp('withdrawn_at', { withTimezone: true }),
   /**
    * Which repeated probe made this assertion, matching `assetEnumerations.scope`: the scenario for
@@ -807,7 +810,8 @@ defineSecurityPolicies(assetEvidenceHistory, tenantIsolationPolicy);
  * derived from the finding's whole history in `(state_changed_at, id)` order by
  * `asset_evidence_history_transitions` and kept by `asset_evidence_history_refresh_state`: a writer
  * never touches it. `closed` is a row entering `dismissed` (a first row included), `reopened` one
- * leaving it; a row repeating the side of the previous one is no transition and has no row here.
+ * leaving it; a row repeating the side of the previous one is no transition and has no row here, and
+ * neither has a `left_out` row, which a synchronization rule wrote and which fixes nothing.
  */
 export const assetEvidenceTransitions = pgTable('asset_evidence_transitions', {
   id: uuid('id').primaryKey(),

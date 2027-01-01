@@ -646,6 +646,7 @@ export const jobsRepository = defineRepository({
         created: views.jobStepCounts.created,
         removed: views.jobStepCounts.removed,
         skipped: views.jobStepCounts.skipped,
+        leftOut: views.jobStepCounts.leftOut,
         recordedAt: views.jobStepCounts.recordedAt,
       })
       .from(views.jobStepCounts)
@@ -1070,6 +1071,7 @@ export const jobsRepository = defineRepository({
       created: counts.created,
       removed: counts.removed,
       skipped: counts.skipped,
+      leftOut: counts.leftOut,
       recordedAt: sqlAsDate(sql`now()`),
     };
     const rows = await db.insert(jobStepCounts)

@@ -58,8 +58,11 @@ export const RunStepCountsSchema = z.object({
   read: z.number().int(),
   written: z.number().int(),
   created: z.number().int().nullable(),
-  removed: z.number().int(),
+  /** Null where the step does not tell which kind it removed. */
+  removed: z.number().int().nullable(),
   skipped: z.number().int(),
+  /** What the connector's synchronization rules left out; null where none applies. */
+  leftOut: z.number().int().nullable(),
 });
 
 export const RunListItemSchema = z.object({

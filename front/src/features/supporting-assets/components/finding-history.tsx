@@ -56,6 +56,9 @@ const syncTitle = (entry: FindingHistoryEntry, facts: CauseFacts, previousEntry:
   if (facts.retirement) {
     return t`No longer reported by any connector.`;
   }
+  if (facts.leftOut) {
+    return t`Left out by a synchronization rule.`;
+  }
   const notReported = dismissalCause(kind, entry.origin) === 'no_longer_reported';
   if (handedBackAs === 'dismissed' || (notReported && previousFacts?.retirement)) {
     return notReported ? t`Connector confirmed the state (no longer reported).` : t`Connector confirmed the state (not exposed).`;

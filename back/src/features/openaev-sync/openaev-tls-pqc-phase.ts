@@ -1,4 +1,4 @@
-import type { CheckVerdictInput } from '@app/module';
+import type { CheckVerdictInput, SyncRuleSet } from '@app/module';
 import type { MisconfigurationEvidenceRow, OpenaevExecutionTrace, TlsPqcInjectRun } from './openaev-tls-pqc';
 import type { OpenaevTlsPqcClient } from './openaev-tls-pqc-client';
 import { mapWithConcurrency } from '../../utils';
@@ -252,6 +252,9 @@ const markGoneInjects = async (params: {
  * An asset OpenCRQ does not know, or a target with no asset, is skipped. A check older than what an
  * asset already holds is not read as its latest. The reading resumes where the last completed one
  * started, never more than thirty days back; one cut short leaves the cursor where it was.
+ *
+ * A rule that leaves the type out writes no finding and still records the verdicts. Once it is
+ * switched on again, a reading older than `readRequiredSince` restarts thirty days back.
  */
 export const syncTlsPqcChecks = async (params: {
   client: OpenaevTlsPqcClient,
@@ -259,24 +262,27 @@ export const syncTlsPqcChecks = async (params: {
   connectorId: string,
   openaevTenantId: string,
   assetIdMap: ReadonlyMap<string, string>,
+  rules: SyncRuleSet,
   signal: AbortSignal,
   now: () => Date,
-}): Promise<{ written: number, assets: number, verdicts: number, goneInjects: number }> => {
-  const { client, svc, connectorId, openaevTenantId, assetIdMap, signal, now } = params;
+}): Promise<{ written: number, leftOut: number, assets: number, verdicts: number, goneInjects: number }> => {
+  const { client, svc, connectorId, openaevTenantId, assetIdMap, rules, signal, now } = params;
   const startedAt = now();
   const cursor = await svc.openaevConnector.getTlsPqcCursor(connectorId, openaevTenantId);
   const floor = startedAt.getTime() - LOOKBACK_MS;
-  const since = new Date(Math.max(cursor === null ? floor : new Date(cursor).getTime(), floor));
+  const readAt = cursor === null ? floor : new Date(cursor).getTime();
+  const requiredSince = rules.readRequiredSince(['tls_pqc_check']);
+  const since = new Date(requiredSince !== null && readAt < requiredSince.getTime() ? floor : Math.max(readAt, floor));
 
   const runs = await readFinishedTlsPqcRuns({ client, openaevTenantId, since, signal });
   if (signal.aborted) {
-    return { written: 0, assets: 0, verdicts: 0, goneInjects: 0 };
+    return { written: 0, leftOut: 0, assets: 0, verdicts: 0, goneInjects: 0 };
   }
   const groupMembers = runs.some((run) => run.targetAssetGroupIds.length > 0) ? await readAssetGroupMembers(client, openaevTenantId) : new Map<string, Array<string>>();
   const tracesByInject = await readTlsPqcTraces({ client, openaevTenantId, runs, groupMembers, assetIdMap, signal });
   // A trace read cut short would credit a run with too few assets, or its targets by deduction.
   if (signal.aborted) {
-    return { written: 0, assets: 0, verdicts: 0, goneInjects: 0 };
+    return { written: 0, leftOut: 0, assets: 0, verdicts: 0, goneInjects: 0 };
   }
   const checkedByInject = checkedAssetsByInject(runs, groupMembers, tracesByInject);
   const latestByAsset = [...latestTlsPqcRunPerAsset(runs, checkedByInject)].flatMap(([openaevAssetId, run]) => {
@@ -290,8 +296,9 @@ export const syncTlsPqcChecks = async (params: {
     logWarn('OpenAEV tls-pqc checks older than the results already held were not read as the latest', { openaevTenantId, assets: stale });
   }
 
-  let written = 0;
-  if (current.length > 0) {
+  const rows = current.flatMap(({ openaevAssetId, supportingAssetId, run }) => buildTlsPqcEvidenceRows({ run, openaevAssetId, supportingAssetId, connectorId }));
+  const synchronized = rules.isEnabled('tls_pqc_check');
+  if (synchronized && current.length > 0) {
     // Taken before the findings are written, so that what the latest check reported compares as
     // fresher, and on the wall clock the evidence service stamps sources with.
     const enumeratedAt = new Date();
@@ -300,22 +307,22 @@ export const syncTlsPqcChecks = async (params: {
       pairs: current.map(({ supportingAssetId, scope }) => ({ supportingAssetId, scope })),
       enumeratedAt,
     });
-    const rows = current.flatMap(({ openaevAssetId, supportingAssetId, run }) => buildTlsPqcEvidenceRows({ run, openaevAssetId, supportingAssetId, connectorId }));
     if (rows.length > 0) {
       await svc.supportingAssets.bulkUpsertEvidence(rows);
     }
-    written = rows.length;
     await svc.supportingAssets.recomputeEvidenceStateForAssets({
       supportingAssetIds: [...new Set(current.map(({ supportingAssetId }) => supportingAssetId))],
       reason: RETIREMENT_REASON,
     });
   }
+  const written = synchronized ? rows.length : 0;
+  const leftOut = rows.length - written;
   const verdicts = tlsPqcVerdictsOf({ runs, checkedByInject, tracesByInject, assetIdMap });
   await svc.openaevConnector.recordCheckVerdicts({ connectorId, verdicts });
   if (!signal.aborted) {
     await svc.openaevConnector.saveTlsPqcCursor({ connectorId, openaevTenantId, cursor: startedAt.toISOString() });
   }
   const goneInjects = await markGoneInjects({ client, svc, connectorId, openaevTenantId, read: new Set(runs.map((run) => run.injectId)), signal });
-  logTrace('OpenAEV tls-pqc checks', { openaevTenantId, runs: runs.length, assets: current.length, rows: written, verdicts: verdicts.length, goneInjects });
-  return { written, assets: current.length, verdicts: verdicts.length, goneInjects };
+  logTrace('OpenAEV tls-pqc checks', { openaevTenantId, runs: runs.length, assets: current.length, rows: written, leftOut, verdicts: verdicts.length, goneInjects });
+  return { written, leftOut, assets: current.length, verdicts: verdicts.length, goneInjects };
 };

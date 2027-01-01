@@ -80,7 +80,7 @@ const postureEventCause = (event: PostureEvent): string | null => {
     return t`No applicable finding left.`;
   }
   const { name } = left;
-  return t`No applicable finding left: ${name} resolved.`;
+  return t`No applicable finding left: ${name} no longer applies.`;
 };
 
 const PointsChip: FunctionComponent<{ event: PostureEvent }> = ({ event }) => {

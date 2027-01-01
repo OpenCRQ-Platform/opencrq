@@ -123,14 +123,15 @@ defineSecurityPolicies(jobErrors, jobChildTenantIsolationPolicy);
 export const JOB_STEPS = ['inventory', 'observations'] as const;
 export type JobStep = (typeof JOB_STEPS)[number];
 
-/** What a step counted: the assets an inventory went over, the findings the observations wrote. */
-export const JOB_STEP_ENTITIES = ['assets', 'findings'] as const;
+/** What a step counted: the assets an inventory went over, the findings the observations wrote, and those of each type. */
+export const JOB_STEP_ENTITIES = ['assets', 'findings', 'cves', 'weaknesses', 'tls_pqc_checks', 'security_results'] as const;
 export type JobStepEntity = (typeof JOB_STEP_ENTITIES)[number];
 
 /**
  * What one step of a run read and did to one kind of object, so a run that succeeded with nothing
  * new reads as such. One row per (run, step, entity): a retried attempt replaces its row. `created`
- * is null where the write does not tell a new object from an updated one; `mode` says how the step
+ * is null where the write does not tell a new object from an updated one, `removed` where the step does
+ * not tell which kind it removed, `leftOut` where no synchronization rule applies; `mode` says how the step
  * read its source (`full` or `incremental`), null where it has no such choice.
  */
 export const jobStepCounts = pgTable('job_step_counts', {
@@ -143,8 +144,9 @@ export const jobStepCounts = pgTable('job_step_counts', {
   read: integer('read').notNull().default(0),
   written: integer('written').notNull().default(0),
   created: integer('created'),
-  removed: integer('removed').notNull().default(0),
+  removed: integer('removed').default(0),
   skipped: integer('skipped').notNull().default(0),
+  leftOut: integer('left_out'),
   recordedAt: timestamp('recorded_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
 }, (table) => [
   uniqueIndex('job_step_counts_job_step_entity_uq').on(table.jobId, table.step, table.entity),

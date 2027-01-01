@@ -19,6 +19,7 @@ export * from './loss-drivers/schema';
 export * from './scenario-loss-estimates/schema';
 export * from './financial-profiles/schema';
 export * from './declared-estate/schema';
+export * from './connector-sync-rules/schema';
 export * from './attack-surfaces/schema';
 export * from './mitre-attack/schema';
 export * from './controls/capability/schema';

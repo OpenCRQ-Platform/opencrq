@@ -229,6 +229,9 @@ export const MISCONFIGURATION_KIND_VALUES = [
 ] as const;
 export type MisconfigurationKind = (typeof MISCONFIGURATION_KIND_VALUES)[number];
 
+/** The findings one reader of a source writes: its CVEs, its technique results, or those of one misconfiguration check. */
+export type EvidenceFamily = 'cve' | 'technique' | MisconfigurationCheck;
+
 /**
  * What a finding is: a flaw named by a CVE, the estate's answer to a technique run against it, or a
  * misconfiguration a check found. Only a vulnerability is scored.
@@ -291,17 +294,18 @@ export type EvidenceState = (typeof EVIDENCE_STATES)[number];
 export const DEFAULT_EVIDENCE_STATE: EvidenceState = 'applicable';
 
 /**
- * Why a finding is in the state its history row records. The three sync causes are derived from the
+ * Why a finding is in the state its history row records. The four sync causes are derived from the
  * finding's sources: one still reports it exposed (`exposed`), one still reports it and none exposed
- * (`not_exposed`), or none reports it any more (`no_longer_reported`). The other two are a person's
- * decision (`user`) and a person handing the finding back to its sources (`reset`).
+ * (`not_exposed`), none reports it any more (`no_longer_reported`), or a synchronization rule leaves it
+ * out (`left_out`), which says nothing about the flaw and never counts as its remediation. The other
+ * two are a person's decision (`user`) and a person handing the finding back to its sources (`reset`).
  *
  * A history row is never a test run: those are `asset_evidence_verdicts`.
  */
-export const EVIDENCE_HISTORY_ORIGINS = ['exposed', 'not_exposed', 'no_longer_reported', 'user', 'reset'] as const;
+export const EVIDENCE_HISTORY_ORIGINS = ['exposed', 'not_exposed', 'no_longer_reported', 'left_out', 'user', 'reset'] as const;
 export type EvidenceHistoryOrigin = (typeof EVIDENCE_HISTORY_ORIGINS)[number];
 
 export type EvidenceHistoryTransition = 'closed' | 'reopened';
 
 /** The causes derived from a finding's sources, as opposed to a person's decision or handover. */
-export const SYNC_ORIGINS = ['exposed', 'not_exposed', 'no_longer_reported'] as const satisfies ReadonlyArray<EvidenceHistoryOrigin>;
+export const SYNC_ORIGINS = ['exposed', 'not_exposed', 'no_longer_reported', 'left_out'] as const satisfies ReadonlyArray<EvidenceHistoryOrigin>;

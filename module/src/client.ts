@@ -351,6 +351,10 @@ export type { DeclaredEstateBand, DeclaredEstateKind } from './modules/declared-
 export type { DeclaredEstateComparisonState } from './modules/declared-estate/comparison';
 export { declaredEstateAnswerSchema, declaredEstateAnswersSchema } from './modules/declared-estate/validation';
 export type { DeclaredEstateAnswer } from './modules/declared-estate/validation';
+export { SYNC_FINDING_TYPES } from './modules/connector-sync-rules/constants';
+export type { SyncFindingType } from './modules/connector-sync-rules/constants';
+export { syncRulesInputSchema } from './modules/connector-sync-rules/validation';
+export type { SyncRuleInput } from './modules/connector-sync-rules/validation';
 export { LOSS_DRIVERS } from './modules/loss-drivers/data/loss-drivers-data';
 export * from './modules/loss-drivers/data/loss-drivers-ids';
 export type { EstimateWriteEntry } from './modules/scenario-loss-estimates/write-plan-utils';

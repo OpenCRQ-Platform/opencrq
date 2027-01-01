@@ -9,6 +9,8 @@ export interface SourceStanding {
   /** What its latest verdict said, whether or not the source still stands behind it. */
   exposed: boolean,
   reporting: boolean,
+  /** A synchronization rule leaves the source's report out, whatever the source says. */
+  leftOut?: boolean,
   reason: string | null,
 }
 
@@ -39,9 +41,11 @@ const latest = (sources: ReadonlyArray<SourceStanding>): SourceStanding =>
  * The history row a finding's sources call for, or null when its latest row already says it.
  *
  * A finding is exposed while any source still reports it exposed: one open attack path is enough.
- * Otherwise it is not exposed while a source still reports it, and no longer reported once none
- * does. A person's decision stands until handed back, and a handed-back finding hears only what a
- * source said after the handover, keeping the person's state until one has.
+ * Otherwise it is not exposed while a source still reports it, left out once none does and a
+ * synchronization rule silenced one of them, since the flaw may well stand, and no longer reported
+ * when they all went silent by themselves. A person's decision stands until handed back, and a
+ * handed-back finding hears only what a source said after the handover, keeping the person's state
+ * until one has.
  *
  * `observedAt` is when the change happened by the sources' own clocks: the first exposed verdict
  * opens an exposure, and the last verdict closes one, counting the silence of a source that last
@@ -73,6 +77,8 @@ export const deriveFindingState = (params: {
   } else if (reporting.length > 0) {
     const closing = latest(heard.filter((source) => source.reporting || source.exposed));
     derived = { state: 'dismissed', origin: 'not_exposed', observedAt: closing.verdictAt, reason: latest(reporting).reason };
+  } else if (heard.some((source) => source.leftOut)) {
+    derived = { state: 'dismissed', origin: 'left_out', observedAt: latest(heard).verdictAt, reason: params.retirementReason };
   } else {
     derived = { state: 'dismissed', origin: 'no_longer_reported', observedAt: latest(heard).verdictAt, reason: params.retirementReason };
   }

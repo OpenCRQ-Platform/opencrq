@@ -34,7 +34,7 @@ const causeSentenceOf = (cause: PostureCause | null, headed: boolean): string | 
       return t`New worst finding: ${name}, exploitability ${exploitability}.`;
     case 'resolved': {
       const { resolvedName } = change;
-      return t`${resolvedName} resolved. Worst finding: ${name}, exploitability ${exploitability}.`;
+      return t`${resolvedName} no longer applies. Worst finding: ${name}, exploitability ${exploitability}.`;
     }
   }
 };
