@@ -5393,9 +5393,9 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@stylistic/eslint-plugin@npm:6.1.1":
-  version: 6.1.1
-  resolution: "@stylistic/eslint-plugin@npm:6.1.1"
+"@stylistic/eslint-plugin@npm:6.1.2":
+  version: 6.1.2
+  resolution: "@stylistic/eslint-plugin@npm:6.1.2"
   dependencies:
     "@typescript-eslint/types": "npm:^8.74.0"
     "@typescript-eslint/visitor-keys": "npm:^8.74.0"
@@ -5409,7 +5409,7 @@ __metadata:
       optional: true
     oxlint:
       optional: true
-  checksum: 10c0/dd342effb2fa21de6957e7d3019853410811dd837d30bba617840123efb0b5e8d0892819d8ed8d445e11f9764845656a2910462cd90cab4714977e41b1ef6ade
+  checksum: 10c0/82528f7d97edbdf37569a85e4d2b4099bcd5b55515120e2baee04efb73f8a7f03c6c21c32aa2cfeff1ed18f0075d7fe9eafdccd47602b9df2c18c5cd4d3d6aa7
   languageName: node
   linkType: hard
 
@@ -7225,7 +7225,7 @@ __metadata:
   resolution: "app@workspace:."
   dependencies:
     "@eslint/json": "npm:2.1.2"
-    "@stylistic/eslint-plugin": "npm:6.1.1"
+    "@stylistic/eslint-plugin": "npm:6.1.2"
     eslint: "npm:10.17.0"
     eslint-plugin-check-file: "npm:3.3.2"
     eslint-plugin-import-x: "npm:4.20.5"
