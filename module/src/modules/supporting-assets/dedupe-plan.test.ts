@@ -63,6 +63,20 @@ describe('planAssetDedupe (opencrq #767)', () => {
     expect(plan).toEqual([{ survivorId: 'openaev', duplicateIds: ['pushed'] }]);
   });
 
+  it('lists the pair of a container package already on file, and leaves the other packages of its path alone', () => {
+    const named = (source: string, id: string, reportedName: string) => observation({
+      source, sourceAssetId: id, reportedCategoryId: 'source_code', reportedName, ...(source === 'xtm_one' ? { origin: 'xtm_one', connectorId: null } : {}),
+    });
+    const plan = planAssetDedupe([
+      asset('pushed', 1, false, [named('xtm_one', 'xtm_one:3', 'acme/app/image-a (container)')]),
+      asset('openaev', 21, true, [named('openaev', 'oaev-3', 'Acme/app/image-a (container)')]),
+      asset('npm', 2, false, [named('xtm_one', 'xtm_one:4', 'Acme/app/image-a (npm)')]),
+      asset('unqualified', 3, false, [named('xtm_one', 'xtm_one:5', 'Acme/app/image-a')]),
+    ]);
+
+    expect(plan).toEqual([{ survivorId: 'openaev', duplicates: [{ id: 'pushed', joinedBy: 'applicationAddress' }], nameOnly: false }]);
+  });
+
   it('plans nothing for assets nothing joins, and nothing on a second run', () => {
     const assets = [
       asset('a', 1, true, [observation({ source: 'openaev', sourceAssetId: 'a', reportedCategoryId: 'web_application', reportedName: 'a.acme.io' })]),

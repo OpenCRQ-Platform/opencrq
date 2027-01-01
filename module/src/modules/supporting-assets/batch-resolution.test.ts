@@ -124,6 +124,17 @@ describe('resolveBatchAssets', () => {
     expect(place(onFile, [{ observation: pushed, sameAsAssetId: 'other' }])).toEqual({ m1: 'other' });
   });
 
+  it.each([['openaev', 'xtm_one'], ['xtm_one', 'openaev']])('joins a container package %s reported first to the one %s reports next, and no other package of its path', (first, second) => {
+    const named = (source: string, sourceAssetId: string, reportedName: string) => report(source, sourceAssetId, {}, { reportedCategoryId: 'source_code', reportedName, properties: undefined });
+    const onFile = [stored('package', named(first, 'p-1', 'Acme/app/image-a (container)'), 'source_code')];
+
+    expect(inBothOrders(onFile, [
+      named(second, 'p-2', 'acme/app/image-a (container)'),
+      named(second, 'p-3', 'Acme/app/image-a (npm)'),
+      named(second, 'p-4', 'Acme/app/image-a'),
+    ])).toEqual({ 'p-2': 'package', 'p-3': 'p-3', 'p-4': 'p-4' });
+  });
+
   it('never pulls a report onto an asset a person moved to another family', () => {
     const onFile = [stored('moved', report('openaev', 'ep-1', { hostname: 'desk-01', hardwareUuid: 'HW-1' }), 'web_application')];
 

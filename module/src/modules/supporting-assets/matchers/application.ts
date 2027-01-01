@@ -22,19 +22,32 @@ export const normalizeApplicationUrl = (url: string | null | undefined): string 
   return withoutScheme.split('?', 1)[0] ?? null;
 };
 
+/** A path and the one-word qualifier a source writes after it, one space between: `acme/app/image (container)`. */
+const QUALIFIED_PATH = /^([^\s()]+) \([^\s()]+\)$/;
+
 /**
  * A name that is an address or a repository path, never a free label: it carries a dot or a slash
  * and no whitespace (`kibana.acme.io`, `acme/platform: CI`, `github.com/acme/platform`). A label such
  * as `CI` or `Payroll` names nothing two reporters could only agree on by identity, so it never joins.
+ *
+ * A package of a repository is named by its path and its kind (`acme/app/image (container)`). The kind
+ * stays in the key: the container and the npm package of one path are two assets, and a path without
+ * a kind is a third.
+ *
+ * Stored names are looked up in SQL (`findCandidateAssetObservationsForIdentities`) with their inner
+ * whitespace untouched: a name whose inner spacing would have to change is refused, never rewritten.
  */
 export const normalizeApplicationName = (name: string | null | undefined): string | null => {
   const trimmed = name?.trim().toLowerCase().replace(/\.$/, '');
-  // `owner/repo: Workflow` is how a source names a pipeline of a repository: its one space is part
-  // of the path, any other whitespace makes it a label.
-  if (!trimmed || !/[./]/.test(trimmed) || /\s/.test(trimmed.replace(/: /g, ':'))) {
+  if (!trimmed) {
     return null;
   }
-  return trimmed;
+  if (QUALIFIED_PATH.exec(trimmed)?.[1]?.includes('/')) {
+    return trimmed;
+  }
+  // `owner/repo: Workflow` is how a source names a pipeline of a repository: its one space is part
+  // of the path, any other whitespace makes it a label.
+  return /[./]/.test(trimmed) && !/\s/.test(trimmed.replace(/: /g, ':')) ? trimmed : null;
 };
 
 /** The host of a normalised application URL: what a name reported as a bare FQDN is compared to. */
