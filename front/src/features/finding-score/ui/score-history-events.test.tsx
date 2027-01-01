@@ -59,7 +59,7 @@ describe('ScoreHistoryEvents', () => {
     const detail = await screen.findByText('Band Medium → High.');
     const widths = [...detail.closest('tr')?.querySelectorAll('td') ?? []].map((cell) => cell.style.width);
     expect(detail.closest('table')?.parentElement?.closest('[class*="table-fixed"]')).not.toBeNull();
-    expect(widths).toEqual(['', '150px']);
+    expect(widths).toEqual(['', '180px']);
     expect(detail.classList.contains('truncate')).toBe(true);
 
     await userEvent.hover(detail);
