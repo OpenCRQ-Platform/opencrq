@@ -5,6 +5,9 @@ import { DataTable } from '../legacy-ui';
 import { cn } from '../../utils/cn';
 import { getDataTableI18nKey } from '../ui/data-table-i18n';
 
+/** Wide enough for a date with its time (`formatDateMinute`), for a list of events laid out with `fixedColumnWidths`. */
+export const EVENT_DATE_WIDTH = 150;
+
 interface AuditLogTableProps<T extends { id: string }> {
   data: Array<T>,
   columns: Array<ColumnDefWithOptionsHeader<T, unknown>>,

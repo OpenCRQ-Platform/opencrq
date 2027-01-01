@@ -1,6 +1,7 @@
 /** @vitest-environment jsdom */
 import { i18n } from '@lingui/core';
 import { cleanup, fireEvent, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import type { ReactNode } from 'react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { PostureHistoryLine } from '../posture-lifeline-utils';
@@ -57,6 +58,26 @@ describe('AssetEvents', () => {
     expect(rows[2]).toContain('No applicable finding left: CVE-2026-0001 no longer applies.');
     expect(rows[3]).toContain('First posture: 48.');
     expect(rows[3]).toContain('Worst finding: CVE-2026-0001, exploitability 51.');
+  });
+
+  it('should keep the date at a fixed width, give the event the rest, and give a long cause whole in the tooltip', async () => {
+    renderWith([
+      { at: daysAgo(20), score: 55, cause: cause('2', 44, { kind: 'first' }) },
+      { at: daysAgo(10), score: 58, cause: cause('3', 41, { kind: 'resolved', resolvedName: 'CVE-2026-0002' }) },
+    ]);
+
+    const sentence = 'CVE-2026-0002 no longer applies. Worst finding: CVE-2026-0003, exploitability 41.';
+    const detail = await screen.findByText(sentence);
+    const widths = [...detail.closest('tr')?.querySelectorAll('td') ?? []].map((cell) => cell.style.width);
+    expect(detail.closest('table')?.parentElement?.closest('[class*="table-fixed"]')).not.toBeNull();
+    expect(widths).toEqual(['', '150px']);
+    expect(detail.classList.contains('truncate')).toBe(true);
+
+    await userEvent.hover(detail);
+    expect((await screen.findByRole('tooltip')).textContent).toBe(sentence);
+
+    await userEvent.click(detail);
+    expect(screen.getByRole('dialog')).toBeTruthy();
   });
 
   it('should open a change with the posture before and after, and each finding in cause linked to its page', async () => {

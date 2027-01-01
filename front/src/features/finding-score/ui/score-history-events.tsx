@@ -7,8 +7,10 @@ import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import type { ColumnDefWithOptionsHeader } from '../../../components/ui/data-table-types';
 import type { ScoreEvent, ScoreEventKind } from '../score-history-utils';
-import { AuditLogTable } from '../../../components/shared/audit-log-table';
+import { AuditLogTable, EVENT_DATE_WIDTH } from '../../../components/shared/audit-log-table';
 import { changePointsLabel } from '../../../components/shared/change-points-label';
+import { CutText } from '../../../components/shared/cut-text';
+import { TooltipHintProvider } from '../../../components/shared/tooltip-hint';
 import { useTRPC } from '../../../lib';
 import { cn, formatDateMinute } from '../../../utils';
 import { buildScoreEvents, scoreEventBandMove, scoreEventPoints } from '../score-history-utils';
@@ -86,7 +88,7 @@ const EventRow: FunctionComponent<{ event: ScoreEvent }> = ({ event }) => {
           {eventTitle(event)}
           <PointsChip event={event} />
         </span>
-        {detail !== null && <Text as="span" variant="content-compact" className="text-default-secondary">{detail}</Text>}
+        {detail !== null && <Text as="span" variant="content-compact" className="text-default-secondary"><CutText value={detail} /></Text>}
       </span>
     </div>
   );
@@ -111,23 +113,27 @@ export const ScoreHistoryEvents: FunctionComponent<{ evidenceId: string }> = ({ 
   }
 
   const columns: Array<ColumnDefWithOptionsHeader<ScoreEvent, unknown>> = [
-    { id: 'event', cell: ({ row }) => <EventRow event={row.original} /> },
+    { id: 'event', size: -1, cell: ({ row }) => <EventRow event={row.original} /> },
     {
       id: 'at',
+      size: EVENT_DATE_WIDTH,
       cell: ({ row }) => <Text variant="content-compact" className="whitespace-nowrap text-right text-default-secondary">{formatDateMinute(row.original.at)}</Text>,
     },
   ];
 
   return (
-    <AuditLogTable
-      data={events}
-      columns={columns}
-      title={<Trans>Events</Trans>}
-      headerActions={(
-        <Text as="span" variant="content-compact" className="text-default-secondary">
-          {plural(events.length, { one: '# event', other: '# events' })}
-        </Text>
-      )}
-    />
+    <TooltipHintProvider>
+      <AuditLogTable
+        data={events}
+        columns={columns}
+        title={<Trans>Events</Trans>}
+        headerActions={(
+          <Text as="span" variant="content-compact" className="text-default-secondary">
+            {plural(events.length, { one: '# event', other: '# events' })}
+          </Text>
+        )}
+        fixedColumnWidths
+      />
+    </TooltipHintProvider>
   );
 };
