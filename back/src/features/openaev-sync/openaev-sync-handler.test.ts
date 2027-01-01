@@ -8,8 +8,8 @@ import type { ObservationPhaseDeps, ObservationPhaseResult } from './openaev-obs
 import type { OpenaevSyncPayload, OpenaevSyncState } from './openaev-types';
 import type * as OpenaevApiClient from './openaev-api-client';
 import { NonRetryableError as RefusedError } from '@app/module';
-import { emptyCountsByType } from './openaev-sync-rules';
 import type * as Utils from '../../utils';
+import { emptyCountsByType } from './openaev-sync-rules';
 
 const HOUR_MS = 60 * 60 * 1000;
 

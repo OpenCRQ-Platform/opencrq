@@ -2509,7 +2509,8 @@ export const supportingAssetsRepository = defineRepository({
       .for('no key update'),
   setSourcesWithdrawnAt: async ({ db }, ids: Array<string>, withdrawnAt: Date | null) => {
     await db.update(assetEvidenceSources)
-      .set({ withdrawnAt, updatedAt: new Date() })
+      // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion -- Drizzle: sql template literal must be cast to Date for timestamp columns
+      .set({ withdrawnAt, updatedAt: sql`now()` as unknown as Date })
       .where(inUuids(assetEvidenceSources.id, ids));
   },
   /** The mark a run leaves on an asset it walked whole, which is what dates the sources' silence. */

@@ -26,6 +26,11 @@ describe('dismissedStateLabel', () => {
     expect(dismissedStateLabel({ kind: 'cve', origin: 'not_exposed', dismissalType: null })).toBe('No longer reported');
   });
 
+  it('reads a finding a synchronization rule leaves out as not synchronized, never as reported no more', () => {
+    expect(dismissedStateLabel({ kind: 'cve', origin: 'left_out', dismissalType: null })).toBe('Not synchronized');
+    expect(dismissedStateLabel({ kind: 'technique', origin: 'left_out', dismissalType: null })).toBe('Not synchronized');
+  });
+
   it('keeps a person\'s decision set aside, by the type it was filed under', () => {
     expect(dismissedStateLabel({ kind: 'cve', origin: 'user', dismissalType: 'risk_accepted' })).toBe('Risk accepted');
     expect(dismissedStateLabel({ kind: 'cve', origin: 'user', dismissalType: null })).toBe('Set aside');
@@ -38,8 +43,8 @@ describe('dismissedStateLabel', () => {
 
 describe('dismissedStateFilterLabel', () => {
   it('names every cause a technique list can hold, a retirement included', () => {
-    expect(dismissedStateFilterLabel('cve')).toBe('Set aside or no longer reported');
-    expect(dismissedStateFilterLabel('technique')).toBe('Set aside, no longer reported or not exposed');
+    expect(dismissedStateFilterLabel('cve')).toBe('Set aside, no longer reported or not synchronized');
+    expect(dismissedStateFilterLabel('technique')).toBe('Set aside, no longer reported, not synchronized or not exposed');
   });
 });
 
@@ -54,6 +59,10 @@ describe('describeHistoryRow: title', () => {
 
   it('words a finding no connector reports any more apart from one whose test held', () => {
     expect(getHistoryTitle({ ...row, state: 'dismissed', origin: 'no_longer_reported' }, exposed, 'technique')).toBe('No longer reported by any connector.');
+  });
+
+  it('words a finding a synchronization rule leaves out by its cause', () => {
+    expect(getHistoryTitle({ ...row, state: 'dismissed', origin: 'left_out' }, exposed, 'cve')).toBe('Left out by a synchronization rule.');
   });
 
   it('words a sync confirming the state a person handed back as a confirmation, not as a change', () => {
@@ -109,6 +118,7 @@ describe('stateDurationLabel', () => {
     expect(stateDurationLabel('dismissed', at, { kind: 'cve', latest: { origin: 'no_longer_reported', enteredAt: at } }, now)).toBe('Not reported for 3 days');
     expect(stateDurationLabel('dismissed', at, { kind: 'technique', latest: { origin: 'no_longer_reported', enteredAt: at } }, now)).toBe('Not reported for 3 days');
     expect(stateDurationLabel('dismissed', at, { kind: 'technique', latest: { origin: 'not_exposed', enteredAt: at } }, now)).toBe('Not exposed for 3 days');
+    expect(stateDurationLabel('dismissed', at, { kind: 'cve', latest: { origin: 'left_out', enteredAt: at } }, now)).toBe('Not synchronized for 3 days');
     expect(stateDurationLabel('dismissed', at, { kind: 'cve', latest: { origin: 'user', enteredAt: at } }, now)).toBe('Set aside 3 days ago');
   });
 

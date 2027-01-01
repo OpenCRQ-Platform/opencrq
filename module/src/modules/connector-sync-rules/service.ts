@@ -1,4 +1,4 @@
-import { newError } from '@app/utils';
+import { newError, StructuredError } from '@app/utils';
 import { uuidv7 } from 'uuidv7';
 import type { SyncFindingType, SyncRuleSource } from './constants';
 import type { SyncRule } from './rule-set';
@@ -23,10 +23,11 @@ export interface SyncRuleEvent {
   serviceAccountName: string | null,
 }
 
-export class SyncRuleNotOfferedError extends Error {
+export class SyncRuleNotOfferedError extends StructuredError {
+  override readonly name: string = 'SyncRuleNotOfferedError';
+
   constructor(findingType: SyncFindingType) {
-    super(`This connector offers no such rule on ${findingType}`);
-    this.name = 'SyncRuleNotOfferedError';
+    super('This connector offers no such rule on this type of finding', { data: { findingType } });
   }
 }
 
