@@ -124,7 +124,7 @@ describe('connector synchronization rules', () => {
       expect(await origins()).toEqual(['exposed', 'left_out', 'exposed']);
       expect(await db.select().from(assetEvidenceTransitions)).toEqual([]);
       const { total } = await services.withOrigin(adminOrigin).dashboard.getRemediationPace({ windowDays: 90 });
-      expect(total).toMatchObject({ closed: 0, reopened: 0 });
+      expect(total).toMatchObject({ closedInWindow: 0 });
     });
 
     it('comes back without being written again when the withdrawal is taken back', async () => {
