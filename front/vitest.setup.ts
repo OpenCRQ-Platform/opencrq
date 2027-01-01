@@ -1,3 +1,4 @@
+import { i18n } from '@lingui/core';
 import { afterAll, vi } from 'vitest';
 import type { PrototypeSnapshot } from './prototype-snapshot';
 import { restorePrototypes, snapshotPrototypes } from './prototype-snapshot';
@@ -32,6 +33,12 @@ if (typeof Element !== 'undefined' && typeof HTMLElement !== 'undefined') {
     restorePrototypes(snapshot);
   });
 }
+
+// The i18n instance comes from a dependency, which the fresh registry does not reload: a file that ends in
+// French would hand that language to the next one.
+afterAll(() => {
+  i18n.loadAndActivate({ locale: 'en', messages: {} });
+});
 
 const isStorage = (value: unknown): value is Storage =>
   typeof value === 'object'
