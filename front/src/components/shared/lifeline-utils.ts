@@ -254,12 +254,12 @@ export const nearestMarkIndex = (marks: ReadonlyArray<{ x: number }>, x: number)
     nearest === -1 || Math.abs(mark.x - x) < Math.abs(marks[nearest].x - x) ? index : nearest
   ), -1);
 
-/** Zero carries no sign, since it is neither a rise nor a fall. */
-export const formatSignedPoints = (points: number): string => {
+/** Zero carries no sign, since it is neither a rise nor a fall. `formatFigure` writes the figure after the sign. */
+export const formatSignedPoints = (points: number, formatFigure: (figure: number) => string = String): string => {
   if (points === 0) {
     return '0';
   }
-  return `${points > 0 ? '+' : MINUS_SIGN}${Math.abs(points)}`;
+  return `${points > 0 ? '+' : MINUS_SIGN}${formatFigure(Math.abs(points))}`;
 };
 
 /** A journal line: a null value is the series losing its value at `at`. */

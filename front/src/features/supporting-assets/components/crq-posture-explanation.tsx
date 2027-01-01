@@ -1,12 +1,14 @@
 import { Text } from '@filigran/design-system';
 import { i18n } from '@lingui/core';
-import { plural, t } from '@lingui/core/macro';
-import { Trans } from '@lingui/react/macro';
+import { t } from '@lingui/core/macro';
+import { Plural, Trans } from '@lingui/react/macro';
 import type { PostureBand, SeverityBand } from '@app/module/client';
 import { POSTURE_BANDS, POSTURE_POINTS_PER_FINDING, postureBandForScore, postureBandRange, postureSeverityBand, resolveSeverityBand, SEVERITY_BANDS } from '@app/module/client';
 import { Link } from '@tanstack/react-router';
 import type { FunctionComponent, ReactNode } from 'react';
 import type { CrqPosture } from './crq-posture-tile';
+import { CompactCount } from '../../../components/shared';
+import { formatNumber } from '../../../utils/format-number';
 import {
   CalcOperator,
   CalcResult,
@@ -49,12 +51,14 @@ const WhyExploitability: FunctionComponent<{ worst: CrqPosture['worstFinding'] }
   );
 };
 
-const bandCountLabel = (band: SeverityBand, count: number): string => {
+/** The word agrees with the exact count, whatever its figure is drawn as. */
+const BandCount: FunctionComponent<{ band: SeverityBand, count: number }> = ({ band, count }) => {
+  const figure = <CompactCount value={count} />;
   switch (band) {
-    case 'critical': return plural(count, { one: '# critical', other: '# critical' });
-    case 'high': return plural(count, { one: '# high', other: '# high' });
-    case 'medium': return plural(count, { one: '# medium', other: '# medium' });
-    case 'low': return plural(count, { one: '# low', other: '# low' });
+    case 'critical': return <Plural value={count} one={<Trans>{figure} critical</Trans>} other={<Trans>{figure} critical</Trans>} />;
+    case 'high': return <Plural value={count} one={<Trans>{figure} high</Trans>} other={<Trans>{figure} high</Trans>} />;
+    case 'medium': return <Plural value={count} one={<Trans>{figure} medium</Trans>} other={<Trans>{figure} medium</Trans>} />;
+    case 'low': return <Plural value={count} one={<Trans>{figure} low</Trans>} other={<Trans>{figure} low</Trans>} />;
   }
 };
 
@@ -64,7 +68,7 @@ const BandChip: FunctionComponent<{ band: SeverityBand, count: number, holdsWors
     style={holdsWorst ? { borderColor: severityBandFillColor(band) } : undefined}
   >
     <Dot band={band} />
-    {bandCountLabel(band, count)}
+    <span><BandCount band={band} count={count} /></span>
   </span>
 );
 
@@ -76,6 +80,7 @@ const FindingsSection: FunctionComponent<{ tenantId: string, posture: CrqPosture
   const { worstFinding, countsByBand } = posture;
   const worstBand = resolveSeverityBand(worstFinding.exploitability);
   const total = SEVERITY_BANDS.reduce((sum, band) => sum + countsByBand[band], 0);
+  const totalFigure = <CompactCount value={total} />;
   const { exploitability } = worstFinding;
   const findingScore = worstFinding.score;
   return (
@@ -111,7 +116,7 @@ const FindingsSection: FunctionComponent<{ tenantId: string, posture: CrqPosture
       <WhyExploitability worst={worstFinding} />
       <div className="flex flex-wrap items-center gap-1.5">
         <span className="mr-0.5 font-content-compact text-content-compact text-default-secondary">
-          {plural(total, { one: '# applicable', other: '# applicable' })}
+          <Plural value={total} one={<Trans>{totalFigure} applicable</Trans>} other={<Trans>{totalFigure} applicable</Trans>} />
         </span>
         {SEVERITY_BANDS.map((band) => (
           <BandChip key={band} band={band} count={countsByBand[band]} holdsWorst={band === worstBand} />
@@ -138,7 +143,7 @@ const PostureCalc: FunctionComponent<{ posture: CrqPosture }> = ({ posture }) =>
             <span key={term.band}>
               {index > 0 && <CalcOperator> + </CalcOperator>}
               <CalcOperator>{points(term.pointsPerFinding)} × </CalcOperator>
-              <CalcSource>{term.count}</CalcSource>
+              <CalcSource>{formatNumber(term.count)}</CalcSource>
             </span>
           ))}
           <CalcOperator> = </CalcOperator>

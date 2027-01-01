@@ -6,10 +6,10 @@ import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import type { PeriodWindowId } from '../../../components/shared';
 import type { CountMark, DailyCount } from '../applicable-findings-lifeline-utils';
-import { formatSignedPoints, LIFELINE_TONE_CLASS, LifelinePlot, PeriodSelect, SectionCard } from '../../../components/shared';
+import { CompactCount, formatSignedPoints, LIFELINE_TONE_CLASS, LifelinePlot, PeriodSelect, SectionCard } from '../../../components/shared';
 import { useReaderTimeZone } from '../../../hooks';
 import { useTRPC } from '../../../lib';
-import { cn, formatDate } from '../../../utils';
+import { cn, formatDate, formatNumber } from '../../../utils';
 import { buildApplicableFindingsLifeline, countDirection } from '../applicable-findings-lifeline-utils';
 
 const DEFAULT_WINDOW: PeriodWindowId = '12m';
@@ -22,9 +22,12 @@ interface ApplicableFindingsLifelineCardProps {
 const applicableFindingsLabel = (count: number): string =>
   plural(count, { one: '# applicable finding', other: '# applicable findings' });
 
-const previousCountLabel = (previous: number): string => t`from ${previous}`;
+/** The change in full, for the tooltip and the announcement. */
+const exactChange = ({ count, previous }: CountMark): string => formatSignedPoints(count - previous, formatNumber);
 
-const curveLabel = (oldestCount: number, oldestDate: string, latestCount: number, latestDate: string): string =>
+const previousCountLabel = (previous: string): string => t`from ${previous}`;
+
+const curveLabel = (oldestCount: string, oldestDate: string, latestCount: string, latestDate: string): string =>
   t`Applicable findings over time, from ${oldestCount} on ${oldestDate} to ${latestCount} on ${latestDate}`;
 
 const Card: FunctionComponent<{ className?: string, children: ReactNode }> = ({ className, children }) => (
@@ -33,10 +36,11 @@ const Card: FunctionComponent<{ className?: string, children: ReactNode }> = ({ 
   </SectionCard>
 );
 
-const markAnnouncement = ({ day, count, previous }: CountMark): string => {
-  const date = formatDate(day);
-  const value = applicableFindingsLabel(count);
-  const change = formatSignedPoints(count - previous);
+const markAnnouncement = (mark: CountMark): string => {
+  const date = formatDate(mark.day);
+  const value = applicableFindingsLabel(mark.count);
+  const change = exactChange(mark);
+  const previous = formatNumber(mark.previous);
   return t`${date}, ${value}, ${change} from ${previous}.`;
 };
 
@@ -46,10 +50,10 @@ const MarkTooltip: FunctionComponent<{ mark: CountMark }> = ({ mark }) => (
     <div className="flex items-baseline gap-2">
       <Text as="span" variant="content-compact-bold">{applicableFindingsLabel(mark.count)}</Text>
       <Text as="span" variant="content-compact-medium" className={cn(LIFELINE_TONE_CLASS.bad[countDirection(mark.count - mark.previous)])}>
-        {formatSignedPoints(mark.count - mark.previous)}
+        {exactChange(mark)}
       </Text>
     </div>
-    <Text as="span" variant="content-compact" className="text-default-secondary">{previousCountLabel(mark.previous)}</Text>
+    <Text as="span" variant="content-compact" className="text-default-secondary">{previousCountLabel(formatNumber(mark.previous))}</Text>
   </>
 );
 
@@ -101,11 +105,11 @@ export const ApplicableFindingsLifeline: FunctionComponent<ApplicableFindingsLif
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex flex-col gap-1">
           <div className="flex items-baseline gap-3">
-            <Text as="span" variant="title-md" className="font-bold">{latest.count}</Text>
-            <Text as="span" variant="content-compact-medium" className={cn(changeTone)}>{formatSignedPoints(change)}</Text>
+            <Text as="span" variant="title-md" className="font-bold"><CompactCount value={latest.count} /></Text>
+            <Text as="span" variant="content-compact-medium" className={cn(changeTone)}><CompactCount value={change} signed /></Text>
           </div>
           <Text variant="content-compact" className="text-default-secondary">
-            <Trans>applicable findings · {oldestCount} on {oldestDate}</Trans>
+            <Trans>applicable findings · <CompactCount value={oldestCount} /> on {oldestDate}</Trans>
           </Text>
         </div>
         <PeriodSelect
@@ -124,7 +128,7 @@ export const ApplicableFindingsLifeline: FunctionComponent<ApplicableFindingsLif
           marks={lifeline.marks}
           active={active}
           onActiveChange={setActive}
-          ariaLabel={curveLabel(oldestCount, oldestDate, latest.count, latestDate)}
+          ariaLabel={curveLabel(formatNumber(oldestCount), oldestDate, formatNumber(latest.count), latestDate)}
           groupLabel={t`Applicable findings changes, use the arrow keys to move between them`}
           renderTooltip={(index) => <MarkTooltip mark={lifeline.marks[index]} />}
           announce={(index) => markAnnouncement(lifeline.marks[index])}

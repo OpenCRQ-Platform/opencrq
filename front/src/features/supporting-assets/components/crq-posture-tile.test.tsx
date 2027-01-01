@@ -61,6 +61,20 @@ const CAPPED: CrqPosture = {
   },
 };
 
+/** More than a thousand findings, in a band and in total. */
+const CROWDED: CrqPosture = {
+  score: 0,
+  worstFinding: { ...WEAK.worstFinding, name: 'CVE-2023-4966', exploitability: 98 },
+  countsByBand: { critical: 1333, high: 234, medium: 0, low: 0 },
+  composition: {
+    tail: [{ band: 'critical', count: 1333, pointsPerFinding: 0.07 }, { band: 'high', count: 234, pointsPerFinding: 0.02 }],
+    tailPoints: 97.99,
+    removedPoints: 195.99,
+    capped: true,
+    unrounded: 0,
+  },
+};
+
 const openDialog = (posture: CrqPosture): HTMLElement => {
   render(<I18nProvider i18n={i18n}><CrqPostureTile tenantId="t" posture={posture} /></I18nProvider>);
   fireEvent.click(screen.getByRole('button', { name: 'How the OpenCRQ Posture is computed' }));
@@ -105,6 +119,23 @@ describe('the OpenCRQ Posture explanation', () => {
     expect(text).toContain('5 applicable');
     expect(text).toContain('3 medium');
     expect(text).toContain('2 low');
+  });
+
+  it('draws the counts compact from a thousand, each with its exact figure on focus', async () => {
+    const dialog = openDialog(CROWDED);
+    expect(dialog.textContent).toContain('1.6K applicable1.3K critical234 high0 medium0 low');
+
+    for (const [compact, exact] of [['1.6K', '1,567'], ['1.3K', '1,333']]) {
+      for (const figure of screen.getAllByText(compact)) {
+        fireEvent.focus(figure);
+        expect((await screen.findByRole('tooltip')).textContent).toBe(exact);
+        fireEvent.blur(figure);
+      }
+    }
+  });
+
+  it('keeps the counts exact in the arithmetic, with separators', () => {
+    expect(openDialog(CROWDED).textContent).toContain('= 0.07 × 1,333 + 0.02 × 234 = 97.99');
   });
 
   it('replays the arithmetic without a ceiling line when the ceiling did not bite', () => {

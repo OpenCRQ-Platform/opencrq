@@ -30,6 +30,20 @@ describe('CompactCount', () => {
     expect(screen.queryByText('123,456,789')).toBeNull();
   });
 
+  it('carries the sign of a change, whatever its size', () => {
+    render(
+      <>
+        <CompactCount value={633} signed />
+        <CompactCount value={-1_633} signed />
+        <CompactCount value={0} signed />
+      </>,
+    );
+
+    expect(screen.getByText('+633').getAttribute('tabindex')).toBeNull();
+    expect(screen.getByText('−1.6K').getAttribute('tabindex')).toBe('0');
+    expect(screen.getByText('0')).toBeTruthy();
+  });
+
   it('writes the compact count as the application language does', () => {
     i18n.activate('fr');
     render(<CompactCount value={2_147_483_647} />);
