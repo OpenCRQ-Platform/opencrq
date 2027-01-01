@@ -19,7 +19,7 @@ export const CompactCount: FunctionComponent<{ value: number, className?: string
   return (
     <TooltipHintProvider>
       <TooltipHint hint={formatNumber(value)}>
-        <span tabIndex={0} className={cn(classes, 'cursor-default')}>{formatCompactCount(value)}</span>
+        <span tabIndex={0} className={cn(classes, 'cursor-default rounded-sm focus-visible:outline-none focus-visible:ring-2 ring-focus')}>{formatCompactCount(value)}</span>
       </TooltipHint>
     </TooltipHintProvider>
   );
