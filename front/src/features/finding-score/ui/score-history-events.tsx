@@ -1,6 +1,6 @@
 import type { ChipSeverity } from '@filigran/design-system';
 import { Chip, Text } from '@filigran/design-system';
-import { plural, t } from '@lingui/core/macro';
+import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import type { FunctionComponent, ReactNode } from 'react';
 import { useState } from 'react';
@@ -10,6 +10,7 @@ import type { ScoreEvent, ScoreEventKind } from '../score-history-utils';
 import { AuditLogTable, EVENT_DATE_WIDTH } from '../../../components/shared/audit-log-table';
 import { changePointsLabel } from '../../../components/shared/change-points-label';
 import { CutText } from '../../../components/shared/cut-text';
+import { EventCount } from '../../../components/shared/event-count';
 import { TooltipHintProvider } from '../../../components/shared/tooltip-hint';
 import { useTRPC } from '../../../lib';
 import { cn, formatDateMinute } from '../../../utils';
@@ -127,11 +128,7 @@ export const ScoreHistoryEvents: FunctionComponent<{ evidenceId: string }> = ({ 
         data={events}
         columns={columns}
         title={<Trans>Events</Trans>}
-        headerActions={(
-          <Text as="span" variant="content-compact" className="text-default-secondary">
-            {plural(events.length, { one: '# event', other: '# events' })}
-          </Text>
-        )}
+        headerActions={<EventCount count={events.length} />}
         fixedColumnWidths
       />
     </TooltipHintProvider>

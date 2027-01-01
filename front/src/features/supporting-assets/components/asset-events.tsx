@@ -1,6 +1,6 @@
 import type { ChipSeverity } from '@filigran/design-system';
 import { Chip, Icon, Text } from '@filigran/design-system';
-import { plural, t } from '@lingui/core/macro';
+import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import { explainAssetPosture, postureBandForScore, postureSeverityBand } from '@app/module/client';
 import { Link } from '@tanstack/react-router';
@@ -10,7 +10,7 @@ import { useQuery } from '@tanstack/react-query';
 import type { ColumnDefWithOptionsHeader } from '../../../components/ui/data-table-types';
 import type { PostureCause } from '../posture-lifeline-utils';
 import type { AssetEvent, FindingInCause, FindingInCauseRole, PostureEvent, PostureEventKind } from '../posture-events-utils';
-import { AuditLogTable, changePointsLabel, CutText, DisplayDrawer, EVENT_DATE_WIDTH, TooltipHintProvider } from '../../../components/shared';
+import { AuditLogTable, changePointsLabel, CutText, DisplayDrawer, EVENT_DATE_WIDTH, EventCount, TooltipHintProvider } from '../../../components/shared';
 import { useTRPC } from '../../../lib';
 import { cn, formatDateMinute } from '../../../utils';
 import { EMPTY_VALUE } from '../../../utils/empty-value';
@@ -238,11 +238,7 @@ export const AssetEvents: FunctionComponent<AssetEventsProps> = ({ tenantId, sup
           data={events}
           columns={columns}
           title={<Trans>Events</Trans>}
-          headerActions={(
-            <Text as="span" variant="content-compact" className="text-default-secondary">
-              {plural(events.length, { one: '# event', other: '# events' })}
-            </Text>
-          )}
+          headerActions={<EventCount count={events.length} />}
           onClickRow={(row) => setSelected(row.original)}
           fixedColumnWidths
         />
