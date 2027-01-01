@@ -2625,8 +2625,9 @@ msgstr "Tous les états"
 msgid "All statuses"
 msgstr "Tous les statuts"
 
+msgctxt "synchronization rule of a type of finding"
 msgid "All synchronized"
-msgstr "Tous synchronisés"
+msgstr "Synchronisation complète"
 
 msgid "All tactics"
 msgstr "Toutes les tactiques"
@@ -8977,6 +8978,9 @@ msgstr "Aucune localisation ciblée."
 msgid "No logs available"
 msgstr "Aucun journal disponible"
 
+msgid "No longer applies"
+msgstr "Ne s'applique plus"
+
 msgid "No longer reported"
 msgstr "Plus signalé"
 
@@ -9646,6 +9650,10 @@ msgstr "Non déclaré"
 
 msgid "Not synchronized"
 msgstr "Non synchronisé"
+
+msgctxt "synchronization rule of a type of finding"
+msgid "Not synchronized"
+msgstr "Aucune synchronisation"
 
 msgid "Not testable by OpenAEV"
 msgstr "Non testable par OpenAEV"
@@ -11501,9 +11509,6 @@ msgstr "résistance"
 
 msgid "Resistance, what is left"
 msgstr "Résistance, ce qui reste"
-
-msgid "Resolved"
-msgstr "Résolu"
 
 msgctxt "XTM One CTEM case state"
 msgid "Resolved"

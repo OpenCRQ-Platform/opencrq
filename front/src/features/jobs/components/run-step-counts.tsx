@@ -34,12 +34,23 @@ const stepTitle = (counts: StepCounts): string => {
   return step;
 };
 
-const entityLabels = (entity: StepCounts['entity']) => (entity === 'assets'
-  ? { read: t`Assets read`, written: t`Assets written`, created: t`Assets created`, removed: t`Assets removed`, skipped: t`Assets skipped` }
-  : { read: t`Findings read`, written: t`Findings written`, created: t`Findings created`, removed: t`Findings removed`, skipped: t`Findings skipped` });
+const entityLabels = (entity: StepCounts['entity']) => ({
+  ...(entity === 'assets'
+    ? { read: t`Assets read`, written: t`Assets written`, created: t`Assets created`, removed: t`Assets removed`, skipped: t`Assets skipped` }
+    : { read: t`Findings read`, written: t`Findings written`, created: t`Findings created`, removed: t`Findings removed`, skipped: t`Findings skipped` }),
+  leftOut: t`Findings left out`,
+});
 
+const COUNT_KEYS = ['read', 'written', 'created', 'removed', 'skipped', 'leftOut'] as const;
+
+/** The counts at least one row of the step knows: they are the columns every row of that step shares. */
+const knownCounts = (stepCounts: Array<StepCounts>, step: StepCounts['step']) => COUNT_KEYS.filter(
+  (key) => stepCounts.some((counts) => counts.step === step && counts[key] !== null),
+);
+
+/** An unknown count keeps its cell empty, so the counts after it stay under their own title. */
 const Count: FunctionComponent<{ title: string, value: number | null }> = ({ title, value }) => (value === null
-  ? null
+  ? <div aria-hidden="true" />
   : (
     <CardField title={title}>
       <RunCount value={value} />
@@ -53,8 +64,9 @@ const Count: FunctionComponent<{ title: string, value: number | null }> = ({ tit
  * Laid out on the columns of the run row's grid (a subgrid starting at `firstRow`): the step title takes a
  * row of its own, then the counts fill the row under it from the first column (read, written, created,
  * removed, skipped, left out under Name, Status, Operations, Total and the last column), so the 4 or 5
- * counts of a step never wrap and each count keeps its column from one run to the next. A count the step
- * does not know (created, which a bulk upsert cannot tell from updated) is not drawn.
+ * counts of a step never wrap and each count keeps its column from one run to the next. A count no row of
+ * the step knows (created, which a bulk upsert cannot tell from updated) takes no column. One that only
+ * some rows know (removed, counted for all findings but not per type) leaves an empty cell in the others.
  */
 export const RunStepCounts: FunctionComponent<{ stepCounts: Array<StepCounts>, firstRow: number }> = ({ stepCounts, firstRow }) => {
   if (stepCounts.length === 0) {
@@ -68,12 +80,7 @@ export const RunStepCounts: FunctionComponent<{ stepCounts: Array<StepCounts>, f
           <div key={`${counts.step}:${counts.entity}`} className="col-span-full grid grid-cols-subgrid items-start gap-y-4">
             <Text variant="content-compact-bold" className="col-span-full" data-testid="run-step-title">{stepTitle(counts)}</Text>
             <div className="col-span-full grid grid-cols-subgrid items-start gap-y-4" data-testid="run-step-count-row">
-              <Count title={labels.read} value={counts.read} />
-              <Count title={labels.written} value={counts.written} />
-              <Count title={labels.created} value={counts.created} />
-              <Count title={labels.removed} value={counts.removed} />
-              <Count title={labels.skipped} value={counts.skipped} />
-              <Count title={t`Findings left out`} value={counts.leftOut} />
+              {knownCounts(stepCounts, counts.step).map((key) => <Count key={key} title={labels[key]} value={counts[key]} />)}
             </div>
           </div>
         );

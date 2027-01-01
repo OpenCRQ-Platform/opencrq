@@ -74,8 +74,23 @@ describe('AssetEvents', () => {
     expect(drawer.textContent).toContain('Set by CVE-2026-0003, the worst of 2 applicable findings.');
     expect(within(drawer).getByRole('link', { name: 'CVE-2026-0002' }).getAttribute('href')).toBe('/findings/2');
     expect(within(drawer).getByRole('link', { name: 'CVE-2026-0003' }).getAttribute('href')).toBe('/findings/3');
-    expect(within(drawer).getByText('Resolved')).toBeTruthy();
+    expect(within(drawer).getByText('No longer applies')).toBeTruthy();
     expect(within(drawer).getByText('New worst')).toBeTruthy();
+  });
+
+  it('should say in the drawer of a lost posture what its row says: the finding no longer applies', async () => {
+    renderWith([
+      { at: daysAgo(20), score: 56, cause: cause('1', 44, { kind: 'first' }) },
+      { at: daysAgo(10), score: null, cause: null },
+    ]);
+
+    expect(await screen.findByText('No applicable finding left: CVE-2026-0001 no longer applies.')).toBeTruthy();
+    fireEvent.click(screen.getByText('Posture lost.'));
+    const drawer = screen.getByRole('dialog');
+
+    expect(within(drawer).getByRole('link', { name: 'CVE-2026-0001' })).toBeTruthy();
+    expect(within(drawer).getByText('No longer applies')).toBeTruthy();
+    expect(within(drawer).queryByText('Resolved')).toBeNull();
   });
 
   it('should open a first posture with no before', async () => {

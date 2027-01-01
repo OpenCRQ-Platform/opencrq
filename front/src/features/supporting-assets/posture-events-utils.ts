@@ -17,7 +17,8 @@ export interface PostureEvent {
 
 export type AssetEvent = PostureEvent;
 
-export type FindingInCauseRole = 'resolved' | 'newWorst' | 'worst';
+/** `noLongerApplies` covers every way a finding leaves the posture: fixed, dismissed or left out by a synchronization rule. */
+export type FindingInCauseRole = 'noLongerApplies' | 'newWorst' | 'worst';
 
 export interface FindingInCause {
   role: FindingInCauseRole,
@@ -85,7 +86,7 @@ const leftFinding = (event: PostureEvent): FindingInCause | null => {
   if (before === null || before === undefined || before.worstFinding === null) {
     return null;
   }
-  return { role: 'resolved', ...before.worstFinding, exploitability: before.worstExploitability, from: null };
+  return { role: 'noLongerApplies', ...before.worstFinding, exploitability: before.worstExploitability, from: null };
 };
 
 /**

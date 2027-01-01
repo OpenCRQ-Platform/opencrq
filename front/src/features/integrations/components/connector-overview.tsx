@@ -11,6 +11,7 @@ import { EmptyValue } from '../../../components/ui/empty-value';
 import { useCopyToClipboard } from '../../../hooks';
 import { useTRPC } from '../../../lib';
 import { formatDate, formatDateTime, formatDurationMs, msBetween } from '../../../utils';
+import { RunCount } from '../../jobs/components/run-count';
 import { runStatusLabel } from '../../jobs/run-vocabulary';
 import {
   connectorDomainLabel,
@@ -210,7 +211,7 @@ const InventoryFields: FunctionComponent<{ inventory: NonNullable<ConnectorDetai
   );
 };
 
-const DetailsPanel: FunctionComponent<{ connector: ConnectorDetail }> = ({ connector }) => {
+export const DetailsPanel: FunctionComponent<{ connector: ConnectorDetail }> = ({ connector }) => {
   const { lastRun } = connector;
   const lastRunAt = lastRun?.finishedAt ?? connector.lastReportedAt;
   return (
@@ -223,7 +224,9 @@ const DetailsPanel: FunctionComponent<{ connector: ConnectorDetail }> = ({ conne
       />
       <InfoField title={t`Status`} value={lastRun === null ? null : runStatusLabel(lastRun.status)} />
       <InfoField title={t`Duration`} value={formatDurationMs(msBetween(lastRun?.startedAt ?? null, lastRun?.finishedAt ?? null))} />
-      <InfoField title={t`Processed`} value={lastRun === null ? null : String(lastRun.processedTotal)} />
+      <CardField title={t`Processed`}>
+        {lastRun === null ? <EmptyValue /> : <RunCount value={lastRun.processedTotal} />}
+      </CardField>
       {connector.inventory !== null && <InventoryFields inventory={connector.inventory} />}
     </SectionCard>
   );
