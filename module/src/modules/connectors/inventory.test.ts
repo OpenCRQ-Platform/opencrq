@@ -26,7 +26,7 @@ describe('connector inventory', () => {
   // A transcription slip changes production behaviour on a path no screen renders.
   it('keeps the job wiring the queue was already receiving', () => {
     expect(CONNECTOR_INVENTORY.first).toMatchObject({ jobKind: 'cve-epss-sync', idempotencyPrefix: 'first-sync', maxAttempts: 3 });
-    expect(CONNECTOR_INVENTORY.nist).toMatchObject({ jobKind: 'cve-cvss-sync', idempotencyPrefix: 'nist-sync', maxRuntimeMs: 30 * 60 * 1000, maxAttempts: 5 });
+    expect(CONNECTOR_INVENTORY.nist).toMatchObject({ jobKind: 'cve-cvss-sync', idempotencyPrefix: 'nist-sync', maxRuntimeMs: 30 * 60 * 1000, maxAttempts: 16 });
     expect(CONNECTOR_INVENTORY.cisa).toMatchObject({ jobKind: 'cve-kev-sync', idempotencyPrefix: 'cisa-sync', maxAttempts: 3 });
     expect(CONNECTOR_INVENTORY.microsoft_graph).toMatchObject({ jobKind: 'microsoft-graph-sync', idempotencyPrefix: 'graph-sync', maxRuntimeMs: 30 * 60 * 1000, maxAttempts: 3 });
     expect(CONNECTOR_INVENTORY.openaev).toMatchObject({ jobKind: 'openaev-findings-sync', idempotencyPrefix: 'openaev-sync', maxRuntimeMs: 30 * 60 * 1000, maxAttempts: 3 });

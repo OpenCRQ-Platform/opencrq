@@ -13,6 +13,9 @@ export interface JobRegistrationOptions {
   serialized?: boolean,
   /** A kind this one shares its per-tenant slot with: a run of either waits while the other runs. */
   serializedWith?: string,
+  /** A saved state that moved starts the count of attempts again, for a long pass over a source that
+   * fails now and then. Only for a state that always moves forward, or the run might never end. */
+  restartAttemptsOnProgress?: boolean,
 }
 
 export interface JobRegistration {

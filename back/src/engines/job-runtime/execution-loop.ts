@@ -1,5 +1,5 @@
 import type { ClaimedJob, DeferOutcome, DeferralPolicy, DrizzleDB, EnqueueJobOptions, EnqueueJobResult, FailureOutcome, JobRunResult, ProgressUpdate, RecordSuccessResult, ReleaseOutcome, StatementRecorder } from '@app/module';
-import { computeRetryDelayMs, InputsNotReadyError, isErrorRetryable, JOB_LEASE_MS, LeaseLostError, TimeoutError } from '@app/module';
+import { computeRetryDelayMs, InputsNotReadyError, isErrorRetryable, JOB_LEASE_MS, LeaseLostError, retryDelayFor, TimeoutError } from '@app/module';
 import type { HandlerRegistry } from './handler-registry';
 import { runInExecutionScope } from '../../utils/execution-scope';
 import { endLogScope } from '../../utils/log-capture';
@@ -37,7 +37,7 @@ export interface ExecutionJobsService {
   deferRun: (jobId: string, workerId: string, policy: DeferralPolicy) => Promise<DeferOutcome>,
   isAbortRequested: (jobId: string) => Promise<boolean>,
   updateProgress: (jobId: string, workerId: string, progress: ProgressUpdate) => Promise<void>,
-  saveStateSnapshot: (jobId: string, workerId: string, state: Record<string, unknown>) => Promise<void>,
+  saveStateSnapshot: (jobId: string, workerId: string, state: Record<string, unknown>, options?: { restartAttempts?: boolean }) => Promise<void>,
 }
 
 export interface ExecuteJobOptions {
@@ -191,6 +191,7 @@ const runJob = async (opts: ExecuteJobOptions, settlement: HandlerSettlement): P
       .catch(() => { /* non-fatal; next tick retries */ });
   }, abortPollIntervalMs);
 
+  const restartAttempts = opts.handlerRegistry.getOptions(job.kind)?.restartAttemptsOnProgress === true;
   let terminal = false;
   try {
     const ctx = createJobContext({
@@ -204,7 +205,7 @@ const runJob = async (opts: ExecuteJobOptions, settlement: HandlerSettlement): P
       signal: abortController.signal,
       deps: {
         updateProgress: (jobId, progress) => jobsService.updateProgress(jobId, workerId, progress),
-        saveStateSnapshot: (jobId, state) => jobsService.saveStateSnapshot(jobId, workerId, state),
+        saveStateSnapshot: (jobId, state) => jobsService.saveStateSnapshot(jobId, workerId, state, { restartAttempts }),
       },
       runDb: opts.runDb,
       observation: opts.observation,
@@ -340,7 +341,7 @@ const recordOutcome = async (opts: ExecuteJobOptions, outcome: RaceOutcome, hand
     workerId,
     { message, stack },
     retryable,
-    computeRetryDelayMs,
+    retryDelayFor(err),
     handlerStillRunning,
   );
   if (result.outcome === 'lost-race') {

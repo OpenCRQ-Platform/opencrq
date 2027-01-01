@@ -1030,9 +1030,20 @@ export const jobsRepository = defineRepository({
     return rows.map((r) => ({ id: r.id }));
   },
 
-  saveStateSnapshot: async ({ db }, jobId: string, workerId: string, state: Record<string, unknown>): Promise<ReadonlyArray<{ id: string }>> => {
+  /**
+   * `restartAttempts` counts the attempts again from this one when the state differs from the stored
+   * one, so `max_attempts` bounds the failures in a row that moved nothing rather than those of the
+   * whole run. Decided on the stored row, so it also holds across a release and a lapsed lease.
+   */
+  saveStateSnapshot: async ({ db }, jobId: string, workerId: string, state: Record<string, unknown>, restartAttempts = false): Promise<ReadonlyArray<{ id: string }>> => {
     const rows = await db.update(jobs)
-      .set({ stateSnapshot: state })
+      .set({
+        stateSnapshot: state,
+        ...(restartAttempts
+          // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion -- Drizzle: SQL expression for a numeric column
+          ? { attempt: sql`CASE WHEN state_snapshot IS DISTINCT FROM ${JSON.stringify(state)}::jsonb THEN 1 ELSE attempt END` as unknown as number }
+          : {}),
+      })
       .where(and(eq(jobs.id, jobId), eq(jobs.status, 'running'), eq(jobs.claimedBy, workerId)))
       .returning();
     return rows.map((r) => ({ id: r.id }));
