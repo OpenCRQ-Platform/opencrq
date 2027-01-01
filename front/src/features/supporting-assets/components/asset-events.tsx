@@ -147,14 +147,14 @@ const PostureSide: FunctionComponent<PostureSideProps> = ({ label, score, cause 
 
 /** On the design-system chip: its fill and hairline in the tone's own colour. */
 const ROLE_SEVERITY: Record<FindingInCauseRole, ChipSeverity> = {
-  resolved: 'low',
+  noLongerApplies: 'neutral',
   newWorst: 'high',
   worst: 'neutral',
 };
 
 const roleLabel = (role: FindingInCauseRole): string => {
   const labels: Record<FindingInCauseRole, string> = {
-    resolved: t`Resolved`,
+    noLongerApplies: t`No longer applies`,
     newWorst: t`New worst`,
     worst: t`Worst`,
   };

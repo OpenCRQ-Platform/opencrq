@@ -65,14 +65,14 @@ describe('postureEventPoints', () => {
 });
 
 describe('findingsInCause', () => {
-  it('should name the finding that left as resolved and the new worst one', () => {
+  it('should name the finding that no longer applies and the new worst one', () => {
     const [event] = buildPostureEvents([
       line(daysAgo(20), 61, cause('a', 38, null)),
       line(daysAgo(10), 64, cause('b', 35, { kind: 'resolved', resolvedName: 'CVE-a' })),
     ], NOW);
 
     expect(findingsInCause(event)).toEqual([
-      { role: 'resolved', evidenceId: 'a', name: 'CVE-a', exploitability: 38, from: null },
+      { role: 'noLongerApplies', evidenceId: 'a', name: 'CVE-a', exploitability: 38, from: null },
       { role: 'newWorst', evidenceId: 'b', name: 'CVE-b', exploitability: 35, from: null },
     ]);
   });
@@ -95,10 +95,10 @@ describe('findingsInCause', () => {
     expect(findingsInCause(event).map((finding) => [finding.role, finding.evidenceId])).toEqual([['newWorst', 'b']]);
   });
 
-  it('should name the previous worst finding as resolved on a lost posture', () => {
+  it('should name the previous worst finding as no longer applying on a lost posture', () => {
     const [event] = buildPostureEvents([line(daysAgo(20), 52, cause('a', 48, null)), line(daysAgo(10), null)], NOW);
 
-    expect(findingsInCause(event).map((finding) => [finding.role, finding.evidenceId])).toEqual([['resolved', 'a']]);
+    expect(findingsInCause(event).map((finding) => [finding.role, finding.evidenceId])).toEqual([['noLongerApplies', 'a']]);
   });
 
   it('should name nothing for a line journaled before its cause was, or whose worst finding is gone', () => {

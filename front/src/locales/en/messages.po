@@ -2625,6 +2625,7 @@ msgstr "All states"
 msgid "All statuses"
 msgstr "All statuses"
 
+msgctxt "synchronization rule of a type of finding"
 msgid "All synchronized"
 msgstr "All synchronized"
 
@@ -8977,6 +8978,9 @@ msgstr "No location targeted."
 msgid "No logs available"
 msgstr "No logs available"
 
+msgid "No longer applies"
+msgstr "No longer applies"
+
 msgid "No longer reported"
 msgstr "No longer reported"
 
@@ -9644,6 +9648,10 @@ msgstr "Not specified"
 msgid "Not stated"
 msgstr "Not stated"
 
+msgid "Not synchronized"
+msgstr "Not synchronized"
+
+msgctxt "synchronization rule of a type of finding"
 msgid "Not synchronized"
 msgstr "Not synchronized"
 
@@ -11501,9 +11509,6 @@ msgstr "resistance"
 
 msgid "Resistance, what is left"
 msgstr "Resistance, what is left"
-
-msgid "Resolved"
-msgstr "Resolved"
 
 msgctxt "XTM One CTEM case state"
 msgid "Resolved"

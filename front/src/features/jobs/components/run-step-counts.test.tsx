@@ -77,4 +77,23 @@ describe('RunStepCounts', () => {
     expect(row.className).not.toContain('col-start-2');
     expect(row.children).toHaveLength(5);
   });
+
+  it('keeps each count of a type under the same count of the total when the type does not know what was removed', () => {
+    render(
+      <RunStepCounts
+        firstRow={3}
+        stepCounts={[
+          { step: 'inventory', entity: 'assets', mode: 'full', read: 31, written: 12, created: 1, removed: 0, skipped: 19, leftOut: null },
+          { step: 'observations', entity: 'findings', mode: 'full', read: 25, written: 12, created: null, removed: 3, skipped: 6, leftOut: 7 },
+          { step: 'observations', entity: 'cves', mode: 'full', read: 18, written: 9, created: null, removed: null, skipped: 4, leftOut: 5 },
+        ]}
+      />,
+    );
+
+    const columnsOf = (row: HTMLElement) => [...row.children].map((cell) => cell.textContent.replace(/\d+$/, ''));
+    const [assets, total, cves] = screen.getAllByTestId('run-step-count-row').map(columnsOf);
+    expect(assets).toEqual(['Assets read', 'Assets written', 'Assets created', 'Assets removed', 'Assets skipped']);
+    expect(total).toEqual(['Findings read', 'Findings written', 'Findings removed', 'Findings skipped', 'Findings left out']);
+    expect(cves).toEqual(['Findings read', 'Findings written', '', 'Findings skipped', 'Findings left out']);
+  });
 });
