@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { deriveConnectorState, deriveStreamConnection, deriveStreamConnectorState } from './status';
+import { deriveConnectorState, deriveStreamConnection, deriveStreamConnectorState, isRetryOverdue } from './status';
 
 const jobBacked = (overrides: Partial<Parameters<typeof deriveConnectorState>[0]> = {}) => ({
   platformConfigured: true,
   tenantConfigured: true,
   enabled: true,
   hasActiveRun: false,
+  retryOverdue: false,
   lastTerminalRunStatus: 'succeeded' as const,
   ...overrides,
 });
@@ -55,6 +56,11 @@ describe('deriveConnectorState', () => {
     expect(deriveConnectorState(jobBacked({ hasActiveRun: true, lastTerminalRunStatus: null }))).toBe('syncing');
   });
 
+  it('reads syncing while a run waits to retry, failing once the retry is overdue', () => {
+    expect(deriveConnectorState(jobBacked({ hasActiveRun: true, retryOverdue: false, lastTerminalRunStatus: 'dlq' }))).toBe('syncing');
+    expect(deriveConnectorState(jobBacked({ hasActiveRun: true, retryOverdue: true }))).toBe('failing');
+  });
+
   it('reads never synced once configured and nothing has ever finished', () => {
     expect(deriveConnectorState(jobBacked({ lastTerminalRunStatus: null }))).toBe('never_synced');
   });
@@ -73,6 +79,29 @@ describe('deriveConnectorState', () => {
 
   it('reads failing on a dlq run even when an earlier run had succeeded', () => {
     expect(deriveConnectorState(jobBacked({ lastTerminalRunStatus: 'dlq', hasActiveRun: false }))).toBe('failing');
+  });
+});
+
+describe('isRetryOverdue', () => {
+  const DAILY_AT_0600 = { cadence: 'daily', atMinute: 6 * 60, weekday: null, timeZone: 'UTC' } as const;
+  const MANUAL = { cadence: 'manual', atMinute: null, weekday: null, timeZone: null } as const;
+  const waiting = { status: 'queued', attempt: 3, enqueuedAt: new Date('2030-03-04T06:00:20Z') } as const;
+  const BEFORE_NEXT_SLOT = Date.parse('2030-03-05T05:59:00Z');
+  const PAST_NEXT_SLOT = Date.parse('2030-03-05T06:00:00Z');
+
+  it('turns true once a slot of the schedule came due since the run was booked', () => {
+    expect(isRetryOverdue(waiting, DAILY_AT_0600, BEFORE_NEXT_SLOT)).toBe(false);
+    expect(isRetryOverdue(waiting, DAILY_AT_0600, PAST_NEXT_SLOT)).toBe(true);
+  });
+
+  it('reads only a run waiting to retry', () => {
+    expect(isRetryOverdue(null, DAILY_AT_0600, PAST_NEXT_SLOT)).toBe(false);
+    expect(isRetryOverdue({ ...waiting, attempt: 0 }, DAILY_AT_0600, PAST_NEXT_SLOT)).toBe(false);
+    expect(isRetryOverdue({ ...waiting, status: 'running' }, DAILY_AT_0600, PAST_NEXT_SLOT)).toBe(false);
+  });
+
+  it('never turns true on a manual schedule, which sets no age on the data', () => {
+    expect(isRetryOverdue(waiting, MANUAL, PAST_NEXT_SLOT)).toBe(false);
   });
 });
 

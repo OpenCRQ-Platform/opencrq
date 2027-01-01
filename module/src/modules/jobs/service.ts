@@ -810,9 +810,15 @@ export const jobsService = defineService(
     }
   },
 
-  saveStateSnapshot: async ({ eventOrigin, repo }, jobId: string, workerId: string, state: Record<string, unknown>): Promise<void> => {
+  saveStateSnapshot: async (
+    { eventOrigin, repo },
+    jobId: string,
+    workerId: string,
+    state: Record<string, unknown>,
+    options?: { restartAttempts?: boolean },
+  ): Promise<void> => {
     requireSystemOrigin(eventOrigin, 'saveStateSnapshot');
-    const rows = await repo.saveStateSnapshot(jobId, workerId, state);
+    const rows = await repo.saveStateSnapshot(jobId, workerId, state, options?.restartAttempts);
     if (rows.length === 0) {
       throw new LeaseLostError('Lease lost during saveStateSnapshot', { jobId, workerId });
     }

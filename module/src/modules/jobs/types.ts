@@ -390,6 +390,22 @@ export class InputsNotReadyError extends NonRetryableError {
   override readonly name: string = 'InputsNotReadyError';
 }
 
+/**
+ * A third-party API is slow, rate-limiting or down. Retryable, on waits counted in minutes rather
+ * than the seconds of any other failure: see `upstreamRetryDelayMs`.
+ */
+export class UpstreamUnavailableError extends StructuredError {
+  override readonly name: string = 'UpstreamUnavailableError';
+
+  /** How long the API itself asked to be left alone, when it said so. */
+  public readonly retryAfterMs?: number;
+
+  constructor(message: string, options?: { cause?: unknown, retryAfterMs?: number }) {
+    super(message, { data: {}, cause: options?.cause });
+    this.retryAfterMs = options?.retryAfterMs;
+  }
+}
+
 export const isErrorRetryable = (err: unknown): boolean => {
   if (err instanceof NonRetryableError) {
     return false;

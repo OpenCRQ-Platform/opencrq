@@ -1,4 +1,7 @@
+import type { Schedule } from '../job-schedules/cadence';
 import type { TerminalRunStatus } from '../jobs/schema';
+import type { RunSnapshot } from '../jobs/types';
+import { nextOccurrence } from '../job-schedules/cadence';
 
 export const CONNECTOR_STATES = [
   'unavailable',
@@ -16,6 +19,8 @@ interface ConnectorStateInput {
   /** False only for a connector with a switch, switched off. */
   enabled: boolean,
   hasActiveRun: boolean,
+  /** See `isRetryOverdue`. */
+  retryOverdue: boolean,
   /** Null when no run has ever stopped, which is what `never_synced` reads. */
   lastTerminalRunStatus: TerminalRunStatus | null,
 }
@@ -42,8 +47,25 @@ const configurationState = (
 };
 
 /**
+ * Whether the run in flight is waiting to retry after a failure and a slot of the schedule came due
+ * since it was booked: the connector's data is then older than its schedule allows.
+ */
+export const isRetryOverdue = (
+  activeRun: Pick<RunSnapshot, 'status' | 'attempt' | 'enqueuedAt'> | null,
+  schedule: Schedule,
+  nowMs: number,
+): boolean => {
+  if (activeRun?.status !== 'queued' || activeRun.attempt === 0) {
+    return false;
+  }
+  const nextSlot = nextOccurrence(schedule, activeRun.enqueuedAt.getTime());
+  return nextSlot !== null && nextSlot.getTime() <= nowMs;
+};
+
+/**
  * The state of a connector backed by the job queue. Conditions are ordered and the first match wins,
  * which is what puts `never_synced` below `syncing`: a first run still in flight reads `syncing`.
+ * So does a run waiting to retry, until the retry is overdue.
  *
  * A cancelled run reads `healthy`: the move after a deliberate cancellation is the one that follows a
  * success, so it must not raise the chip that means failure. A connector switched off stands where
@@ -54,6 +76,7 @@ export const deriveConnectorState = ({
   tenantConfigured,
   enabled,
   hasActiveRun,
+  retryOverdue,
   lastTerminalRunStatus,
 }: ConnectorStateInput): ConnectorState => {
   const configuration = configurationState(platformConfigured, tenantConfigured);
@@ -64,7 +87,7 @@ export const deriveConnectorState = ({
     return 'never_synced';
   }
   if (hasActiveRun) {
-    return 'syncing';
+    return retryOverdue ? 'failing' : 'syncing';
   }
   if (lastTerminalRunStatus === null) {
     return 'never_synced';

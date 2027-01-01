@@ -5,8 +5,11 @@ import {
   DEFAULT_RETRY_POLICY,
   deferralDelayMs,
   deferralPolicyFor,
+  retryDelayFor,
+  UPSTREAM_RETRY_AFTER_CAP_MS,
+  upstreamRetryDelayMs,
 } from './retry-policy';
-import { isErrorRetryable, NonRetryableError, TimeoutError } from './types';
+import { isErrorRetryable, NonRetryableError, TimeoutError, UpstreamUnavailableError } from './types';
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -54,6 +57,44 @@ describe('computeRetryDelayMs', () => {
   });
 });
 
+const MINUTE_MS = 60_000;
+
+describe('upstreamRetryDelayMs', () => {
+  it.each([[1, 1], [2, 5], [3, 15], [4, 30], [5, 60], [15, 60]])('waits after failure %i in a row for %i minutes', (attempt, minutes) => {
+    vi.spyOn(Math, 'random').mockReturnValue(0);
+    expect(upstreamRetryDelayMs(attempt)).toBe(minutes * MINUTE_MS);
+  });
+
+  it('only ever lengthens the wait with its jitter', () => {
+    vi.spyOn(Math, 'random').mockReturnValue(1);
+    expect(upstreamRetryDelayMs(1)).toBeGreaterThan(MINUTE_MS);
+    expect(upstreamRetryDelayMs(1)).toBeLessThan(2 * MINUTE_MS);
+  });
+
+  it('honours a longer wait the API asks for, and never goes under its own for a shorter one', () => {
+    vi.spyOn(Math, 'random').mockReturnValue(0);
+    expect(upstreamRetryDelayMs(1, 20 * MINUTE_MS)).toBe(20 * MINUTE_MS);
+    expect(upstreamRetryDelayMs(1, 2_000)).toBe(MINUTE_MS);
+  });
+
+  it('cuts a wait asked for in days', () => {
+    vi.spyOn(Math, 'random').mockReturnValue(0);
+    expect(upstreamRetryDelayMs(1, 10 * 24 * 60 * MINUTE_MS)).toBe(UPSTREAM_RETRY_AFTER_CAP_MS);
+  });
+});
+
+describe('retryDelayFor', () => {
+  it('waits minutes on an unavailable API, and the default seconds on any other failure', () => {
+    vi.spyOn(Math, 'random').mockReturnValue(0.5);
+    expect(retryDelayFor(new UpstreamUnavailableError('503'))(2)).toBeGreaterThanOrEqual(5 * MINUTE_MS);
+    expect(retryDelayFor(new UpstreamUnavailableError('429', { retryAfterMs: 20 * MINUTE_MS }))(1)).toBeGreaterThanOrEqual(20 * MINUTE_MS);
+    for (const attempt of [1, 2, 3, 4]) {
+      expect(retryDelayFor(new Error('boom'))(attempt)).toBe(computeRetryDelayMs(attempt));
+      expect(retryDelayFor(new TimeoutError('too long'))(attempt)).toBe(computeRetryDelayMs(attempt));
+    }
+  });
+});
+
 describe('computeNextRunAfter', () => {
   it('returns a date strictly later than `now`', () => {
     const now = new Date('2026-01-01T00:00:00Z');
@@ -75,6 +116,10 @@ describe('isErrorRetryable', () => {
     expect(isErrorRetryable('string error')).toBe(true);
     expect(isErrorRetryable(null)).toBe(true);
     expect(isErrorRetryable(undefined)).toBe(true);
+  });
+
+  it('treats UpstreamUnavailableError as retryable', () => {
+    expect(isErrorRetryable(new UpstreamUnavailableError('503'))).toBe(true);
   });
 
   it('treats TimeoutError as retryable', () => {

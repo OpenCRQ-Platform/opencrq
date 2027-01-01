@@ -12,6 +12,7 @@ import {
   deriveStreamConnectorState,
   INTEGRATION_SOURCES,
   isInventoryDue,
+  isRetryOverdue,
   isValidTimeZone,
   isWellFormedSchedule,
   JOB_BACKED_CONNECTOR_KINDS,
@@ -24,7 +25,7 @@ import {
   STREAM_LOG_SCOPE_KIND,
   TERMINAL_JOB_STATUSES,
 } from '@app/module';
-import type { ConnectorSource, IntegrationSource } from '@app/module';
+import type { ConnectorInventoryEntry, ConnectorSource, IntegrationSource, JobScheduleRow, RunSnapshot } from '@app/module';
 import { TRPCError } from '@trpc/server';
 import { z } from 'zod';
 import type { ActivityHooks } from '../../../services/usage-telemetry';
@@ -195,6 +196,10 @@ const SetScheduleInput = z.object({
 const isIntegrationSource = (source: ConnectorSource): source is IntegrationSource =>
   (INTEGRATION_SOURCES as ReadonlyArray<string>).includes(source);
 
+const retryOverdueOf = (entry: ConnectorInventoryEntry, activeRun: RunSnapshot | null, savedSchedules: ReadonlyArray<JobScheduleRow>, nowMs: number): boolean =>
+  entry.jobKind !== null
+  && isRetryOverdue(activeRun, savedSchedules.find((row) => row.kind === entry.jobKind) ?? entry.defaultSchedule, nowMs);
+
 export const connectorsRouter = (
   procedure: TenantProcedure,
   telemetry: ActivityHooks = {},
@@ -287,6 +292,7 @@ export const connectorsRouter = (
             tenantConfigured: configuration.tenantConfigured,
             enabled: configuration.enabled,
             hasActiveRun: activeRun !== null,
+            retryOverdue: retryOverdueOf(entry, activeRun, savedSchedules, nowMs),
             lastTerminalRunStatus: terminalRunStatus(lastRun),
           });
 
@@ -316,11 +322,12 @@ export const connectorsRouter = (
       const entry = CONNECTOR_INVENTORY[input.source];
       const integrationSource = isIntegrationSource(input.source) ? input.source : null;
 
-      const [settings, openctiSettings, defaultThreats, summaries] = await Promise.all([
+      const [settings, openctiSettings, defaultThreats, summaries, savedSchedules] = await Promise.all([
         tenantId ? scoped.integrationSettings.getAllIntegrationSettings() : [],
         tenantId ? scoped.openctiConnector.getSettings(tenantId) : null,
         tenantId ? scoped.defaultThreats.getSettings(tenantId) : null,
         tenantId && entry.jobKind !== null ? scoped.jobs.getRunSummariesByKind(tenantId, [entry.jobKind]) : [],
+        tenantId && entry.jobKind !== null ? scoped.jobSchedules.getSchedules(tenantId) : [],
       ]);
 
       const configuration = resolveConnectorConfigurations(
@@ -359,6 +366,7 @@ export const connectorsRouter = (
           tenantConfigured: configuration.tenantConfigured,
           enabled: configuration.enabled,
           hasActiveRun: activeRun !== null,
+          retryOverdue: retryOverdueOf(entry, activeRun, savedSchedules, Date.now()),
           lastTerminalRunStatus: terminalRunStatus(lastRun),
         });
 

@@ -104,7 +104,9 @@ export const CONNECTOR_INVENTORY: Readonly<{
     jobKind: 'cve-cvss-sync',
     idempotencyPrefix: 'nist-sync',
     maxRuntimeMs: 30 * 60 * 1000,
-    maxAttempts: 5,
+    // Failures in a row with no progress. On the waits of `upstreamRetryDelayMs` they span about twelve
+    // hours, so a pass outlives an NVD outage and resumes the same day, short of the next daily slot.
+    maxAttempts: 16,
     runUnit: 'cves',
     // NVD rate-limits its API, and a walk of its whole catalogue outlasts an hour.
     defaultSchedule: DAILY_AT_0600_UTC,
