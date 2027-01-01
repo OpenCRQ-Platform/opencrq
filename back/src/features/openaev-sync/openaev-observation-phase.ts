@@ -177,6 +177,8 @@ export const syncObservationStreams = async (deps: ObservationPhaseDeps): Promis
   const assets = { map: deps.assetIdMap, inventoryRan: false };
   const counts: ObservationPhaseCounts = { read: 0, written: 0, skipped: 0, leftOut: 0, removed: 0, byType: emptyCountsByType() };
   const knownScanners = new Set<string>();
+  // Several observations can name one finding, on different pages: one the rules keep holds it.
+  const keptFindings = new Set<string>();
 
   // The inventory can return a partial map when it aborts, and a page written against it would
   // skip assets and still advance the cursor: the caller must not write once `signal` is aborted.
@@ -298,10 +300,15 @@ export const syncObservationStreams = async (deps: ObservationPhaseDeps): Promis
 
   // A type switched off is withdrawn whole before the streams are read, so only a condition is left to apply.
   const withdrawLeftOut = async (leftOut: ReadonlyArray<VulnerabilityObservation>, admitted: ReadonlyArray<VulnerabilityObservation>): Promise<void> => {
-    const kept = new Set(admitted.map((observation) => vulnerabilityTypeOf(observation)?.sourceFindingId));
+    for (const { findingType, sourceFindingId } of admitted.flatMap((observation) => vulnerabilityTypeOf(observation) ?? [])) {
+      // Without a condition nothing of the type is ever withdrawn here, so there is nothing to remember.
+      if (!rules.admits(findingType, { scanner: null })) {
+        keptFindings.add(sourceFindingId);
+      }
+    }
     for (const [findingType, findings] of Map.groupBy(leftOut.flatMap((observation) => vulnerabilityTypeOf(observation) ?? []), (finding) => finding.findingType)) {
       if (rules.isEnabled(findingType)) {
-        const sourceFindingIds = [...new Set(findings.map((finding) => finding.sourceFindingId))].filter((id) => !kept.has(id));
+        const sourceFindingIds = [...new Set(findings.map((finding) => finding.sourceFindingId))].filter((id) => !keptFindings.has(id));
         counts.removed += await leaveOutFindings(svc, connectorId, findingType, sourceFindingIds);
       }
     }

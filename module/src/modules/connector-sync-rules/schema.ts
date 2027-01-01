@@ -11,7 +11,7 @@ import { users } from '../users/schema';
 /** What a connector synchronizes of one type of finding. A type with no row is synchronized whole. */
 export const connectorSyncRules = pgTable('connector_sync_rules', {
   tenantId: uuid('tenant_id').notNull().references(() => tenants.id, { onDelete: 'cascade' }),
-  connectorId: uuid('connector_id').notNull().references(() => integrationSettings.id, { onDelete: 'cascade' }),
+  connectorId: uuid('connector_id').notNull(),
   findingType: text('finding_type').notNull().$type<SyncFindingType>(),
   enabled: boolean('enabled').notNull(),
   /** The only scanners whose findings are synchronized; null for every scanner. */
@@ -19,6 +19,11 @@ export const connectorSyncRules = pgTable('connector_sync_rules', {
   changedAt: timestamp('changed_at', { withTimezone: true, mode: 'date' }).notNull(),
 }, (table) => [
   primaryKey({ name: 'connector_sync_rules_pk', columns: [table.connectorId, table.findingType] }),
+  foreignKey({
+    name: 'connector_sync_rules_connector_fk',
+    columns: [table.connectorId, table.tenantId],
+    foreignColumns: [integrationSettings.id, integrationSettings.tenantId],
+  }).onDelete('cascade'),
 ]);
 
 defineSecurityPolicies(connectorSyncRules, tenantIsolationPolicy, manageSecurityWritePolicy);
@@ -39,8 +44,8 @@ export const connectorSyncRuleEvents = pgTable('connector_sync_rule_events', {
 }, (table) => [
   foreignKey({
     name: 'connector_sync_rule_events_connector_fk',
-    columns: [table.connectorId],
-    foreignColumns: [integrationSettings.id],
+    columns: [table.connectorId, table.tenantId],
+    foreignColumns: [integrationSettings.id, integrationSettings.tenantId],
   }).onDelete('cascade'),
   foreignKey({
     name: 'connector_sync_rule_events_service_account_fk',
@@ -56,11 +61,16 @@ defineSecurityPolicies(connectorSyncRuleEvents, tenantIsolationPolicy, manageSec
 /** The scanners a connector's source has named on a type of finding: what a rule can choose from. Written by the sync. */
 export const connectorSyncScanners = pgTable('connector_sync_scanners', {
   tenantId: uuid('tenant_id').notNull().references(() => tenants.id, { onDelete: 'cascade' }),
-  connectorId: uuid('connector_id').notNull().references(() => integrationSettings.id, { onDelete: 'cascade' }),
+  connectorId: uuid('connector_id').notNull(),
   findingType: text('finding_type').notNull().$type<SyncFindingType>(),
   scanner: text('scanner').notNull(),
 }, (table) => [
   primaryKey({ name: 'connector_sync_scanners_pk', columns: [table.connectorId, table.findingType, table.scanner] }),
+  foreignKey({
+    name: 'connector_sync_scanners_connector_fk',
+    columns: [table.connectorId, table.tenantId],
+    foreignColumns: [integrationSettings.id, integrationSettings.tenantId],
+  }).onDelete('cascade'),
 ]);
 
 defineSecurityPolicies(connectorSyncScanners, tenantIsolationPolicy);

@@ -8,6 +8,7 @@ import type { ObservationPhaseDeps, ObservationPhaseResult } from './openaev-obs
 import type { OpenaevSyncPayload, OpenaevSyncState } from './openaev-types';
 import type * as OpenaevApiClient from './openaev-api-client';
 import { NonRetryableError as RefusedError } from '@app/module';
+import { emptyCountsByType } from './openaev-sync-rules';
 import type * as Utils from '../../utils';
 
 const HOUR_MS = 60 * 60 * 1000;
@@ -39,6 +40,9 @@ const {
   mockListUnreportedAssets,
   mockPruneAssets,
   mockRetireConnectorSources,
+  mockGetRulesForSync,
+  mockLeaveOutConnectorEvidence,
+  mockTakeBackConnectorEvidence,
   mockWithOrigin,
   mockSyncMarkingDefinitions,
   mockCreateOpenaevClient,
@@ -60,6 +64,9 @@ const {
   const findCveScopePairsSince = vi.fn().mockResolvedValue([]);
   const findEvidenceScopePairsForConnector = vi.fn().mockResolvedValue([]);
   const retireConnectorSources = vi.fn().mockResolvedValue({ sources: 0, assets: 0 });
+  const getRulesForSync = vi.fn().mockResolvedValue([]);
+  const leaveOutConnectorEvidence = vi.fn().mockResolvedValue(0);
+  const takeBackConnectorEvidence = vi.fn().mockResolvedValue(undefined);
   const getConnectorId = vi.fn().mockResolvedValue('connector-id-abc');
   const getIntegrationSettings = vi.fn().mockResolvedValue({ lastReportedAt: null });
   const markSynced = vi.fn().mockResolvedValue(undefined);
@@ -106,7 +113,10 @@ const {
       findCveScopePairsSince,
       findEvidenceScopePairsForConnector,
       retireConnectorSources,
+      leaveOutConnectorEvidence,
+      takeBackConnectorEvidence,
     },
+    connectorSyncRules: { getRulesForSync },
     openaevConnector: {
       upsertAssets: upsertOpenaevAssets,
       deleteObservationsNotReportedSince,
@@ -148,6 +158,9 @@ const {
     mockListUnreportedAssets: listUnreportedAssets,
     mockPruneAssets: pruneAssets,
     mockRetireConnectorSources: retireConnectorSources,
+    mockGetRulesForSync: getRulesForSync,
+    mockLeaveOutConnectorEvidence: leaveOutConnectorEvidence,
+    mockTakeBackConnectorEvidence: takeBackConnectorEvidence,
     mockWithOrigin: withOrigin,
     mockSyncMarkingDefinitions: syncMarkingDefinitions,
     mockCreateOpenaevClient: createOpenaevClient,
@@ -327,7 +340,7 @@ const reconcileFrom = new Date('2026-10-06T08:00:00.000Z');
 const noFullWalk: ObservationPhaseResult = {
   attack: { fullWalk: null, walked: false, reconcileFrom },
   vulnerability: { fullWalk: null, walked: false, reconcileFrom },
-  counts: { read: 0, written: 0, skipped: 0 },
+  counts: { read: 0, written: 0, skipped: 0, leftOut: 0, removed: 0, byType: emptyCountsByType() },
 };
 
 /** What the phase mock answers unless a test says otherwise: nothing read. */
@@ -386,7 +399,7 @@ describe('openaevSyncHandler', () => {
     mockCreateOpenaevLegacyClient.mockReturnValue({ probeSnapshotExport: mockProbeSnapshotExport });
     mockProbeSnapshotExport.mockResolvedValue('available');
     mockRunLegacySync.mockResolvedValue(undefined);
-    mockSyncTlsPqcChecks.mockResolvedValue({ written: 0, assets: 0 });
+    mockSyncTlsPqcChecks.mockResolvedValue({ written: 0, leftOut: 0, assets: 0 });
     mockGetReportedOverviewFields.mockResolvedValue(new Map());
     mockRetireAttackEvidence.mockResolvedValue(0);
     mockRetireCveEvidence.mockResolvedValue(0);
@@ -459,7 +472,7 @@ describe('openaevSyncHandler', () => {
   });
 
   it('records the step counts on the run: the inventory\'s assets, and the findings the phase read, wrote, skipped and retired', async () => {
-    mockSyncObservationStreams.mockResolvedValueOnce({ ...noFullWalk, counts: { read: 7, written: 4, skipped: 3 } });
+    mockSyncObservationStreams.mockResolvedValueOnce({ ...noFullWalk, counts: { ...noFullWalk.counts, read: 7, written: 4, skipped: 3 } });
     mockRetireCveEvidence.mockResolvedValue(2);
 
     await openaevSyncHandler(makeCtx());
@@ -477,7 +490,28 @@ describe('openaevSyncHandler', () => {
       written: 4,
       skipped: 3,
       removed: 2,
+      leftOut: 0,
     });
+  });
+
+  it('withdraws the types switched off, hands the checks back, and records what each type read', async () => {
+    const changedAt = new Date('2026-10-01T00:00:00.000Z');
+    mockGetRulesForSync.mockResolvedValueOnce([{ findingType: 'cve', enabled: false, scanners: null, changedAt }]);
+    mockLeaveOutConnectorEvidence.mockResolvedValueOnce(5);
+    const byType = { ...emptyCountsByType(), cve: { read: 3, written: 0, skipped: 0, leftOut: 3 } };
+    mockSyncObservationStreams.mockResolvedValueOnce({ ...noFullWalk, counts: { read: 3, written: 0, skipped: 0, leftOut: 3, removed: 1, byType } });
+
+    await openaevSyncHandler(makeCtx());
+
+    expect(mockLeaveOutConnectorEvidence).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ connectorId: 'connector-id-abc', family: 'cve' }));
+    expect(mockTakeBackConnectorEvidence).toHaveBeenCalledExactlyOnceWith({ connectorId: 'connector-id-abc', family: 'tls-pqc' });
+    const recorded = mockUpdateProgress.mock.calls
+      .map((call: Array<ProgressUpdate>) => call[0].stepCounts)
+      .filter((counts) => counts?.step === 'observations');
+    expect(recorded).toEqual([
+      expect.objectContaining({ entity: 'findings', leftOut: 3, removed: 6 }),
+      expect.objectContaining({ entity: 'cves', read: 3, written: 0, leftOut: 3, removed: null }),
+    ]);
   });
 
   describe('snapshot export probe', () => {
@@ -1531,7 +1565,7 @@ describe('openaevSyncHandler', () => {
       });
       mockSyncTlsPqcChecks.mockImplementationOnce(() => {
         order.push('misconfigurations');
-        return Promise.resolve({ written: 0, assets: 0 });
+        return Promise.resolve({ written: 0, leftOut: 0, assets: 0 });
       });
 
       await openaevSyncHandler(makeCtx());

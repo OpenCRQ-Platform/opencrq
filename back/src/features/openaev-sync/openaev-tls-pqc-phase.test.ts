@@ -1,4 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { syncRuleSet } from '@app/module';
+import type { SyncRuleSet } from '@app/module';
 import type { OpenaevInjectDetail, OpenaevInjectFinding } from './openaev-tls-pqc';
 import type { OpenaevTlsPqcClient } from './openaev-tls-pqc-client';
 import type { TlsPqcPhaseServices } from './openaev-tls-pqc-phase';
@@ -77,12 +79,13 @@ const svc: TlsPqcPhaseServices = {
   },
 };
 
-const sync = (overrides: { signal?: AbortSignal, assetIdMap?: Map<string, string> } = {}) => syncTlsPqcChecks({
+const sync = (overrides: { signal?: AbortSignal, assetIdMap?: Map<string, string>, rules?: SyncRuleSet } = {}) => syncTlsPqcChecks({
   client,
   svc,
   connectorId: 'connector-1',
   openaevTenantId: 'oa-tenant-1',
   assetIdMap: overrides.assetIdMap ?? new Map([['asset-a', 'sa-a'], ['asset-b', 'sa-b']]),
+  rules: overrides.rules ?? syncRuleSet([]),
   signal: overrides.signal ?? new AbortController().signal,
   now: () => NOW,
 });
@@ -107,6 +110,30 @@ describe('syncTlsPqcChecks', () => {
     mocks.getTlsPqcCursor.mockResolvedValue(null);
     mocks.findMisconfigurationObservedAtByScope.mockResolvedValue(new Map());
     mocks.listLiveCheckInjects.mockResolvedValue([]);
+  });
+
+  it('writes no finding while a rule leaves the checks out, and still records their verdicts', async () => {
+    givenInjects([tlsPqcInject('inject-1', '2026-12-04T10:00:00Z', ['asset-a'])], {
+      'inject-1': [finding('a.example:443: TLS 1.3 not supported [no TLS 1.3]', ['asset-a'])],
+    });
+
+    const result = await sync({ rules: syncRuleSet([{ findingType: 'tls_pqc_check', enabled: false, scanners: null, changedAt: NOW }]) });
+
+    expect(result).toMatchObject({ written: 0, leftOut: 1 });
+    expect(mocks.bulkUpsertEvidence).not.toHaveBeenCalled();
+    expect(mocks.markScopesEnumerated).not.toHaveBeenCalled();
+    expect(mocks.recordCheckVerdicts.mock.lastCall?.[0].verdicts).toHaveLength(1);
+  });
+
+  it('reads the whole window again once the checks are switched on after the last reading', async () => {
+    mocks.getTlsPqcCursor.mockResolvedValue('2026-12-05T00:00:00.000Z');
+    givenInjects([tlsPqcInject('inject-1', '2026-11-20T10:00:00Z', ['asset-a'])], {
+      'inject-1': [finding('a.example:443: TLS 1.3 not supported [no TLS 1.3]', ['asset-a'])],
+    });
+    const switchedOn = (changedAt: string) => syncRuleSet([{ findingType: 'tls_pqc_check', enabled: true, scanners: null, changedAt: new Date(changedAt) }]);
+
+    expect(await sync({ rules: switchedOn('2026-12-04T00:00:00Z') })).toMatchObject({ written: 0 });
+    expect(await sync({ rules: switchedOn('2026-12-05T06:00:00Z') })).toMatchObject({ written: 1 });
   });
 
   it('imports the findings of a finished check on a known asset as misconfigurations', async () => {

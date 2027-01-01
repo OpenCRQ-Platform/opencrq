@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { JobContext, ProgressUpdate } from '@app/module';
 import type { OpenaevSyncPayload, OpenaevSyncState } from '../openaev-types';
 import type { LegacySyncDeps } from './openaev-legacy-sync';
+import { syncRuleSet } from '@app/module';
 import { DESCRIPTION_FETCH_BUDGET } from '../openaev-description-phase';
 import { OpenaevNotFoundError } from '../openaev-api-client';
 import { runLegacySync } from './openaev-legacy-sync';
@@ -100,6 +101,7 @@ const makeDeps = (overrides: Partial<LegacySyncDeps> = {}): LegacySyncDeps => ({
     searchFindings: mocks.searchFindings,
   } as unknown as LegacySyncDeps['client'],
   openaevTenants: [TENANT_1],
+  rules: syncRuleSet([]),
   buildTenantInventory: mocks.buildTenantInventory,
   syncTenantDescriptions: mocks.syncTenantDescriptions,
   syncTenantTlsPqcChecks: mocks.syncTenantTlsPqcChecks,

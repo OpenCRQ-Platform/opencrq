@@ -33,14 +33,15 @@ CREATE TABLE "connector_sync_scanners" (
 --> statement-breakpoint
 ALTER TABLE "job_step_counts" ALTER COLUMN "removed" DROP NOT NULL;--> statement-breakpoint
 ALTER TABLE "job_step_counts" ADD COLUMN "left_out" integer;--> statement-breakpoint
+ALTER TABLE "integration_settings" ADD CONSTRAINT "integration_settings_id_tenant_id_uq" UNIQUE("id","tenant_id");--> statement-breakpoint
 ALTER TABLE "connector_sync_rule_events" ADD CONSTRAINT "connector_sync_rule_events_tenant_id_tenants_id_fk" FOREIGN KEY ("tenant_id") REFERENCES "public"."tenants"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "connector_sync_rule_events" ADD CONSTRAINT "connector_sync_rule_events_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "connector_sync_rule_events" ADD CONSTRAINT "connector_sync_rule_events_connector_fk" FOREIGN KEY ("connector_id") REFERENCES "public"."integration_settings"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "connector_sync_rule_events" ADD CONSTRAINT "connector_sync_rule_events_service_account_fk" FOREIGN KEY ("service_account_id","tenant_id") REFERENCES "public"."service_accounts"("id","tenant_id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "connector_sync_rule_events" ADD CONSTRAINT "connector_sync_rule_events_connector_fk" FOREIGN KEY ("connector_id","tenant_id") REFERENCES "public"."integration_settings"("id","tenant_id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "connector_sync_rule_events" ADD CONSTRAINT "connector_sync_rule_events_service_account_fk" FOREIGN KEY ("service_account_id","tenant_id") REFERENCES "public"."service_accounts"("id","tenant_id") ON DELETE SET NULL ("service_account_id") ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "connector_sync_rules" ADD CONSTRAINT "connector_sync_rules_tenant_id_tenants_id_fk" FOREIGN KEY ("tenant_id") REFERENCES "public"."tenants"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "connector_sync_rules" ADD CONSTRAINT "connector_sync_rules_connector_id_integration_settings_id_fk" FOREIGN KEY ("connector_id") REFERENCES "public"."integration_settings"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "connector_sync_rules" ADD CONSTRAINT "connector_sync_rules_connector_fk" FOREIGN KEY ("connector_id","tenant_id") REFERENCES "public"."integration_settings"("id","tenant_id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "connector_sync_scanners" ADD CONSTRAINT "connector_sync_scanners_tenant_id_tenants_id_fk" FOREIGN KEY ("tenant_id") REFERENCES "public"."tenants"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "connector_sync_scanners" ADD CONSTRAINT "connector_sync_scanners_connector_id_integration_settings_id_fk" FOREIGN KEY ("connector_id") REFERENCES "public"."integration_settings"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "connector_sync_scanners" ADD CONSTRAINT "connector_sync_scanners_connector_fk" FOREIGN KEY ("connector_id","tenant_id") REFERENCES "public"."integration_settings"("id","tenant_id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 CREATE INDEX "connector_sync_rule_events_connector_date_idx" ON "connector_sync_rule_events" USING btree ("connector_id","created_at" DESC NULLS FIRST,"id" DESC NULLS FIRST);--> statement-breakpoint
 -- Hand-written from here on: drizzle-kit generates no function and no trigger.
 CREATE TRIGGER connector_sync_rules_notify_data_changed

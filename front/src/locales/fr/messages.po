@@ -723,6 +723,9 @@ msgstr "{days, plural, one {Non exposé depuis # jour} other {Non exposé depuis
 msgid "{days, plural, one {Not reported for # day} other {Not reported for # days}}"
 msgstr "{days, plural, one {Plus signalé depuis # jour} other {Plus signalé depuis # jours}}"
 
+msgid "{days, plural, one {Not synchronized for # day} other {Not synchronized for # days}}"
+msgstr "{days, plural, one {Plus synchronisé depuis # jour} other {Plus synchronisé depuis # jours}}"
+
 msgid "{days, plural, one {Red for # day} other {Red for # days}}"
 msgstr "{days, plural, one {Rouge depuis # jour} other {Rouge depuis # jours}}"
 
@@ -856,6 +859,9 @@ msgstr "{frameworkTitle} · {assessmentName}"
 
 msgid "{from} → {to}"
 msgstr "{from} → {to}"
+
+msgid "{from} → <0>{to}</0>"
+msgstr "{from} → <0>{to}</0>"
 
 #. js-lingui-explicit-id
 msgid "{from} to {to}"
@@ -1361,8 +1367,8 @@ msgstr "{removed, plural, one {−# retiré} other {−# retirés}}"
 msgid "{removedCount, plural, one {# asset removed} other {# assets removed}}"
 msgstr "{removedCount, plural, one {# actif retiré} other {# actifs retirés}}"
 
-msgid "{resolvedName} resolved. Worst finding: {name}, exploitability {exploitability}."
-msgstr "{resolvedName} résolu. Pire finding : {name}, exploitabilité {exploitability}."
+msgid "{resolvedName} no longer applies. Worst finding: {name}, exploitability {exploitability}."
+msgstr "{resolvedName} ne s'applique plus. Pire finding : {name}, exploitabilité {exploitability}."
 
 msgid "{rest, plural, one {and # more} other {and # more}}"
 msgstr "{rest, plural, one {et # autre} other {et # autres}}"
@@ -2601,6 +2607,9 @@ msgstr "Tous les inducteurs proportionnels au chiffre d'affaires"
 msgid "All risk scopes"
 msgstr "Tous les périmètres"
 
+msgid "All scanners"
+msgstr "Tous les scanners"
+
 msgid "All sectors"
 msgstr "Tous les secteurs"
 
@@ -2615,6 +2624,9 @@ msgstr "Tous les états"
 
 msgid "All statuses"
 msgstr "Tous les statuts"
+
+msgid "All synchronized"
+msgstr "Tous synchronisés"
 
 msgid "All tactics"
 msgstr "Toutes les tactiques"
@@ -5492,6 +5504,12 @@ msgstr "Modifier le profil"
 msgid "Edit Risk Scenario"
 msgstr "Modifier le scénario de risque"
 
+msgid "Edit rules"
+msgstr "Modifier les règles"
+
+msgid "Edit synchronization rules"
+msgstr "Modifier les règles de synchronisation"
+
 msgid "Edit the budget line"
 msgstr "Modifier la ligne budgétaire"
 
@@ -6306,6 +6324,9 @@ msgstr "Findings créés"
 
 msgid "Findings in cause"
 msgstr "Findings en cause"
+
+msgid "Findings left out"
+msgstr "Findings écartés"
 
 msgid "Findings new and closed per month over the last 12 months, against the closing capacity"
 msgstr "Findings nouveaux et fermés par mois sur les 12 derniers mois, face à la capacité de fermeture"
@@ -7557,6 +7578,9 @@ msgstr "Laissé vide, la valeur par défaut de la plateforme de {benchmark} USD 
 msgid "Left blank, the estimate is unbounded."
 msgstr "Laissé vierge, l'estimation reste non plafonnée."
 
+msgid "Left out by a synchronization rule."
+msgstr "Écarté par une règle de synchronisation."
+
 msgid "Legacy TLS protocol accepted"
 msgstr "Ancien protocole TLS accepté"
 
@@ -8599,8 +8623,8 @@ msgstr "Aucune réponse de XTM One pour l'instant."
 msgid "No applicable finding"
 msgstr "Aucun finding applicable"
 
-msgid "No applicable finding left: {name} resolved."
-msgstr "Plus aucun finding applicable : {name} résolu."
+msgid "No applicable finding left: {name} no longer applies."
+msgstr "Plus aucun finding applicable : {name} ne s'applique plus."
 
 msgid "No applicable finding left."
 msgstr "Plus aucun finding applicable."
@@ -9620,6 +9644,9 @@ msgstr "Non précisée"
 msgid "Not stated"
 msgstr "Non déclaré"
 
+msgid "Not synchronized"
+msgstr "Non synchronisé"
+
 msgid "Not testable by OpenAEV"
 msgstr "Non testable par OpenAEV"
 
@@ -9774,6 +9801,9 @@ msgstr "Dans votre parc"
 msgid "On-premises SID"
 msgstr "SID sur site"
 
+msgid "Once you choose a scanner, a finding whose scanner is unknown is left out."
+msgstr "Dès que vous choisissez un scanner, un finding dont le scanner est inconnu est écarté."
+
 msgid "One chip per tag name — several authors of the same tag still show as one."
 msgstr "Une pastille par nom de tag — plusieurs auteurs d'un même tag n'en affichent qu'une seule."
 
@@ -9827,6 +9857,9 @@ msgstr "Seuls les bundles STIX au format .json peuvent être importés."
 
 msgid "Only assets synchronised from OpenAEV can be endpoints: its post-quantum TLS check tests them."
 msgstr "Seuls les actifs synchronisés depuis OpenAEV peuvent être des endpoints : son contrôle TLS post-quantique les teste."
+
+msgid "Only from {names}"
+msgstr "Uniquement depuis {names}"
 
 msgid "Only the name is required. The employee count, the sector and the countries place each scenario's reference threat frequency, the size most of all. Without an employee count, the revenue band gives the size."
 msgstr "Seul le nom est requis. Le nombre d'employés, le secteur et les pays positionnent la fréquence de menace de référence de chaque scénario, la taille surtout. Sans nombre d'employés, la tranche de chiffre d'affaires donne la taille."
@@ -10689,6 +10722,9 @@ msgstr "Bloqué, {rate} de réussite"
 
 msgid "Prevention"
 msgstr "Prévention"
+
+msgid "Prevention and detection results"
+msgstr "Résultats de prévention et de détection"
 
 msgid "prevention lets through"
 msgstr "ce que la prévention laisse passer"
@@ -11887,6 +11923,9 @@ msgstr "Variable d'échelle"
 msgid "Scanner weakness through XTM One (xtm-one-weakness)"
 msgstr "Faiblesse d'un scanner via XTM One (xtm-one-weakness)"
 
+msgid "Scanners"
+msgstr "Scanners"
+
 msgid "Scenario"
 msgstr "Scénario"
 
@@ -12555,14 +12594,14 @@ msgstr "Mise de côté sur un actif de type {categoryLabel}"
 msgid "Set aside on the families of these assets"
 msgstr "Mise de côté selon le type de ces actifs"
 
-msgid "Set aside or no longer reported"
-msgstr "Mis de côté ou plus signalé"
-
 msgid "Set aside or no longer reported: {dismissed}"
 msgstr "Mis de côté ou plus signalés : {dismissed}"
 
-msgid "Set aside, no longer reported or not exposed"
-msgstr "Mis de côté, plus signalé ou non exposé"
+msgid "Set aside, no longer reported or not synchronized"
+msgstr "Mis de côté, plus signalé ou non synchronisé"
+
+msgid "Set aside, no longer reported, not synchronized or not exposed"
+msgstr "Mis de côté, plus signalé, non synchronisé ou non exposé"
 
 #. js-lingui-explicit-id
 msgid "Set by {cardLabels} in the risk scope's financial questionnaire."
@@ -13310,6 +13349,15 @@ msgstr "Synchroniser maintenant"
 
 msgid "Synced"
 msgstr "Synchronisé"
+
+msgid "Synchronization rule changes"
+msgstr "Modifications des règles de synchronisation"
+
+msgid "Synchronization rules"
+msgstr "Règles de synchronisation"
+
+msgid "Synchronization rules saved."
+msgstr "Règles de synchronisation enregistrées."
 
 msgid "Syncing"
 msgstr "Synchronisation"
@@ -14060,6 +14108,9 @@ msgstr "Le nom rapporté par la source vue le plus récemment. Rapporté — {re
 
 msgid "The next connector sync will be free to update this finding's state again."
 msgstr "La prochaine synchronisation du connecteur sera libre de mettre de nouveau à jour l'état de ce finding."
+
+msgid "The next run applies these rules. Findings they leave out are withdrawn and no longer count in your risk. They are not marked as fixed."
+msgstr "La prochaine exécution applique ces règles. Les findings qu'elles écartent sont retirés et ne comptent plus dans votre risque. Ils ne sont pas marqués comme corrigés."
 
 msgid "The next sync will re-read everything this connector can see, instead of only what changed since the last run. Nothing already imported is removed."
 msgstr "La prochaine synchronisation relira tout ce que ce connecteur peut voir, au lieu des seules modifications depuis la dernière exécution. Rien de ce qui a déjà été importé n'est supprimé."
@@ -15101,6 +15152,9 @@ msgstr "Titre"
 msgid "TLS 1.3 not supported"
 msgstr "TLS 1.3 non pris en charge"
 
+msgid "TLS and post-quantum checks"
+msgstr "Contrôles TLS et post-quantiques"
+
 msgid "TLS and post-quantum readiness (tls-pqc)"
 msgstr "Préparation TLS et post-quantique (tls-pqc)"
 
@@ -15722,6 +15776,9 @@ msgstr "Faiblesse signalée via XTM One"
 
 msgid "Weakness reset to the shipped techniques successfully."
 msgstr "CWE réinitialisé sur les techniques livrées."
+
+msgid "Weaknesses"
+msgstr "Faiblesses"
 
 msgid "Web API"
 msgstr "API Web"

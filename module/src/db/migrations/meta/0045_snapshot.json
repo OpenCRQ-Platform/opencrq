@@ -1,5 +1,5 @@
 {
-  "id": "622d914c-75ab-4b9c-9768-66f9dd39e50e",
+  "id": "3d628799-28aa-43ea-b795-43da82b391ea",
   "prevId": "19fef2fb-4710-4a79-800c-466c6c4917eb",
   "version": "7",
   "dialect": "postgresql",
@@ -4489,10 +4489,12 @@
           "tableFrom": "connector_sync_rule_events",
           "tableTo": "integration_settings",
           "columnsFrom": [
-            "connector_id"
+            "connector_id",
+            "tenant_id"
           ],
           "columnsTo": [
-            "id"
+            "id",
+            "tenant_id"
           ],
           "onDelete": "cascade",
           "onUpdate": "no action"
@@ -4580,15 +4582,17 @@
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
-        "connector_sync_rules_connector_id_integration_settings_id_fk": {
-          "name": "connector_sync_rules_connector_id_integration_settings_id_fk",
+        "connector_sync_rules_connector_fk": {
+          "name": "connector_sync_rules_connector_fk",
           "tableFrom": "connector_sync_rules",
           "tableTo": "integration_settings",
           "columnsFrom": [
-            "connector_id"
+            "connector_id",
+            "tenant_id"
           ],
           "columnsTo": [
-            "id"
+            "id",
+            "tenant_id"
           ],
           "onDelete": "cascade",
           "onUpdate": "no action"
@@ -4652,15 +4656,17 @@
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
-        "connector_sync_scanners_connector_id_integration_settings_id_fk": {
-          "name": "connector_sync_scanners_connector_id_integration_settings_id_fk",
+        "connector_sync_scanners_connector_fk": {
+          "name": "connector_sync_scanners_connector_fk",
           "tableFrom": "connector_sync_scanners",
           "tableTo": "integration_settings",
           "columnsFrom": [
-            "connector_id"
+            "connector_id",
+            "tenant_id"
           ],
           "columnsTo": [
-            "id"
+            "id",
+            "tenant_id"
           ],
           "onDelete": "cascade",
           "onUpdate": "no action"
@@ -15451,7 +15457,16 @@
         }
       },
       "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
+      "uniqueConstraints": {
+        "integration_settings_id_tenant_id_uq": {
+          "name": "integration_settings_id_tenant_id_uq",
+          "nullsNotDistinct": false,
+          "columns": [
+            "id",
+            "tenant_id"
+          ]
+        }
+      },
       "policies": {},
       "checkConstraints": {},
       "isRLSEnabled": false
