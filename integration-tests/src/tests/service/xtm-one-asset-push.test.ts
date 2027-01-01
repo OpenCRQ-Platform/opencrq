@@ -163,6 +163,50 @@ describe('XTM One asset push', () => {
     expect(await assetCount()).toBe(1);
   });
 
+  describe('a container package, no URL and no sameAs', () => {
+    const openaevPackage = (sourceAssetId: string, name: string): ConnectorAssetInput => ({ sourceAssetId, categoryId: 'source_code', connectorId: openaevConnectorId, source: 'openaev', name });
+    const pushedPackage = (sourceAssetId: string, name: string): PushedAssetInput => ({ sourceAssetId, categoryId: 'source_code', name });
+    const sync = (assets: Array<ConnectorAssetInput>) => services.withOrigin(openaevOrigin).supportingAssets.bulkUpsertAssets(assets);
+
+    it('is one asset when the push comes before the OpenAEV sync', async () => {
+      const [item] = await push([pushedPackage('xtm-1', 'Acme/app/image-a (container)')]);
+
+      const ids = await sync([openaevPackage('oaev-1', 'Acme/app/image-a (container)')]);
+
+      expect(ids.get('oaev-1')).toBe(item.supportingAssetId);
+      expect(await assetCount()).toBe(1);
+      expect(await originsOf(item.supportingAssetId)).toEqual(['connector', 'xtm_one']);
+    });
+
+    it('is one asset when the OpenAEV sync comes first, and another package of its path stays apart', async () => {
+      const ids = await sync([openaevPackage('oaev-1', 'Acme/app/image-a (container)')]);
+
+      const items = await push([pushedPackage('xtm-1', 'acme/app/image-a (container)'), pushedPackage('xtm-2', 'Acme/app/image-a (npm)'), pushedPackage('xtm-3', 'Acme/app/image-a')]);
+
+      expect(items.map((item) => item.outcome)).toEqual(['matched', 'created', 'created']);
+      expect(items[0].supportingAssetId).toBe(ids.get('oaev-1'));
+      expect(await assetCount()).toBe(3);
+    });
+
+    it('is listed by the dry run when its two copies are already on file, the OpenAEV asset as survivor', async () => {
+      const ids = await sync([openaevPackage('oaev-1', 'Acme/app/image-a (container)')]);
+      const duplicateId = uuidv7();
+      await services.withOrigin(adminOrigin).supportingAssets.createSupportingAsset({ id: duplicateId, name: 'Acme/app/image-a (container)', categoryId: 'source_code', exposure: 'unknown' });
+      await db.insert(supportingAssetSources).values({
+        id: uuidv7(), supportingAssetId: duplicateId, tenantId, connectorId: null, origin: 'xtm_one', sourceAssetId: 'xtm_one:package-1',
+        reportedName: 'Acme/app/image-a (container)', reportedCategoryId: 'source_code', reportedExposure: 'unknown', reportedCriticality: 'unknown',
+      });
+
+      const plan = await services.withOrigin(adminOrigin).supportingAssets.dedupeTenantAssets({ dryRun: true });
+
+      expect(plan.report).toEqual([expect.objectContaining({
+        survivor: expect.objectContaining({ id: ids.get('oaev-1') }),
+        duplicates: [expect.objectContaining({ id: duplicateId, joinedBy: 'applicationAddress' })],
+      })]);
+      expect(await assetCount()).toBe(2);
+    });
+  });
+
   it('folds a duplicate the push made before the matcher existed into the OpenAEV asset, dry run first, then idempotent', async () => {
     const ids = await services.withOrigin(openaevOrigin).supportingAssets.bulkUpsertAssets([
       { sourceAssetId: 'oaev-web', categoryId: 'web_application', connectorId: openaevConnectorId, source: 'openaev', name: 'kibana.corp.example' },

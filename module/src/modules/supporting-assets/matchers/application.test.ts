@@ -46,6 +46,28 @@ describe('normalizeApplicationName', () => {
     expect(normalizeApplicationName('CI')).toBeNull();
     expect(normalizeApplicationName('Payroll portal v2.1')).toBeNull();
   });
+
+  it('keeps the qualifier of a package path in the name', () => {
+    expect(normalizeApplicationName(' Acme/App/Image-A (Container) ')).toBe('acme/app/image-a (container)');
+    expect(normalizeApplicationName('Acme/app/image-a (npm)')).toBe('acme/app/image-a (npm)');
+    expect(normalizeApplicationName('Acme/app/image-a')).toBe('acme/app/image-a');
+  });
+
+  it.each([
+    'Payroll (container)',
+    'Payroll (v2.1)',
+    'Payroll portal (eu/west)',
+    'kibana.acme.io (container)',
+    'Acme/app image (container)',
+    'Acme/app (container image)',
+    'Acme/app (container) (npm)',
+    'Acme/app (container) old',
+    'Acme/app ()',
+    'Acme/app  (container)',
+    'Acme/platform: CI (nightly)',
+  ])('refuses %s: not a path followed by one qualifier', (name) => {
+    expect(normalizeApplicationName(name)).toBeNull();
+  });
 });
 
 describe('buildAssetIdentityIndex — application family (opencrq #767)', () => {
@@ -68,6 +90,20 @@ describe('buildAssetIdentityIndex — application family (opencrq #767)', () => 
     const pushed = observation({ source: 'xtm_one', sourceAssetId: 'xtm_one:2', origin: 'xtm_one', connectorId: null, reportedCategoryId: 'source_code', reportedName: 'acme/platform: ci' });
 
     expect(index.resolve(pushed)).toBe('asset-2');
+  });
+
+  it('joins a package on its path and qualifier, and never on the path alone', () => {
+    const named = (sourceAssetId: string, reportedName: string) => observation({ source: 'openaev', sourceAssetId, reportedCategoryId: 'source_code', reportedName });
+    const index = buildAssetIdentityIndex([
+      { assetId: 'container', observation: named('oaev-6', 'Acme/app/image-a (container)') },
+      { assetId: 'npm', observation: named('oaev-7', 'Acme/app/image-a (npm)') },
+    ]);
+    const resolve = (reportedName: string) => index.resolve(observation({ source: 'xtm_one', sourceAssetId: 'xtm_one:3', origin: 'xtm_one', connectorId: null, reportedCategoryId: 'source_code', reportedName }));
+
+    expect(resolve('acme/app/image-a (container)')).toBe('container');
+    expect(resolve('acme/app/image-a (npm)')).toBe('npm');
+    expect(resolve('acme/app/image-a (maven)')).toBeUndefined();
+    expect(resolve('acme/app/image-a')).toBeUndefined();
   });
 
   it('never joins across categories, nor on a free label', () => {
