@@ -497,8 +497,20 @@ msgstr "Le contrôle {control} ne couvre pas cette technique : le moteur ne comp
 msgid "{control} does not cover this technique, so the engine reads no declaration of it here."
 msgstr "Le contrôle {control} ne couvre pas cette technique : le moteur n'en lit ici aucune déclaration."
 
+msgid "{count, plural, one {{figure} critical} other {{figure} critical}}"
+msgstr "{count, plural, one {{figure} critique} other {{figure} critiques}}"
+
 msgid "{count, plural, one {{figure} event} other {{figure} events}}"
 msgstr "{count, plural, one {{figure} événement} other {{figure} événements}}"
+
+msgid "{count, plural, one {{figure} high} other {{figure} high}}"
+msgstr "{count, plural, one {{figure} élevé} other {{figure} élevés}}"
+
+msgid "{count, plural, one {{figure} low} other {{figure} low}}"
+msgstr "{count, plural, one {{figure} faible} other {{figure} faibles}}"
+
+msgid "{count, plural, one {{figure} medium} other {{figure} medium}}"
+msgstr "{count, plural, one {{figure} moyen} other {{figure} moyens}}"
 
 msgid "{count, plural, one {{named} and # other} other {{named} and # others}}"
 msgstr "{count, plural, one {{named} et # autre} other {{named} et # autres}}"
@@ -588,9 +600,6 @@ msgstr "{count, plural, one {# élevée} other {# élevées}}"
 msgid "{count, plural, one {# intrusion set} other {# intrusion sets}}"
 msgstr "{count, plural, one {# mode opératoire} other {# modes opératoires}}"
 
-msgid "{count, plural, one {# low} other {# low}}"
-msgstr "{count, plural, one {# faible} other {# faibles}}"
-
 msgctxt "assets at a posture"
 msgid "{count, plural, one {# low} other {# low}}"
 msgstr "{count, plural, one {# faible} other {# faibles}}"
@@ -601,9 +610,6 @@ msgstr "{count, plural, one {# faible} other {# faibles}}"
 
 msgid "{count, plural, one {# made possible by the weakness} other {# made possible by the weakness}}"
 msgstr "{count, plural, one {# rendue possible par la faiblesse} other {# rendues possibles par la faiblesse}}"
-
-msgid "{count, plural, one {# medium} other {# medium}}"
-msgstr "{count, plural, one {# moyen} other {# moyens}}"
 
 msgctxt "assets at a posture"
 msgid "{count, plural, one {# medium} other {# medium}}"
@@ -1568,8 +1574,8 @@ msgstr "{threatName} cible le secteur {name}."
 msgid "{total, plural, one {{assessed} of # capability assessed} other {{assessed} of # capabilities assessed}}"
 msgstr "{total, plural, one {{assessed} sur # capacité évaluée} other {{assessed} sur # capacités évaluées}}"
 
-msgid "{total, plural, one {# applicable} other {# applicable}}"
-msgstr "{total, plural, one {# applicable} other {# applicables}}"
+msgid "{total, plural, one {{totalFigure} applicable} other {{totalFigure} applicable}}"
+msgstr "{total, plural, one {{totalFigure} applicable} other {{totalFigure} applicables}}"
 
 msgid "{total, plural, one {# asset · sorted with the linked first} other {# assets · sorted with the linked first}}"
 msgstr "{total, plural, one {# actif · les liés en premier} other {# actifs · les liés en premier}}"
@@ -2895,8 +2901,8 @@ msgstr "Applicable"
 msgid "Applicable assets over the last year"
 msgstr "Actifs impactés sur la dernière année"
 
-msgid "applicable findings · {oldestCount} on {oldestDate}"
-msgstr "findings applicables · {oldestCount} le {oldestDate}"
+msgid "applicable findings · <0/> on {oldestDate}"
+msgstr "findings applicables · <0/> le {oldestDate}"
 
 msgid "Applicable findings changes, use the arrow keys to move between them"
 msgstr "Changements des findings applicables, les flèches passent de l'un à l'autre"
