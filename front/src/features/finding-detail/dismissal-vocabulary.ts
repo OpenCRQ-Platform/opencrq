@@ -31,6 +31,7 @@ export const dismissedStateLabel = ({ kind, origin, dismissalType }: {
   switch (cause) {
     case 'no_longer_reported': return t`No longer reported`;
     case 'not_exposed': return t`Not exposed`;
+    case 'left_out': return t`Not synchronized`;
     case 'set_aside': return dismissalType == null ? t`Set aside` : dismissalTypeLabel(dismissalType);
     default: return cause satisfies never;
   }
@@ -39,9 +40,9 @@ export const dismissedStateLabel = ({ kind, origin, dismissalType }: {
 /** The dismissed state as a state filter names it, every cause the listed kinds can carry at once. */
 export const dismissedStateFilterLabel = (kind: FlawKind | 'both'): string => {
   switch (kind) {
-    case 'cve': return t`Set aside or no longer reported`;
+    case 'cve': return t`Set aside, no longer reported or not synchronized`;
     case 'technique':
-    case 'both': return t`Set aside, no longer reported or not exposed`;
+    case 'both': return t`Set aside, no longer reported, not synchronized or not exposed`;
     default: return kind satisfies never;
   }
 };

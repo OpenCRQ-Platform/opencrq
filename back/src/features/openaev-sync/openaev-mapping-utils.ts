@@ -540,6 +540,12 @@ export const cveIdentifierOfObservation = (observation: VulnerabilityObservation
   return CVE_IDENTIFIER_PATTERN.test(value) ? value : null;
 };
 
+/** The id a CVE of an OpenAEV asset is stored under, the same at every replay. */
+export const cveSourceFindingId = (openaevAssetId: string, cveIdentifier: string): string => `${openaevAssetId}:${cveIdentifier}`;
+
+/** The id a weakness of an OpenAEV asset is stored under, the same at every replay. */
+export const weaknessSourceFindingId = (openaevAssetId: string, weakness: string): string => `${openaevAssetId}:weakness:${weakness}`;
+
 /**
  * Builds one CVE evidence row per vulnerability observation whose CVE (`cveIdMap`, keyed by the
  * normalised identifier) and asset (`assetIdMap`) both resolve. `sourceFindingId` is stable across
@@ -582,7 +588,7 @@ export const buildVulnerabilityEvidenceRows = (params: {
       sourceSimulationId: observation.last_simulation_id,
       sourceInjectId: null,
       connectorId,
-      sourceFindingId: `${observation.asset_id}:${cveIdentifier}`,
+      sourceFindingId: cveSourceFindingId(observation.asset_id, cveIdentifier),
       externalReference: observation.last_finding_id,
       scope: observation.asset_id,
       reason: simulationLabel ? `Reported by OpenAEV in simulation ${simulationLabel}` : 'Reported by OpenAEV',
@@ -631,7 +637,7 @@ export const buildWeaknessEvidenceRows = (params: {
     if (weakness === null || !supportingAssetId) {
       continue;
     }
-    const sourceFindingId = `${observation.asset_id}:weakness:${weakness}`;
+    const sourceFindingId = weaknessSourceFindingId(observation.asset_id, weakness);
     if (rows.has(sourceFindingId)) {
       continue;
     }

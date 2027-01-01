@@ -10,6 +10,7 @@ import {
   deriveConnectorState,
   deriveStreamConnection,
   deriveStreamConnectorState,
+  hasSyncRules,
   INTEGRATION_SOURCES,
   isInventoryDue,
   isRetryOverdue,
@@ -23,6 +24,10 @@ import {
   SCHEDULE_CADENCES,
   STREAM_CONNECTIONS,
   STREAM_LOG_SCOPE_KIND,
+  SYNC_FINDING_TYPES,
+  syncRuleCapabilities,
+  SyncRuleNotOfferedError,
+  syncRulesInputSchema,
   TERMINAL_JOB_STATUSES,
 } from '@app/module';
 import type { ConnectorInventoryEntry, ConnectorSource, IntegrationSource, JobScheduleRow, RunSnapshot } from '@app/module';
@@ -182,6 +187,26 @@ const ConnectorScheduleSchema = z.object({
   /** Null when nothing will run: a manual schedule, or a connector that is not configured. */
   nextRunAt: z.string().nullable(),
   offeredCadences: z.array(z.enum(SCHEDULE_CADENCES)),
+});
+
+const SyncRuleSchema = z.object({
+  findingType: z.enum(SYNC_FINDING_TYPES).describe('The type of finding the rule applies to.'),
+  enabled: z.boolean().describe('Whether findings of the type are synchronized.'),
+  scanners: z.array(z.string()).nullable().describe('The only scanners whose findings are synchronized; null for every scanner.'),
+  scannerChoices: z.array(z.string()).describe('The scanners the rule can name: those the source has reported for the type, and those it names already.'),
+});
+
+const SyncRuleStateSchema = SyncRuleSchema.pick({ enabled: true, scanners: true });
+
+const SyncRuleEventSchema = z.object({
+  id: z.uuid(),
+  findingType: z.enum(SYNC_FINDING_TYPES),
+  before: SyncRuleStateSchema,
+  after: SyncRuleStateSchema,
+  createdAt: z.date(),
+  userName: z.string().nullable(),
+  serviceAccountId: z.uuid().nullable(),
+  serviceAccountName: z.string().nullable(),
 });
 
 const SetScheduleInput = z.object({
@@ -640,6 +665,71 @@ export const connectorsRouter = (
         return;
       }
       await scoped.openctiConnector.resetStreamState(tenantId);
+    }),
+
+  /** What the connector synchronizes of each type of finding. Empty for a connector that offers no rule. */
+  // bounded-by: SYNC_FINDING_TYPES, one rule each
+  getSyncRules: procedure
+    .input(SourceInput)
+    .output(z.array(SyncRuleSchema))
+    .query(async ({ input: { source }, ctx: { services, origin } }) => {
+      if (!hasSyncRules(source)) {
+        return [];
+      }
+      const scoped = services.withOrigin(origin);
+      const [rules, known] = await Promise.all([
+        scoped.connectorSyncRules.getRules(source),
+        scoped.connectorSyncRules.getKnownScanners(source),
+      ]);
+      const conditions = new Map(syncRuleCapabilities(source).map((capability) => [capability.findingType, capability.conditions]));
+      return rules.map(({ findingType, enabled, scanners }) => {
+        const reported = known.filter((entry) => entry.findingType === findingType).map((entry) => entry.scanner);
+        return {
+          findingType,
+          enabled,
+          scanners,
+          scannerChoices: conditions.get(findingType)?.includes('scanner') ? [...new Set([...reported, ...(scanners ?? [])])].sort() : [],
+        };
+      });
+    }),
+
+  // bounded-by: SYNC_RULE_HISTORY_LIMIT, the service's cap on the events it returns
+  getSyncRulesHistory: procedure
+    .input(SourceInput)
+    .output(z.array(SyncRuleEventSchema))
+    .query(async ({ input: { source }, ctx: { services, origin } }) => (hasSyncRules(source)
+      ? await services.withOrigin(origin).connectorSyncRules.getHistory(source)
+      : [])),
+
+  /** The connector's next run applies the rules. */
+  saveSyncRules: procedure
+    .input(SourceInput.extend({
+      rules: syncRulesInputSchema.describe('The types to change. A type left out keeps its rule.'),
+    }))
+    .output(z.void())
+    .mutation(async ({ input: { source, rules }, ctx: { services, origin } }) => {
+      if (!origin.tenantId) {
+        throw new TRPCError({ code: 'UNAUTHORIZED' });
+      }
+      const scoped = services.withOrigin(origin);
+      // The permission that configures the integration.
+      if (!await scoped.capabilities.hasManageSecurity()) {
+        throw new TRPCError({ code: 'FORBIDDEN' });
+      }
+      if (!hasSyncRules(source)) {
+        throw new TRPCError({ code: 'BAD_REQUEST', message: 'This connector offers no synchronization rule.' });
+      }
+      if (await scoped.integrationSettings.getConnectorId(source) === null) {
+        throw new TRPCError({ code: 'BAD_REQUEST', message: 'This connector is not configured for this tenant.' });
+      }
+      try {
+        await scoped.connectorSyncRules.saveRules(source, rules);
+      } catch (err) {
+        if (err instanceof SyncRuleNotOfferedError) {
+          throw new TRPCError({ code: 'BAD_REQUEST', message: err.message });
+        }
+        throw err;
+      }
     }),
 
   /** A connector with no schedule saved reads its default, which the scheduler runs it on. */

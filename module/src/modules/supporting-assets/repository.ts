@@ -4,7 +4,7 @@ import type { PgColumn } from 'drizzle-orm/pg-core';
 import { unionAll } from 'drizzle-orm/pg-core';
 import type { SQL } from 'drizzle-orm';
 import type { DependencyCandidateRelation } from '../asset-dependencies/constants';
-import type { AffectedAssetsFlaw, AffectedAssetSortKey, AssetCategory, AssetManualAttribute, AssetRelationKind, AssetSourceOrigin, EvidenceActivityScope } from './constants';
+import type { AffectedAssetsFlaw, AffectedAssetSortKey, AssetCategory, AssetManualAttribute, AssetRelationKind, AssetSourceOrigin, EvidenceActivityScope, EvidenceFamily } from './constants';
 import type { ApplicableSpan } from './evidence-activity';
 import type { ReportedSoftware } from './types';
 import type { OwnerCandidate } from './owner-resolution';
@@ -2467,6 +2467,51 @@ export const supportingAssetsRepository = defineRepository({
     await db.update(assetEvidenceSources)
       .set({ withdrawnAt, updatedAt: withdrawnAt })
       .where(and(inArray(assetEvidenceSources.id, ids), isNull(assetEvidenceSources.withdrawnAt)));
+  },
+  /**
+   * The connector's sources of one family a synchronization rule can withdraw (`standing`: still
+   * reported, so a finding its source dropped keeps saying so) or hand back (`withdrawn`).
+   */
+  findConnectorSourcesOfFamily: ({ db, views }, params: {
+    connectorId: string,
+    family: EvidenceFamily,
+    held: 'standing' | 'withdrawn',
+    sourceFindingIds?: ReadonlyArray<string>,
+  }) => {
+    const { assetEvidence: evidence, assetEvidenceSources: sources, assetEnumerations: enumerations } = views;
+    const ofFamily = params.family === 'cve'
+      ? isNotNull(evidence.cveId)
+      : params.family === 'technique' ? isNotNull(evidence.mitreTechniqueId) : eq(evidence.misconfigurationCheck, params.family);
+    return db
+      .select({ id: sources.id, assetEvidenceId: sources.assetEvidenceId })
+      .from(sources)
+      .innerJoin(evidence, eq(evidence.id, sources.assetEvidenceId))
+      .leftJoin(enumerations, and(
+        eq(enumerations.connectorId, sources.connectorId),
+        eq(enumerations.supportingAssetId, evidence.supportingAssetId),
+        eq(enumerations.scope, sources.scope),
+      ))
+      .where(and(
+        eq(sources.connectorId, params.connectorId),
+        ofFamily,
+        params.held === 'withdrawn'
+          ? isNotNull(sources.withdrawnAt)
+          : and(isNull(sources.withdrawnAt), or(isNull(enumerations.lastReportedAt), gte(sources.lastReportedAt, enumerations.lastReportedAt))),
+        params.sourceFindingIds === undefined ? undefined : sql`${sources.sourceFindingId} = any(${sql.param([...params.sourceFindingIds])}::text[])`,
+      ));
+  },
+  /** Holds these findings for the rest of the transaction, in the order every writer takes them. */
+  lockFindings: ({ db, views }, evidenceIds: Array<string>) =>
+    db.select({ id: views.assetEvidence.id })
+      .from(views.assetEvidence)
+      .where(inUuids(views.assetEvidence.id, evidenceIds))
+      .orderBy(...findingLockOrder(views.assetEvidence))
+      .for('no key update'),
+  setSourcesWithdrawnAt: async ({ db }, ids: Array<string>, withdrawnAt: Date | null) => {
+    await db.update(assetEvidenceSources)
+      // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion -- Drizzle: sql template literal must be cast to Date for timestamp columns
+      .set({ withdrawnAt, updatedAt: sql`now()` as unknown as Date })
+      .where(inUuids(assetEvidenceSources.id, ids));
   },
   /** The mark a run leaves on an asset it walked whole, which is what dates the sources' silence. */
   upsertAssetEnumerationBatch: async ({ db }, rows: Array<typeof assetEnumerations.$inferInsert>) => {

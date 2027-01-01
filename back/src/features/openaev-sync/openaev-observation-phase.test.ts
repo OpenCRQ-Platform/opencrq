@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
-import { NonRetryableError } from '@app/module';
+import { NonRetryableError, syncRuleSet } from '@app/module';
+import type { SyncFindingType, SyncRule } from '@app/module';
 import type { AttackObservation, SnapshotPage, VulnerabilityObservation } from './openaev-types';
 import type { CveFindingServices } from './cve-findings-transaction';
 import type { ObservationPhaseDeps, ObservationPhaseServices, ObservationStreamState } from './openaev-observation-phase';
@@ -92,6 +93,11 @@ const makeSvc = (states: Array<ObservationStreamState>) => {
     },
     supportingAssets: {
       bulkUpsertEvidence: vi.fn<ObservationPhaseServices['supportingAssets']['bulkUpsertEvidence']>().mockResolvedValue(undefined),
+      leaveOutConnectorEvidence: vi.fn<ObservationPhaseServices['supportingAssets']['leaveOutConnectorEvidence']>().mockResolvedValue(0),
+      takeBackConnectorEvidence: vi.fn<ObservationPhaseServices['supportingAssets']['takeBackConnectorEvidence']>().mockResolvedValue(undefined),
+    },
+    connectorSyncRules: {
+      recordScanners: vi.fn<ObservationPhaseServices['connectorSyncRules']['recordScanners']>().mockResolvedValue(undefined),
     },
     cve: {
       upsertCves: vi.fn<CveFindingServices['cve']['upsertCves']>().mockResolvedValue(undefined),
@@ -128,6 +134,7 @@ const makeHarness = (
     connectorId: CONNECTOR_ID,
     openaevTenantId: OA_TENANT,
     runStartedAt: RUN_STARTED_AT,
+    rules: syncRuleSet([]),
     assetIdMap: new Map([['asset-1', 'sa-1']]),
     ensureInventory,
     signal: new AbortController().signal,
@@ -211,9 +218,9 @@ describe('syncObservationStreams', () => {
       const result = await syncObservationStreams(deps);
 
       expect(svc.openaevConnector.startFullWalk).toHaveBeenCalledTimes(1);
-      expect(svc.openaevConnector.startFullWalk).toHaveBeenCalledWith({ ...KEY_ATTACK, startedAt: NOW });
+      expect(svc.openaevConnector.startFullWalk).toHaveBeenCalledWith({ ...KEY_ATTACK, startedAt: RUN_STARTED_AT });
       expect(client.searchAttackObservations.mock.calls.map(([, input]) => input.cursor)).toEqual([null, 'w1']);
-      expect(result.attack.fullWalk).toEqual({ startedAt: NOW, ready });
+      expect(result.attack.fullWalk).toEqual({ startedAt: RUN_STARTED_AT, ready });
       expect(result.vulnerability.fullWalk).toBeNull();
       expect(svc.openaevConnector.startFullWalk.mock.invocationCallOrder[0])
         .toBeLessThan(client.searchAttackObservations.mock.invocationCallOrder[0]);
@@ -226,12 +233,12 @@ describe('syncObservationStreams', () => {
 
       const result = await syncObservationStreams(deps);
 
-      expect(svc.openaevConnector.startFullWalk).toHaveBeenCalledWith({ ...KEY_ATTACK, startedAt: NOW });
-      expect(svc.openaevConnector.startFullWalk).toHaveBeenCalledWith({ ...KEY_VULNERABILITY, startedAt: NOW });
+      expect(svc.openaevConnector.startFullWalk).toHaveBeenCalledWith({ ...KEY_ATTACK, startedAt: RUN_STARTED_AT });
+      expect(svc.openaevConnector.startFullWalk).toHaveBeenCalledWith({ ...KEY_VULNERABILITY, startedAt: RUN_STARTED_AT });
       expect(client.searchAttackObservations).toHaveBeenCalledWith(OA_TENANT, { cursor: null });
       expect(client.searchVulnerabilityObservations).toHaveBeenCalledWith(OA_TENANT, { cursor: null });
-      expect(result.attack.fullWalk).toEqual({ startedAt: NOW, ready: true });
-      expect(result.vulnerability.fullWalk).toEqual({ startedAt: NOW, ready: true });
+      expect(result.attack.fullWalk).toEqual({ startedAt: RUN_STARTED_AT, ready: true });
+      expect(result.vulnerability.fullWalk).toEqual({ startedAt: RUN_STARTED_AT, ready: true });
     });
 
     it('resumes a walk in progress from its stored cursor without starting a new one', async () => {
@@ -303,8 +310,8 @@ describe('syncObservationStreams', () => {
 
       const result = await syncObservationStreams(deps);
 
-      expect(result.attack).toMatchObject({ fullWalk: { startedAt: NOW, ready: true }, walked: true });
-      expect(result.vulnerability).toMatchObject({ fullWalk: { startedAt: NOW, ready: false }, walked: true });
+      expect(result.attack).toMatchObject({ fullWalk: { startedAt: RUN_STARTED_AT, ready: true }, walked: true });
+      expect(result.vulnerability).toMatchObject({ fullWalk: { startedAt: RUN_STARTED_AT, ready: false }, walked: true });
     });
 
     it('reports a walk resumed from an earlier run as walked', async () => {
@@ -694,8 +701,8 @@ describe('syncObservationStreams', () => {
       const result = await syncObservationStreams(deps);
 
       expect(svc.openaevConnector.startFullWalk).toHaveBeenCalledTimes(1);
-      expect(svc.openaevConnector.startFullWalk).toHaveBeenCalledWith({ ...KEY_VULNERABILITY, startedAt: NOW });
-      expect(result.vulnerability.fullWalk).toEqual({ startedAt: NOW, ready: false });
+      expect(svc.openaevConnector.startFullWalk).toHaveBeenCalledWith({ ...KEY_VULNERABILITY, startedAt: RUN_STARTED_AT });
+      expect(result.vulnerability.fullWalk).toEqual({ startedAt: RUN_STARTED_AT, ready: false });
       expect(result.attack.fullWalk).toBeNull();
     });
   });
@@ -770,7 +777,7 @@ describe('syncObservationStreams', () => {
       });
       expect(svc.supportingAssets.bulkUpsertEvidence).not.toHaveBeenCalled();
       expect(svc.openaevConnector.markEvidenceWritten).not.toHaveBeenCalled();
-      expect(result.counts).toEqual({ read: 2, written: 0, skipped: 0 });
+      expect(result.counts).toMatchObject({ read: 2, written: 0, skipped: 0 });
     });
 
     it('leaves DETECTION and PREVENTION evidence as it was when a page mixes them with scans', async () => {
@@ -801,6 +808,113 @@ describe('syncObservationStreams', () => {
 
       expect(svc.openaevConnector.upsertScanMeasurements).not.toHaveBeenCalled();
       expect(result.counts.skipped).toBe(3);
+    });
+  });
+
+  describe('synchronization rules', () => {
+    const SINCE = new Date(NOW.getTime() - DAY_MS / 2);
+    const rule = (findingType: SyncFindingType, overrides: Partial<SyncRule> = {}): SyncRule => ({ findingType, enabled: true, scanners: null, changedAt: SINCE, ...overrides });
+    const walked = { lastFullWalkCompletedAt: NOW, lastFullWalkAttemptedAt: NOW };
+    const walkedStates = () => [idleState('attack', walked), idleState('vulnerability', walked)];
+    const cve = (overrides: Partial<VulnerabilityObservation> = {}) => makeVulnerability({ injector_type: 'openaev_nuclei', ...overrides });
+    const weakness = (overrides: Partial<VulnerabilityObservation> = {}) =>
+      makeVulnerability({ id: 'weak-1', finding_type: 'WEAKNESS', finding_value: 'Default credentials', injector_type: 'openaev_nmap', ...overrides });
+    const writtenIds = (svc: ReturnType<typeof makeSvc>) => svc.supportingAssets.bulkUpsertEvidence.mock.calls.flatMap(([rows]) => rows.map((row) => row.sourceFindingId));
+
+    it('writes every type and leaves nothing out while no rule is set', async () => {
+      const { svc, client, deps } = makeHarness();
+      client.searchAttackObservations.mockResolvedValueOnce(makePage([makeAttack()], { next: 'a1' }));
+      client.searchVulnerabilityObservations.mockResolvedValueOnce(makePage([cve({ injector_type: undefined }), weakness({ injector_type: null })], { next: 'v1' }));
+
+      const result = await syncObservationStreams(deps);
+
+      expect(writtenIds(svc).sort()).toEqual(['asset-1:CVE-2024-1234', 'asset-1:weakness:Default credentials', 'scenario-scenario-1']);
+      expect(svc.supportingAssets.leaveOutConnectorEvidence).not.toHaveBeenCalled();
+      expect(svc.openaevConnector.startFullWalk).not.toHaveBeenCalled();
+      expect(result.counts).toMatchObject({ read: 3, written: 3, skipped: 0, leftOut: 0, removed: 0 });
+    });
+
+    it.each(['cve', 'weakness', 'security_result'] as const)('writes no %s switched off, and counts it as left out', async (findingType) => {
+      const { svc, client, deps } = makeHarness(walkedStates(), { rules: syncRuleSet([rule(findingType, { enabled: false })]) });
+      client.searchAttackObservations.mockResolvedValueOnce(makePage([makeAttack()], { next: 'a1' }));
+      client.searchVulnerabilityObservations.mockResolvedValueOnce(makePage([cve(), weakness()], { next: 'v1' }));
+
+      const result = await syncObservationStreams(deps);
+
+      expect(writtenIds(svc)).toHaveLength(2);
+      expect(result.counts).toMatchObject({ read: 3, written: 2, skipped: 0, leftOut: 1 });
+      expect(result.counts.byType[findingType]).toEqual({ read: 1, written: 0, skipped: 0, leftOut: 1 });
+      expect(svc.openaevConnector.upsertAttackObservations).toHaveBeenCalled();
+      expect(svc.openaevConnector.startFullWalk).not.toHaveBeenCalled();
+    });
+
+    it('keeps the chosen scanners alone, withdraws the others and leaves an unknown scanner out', async () => {
+      const { svc, client, deps } = makeHarness(walkedStates(), { rules: syncRuleSet([rule('weakness', { scanners: ['openaev_nmap'] })]) });
+      svc.supportingAssets.leaveOutConnectorEvidence.mockResolvedValue(2);
+      client.searchVulnerabilityObservations.mockResolvedValueOnce(makePage([
+        cve(),
+        weakness(),
+        weakness({ id: 'weak-2', finding_value: 'Exposed panel', injector_type: 'openaev_nuclei' }),
+        weakness({ id: 'weak-3', finding_value: 'Open directory', injector_type: undefined }),
+      ], { next: 'v1' }));
+
+      const result = await syncObservationStreams(deps);
+
+      expect(writtenIds(svc).sort()).toEqual(['asset-1:CVE-2024-1234', 'asset-1:weakness:Default credentials']);
+      expect(svc.supportingAssets.leaveOutConnectorEvidence).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+        family: 'openaev-weakness',
+        sourceFindingIds: ['asset-1:weakness:Exposed panel', 'asset-1:weakness:Open directory'],
+      }));
+      expect(result.counts).toMatchObject({ read: 4, written: 2, skipped: 0, leftOut: 2, removed: 2 });
+    });
+
+    it('keeps a finding an allowed scanner reported when a later page names it from another scanner', async () => {
+      const { svc, client, deps } = makeHarness(walkedStates(), { rules: syncRuleSet([rule('weakness', { scanners: ['openaev_nmap'] })]) });
+      client.searchVulnerabilityObservations
+        .mockResolvedValueOnce(makePage([weakness()], { next: 'v1', hasMore: true }))
+        .mockResolvedValueOnce(makePage([weakness({ id: 'weak-2', injector_type: 'openaev_nuclei' })], { next: 'v2' }));
+
+      await syncObservationStreams(deps);
+
+      expect(writtenIds(svc)).toEqual(['asset-1:weakness:Default credentials']);
+      expect(svc.supportingAssets.leaveOutConnectorEvidence).not.toHaveBeenCalled();
+    });
+
+    it('remembers each scanner it read once, left out or not', async () => {
+      const { svc, client, deps } = makeHarness(walkedStates(), { rules: syncRuleSet([rule('cve', { enabled: false })]) });
+      client.searchVulnerabilityObservations
+        .mockResolvedValueOnce(makePage([cve(), weakness()], { next: 'v1', hasMore: true }))
+        .mockResolvedValueOnce(makePage([cve({ id: 'vuln-2' })], { next: 'v2' }));
+
+      await syncObservationStreams(deps);
+
+      expect(svc.connectorSyncRules.recordScanners.mock.calls.flatMap(([input]) => input.scanners)).toEqual([
+        { findingType: 'cve', scanner: 'openaev_nuclei' },
+        { findingType: 'weakness', scanner: 'openaev_nmap' },
+      ]);
+    });
+
+    it('reads the whole stream of a type again once its rule changed after the last walk, and that stream alone', async () => {
+      const { svc, client, deps } = makeHarness([idleState('attack'), idleState('vulnerability')], { rules: syncRuleSet([rule('cve')]) });
+
+      await syncObservationStreams(deps);
+
+      expect(svc.openaevConnector.startFullWalk).toHaveBeenCalledExactlyOnceWith({ ...KEY_VULNERABILITY, startedAt: RUN_STARTED_AT });
+      expect(client.searchVulnerabilityObservations).toHaveBeenCalledWith(OA_TENANT, { cursor: null });
+      expect(client.searchAttackObservations).toHaveBeenCalledWith(OA_TENANT, { cursor: 'a0' });
+    });
+
+    it('starts a walk in progress again when a rule changed since it began, and resumes it otherwise', async () => {
+      const inProgress = (startedAt: Date) => [idleState('attack'), idleState('vulnerability', { cursor: 'v-mid', fullWalkStartedAt: startedAt })];
+      const before = makeHarness(inProgress(new Date(SINCE.getTime() - 1000)), { rules: syncRuleSet([rule('cve')]) });
+      const after = makeHarness(inProgress(new Date(SINCE.getTime() + 1000)), { rules: syncRuleSet([rule('cve')]) });
+
+      await syncObservationStreams(before.deps);
+      await syncObservationStreams(after.deps);
+
+      expect(before.client.searchVulnerabilityObservations).toHaveBeenCalledWith(OA_TENANT, { cursor: null });
+      expect(after.client.searchVulnerabilityObservations).toHaveBeenCalledWith(OA_TENANT, { cursor: 'v-mid' });
+      expect(after.svc.openaevConnector.startFullWalk).not.toHaveBeenCalled();
     });
   });
 });

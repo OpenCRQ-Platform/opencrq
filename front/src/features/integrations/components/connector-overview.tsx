@@ -1,6 +1,7 @@
 import { Alert, Button, Chip, Icon, IconButton, Text } from '@filigran/design-system';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
+import { hasSyncRules } from '@app/module/client';
 import { Link, useNavigate, useParams } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
 import type { FunctionComponent, ReactNode } from 'react';
@@ -21,6 +22,7 @@ import {
 import { NvdNotice } from './nvd-notice';
 import { getConnectors } from './connectors-list';
 import { OpenctiThreatVisibilityField } from './opencti-threat-visibility';
+import { SyncRulesPanel } from './sync-rules-panel';
 
 /** The state blob is a handler's own shape: it is shown truncated and never parsed. */
 const STATE_PREVIEW_LIMIT = 200;
@@ -288,6 +290,7 @@ export const ConnectorOverview: FunctionComponent<{ connector: ConnectorDetail }
         <BasicInformationPanel connector={connector} />
         <DetailsPanel connector={connector} />
       </div>
+      {connector.tenantConfigured && hasSyncRules(connector.source) && <SyncRulesPanel source={connector.source} />}
       {connector.source === 'default_threats' && <DatasetPanel />}
     </div>
   );

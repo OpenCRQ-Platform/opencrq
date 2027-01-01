@@ -72,7 +72,7 @@ export const getFindingStream = (
         // A retirement's reason is the sync's own "No longer reported by <connector>", which the title
         // already says. The quote marks wrap a person's own free text, not translated copy, hence the
         // plain concatenation.
-        text: entry.reason === null || facts.retirement ? title : `${title} \u201c${entry.reason}\u201d`,
+        text: entry.reason === null || facts.retirement || facts.leftOut ? title : `${title} \u201c${entry.reason}\u201d`,
         actorName: actor,
         testedAt,
       };

@@ -1,18 +1,22 @@
 /**
  * Whether a connector still stands behind the verdict its provenance row carries, whichever it is:
  * comparing its sync clock to the mark left by the run that walked that asset under that scope
- * turns silence into an answer, without any arbitrary window.
+ * turns silence into an answer, without any arbitrary window. A withdrawn source stands behind nothing.
  */
 export const isSourceStillReporting = (source: {
   connectorId: string | null,
-  /** Absent on a connector's row; an XTM One push stands until XTM One withdraws it (opencrq #713). */
+  /** An XTM One push stands until XTM One withdraws it (opencrq #713). */
   origin?: 'connector' | 'xtm_one',
+  /** When XTM One withdrew its push, or a synchronization rule left a connector's report out. */
   withdrawnAt?: Date | null,
   sourceReportedAt: Date,
   enumerationReportedAt: Date | null,
 }): boolean => {
+  if (source.withdrawnAt != null) {
+    return false;
+  }
   if (source.origin === 'xtm_one') {
-    return source.withdrawnAt == null;
+    return true;
   }
   // No connector left to ever refresh the row, so its verdict would outlive every sync.
   if (source.connectorId === null) {
@@ -34,7 +38,7 @@ export const sourceVerdictAt = (source: {
   sourceReportedAt: Date,
   evaluatedAt: Date | null,
   enumerationReportedAt: Date | null,
-  /** An XTM One withdrawal is the source's last word, like the run that leaves a connector's source out. */
+  /** A withdrawal is the source's last word, like the run that leaves a connector's source out. */
   withdrawnAt?: Date | null,
 }): Date => {
   const observedAt = source.evaluatedAt ?? source.sourceReportedAt;

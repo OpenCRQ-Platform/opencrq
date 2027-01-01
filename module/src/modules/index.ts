@@ -16,6 +16,7 @@ import { mitreAttackService } from './mitre-attack';
 import { scenarioLossEstimatesService } from './scenario-loss-estimates';
 import { financialProfilesService } from './financial-profiles';
 import { declaredEstateService } from './declared-estate';
+import { connectorSyncRulesService } from './connector-sync-rules';
 import { notificationsService } from './notifications';
 import { primaryAssetsService } from './primary-assets';
 import { riskScenariosService } from './risk-scenarios';
@@ -108,6 +109,7 @@ export * from './job-dependencies';
 export * from './job-schedules';
 export * from './integration-settings';
 export * from './connectors';
+export * from './connector-sync-rules';
 export * from './cve';
 export * from './cwe';
 export * from './technique-mapping';
@@ -183,6 +185,7 @@ export const allServiceDefinitions = [
   openaevConnectorService,
   drataService,
   connectorsService,
+  connectorSyncRulesService,
   workersService,
   jobLogsService,
   treatmentPlansService,

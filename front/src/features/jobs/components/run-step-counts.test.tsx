@@ -25,8 +25,8 @@ describe('RunStepCounts', () => {
       <RunStepCounts
         firstRow={3}
         stepCounts={[
-          { step: 'inventory', entity: 'assets', mode: 'full', read: 1403, written: 999, created: null, removed: 2, skipped: 3 },
-          { step: 'observations', entity: 'findings', mode: 'incremental', read: 0, written: 0, created: null, removed: 0, skipped: 0 },
+          { step: 'inventory', entity: 'assets', mode: 'full', read: 1403, written: 999, created: null, removed: 2, skipped: 3, leftOut: null },
+          { step: 'observations', entity: 'findings', mode: 'incremental', read: 0, written: 0, created: null, removed: 0, skipped: 0, leftOut: null },
         ]}
       />,
     );
@@ -48,8 +48,8 @@ describe('RunStepCounts', () => {
       <RunStepCounts
         firstRow={3}
         stepCounts={[
-          { step: 'inventory', entity: 'assets', mode: 'full', read: 10, written: 10, created: null, removed: 0, skipped: 0 },
-          { step: 'observations', entity: 'findings', mode: null, read: 5, written: 5, created: 4, removed: 0, skipped: 0 },
+          { step: 'inventory', entity: 'assets', mode: 'full', read: 10, written: 10, created: null, removed: 0, skipped: 0, leftOut: null },
+          { step: 'observations', entity: 'findings', mode: null, read: 5, written: 5, created: 4, removed: 0, skipped: 0, leftOut: null },
         ]}
       />,
     );
@@ -65,7 +65,7 @@ describe('RunStepCounts', () => {
       <RunStepCounts
         firstRow={3}
         stepCounts={[
-          { step: 'observations', entity: 'findings', mode: null, read: 5, written: 5, created: 4, removed: 0, skipped: 1 },
+          { step: 'observations', entity: 'findings', mode: null, read: 5, written: 5, created: 4, removed: 0, skipped: 1, leftOut: null },
         ]}
       />,
     );

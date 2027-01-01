@@ -35,6 +35,10 @@ describe('isSourceStillReporting', () => {
     expect(isSourceStillReporting({ connectorId: null, origin: 'xtm_one', withdrawnAt: day(2), sourceReportedAt: day(1), enumerationReportedAt: null })).toBe(false);
   });
 
+  it('drops a connector\'s source a synchronization rule withdrew, however fresh', () => {
+    expect(isSourceStillReporting({ connectorId: 'c1', origin: 'connector', withdrawnAt: day(6), sourceReportedAt: day(5), enumerationReportedAt: null })).toBe(false);
+  });
+
   it('drops a source a later run left out, and one whose connector is gone', () => {
     expect(isSourceStillReporting({ connectorId: 'c1', sourceReportedAt: day(3), enumerationReportedAt: day(5) })).toBe(false);
     expect(isSourceStillReporting({ connectorId: null, sourceReportedAt: day(9), enumerationReportedAt: null })).toBe(false);

@@ -2219,6 +2219,56 @@
       }
     },
     {
+      "path": "connectors.getSyncRules",
+      "type": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "source": {
+            "type": "string",
+            "enum": [
+              "first",
+              "nist",
+              "cisa",
+              "microsoft_graph",
+              "openaev",
+              "drata",
+              "opencti",
+              "default_threats"
+            ]
+          }
+        },
+        "required": [
+          "source"
+        ]
+      }
+    },
+    {
+      "path": "connectors.getSyncRulesHistory",
+      "type": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "source": {
+            "type": "string",
+            "enum": [
+              "first",
+              "nist",
+              "cisa",
+              "microsoft_graph",
+              "openaev",
+              "drata",
+              "opencti",
+              "default_threats"
+            ]
+          }
+        },
+        "required": [
+          "source"
+        ]
+      }
+    },
+    {
       "path": "connectors.listConnectors",
       "type": "query",
       "input": null
@@ -2345,6 +2395,80 @@
         },
         "required": [
           "source"
+        ]
+      }
+    },
+    {
+      "path": "connectors.saveSyncRules",
+      "type": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "source": {
+            "type": "string",
+            "enum": [
+              "first",
+              "nist",
+              "cisa",
+              "microsoft_graph",
+              "openaev",
+              "drata",
+              "opencti",
+              "default_threats"
+            ]
+          },
+          "rules": {
+            "minItems": 1,
+            "maxItems": 4,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "findingType": {
+                  "type": "string",
+                  "enum": [
+                    "cve",
+                    "weakness",
+                    "tls_pqc_check",
+                    "security_result"
+                  ],
+                  "description": "The type of finding the rule applies to."
+                },
+                "enabled": {
+                  "type": "boolean",
+                  "description": "Whether findings of the type are synchronized."
+                },
+                "scanners": {
+                  "anyOf": [
+                    {
+                      "minItems": 1,
+                      "maxItems": 100,
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 200
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "The only scanners whose findings are synchronized; null for every scanner."
+                }
+              },
+              "required": [
+                "findingType",
+                "enabled",
+                "scanners"
+              ]
+            },
+            "description": "The types to change. A type left out keeps its rule."
+          }
+        },
+        "required": [
+          "source",
+          "rules"
         ]
       }
     },

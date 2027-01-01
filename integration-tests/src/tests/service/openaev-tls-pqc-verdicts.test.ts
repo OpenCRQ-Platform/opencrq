@@ -1,5 +1,5 @@
 import type { EventOrigin } from '@app/module';
-import { assetEvidence, openaevCheckVerdicts, supportingAssetSources } from '@app/module';
+import { assetEvidence, openaevCheckVerdicts, supportingAssetSources, syncRuleSet } from '@app/module';
 import type { OpenaevExecutionTrace, OpenaevInjectDetail, OpenaevInjectFinding } from '@app/back/src/features/openaev-sync/openaev-tls-pqc';
 import type { OpenaevTlsPqcClient } from '@app/back/src/features/openaev-sync/openaev-tls-pqc-client';
 import { syncTlsPqcChecks } from '@app/back/src/features/openaev-sync/openaev-tls-pqc-phase';
@@ -101,6 +101,7 @@ describe('OpenAEV tls-pqc verdicts', () => {
       connectorId,
       openaevTenantId: 'oaev-tenant',
       assetIdMap: new Map([['oaev-portal', portalId], ['oaev-backoffice', backofficeId], ['oaev-mail', mailId]]),
+      rules: syncRuleSet([]),
       signal: new AbortController().signal,
       now: () => new Date(),
     });

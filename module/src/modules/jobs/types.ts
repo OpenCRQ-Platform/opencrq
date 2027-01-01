@@ -272,8 +272,10 @@ export interface StepCounts {
   read: number,
   written: number,
   created: number | null,
-  removed: number,
+  removed: number | null,
   skipped: number,
+  /** What the connector's synchronization rules left out; null where none applies. */
+  leftOut: number | null,
 }
 
 export interface StepCountRecord extends StepCounts {

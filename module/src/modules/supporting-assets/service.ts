@@ -20,7 +20,7 @@ import type {
   supportingAssetMachineProperties,
   supportingAssetSources,
 } from './schema';
-import type { AffectedAssetsFlaw, AffectedAssetSortKey, AssetCriticalityRule, AssetIdentityProvider, AssetRelationKind, AssetRelationSource, DismissalReasonCode, DismissalType, EvidenceActivityScope, EvidenceSourceOrigin, MisconfigurationCheck, MisconfigurationKind } from './constants';
+import type { AffectedAssetsFlaw, AffectedAssetSortKey, AssetCriticalityRule, AssetIdentityProvider, AssetRelationKind, AssetRelationSource, DismissalReasonCode, DismissalType, EvidenceActivityScope, EvidenceFamily, EvidenceSourceOrigin, MisconfigurationCheck, MisconfigurationKind } from './constants';
 import type { EvidenceActivityDay } from './evidence-activity';
 import type { ExtractPublicFromDef, InferRepository, ServiceContext } from '../../registry';
 import type { AssetManualValue, AssetObservation, AssetObservationProperties, ConnectorAssetInput, ConnectorAssetProperties, ManualAssetProperties, PushedAssetInput, PushedEvidenceInput, PushedEvidenceOutcome, ReportedSoftware } from './types';
@@ -351,6 +351,7 @@ const rederiveFindings = async (
         verdictAt: sourceVerdictAt(source),
         exposed: source.isExposed,
         reporting: isSourceStillReporting(source),
+        leftOut: source.origin === 'connector' && source.withdrawnAt !== null,
         reason: source.reason,
       });
       sourcesByEvidenceId.set(source.assetEvidenceId, sources);
@@ -398,6 +399,34 @@ const rederiveFindings = async (
     await repo.insertEvidenceHistoryBatch(written.slice(i, i + BATCH_CHUNK_SIZE).map(({ row }) => row));
   }
   return written;
+};
+
+type SupportingAssetsContext = ServiceContext<
+  InferRepository<typeof supportingAssetsRepository>,
+  { techniqueMapping: ExtractPublicFromDef<typeof techniqueMappingService> }
+>;
+
+/** Withdraws these sources, or takes their withdrawal back with a null date, and re-derives their findings. Returns how many closed. */
+const setConnectorSourcesWithdrawn = async (
+  { atomic, tenantId }: { atomic: SupportingAssetsContext['atomic'], tenantId: string },
+  sources: ReadonlyArray<{ id: string, assetEvidenceId: string }>,
+  withdrawnAt: Date | null,
+  reason: string | null,
+): Promise<number> => {
+  const byEvidence = [...Map.groupBy(sources, (source) => source.assetEvidenceId)];
+  let closed = 0;
+  for (let i = 0; i < byEvidence.length; i += BATCH_CHUNK_SIZE) {
+    const batch = byEvidence.slice(i, i + BATCH_CHUNK_SIZE);
+    const evidenceIds = batch.map(([evidenceId]) => evidenceId);
+    closed += await atomic(async ({ repo }) => {
+      await claimFindingLocks(repo);
+      await repo.lockFindings(evidenceIds);
+      await repo.setSourcesWithdrawnAt(batch.flatMap(([, held]) => held.map(({ id }) => id)), withdrawnAt);
+      const written = await rederiveFindings(repo, tenantId, { evidenceIds }, reason);
+      return written.filter(({ row, previousState }) => row.state === 'dismissed' && previousState !== 'dismissed').length;
+    });
+  }
+  return closed;
 };
 
 type EvidenceWriteContext = Omit<
@@ -2717,6 +2746,33 @@ export const supportingAssetsService = defineService(
       const closed = written.filter(({ row, previousState }) => row.state === 'dismissed' && previousState !== 'dismissed').length;
       return { withdrawn: rows.length, closed };
     });
+  },
+
+  /**
+   * Withdraws the connector's report of the findings a synchronization rule leaves out: a whole family,
+   * or those named. A finding another source still reports keeps its state, one left with none closes
+   * as left out, never as no longer reported, and a person's decision stands. What the source had
+   * already dropped is left as it is. Writing such a finding again takes the withdrawal back. Returns
+   * the number of findings closed.
+   *
+   * One transaction per batch, so a caller holds no finding of its own.
+   */
+  leaveOutConnectorEvidence: async ({ repo, atomic, eventOrigin }, params: {
+    connectorId: string,
+    family: EvidenceFamily,
+    sourceFindingIds?: ReadonlyArray<string>,
+    reason: string,
+  }): Promise<number> => {
+    const tenantId = requireTenantId(eventOrigin);
+    const sources = await repo.findConnectorSourcesOfFamily({ ...params, held: 'standing' });
+    return setConnectorSourcesWithdrawn({ atomic, tenantId }, sources, new Date(), params.reason);
+  },
+
+  /** Takes back every withdrawal of a family `leaveOutConnectorEvidence` made, for a reader that cannot read its whole source again. */
+  takeBackConnectorEvidence: async ({ repo, atomic, eventOrigin }, params: { connectorId: string, family: EvidenceFamily }): Promise<void> => {
+    const tenantId = requireTenantId(eventOrigin);
+    const sources = await repo.findConnectorSourcesOfFamily({ ...params, held: 'withdrawn' });
+    await setConnectorSourcesWithdrawn({ atomic, tenantId }, sources, null, null);
   },
 
   /**

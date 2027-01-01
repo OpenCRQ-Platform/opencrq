@@ -1,4 +1,4 @@
-import type { JobContext } from '@app/module';
+import type { JobContext, SyncRuleSet } from '@app/module';
 import type { CveEvidenceRow, ExpectationEvidenceRow, OpenaevSyncPayload, OpenaevSyncState, TenantOutput } from '../openaev-types';
 import type { OpenaevLegacyClient } from './openaev-legacy-client';
 import type { InjectResponse, LegacyExerciseEntry, OpenaevCveRawRow } from './openaev-legacy-types';
@@ -53,6 +53,8 @@ export interface LegacySyncDeps {
   connectorId: string,
   client: OpenaevLegacyClient,
   openaevTenants: ReadonlyArray<TenantOutput>,
+  /** What the connector synchronizes, as an administrator set it. */
+  rules: SyncRuleSet,
   /** The whole-inventory pass of one OpenAEV tenant, which resolves to its OpenAEV asset id to supporting asset id map. */
   buildTenantInventory: (openaevTenantId: string) => Promise<Map<string, string>>,
   /** The description phase of one OpenAEV tenant, spending at most `budget` calls. */
@@ -76,16 +78,21 @@ export interface LegacySyncDeps {
  * stop the exercises: the run completes, but leaves `last_reported_at` where it was so the next one
  * reads the same window again. A resumed job skips the inventory, the CVE findings phase and the
  * exercises already done, by the state it checkpointed.
+ *
+ * A type the rules leave out is not read. These routes name no scanner, so a condition on scanners
+ * leaves every CVE out. A rule changed since the last completed run reads the whole seven days again.
  */
 export const runLegacySync = async (deps: LegacySyncDeps): Promise<void> => {
-  const { ctx, svc, connectorId, client, openaevTenants, buildTenantInventory, syncTenantDescriptions, syncTenantTlsPqcChecks, inCveFindingsTransaction } = deps;
+  const { ctx, svc, connectorId, client, openaevTenants, rules, buildTenantInventory, syncTenantDescriptions, syncTenantTlsPqcChecks, inCveFindingsTransaction } = deps;
 
   await svc.openaevConnector.forgetSnapshotState(connectorId);
 
   const syncStartedAt = ctx.state?.syncStartedAt ? new Date(ctx.state.syncStartedAt) : new Date();
   const sevenDaysAgo = new Date(Date.now() - WINDOW_MS);
   const rawWatermark = (await svc.integrationSettings.getIntegrationSettings('openaev'))?.lastReportedAt ?? null;
-  const watermark = new Date(Math.max((rawWatermark ?? sevenDaysAgo).getTime(), sevenDaysAgo.getTime()));
+  const requiredSince = rules.readRequiredSince(['cve', 'security_result']);
+  const ruleChanged = rawWatermark !== null && requiredSince !== null && rawWatermark < requiredSince;
+  const watermark = rawWatermark === null || ruleChanged || rawWatermark < sevenDaysAgo ? sevenDaysAgo : rawWatermark;
   logTrace('Starting OpenAEV legacy sync', { tenantId: ctx.tenantId, watermark, attempt: ctx.attempt });
   await ctx.updateProgress({ message: 'OpenAEV snapshot export is off, reading exercises and findings' });
 
@@ -128,6 +135,9 @@ export const runLegacySync = async (deps: LegacySyncDeps): Promise<void> => {
     exerciseName: string | null,
     tenantAssetMap: Map<string, string>,
   ): Promise<Map<string, string>> => {
+    if (!rules.isEnabled('security_result')) {
+      return new Map();
+    }
     const expectations = await client.getExerciseExpectations(openaevTenantId, exerciseId);
     const relevant = expectations.filter(
       (e) =>
@@ -195,6 +205,9 @@ export const runLegacySync = async (deps: LegacySyncDeps): Promise<void> => {
     openaevTenantId: string,
     tenantAssetMap: Map<string, string>,
   ): Promise<void> => {
+    if (!rules.admits('cve', { scanner: null })) {
+      return;
+    }
     // Each page is flattened on arrival and dropped: a finding is parsed with `looseObject`, and a
     // whole sync window of them would stay reachable for the entire phase where seven fields per
     // (CVE, asset) pair are what it goes on to read.

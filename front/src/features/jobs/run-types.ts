@@ -3,13 +3,15 @@ import type { JobLogLevel, JobStatus, TriggeredBy } from '@app/module/client';
 /** What one step of a run counted; `created` is null where the step cannot tell new from updated. */
 export interface RunStepCounts {
   step: 'inventory' | 'observations',
-  entity: 'assets' | 'findings',
+  entity: 'assets' | 'findings' | 'cves' | 'weaknesses' | 'tls_pqc_checks' | 'security_results',
   mode: 'full' | 'incremental' | null,
   read: number,
   written: number,
   created: number | null,
-  removed: number,
+  removed: number | null,
   skipped: number,
+  /** What the connector's synchronization rules left out; null where none applies. */
+  leftOut: number | null,
 }
 
 /**

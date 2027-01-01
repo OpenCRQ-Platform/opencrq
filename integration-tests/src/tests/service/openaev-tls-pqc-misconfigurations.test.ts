@@ -1,5 +1,5 @@
 import type { EventOrigin } from '@app/module';
-import { assetEvidence, findingScores } from '@app/module';
+import { assetEvidence, findingScores, syncRuleSet } from '@app/module';
 import type { OpenaevInjectDetail, OpenaevInjectFinding } from '@app/back/src/features/openaev-sync/openaev-tls-pqc';
 import type { OpenaevTlsPqcClient } from '@app/back/src/features/openaev-sync/openaev-tls-pqc-client';
 import { syncTlsPqcChecks } from '@app/back/src/features/openaev-sync/openaev-tls-pqc-phase';
@@ -61,6 +61,7 @@ describe('OpenAEV tls-pqc misconfigurations', () => {
       connectorId,
       openaevTenantId: 'oaev-tenant',
       assetIdMap,
+      rules: syncRuleSet([]),
       signal: new AbortController().signal,
       now: () => new Date(),
     });

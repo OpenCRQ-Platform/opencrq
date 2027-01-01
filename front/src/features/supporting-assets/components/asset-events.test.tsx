@@ -51,10 +51,10 @@ describe('AssetEvents', () => {
     const rows = (await screen.findAllByRole('row')).map((row) => row.textContent).filter((text) => text !== '');
     expect(rows[0]).toContain('Posture changed from 55 to 58.');
     expect(rows[0]).toContain('+3 pts');
-    expect(rows[0]).toContain('CVE-2026-0002 resolved. Worst finding: CVE-2026-0003, exploitability 41.');
+    expect(rows[0]).toContain('CVE-2026-0002 no longer applies. Worst finding: CVE-2026-0003, exploitability 41.');
     expect(rows[1]).toContain('Posture regained at 55.');
     expect(rows[2]).toContain('Posture lost.');
-    expect(rows[2]).toContain('No applicable finding left: CVE-2026-0001 resolved.');
+    expect(rows[2]).toContain('No applicable finding left: CVE-2026-0001 no longer applies.');
     expect(rows[3]).toContain('First posture: 48.');
     expect(rows[3]).toContain('Worst finding: CVE-2026-0001, exploitability 51.');
   });

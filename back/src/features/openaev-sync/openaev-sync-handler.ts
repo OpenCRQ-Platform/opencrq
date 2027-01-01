@@ -1,5 +1,5 @@
-import type { ConnectorAssetInput, JobHandler } from '@app/module';
-import { allServiceDefinitions, createServices, isInventoryDue, NonRetryableError } from '@app/module';
+import type { ConnectorAssetInput, JobHandler, SyncFindingType, SyncRuleSet } from '@app/module';
+import { allServiceDefinitions, createServices, isInventoryDue, NonRetryableError, SYNC_FINDING_TYPES, syncRuleSet } from '@app/module';
 import type { OpenaevAgent, OpenaevSyncPayload, OpenaevSyncState } from './openaev-types';
 import type { CveFindingsTransaction } from './cve-findings-transaction';
 import { config } from '../../config';
@@ -25,9 +25,18 @@ import { syncAttackPaths } from './openaev-attack-path-phase';
 import { syncOpenaevMarkings } from './openaev-marking-phase';
 import { syncObservationStreams } from './openaev-observation-phase';
 import { onCompleteMirrors } from './openaev-reconciliation-scope';
+import { emptyCountsByType, leaveOutDisabledTypes, takeBackTypes } from './openaev-sync-rules';
 import { retireAttackEvidence, retireCveEvidence } from './openaev-retirement';
 
 const { logFromError, logTrace, logTraceFromError, logWarn } = createLogger({ feature: 'openaev-sync' });
+
+/** What the run records each type of finding as, next to the total of them all. */
+const STEP_ENTITY_OF_TYPE = {
+  cve: 'cves',
+  weakness: 'weaknesses',
+  tls_pqc_check: 'tls_pqc_checks',
+  security_result: 'security_results',
+} as const satisfies Record<SyncFindingType, string>;
 
 /** Bounds the OpenAEV calls in flight: the description phase's `GET /assets/{id}`, and the batches of ids the inventory looks up. */
 const FETCH_CONCURRENCY = 8;
@@ -83,10 +92,12 @@ export const openaevSyncHandler: JobHandler<OpenaevSyncPayload, OpenaevSyncState
   const tagIdsByAssetIdForRun = new Map<string, Set<string>>();
 
   // What the run did, recorded on the run as its step counts: the assets the inventory listed,
-  // upserted and unregistered, and the findings the observations read, wrote, skipped and retired.
+  // upserted and unregistered, and the findings the observations read, wrote, skipped, left out and
+  // retired, in total then by type.
   // An inventory the observations ask for (an asset they do not know) counts as the inventory step.
   const inventoryCounts = { ran: false, read: 0, written: 0, removed: 0 };
-  const findingCounts = { read: 0, written: 0, removed: 0, skipped: 0 };
+  const findingCounts = { read: 0, written: 0, removed: 0, skipped: 0, leftOut: 0 };
+  const countsByType = emptyCountsByType();
   let observationMode: 'full' | 'incremental' = 'incremental';
   const recordInventoryCounts = () => ctx.updateProgress({
     stepCounts: {
@@ -98,11 +109,23 @@ export const openaevSyncHandler: JobHandler<OpenaevSyncPayload, OpenaevSyncState
       created: null,
       removed: inventoryCounts.removed,
       skipped: Math.max(0, inventoryCounts.read - inventoryCounts.written),
+      leftOut: null,
     },
   });
-  const recordFindingCounts = () => ctx.updateProgress({
-    stepCounts: { step: 'observations', entity: 'findings', mode: observationMode, created: null, ...findingCounts },
-  });
+  const recordFindingCounts = async () => {
+    const shared = { step: 'observations' as const, mode: observationMode, created: null };
+    await ctx.updateProgress({ stepCounts: { ...shared, entity: 'findings', ...findingCounts } });
+    for (const findingType of SYNC_FINDING_TYPES.filter((type) => countsByType[type].read > 0)) {
+      await ctx.updateProgress({ stepCounts: { ...shared, entity: STEP_ENTITY_OF_TYPE[findingType], removed: null, ...countsByType[findingType] } });
+    }
+  };
+
+  /** Reads what an administrator chose to synchronize and withdraws the types switched off. */
+  const readRules = async (): Promise<SyncRuleSet> => {
+    const rules = syncRuleSet(await svc.connectorSyncRules.getRulesForSync('openaev'));
+    findingCounts.removed += await leaveOutDisabledTypes(svc, connectorId, rules);
+    return rules;
+  };
 
   // Read once per run, on the first inventory that needs it: an OpenAEV with its MARKING preview
   // feature off enforces no marking and shows every asset to everyone, so neither does OpenCRQ. A read
@@ -400,10 +423,15 @@ export const openaevSyncHandler: JobHandler<OpenaevSyncPayload, OpenaevSyncState
 
   // A tenant whose checks cannot be read keeps its misconfigurations, verdicts and cursor as they
   // are, without taking the rest of the run down: the next run reads the same window again.
-  const syncTenantTlsPqcChecks = async (openaevTenantId: string, assetIdMap: ReadonlyMap<string, string>): Promise<void> => {
+  const syncTenantTlsPqcChecks = async (openaevTenantId: string, assetIdMap: ReadonlyMap<string, string>, rules: SyncRuleSet): Promise<void> => {
     try {
-      const { written } = await syncTlsPqcChecks({ client: tlsPqcClient, svc, connectorId, openaevTenantId, assetIdMap, signal: ctx.signal, now: () => new Date() });
+      const { written, leftOut } = await syncTlsPqcChecks({ client: tlsPqcClient, svc, connectorId, openaevTenantId, assetIdMap, rules, signal: ctx.signal, now: () => new Date() });
       findingCounts.written += written;
+      findingCounts.leftOut += leftOut;
+      const typed = countsByType.tls_pqc_check;
+      typed.read += written + leftOut;
+      typed.written += written;
+      typed.leftOut += leftOut;
     } catch (err) {
       logFromError(err, 'OpenAEV tls-pqc checks could not be read, leaving the misconfigurations and verdicts of this tenant untouched', { openaevTenantId });
     }
@@ -420,7 +448,20 @@ export const openaevSyncHandler: JobHandler<OpenaevSyncPayload, OpenaevSyncState
       const probedTenantId = openaevTenants[0].tenant_id;
       if (await legacyClient.probeSnapshotExport(probedTenantId) === 'unavailable') {
         logWarn('OpenAEV answers 404 on the snapshot routes, its BULK_SNAPSHOT_EXPORT preview feature is off: reading exercises and findings instead', { openaevTenantId: probedTenantId });
-        await runLegacySync({ ctx, svc, inCveFindingsTransaction, connectorId, client: legacyClient, openaevTenants, buildTenantInventory, syncTenantDescriptions, syncTenantTlsPqcChecks });
+        const rules = await readRules();
+        await takeBackTypes(svc, connectorId, rules, SYNC_FINDING_TYPES);
+        await runLegacySync({
+          ctx,
+          svc,
+          inCveFindingsTransaction,
+          connectorId,
+          client: legacyClient,
+          openaevTenants,
+          rules,
+          buildTenantInventory,
+          syncTenantDescriptions,
+          syncTenantTlsPqcChecks: (openaevTenantId, assetIdMap) => syncTenantTlsPqcChecks(openaevTenantId, assetIdMap, rules),
+        });
         return;
       }
     }
@@ -477,8 +518,11 @@ export const openaevSyncHandler: JobHandler<OpenaevSyncPayload, OpenaevSyncState
     }
 
     // 2. Observation streams, once per OpenAEV tenant. `runStartedAt` is taken before anything is
-    // read: a stream whose reads were not reconciled is noted unreconciled from it.
+    // read, the rules included: a stream whose reads were not reconciled is noted unreconciled from it.
     const runStartedAt = new Date();
+    const rules = await readRules();
+    // A walk delivers every other type again, where the checks are only read thirty days back.
+    await takeBackTypes(svc, connectorId, rules, ['tls_pqc_check']);
     let observationsBeforeTenant = 0;
     let descriptionBudgetLeft = DESCRIPTION_FETCH_BUDGET;
     for (const [index, { tenant_id: openaevTenantId }] of openaevTenants.entries()) {
@@ -493,6 +537,7 @@ export const openaevSyncHandler: JobHandler<OpenaevSyncPayload, OpenaevSyncState
         connectorId,
         openaevTenantId,
         runStartedAt,
+        rules,
         assetIdMap: assetIdMapByTenant.get(openaevTenantId) ?? new Map<string, string>(),
         ensureInventory: inventoryRanInThisRun ? () => Promise.resolve(null) : () => buildTenantInventory(openaevTenantId),
         signal: ctx.signal,
@@ -509,6 +554,16 @@ export const openaevSyncHandler: JobHandler<OpenaevSyncPayload, OpenaevSyncState
       findingCounts.read += result.counts.read;
       findingCounts.written += result.counts.written;
       findingCounts.skipped += result.counts.skipped;
+      findingCounts.leftOut += result.counts.leftOut;
+      findingCounts.removed += result.counts.removed;
+      for (const findingType of SYNC_FINDING_TYPES) {
+        const total = countsByType[findingType];
+        const added = result.counts.byType[findingType];
+        total.read += added.read;
+        total.written += added.written;
+        total.skipped += added.skipped;
+        total.leftOut += added.leftOut;
+      }
       if (result.attack.walked || result.vulnerability.walked) {
         observationMode = 'full';
       }
@@ -519,7 +574,8 @@ export const openaevSyncHandler: JobHandler<OpenaevSyncPayload, OpenaevSyncState
 
       // 3. What the phase read is reconciled into evidence here, and only then is a walk it finished
       // ended and the stream marked reconciled: a failure before that leaves both for the next run,
-      // which reads the end of the stream again and reconciles from the same instant. Retirement
+      // which reads the end of the stream again and reconciles from the same instant. A walk is dated
+      // by its start, when the rules it applied were read: one changed since calls for another. Retirement
       // resolves against every asset on file, since OpenAEV assets of any tenant can be folded onto
       // one OpenCRQ asset.
       const attackKey = { connectorId, openaevTenantId, stream: 'attack' as const };
@@ -561,7 +617,7 @@ export const openaevSyncHandler: JobHandler<OpenaevSyncPayload, OpenaevSyncState
         });
       }
       if (attackWalk !== null) {
-        await svc.openaevConnector.completeFullWalk({ ...attackKey, completedAt: new Date(), ready: attackWalk.ready });
+        await svc.openaevConnector.completeFullWalk({ ...attackKey, completedAt: attackWalk.startedAt, ready: attackWalk.ready });
       }
       await svc.openaevConnector.markStreamReconciled(attackKey);
 
@@ -582,7 +638,7 @@ export const openaevSyncHandler: JobHandler<OpenaevSyncPayload, OpenaevSyncState
         await retireTenantCves(result.vulnerability.reconcileFrom, result.vulnerability.reconcileFrom);
       }
       if (vulnerabilityWalk !== null) {
-        await svc.openaevConnector.completeFullWalk({ ...vulnerabilityKey, completedAt: new Date(), ready: vulnerabilityWalk.ready });
+        await svc.openaevConnector.completeFullWalk({ ...vulnerabilityKey, completedAt: vulnerabilityWalk.startedAt, ready: vulnerabilityWalk.ready });
       }
       if (vulnerabilityWalk !== null || !result.vulnerability.walked) {
         await svc.openaevConnector.markStreamReconciled(vulnerabilityKey);
@@ -594,7 +650,7 @@ export const openaevSyncHandler: JobHandler<OpenaevSyncPayload, OpenaevSyncState
 
       // 4. The `tls-pqc` checks, which no snapshot stream carries.
       await ctx.updateProgress({ message: `Reading OpenAEV tls-pqc checks of tenant ${openaevTenantId}` });
-      await syncTenantTlsPqcChecks(openaevTenantId, assetIdMapByTenant.get(openaevTenantId) ?? new Map<string, string>());
+      await syncTenantTlsPqcChecks(openaevTenantId, assetIdMapByTenant.get(openaevTenantId) ?? new Map<string, string>(), rules);
       if (ctx.signal.aborted) {
         return;
       }

@@ -44,6 +44,28 @@ describe('deriveFindingState', () => {
     });
   });
 
+  describe('a source a synchronization rule leaves out', () => {
+    const leftOut = (n: number): SourceStanding => ({ ...silent(n, true), leftOut: true });
+
+    it('closes the finding as left out, and not again while it stays so', () => {
+      expect(derive(row('applicable', 'exposed'), [leftOut(5)])).toMatchObject({ state: 'dismissed', origin: 'left_out', observedAt: day(5) });
+      expect(derive(row('dismissed', 'left_out'), [leftOut(5)])).toBeNull();
+    });
+
+    it('says left out rather than no longer reported when another source went silent', () => {
+      expect(derive(row('applicable', 'exposed'), [leftOut(3), silent(5)])).toMatchObject({ origin: 'left_out' });
+    });
+
+    it('gives way to a source that still reports, and reopens once it reports again', () => {
+      expect(derive(row('applicable', 'exposed'), [leftOut(5), exposed(3)])).toBeNull();
+      expect(derive(row('dismissed', 'left_out'), [exposed(7)])).toEqual(toExposed(7));
+    });
+
+    it('leaves a person\'s decision alone', () => {
+      expect(derive(row('dismissed', 'user'), [leftOut(5)])).toBeNull();
+    });
+  });
+
   describe('sources that disagree', () => {
     it('keeps a finding exposed while any source still reports it exposed, whatever the order', () => {
       expect(derive(row('applicable', 'exposed'), [exposed(1), notExposed(3)])).toBeNull();
