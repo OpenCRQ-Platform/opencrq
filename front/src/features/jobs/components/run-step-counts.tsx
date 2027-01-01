@@ -2,9 +2,8 @@ import { t } from '@lingui/core/macro';
 import type { FunctionComponent } from 'react';
 import { Text } from '@filigran/design-system';
 import type { RunStepCounts as StepCounts } from '../run-types';
-import { CardField } from '../../../components/shared';
+import { CardField, CompactCount } from '../../../components/shared';
 import { syncFindingTypeLabel } from '../../integrations/sync-rule-vocabulary';
-import { RunCount } from './run-count';
 
 /** The type of finding a step counted apart, under the total of them all. */
 const findingTypeTitle = (entity: StepCounts['entity']): string | null => {
@@ -53,7 +52,7 @@ const Count: FunctionComponent<{ title: string, value: number | null }> = ({ tit
   ? <div aria-hidden="true" />
   : (
     <CardField title={title}>
-      <RunCount value={value} />
+      <CompactCount value={value} />
     </CardField>
   ));
 

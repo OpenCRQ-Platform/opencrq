@@ -12,7 +12,7 @@ import type { PostureCause } from '../posture-lifeline-utils';
 import type { AssetEvent, FindingInCause, FindingInCauseRole, PostureEvent, PostureEventKind } from '../posture-events-utils';
 import { AuditLogTable, changePointsLabel, CutText, DisplayDrawer, EVENT_DATE_WIDTH, EventCount, TooltipHintProvider } from '../../../components/shared';
 import { useTRPC } from '../../../lib';
-import { cn, formatDateMinute } from '../../../utils';
+import { cn, formatCompactCount, formatDateMinute } from '../../../utils';
 import { EMPTY_VALUE } from '../../../utils/empty-value';
 import { severityBandFigureColor } from '../../finding-score';
 import { buildPostureEvents, findingsInCause, postureEventPoints } from '../posture-events-utils';
@@ -71,9 +71,9 @@ const postureEventTitle = (event: PostureEvent): string => {
   return t`Posture changed from ${from} to ${score}.`;
 };
 
-const postureEventCause = (event: PostureEvent): string | null => {
+const postureEventCause = (event: PostureEvent, formatCount?: (count: number) => string): string | null => {
   if (event.kind !== 'lost') {
-    return postureCauseDetail(event.cause);
+    return postureCauseDetail(event.cause, formatCount);
   }
   const left = event.previous?.cause?.worstFinding ?? null;
   if (left === null) {
@@ -93,6 +93,7 @@ const PointsChip: FunctionComponent<{ event: PostureEvent }> = ({ event }) => {
 
 const EventRow: FunctionComponent<{ event: AssetEvent }> = ({ event }) => {
   const cause = postureEventCause(event);
+  const compactCause = postureEventCause(event, formatCompactCount);
   return (
     <div className="flex items-center gap-4">
       <KindIcon kind={event.kind} />
@@ -101,7 +102,11 @@ const EventRow: FunctionComponent<{ event: AssetEvent }> = ({ event }) => {
           {postureEventTitle(event)}
           <PointsChip event={event} />
         </span>
-        {cause !== null && <Text as="span" variant="content-compact" className="text-default-secondary"><CutText value={cause} /></Text>}
+        {cause !== null && (
+          <Text as="span" variant="content-compact" className="text-default-secondary">
+            <CutText value={cause} focusable={compactCause !== cause}>{compactCause}</CutText>
+          </Text>
+        )}
       </span>
     </div>
   );

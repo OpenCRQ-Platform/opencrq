@@ -6,11 +6,10 @@ import { Trans } from '@lingui/react/macro';
 import type { ColumnDefWithOptionsHeader } from '../../../components/ui/data-table-types';
 import type { UniqueFindingTableRow } from '../unique-findings-table-utils';
 import { EmptyValue } from '../../../components/ui/empty-value';
-import { InfoTooltip } from '../../../components/shared';
+import { CompactCount, InfoTooltip } from '../../../components/shared';
 import { SourceStack } from '../../integrations/components/source-stack';
 import { ScoreGaugeMark, severityBandFigureColor, severityBandLabel, UnscoredMark } from '../../finding-score';
 import { getExpectationTypeLabel } from '../../../utils';
-import { formatNumber } from '../../../utils/format-number';
 
 const VulnerabilityCell = ({ row, marks }: { row: UniqueFindingTableRow, marks?: ReactNode }): ReactElement => {
   if (row.name === '') {
@@ -114,9 +113,7 @@ export const uniqueFindingsTableColumns = <T extends UniqueFindingTableRow = Uni
     accessorFn: (row) => row.affectedAssetCount,
     header: t`Affected assets`,
     size: 130,
-    cell: ({ row }): ReactElement => (
-      <span className="tabular-nums">{formatNumber(row.original.affectedAssetCount)}</span>
-    ),
+    cell: ({ row }): ReactElement => <CompactCount value={row.original.affectedAssetCount} />,
   },
   {
     id: 'threat',

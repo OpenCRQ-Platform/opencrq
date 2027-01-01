@@ -55,6 +55,22 @@ describe('AssetPostureLifelineCard', () => {
     expect(screen.getByRole('status').textContent).toContain('First posture. Worst finding: CVE-2026-0001');
   });
 
+  it('should keep the counts of a mark exact, with their separators', () => {
+    render(
+      <I18nProvider i18n={i18n}>
+        <AssetPostureLifelineCard
+          tenantId="tenant"
+          supportingAssetId="asset"
+          lines={[lines[0], { at: daysAgo(5), score: 55, cause: cause('CVE-2026-0001', { kind: 'tail', fromApplicable: 1_234, toApplicable: 1_567 }) }]}
+          isError={false}
+        />
+      </I18nProvider>,
+    );
+
+    fireEvent.focus(screen.getByRole('group'));
+    expect(screen.getByRole('status').textContent).toContain('Applicable findings: 1,234 → 1,567.');
+  });
+
   it('should link to the asset events tab', () => {
     render(
       <I18nProvider i18n={i18n}>

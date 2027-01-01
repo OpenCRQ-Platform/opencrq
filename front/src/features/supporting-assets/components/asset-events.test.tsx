@@ -1,6 +1,6 @@
 /** @vitest-environment jsdom */
 import { i18n } from '@lingui/core';
-import { cleanup, fireEvent, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ReactNode } from 'react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -112,6 +112,43 @@ describe('AssetEvents', () => {
     expect(within(drawer).getByRole('link', { name: 'CVE-2026-0001' })).toBeTruthy();
     expect(within(drawer).getByText('No longer applies')).toBeTruthy();
     expect(within(drawer).queryByText('Resolved')).toBeNull();
+  });
+
+  it('should draw counts compact from a thousand in the row and the drawer, with the exact figures in the tooltip', async () => {
+    const withCritical = (critical: number, change: NonNullable<PostureHistoryLine['cause']>['change']): PostureHistoryLine['cause'] => ({
+      worstFinding: { evidenceId: '1', name: 'CVE-2026-0001' },
+      worstExploitability: 60,
+      countsByBand: { critical, high: 234, medium: 0, low: 0 },
+      change,
+    });
+    renderWith([
+      { at: daysAgo(20), score: 35, cause: withCritical(1_000, { kind: 'first' }) },
+      { at: daysAgo(10), score: 20, cause: withCritical(1_333, { kind: 'tail', fromApplicable: 1_234, toApplicable: 1_567 }) },
+    ]);
+    const expectTooltipOnFocus = async (text: HTMLElement, exact: string) => {
+      act(() => text.focus());
+      expect(document.activeElement).toBe(text);
+      expect((await screen.findByRole('tooltip')).textContent).toBe(exact);
+      act(() => text.blur());
+      await waitFor(() => expect(screen.queryByRole('tooltip')).toBeNull());
+    };
+
+    const detail = await screen.findByText('Applicable findings: 1.2K → 1.6K. Worst finding: CVE-2026-0001, exploitability 60.');
+    const exactDetail = 'Applicable findings: 1,234 → 1,567. Worst finding: CVE-2026-0001, exploitability 60.';
+    await userEvent.hover(detail);
+    expect((await screen.findByRole('tooltip')).textContent).toBe(exactDetail);
+    await userEvent.unhover(detail);
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('tooltip')).toBeNull());
+    await expectTooltipOnFocus(detail, exactDetail);
+    expect(screen.getByText('Worst finding: CVE-2026-0001, exploitability 60.').getAttribute('tabindex')).toBeNull();
+
+    fireEvent.click(detail);
+    const drawer = screen.getByRole('dialog');
+    expect(drawer.textContent).toContain('Set by CVE-2026-0001, the worst of 1.2K applicable findings.');
+    expect(drawer.textContent).toContain('Set by CVE-2026-0001, the worst of 1.6K applicable findings.');
+    await expectTooltipOnFocus(within(drawer).getByText('1.2K'), '1,234');
+    await expectTooltipOnFocus(within(drawer).getByText('1.6K'), '1,567');
   });
 
   it('should open a first posture with no before', async () => {

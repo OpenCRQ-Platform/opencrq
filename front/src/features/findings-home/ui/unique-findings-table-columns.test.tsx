@@ -44,6 +44,18 @@ const renderNameCell = (row: UniqueFindingTableRow, renderRowMarks?: (r: UniqueF
   return render(<DataPageLayout data={[row]} columns={[nameColumn]} storageKey="unique-findings-columns-test" hideToolbar />);
 };
 
+describe('uniqueFindingsTableColumns affected assets', () => {
+  it.each([
+    [12_567, '12.6K', '0'],
+    [999, '999', null],
+  ])('should draw %i as %s', (affectedAssetCount, drawn, tabIndex) => {
+    const column = uniqueFindingsTableColumns().filter(({ id }) => id === 'affectedAssets');
+    render(<DataPageLayout data={[{ ...CVE_ROW, affectedAssetCount }]} columns={column} storageKey="unique-findings-columns-test" hideToolbar />);
+
+    expect(screen.getByText(drawn).getAttribute('tabindex')).toBe(tabIndex);
+  });
+});
+
 describe('uniqueFindingsTableColumns row marks', () => {
   it('should show the marks beside a CVE identifier', () => {
     renderNameCell(CVE_ROW, (r) => <a href={`https://opencti.example/${r.name}`}>{`mark ${r.name}`}</a>);

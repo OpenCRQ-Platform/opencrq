@@ -1,5 +1,8 @@
 import { t } from '@lingui/core/macro';
 import type { PostureCause } from '../posture-lifeline-utils';
+import { formatNumber } from '../../../utils/format-number';
+
+type CountFormatter = (count: number) => string;
 
 const worstSentence = (name: string, exploitability: number): string =>
   t`Worst finding: ${name}, exploitability ${exploitability}.`;
@@ -8,7 +11,7 @@ const worstSentence = (name: string, exploitability: number): string =>
  * Null when the line records no cause, or its worst finding is gone. `headed` opens a first or a
  * regained posture's sentence by naming it.
  */
-const causeSentenceOf = (cause: PostureCause | null, headed: boolean): string | null => {
+const causeSentenceOf = (cause: PostureCause | null, headed: boolean, formatCount: CountFormatter): string | null => {
   if (cause === null || cause.worstFinding === null || cause.change === null) {
     return null;
   }
@@ -27,7 +30,8 @@ const causeSentenceOf = (cause: PostureCause | null, headed: boolean): string | 
       return t`Exploitability of ${name}: ${from} → ${exploitability}.`;
     }
     case 'tail': {
-      const { fromApplicable, toApplicable } = change;
+      const fromApplicable = formatCount(change.fromApplicable);
+      const toApplicable = formatCount(change.toApplicable);
       return t`Applicable findings: ${fromApplicable} → ${toApplicable}. Worst finding: ${name}, exploitability ${exploitability}.`;
     }
     case 'newWorst':
@@ -39,7 +43,13 @@ const causeSentenceOf = (cause: PostureCause | null, headed: boolean): string | 
   }
 };
 
-export const postureCauseSentence = (cause: PostureCause | null): string | null => causeSentenceOf(cause, true);
+export const postureCauseSentence = (cause: PostureCause | null): string | null => causeSentenceOf(cause, true, (count) => formatNumber(count));
 
-/** The same sentence under a row that already says the posture is a first or a regained one. */
-export const postureCauseDetail = (cause: PostureCause | null): string | null => causeSentenceOf(cause, false);
+/**
+ * The same sentence under a row that already says the posture is a first or a regained one. The counts are
+ * exact unless a compact `formatCount` is given, the exact sentence then going to a tooltip.
+ */
+export const postureCauseDetail = (
+  cause: PostureCause | null,
+  formatCount: CountFormatter = (count) => formatNumber(count),
+): string | null => causeSentenceOf(cause, false, formatCount);

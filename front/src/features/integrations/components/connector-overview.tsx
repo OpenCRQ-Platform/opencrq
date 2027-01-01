@@ -6,12 +6,11 @@ import { Link, useNavigate, useParams } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
 import type { FunctionComponent, ReactNode } from 'react';
 import type { ConnectorDetail } from '../connector-detail-types';
-import { CardField, InfoField, SectionCard } from '../../../components/shared';
+import { CardField, CompactCount, InfoField, SectionCard } from '../../../components/shared';
 import { EmptyValue } from '../../../components/ui/empty-value';
 import { useCopyToClipboard } from '../../../hooks';
 import { useTRPC } from '../../../lib';
 import { formatDate, formatDateTime, formatDurationMs, msBetween } from '../../../utils';
-import { RunCount } from '../../jobs/components/run-count';
 import { runStatusLabel } from '../../jobs/run-vocabulary';
 import {
   connectorDomainLabel,
@@ -225,7 +224,7 @@ export const DetailsPanel: FunctionComponent<{ connector: ConnectorDetail }> = (
       <InfoField title={t`Status`} value={lastRun === null ? null : runStatusLabel(lastRun.status)} />
       <InfoField title={t`Duration`} value={formatDurationMs(msBetween(lastRun?.startedAt ?? null, lastRun?.finishedAt ?? null))} />
       <CardField title={t`Processed`}>
-        {lastRun === null ? <EmptyValue /> : <RunCount value={lastRun.processedTotal} />}
+        {lastRun === null ? <EmptyValue /> : <CompactCount value={lastRun.processedTotal} />}
       </CardField>
       {connector.inventory !== null && <InventoryFields inventory={connector.inventory} />}
     </SectionCard>
