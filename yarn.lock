@@ -74,7 +74,7 @@ __metadata:
     "@fontsource-variable/geologica": "npm:6.0.1"
     "@fontsource-variable/ibm-plex-sans": "npm:6.0.1"
     "@fontsource/ibm-plex-mono": "npm:6.0.1"
-    "@hookform/resolvers": "npm:7.0.37"
+    "@hookform/resolvers": "npm:7.1.1"
     "@lingui/babel-plugin-lingui-macro": "npm:6.13.0"
     "@lingui/cli": "npm:6.13.0"
     "@lingui/core": "npm:6.13.0"
@@ -1766,9 +1766,9 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@hookform/resolvers@npm:7.0.37":
-  version: 7.0.37
-  resolution: "@hookform/resolvers@npm:7.0.37"
+"@hookform/resolvers@npm:7.1.1":
+  version: 7.1.1
+  resolution: "@hookform/resolvers@npm:7.1.1"
   dependencies:
     "@standard-schema/utils": "npm:^0.3.0"
   peerDependencies:
@@ -1788,7 +1788,7 @@ __metadata:
     io-ts: ^2.0.0
     joi: ^17.0.0 || ^18.0.0
     nope-validator: ">=0.12.0"
-    react-hook-form: ^7.55.0
+    react-hook-form: ^7.55.0 || ^8.0.0-0
     superstruct: ">=0.12.0"
     typanion: ^3.3.2
     typebox: ^1.0.0
@@ -1843,7 +1843,7 @@ __metadata:
       optional: true
     zod:
       optional: true
-  checksum: 10c0/4af68ccbb0adc2a7694c9f7acb912160a56401574fa406a13c349b8ee6591eacc46a5c2a3f9881213db88ac7ca73cc6bd70da52f05e70f438fc947af0caa7994
+  checksum: 10c0/3f181f4de1bc59f139203d845faaa64d6e7d83881a36c71c01ffd849da008e3021615b1949c6d683f5df93e6aba4a03193f4582a9eb80c2fa3887f44458034c6
   languageName: node
   linkType: hard
 
